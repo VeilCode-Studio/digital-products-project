@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { accountsRetrieve, constructEvent, oauthToken, oauthDeauthorize, OWNER_ID, pricesCreate, productsUpdate, resetFakes, seedProduct, sendEmail, sessionsCreate, sessionsRetrieve, state } from "./fakes";
-import { startStripeConnection, completeStripeConnection, disconnectStripe } from "../lib/stripe-connect";
+import { accountsV2Create, accountsV2Retrieve, accountLinksCreate, v2Account, parseEventNotification, constructEvent, oauthToken, oauthDeauthorize, OWNER_ID, pricesCreate, productsUpdate, resetFakes, seedProduct, sendEmail, sessionsCreate, sessionsRetrieve, state } from "./fakes";
+import { startStripeConnection, completeStripeConnection, disconnectStripe, refreshStripeOnboarding } from "../lib/stripe-connect";
 import { currentStripeConnection, paymentContext } from "../lib/payment-connections";
 import { startCheckout } from "../lib/checkout";
 import { STORE_ID } from "../lib/store-config";
@@ -10,6 +10,7 @@ import { POST as connectedWebhook } from "../app/api/stripe-connect-webhook/rout
 import { POST as platformWebhook } from "../app/api/stripe-webhook/route";
 import { POST as paymentAction } from "../app/api/admin/payments/stripe/[action]/route";
 import { GET as callback } from "../app/api/admin/payments/stripe/callback/route";
+import { POST as accountWebhook } from "../app/api/stripe-connect-events/route";
 import { stubDevelopment } from "./env";
 
 const jar = vi.hoisted(() => new Map<string, string>());
@@ -33,75 +34,91 @@ beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
-describe("Stripe connection authorization", () => {
-  it("does not allow linking before its connected-account webhook is configured", async () => {
-    vi.stubEnv("STRIPE_CONNECT_WEBHOOK_SECRET", "");
-    await expect(startStripeConnection(OWNER_ID)).rejects.toThrow("setup is incomplete");
-    expect(state.payment_oauth_attempts).toHaveLength(0);
-  });
-  it("starts read-write authorization bound to the owner, store, browser, and mode", async () => {
-    const started = await startStripeConnection(OWNER_ID);
-    const url = new URL(started.url);
-    expect(url.origin).toBe("https://connect.stripe.com");
-    expect(url.searchParams.get("scope")).toBe("read_write");
-    expect(url.searchParams.get("redirect_uri")).toBe("https://delivery.example.com/api/admin/payments/stripe/callback");
-    expect(state.payment_oauth_attempts[0]).toMatchObject({ store_id: STORE_ID, owner_user_id: OWNER_ID, livemode: false, consumed_at: null });
-    expect(state.payment_oauth_attempts[0].state_hash).not.toContain(started.state);
+describe("Accounts v2 onboarding", () => {
+  it("requires both lifecycle and checkout webhooks, but no OAuth client ID", async () => {
+    vi.stubEnv("STRIPE_CONNECT_CLIENT_ID", "");
+    const started = await startStripeConnection(OWNER_ID, STORE_ID, "GB");
+    expect(new URL(started.url).hostname).toBe("connect.stripe.com");
+    for (const key of ["STRIPE_CONNECT_WEBHOOK_SECRET", "STRIPE_CONNECT_V2_WEBHOOK_SECRET"]) {
+      vi.stubEnv(key, ""); await expect(startStripeConnection(OWNER_ID, STORE_ID, "GB")).rejects.toThrow("setup is incomplete"); vi.stubEnv(key, "whsec_example");
+    }
     expect(oauthToken).not.toHaveBeenCalled();
   });
-  it("rejects cross-origin, anonymous, and non-owner connection actions", async () => {
-    const req = (origin: string) => new Request("https://delivery.example.com/api/admin/payments/stripe/start", { method: "POST", headers: { origin } });
-    const params = { params: Promise.resolve({ action: "start" }) };
-    expect((await paymentAction(req("https://evil.example"), params)).status).toBe(403);
-    expect((await paymentAction(req("https://delivery.example.com"), params)).status).toBe(401);
-    await expect(startStripeConnection(randomUUID())).rejects.toThrow("cannot manage");
-    expect(state.payment_oauth_attempts).toHaveLength(0);
+  it("creates a merchant with Stripe fees, losses and full Dashboard, binding the browser and workspace", async () => {
+    const started = await startStripeConnection(OWNER_ID, STORE_ID, "GB");
+    expect(accountsV2Create).toHaveBeenCalledWith(expect.objectContaining({ identity: { country: "gb" }, dashboard: "full", configuration: { merchant: { capabilities: { card_payments: { requested: true } } } }, defaults: { responsibilities: { fees_collector: "stripe", losses_collector: "stripe" } }, metadata: expect.objectContaining({ store_id: STORE_ID, owner_user_id: OWNER_ID }) }), expect.objectContaining({ idempotencyKey: expect.stringMatching(/^merchant-v2-/) }));
+    expect(accountLinksCreate).toHaveBeenCalledWith(expect.objectContaining({ account: "acct_created0", use_case: expect.objectContaining({ type: "account_onboarding", account_onboarding: expect.objectContaining({ return_url: expect.stringContaining("/callback?state="), refresh_url: expect.stringContaining("/refresh-onboarding?state=") }) }) }));
+    expect(state.payment_oauth_attempts[0]).toMatchObject({ flow: "accounts_v2", account_id: "acct_created0", store_id: STORE_ID, owner_user_id: OWNER_ID, livemode: false, consumed_at: null });
+    expect(state.payment_oauth_attempts[0].state_hash).not.toContain(started.state);
   });
-  it("consumes authorization state once, even for concurrent callbacks", async () => {
-    const { state: nonce } = await startStripeConnection(OWNER_ID);
-    const params = new URLSearchParams({ state: nonce, code: "ac_authorized" });
+  it("reuses the account on concurrent starts, later retries and link refreshes", async () => {
+    const [one, two] = await Promise.all([startStripeConnection(OWNER_ID, STORE_ID, "GB"), startStripeConnection(OWNER_ID, STORE_ID, "GB")]);
+    expect(state.stripe_onboarding_accounts).toHaveLength(1); expect(state.v2Accounts.size).toBe(1);
+    expect(one.state).not.toBe(two.state);
+    await refreshStripeOnboarding(OWNER_ID, new URLSearchParams({ state: one.state }), one.state);
+    await startStripeConnection(OWNER_ID);
+    expect(state.v2Accounts.size).toBe(1);
+    await expect(startStripeConnection(OWNER_ID, STORE_ID, "US")).rejects.toThrow("already saved");
+  });
+  it("preserves creation parameters across a transient failure and refuses expired unknown creates", async () => {
+    accountsV2Create.mockRejectedValueOnce({ statusCode: 503 });
+    await expect(startStripeConnection(OWNER_ID, STORE_ID, "GB")).rejects.toThrow("could not start");
+    const original = accountsV2Create.mock.calls[0]; state.stores[0].name = "Renamed";
+    await startStripeConnection(OWNER_ID, STORE_ID, "GB"); expect(accountsV2Create.mock.calls[1]).toEqual(original);
+    state.stripe_onboarding_accounts[0].account_id = null; state.stripe_onboarding_accounts[0].created_at = new Date(Date.now() - 24 * 3600_000).toISOString();
+    await expect(startStripeConnection(OWNER_ID, STORE_ID, "GB")).rejects.toThrow("support review");
+    expect(accountsV2Create).toHaveBeenCalledTimes(2);
+  });
+  it("rejects invalid countries, cross-origin requests, anonymous users and non-owners", async () => {
+    await expect(startStripeConnection(OWNER_ID, STORE_ID, "ZZ")).rejects.toMatchObject({ status: 400 });
+    await expect(startStripeConnection(randomUUID(), STORE_ID, "GB")).rejects.toMatchObject({ status: 403 });
+    const req = (origin: string) => new Request("https://delivery.example.com/api/admin/payments/stripe/start", { method: "POST", headers: { origin }, body: JSON.stringify({ country: "GB" }) });
+    expect((await paymentAction(req("https://evil.example"), { params: Promise.resolve({ action: "start" }) })).status).toBe(403);
+    expect((await paymentAction(req("https://delivery.example.com"), { params: Promise.resolve({ action: "start" }) })).status).toBe(401);
+    expect(state.payment_oauth_attempts).toHaveLength(0); expect(accountsV2Create).not.toHaveBeenCalled();
+  });
+  it("allows only one atomic activation per valid browser return", async () => {
+    const { state: nonce } = await startStripeConnection(OWNER_ID, STORE_ID, "GB");
+    const params = new URLSearchParams({ state: nonce });
     const results = await Promise.allSettled([completeStripeConnection(OWNER_ID, params, nonce), completeStripeConnection(OWNER_ID, params, nonce)]);
     expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
-    expect(oauthToken).toHaveBeenCalledTimes(1);
-    expect(oauthToken).toHaveBeenCalledWith({ grant_type: "authorization_code", code: "ac_authorized" }, { maxNetworkRetries: 0 });
-    expect((await currentStripeConnection())?.external_account_id).toBe("acct_seller");
-    expect(JSON.stringify(state.payment_connections)).not.toContain("access_token");
+    expect((await currentStripeConnection())?.external_account_id).toBe("acct_created0");
+    expect(oauthToken).not.toHaveBeenCalled();
   });
-  it("rejects missing browser state, expired state, and mismatched payment modes", async () => {
-    const { state: nonce } = await startStripeConnection(OWNER_ID);
-    const params = new URLSearchParams({ state: nonce, code: "ac_authorized" });
+  it("rejects missing/expired browser state, wrong mode and incompatible responsibilities", async () => {
+    const { state: nonce } = await startStripeConnection(OWNER_ID, STORE_ID, "GB");
+    const params = new URLSearchParams({ state: nonce });
     await expect(completeStripeConnection(OWNER_ID, params, "x".repeat(43))).rejects.toThrow("expired");
+    accountsV2Retrieve.mockResolvedValueOnce(v2Account({ id: "acct_created0", livemode: true }));
+    await expect(completeStripeConnection(OWNER_ID, params, nonce)).rejects.toThrow("does not match");
+    accountsV2Retrieve.mockResolvedValueOnce(v2Account({ id: "acct_created0", defaults: { responsibilities: { fees_collector: "application", losses_collector: "application" } } }));
+    await expect(completeStripeConnection(OWNER_ID, params, nonce)).rejects.toThrow("does not match");
     state.payment_oauth_attempts[0].expires_at = new Date(Date.now() - 1000).toISOString();
     await expect(completeStripeConnection(OWNER_ID, params, nonce)).rejects.toThrow("expired");
-    expect(oauthToken).not.toHaveBeenCalled();
-    const next = await startStripeConnection(OWNER_ID);
-    oauthToken.mockResolvedValueOnce({ stripe_user_id: "acct_live", scope: "read_write", livemode: true });
-    await expect(completeStripeConnection(OWNER_ID, new URLSearchParams({ state: next.state, code: "ac_wrongmode" }), next.state)).rejects.toThrow("incompatible");
     expect(state.payment_connections).toHaveLength(0);
   });
-  it("cancels without changing payment routing and sanitizes callback errors", async () => {
-    const { state: nonce } = await startStripeConnection(OWNER_ID);
-    expect(await completeStripeConnection(OWNER_ID, new URLSearchParams({ state: nonce, error: "access_denied" }), nonce)).toBe("cancelled");
-    expect(oauthToken).not.toHaveBeenCalled();
+  it("never treats a return URL as proof of active capabilities", async () => {
+    const { state: nonce } = await startStripeConnection(OWNER_ID, STORE_ID, "GB");
+    accountsV2Retrieve.mockResolvedValueOnce(v2Account({ id: "acct_created0", configuration: { merchant: { capabilities: { card_payments: { status: "pending" } } } } }));
+    expect(await completeStripeConnection(OWNER_ID, new URLSearchParams({ state: nonce }), nonce)).toBe("restricted");
+    expect(state.payment_connections[0]).toMatchObject({ status: "restricted", charges_enabled: false, payouts_enabled: false });
+  });
+  it("does not allow a delayed return to undo disconnect", async () => {
+    connection(); const { state: nonce } = await startStripeConnection(OWNER_ID, STORE_ID, "GB");
+    const account = v2Account({ id: "acct_created0" });
+    accountsV2Retrieve.mockImplementationOnce(async () => { await disconnectStripe(OWNER_ID); return account; });
+    await expect(completeStripeConnection(OWNER_ID, new URLSearchParams({ state: nonce }), nonce)).rejects.toThrow("Could not save");
+    expect(state.payment_connections[0].status).toBe("disconnected");
+  });
+  it("retains historical payment records on reconnect and sanitizes callback errors", async () => {
+    const old = connection({ external_account_id: "acct_previous", integration: "oauth" });
+    const { state: nonce } = await startStripeConnection(OWNER_ID, STORE_ID, "GB");
+    await completeStripeConnection(OWNER_ID, new URLSearchParams({ state: nonce }), nonce);
+    expect(state.payment_connections).toHaveLength(2); expect(old.is_current).toBe(false);
     jar.set("veilcode_owner", "owner-token");
-    const response = await callback(new Request("https://delivery.example.com/api/admin/payments/stripe/callback?code=private-code&state=invalid"));
-    expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe("https://delivery.example.com/admin/settings?payment=failed");
+    const response = await callback(new Request("https://delivery.example.com/api/admin/payments/stripe/callback?state=invalid"));
+    expect(response.status).toBe(303); expect(response.headers.get("location")).toBe("https://delivery.example.com/admin/settings?payment=failed");
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");
-  });
-  it("retains earlier account records when linking a different account", async () => {
-    const old = connection({ external_account_id: "acct_previous" });
-    const { state: nonce } = await startStripeConnection(OWNER_ID);
-    await completeStripeConnection(OWNER_ID, new URLSearchParams({ state: nonce, code: "ac_authorized" }), nonce);
-    expect(state.payment_connections).toHaveLength(2);
-    expect(old.is_current).toBe(false);
-    expect((await currentStripeConnection())?.external_account_id).toBe("acct_seller");
-  });
-  it("does not link accounts with incompatible dashboard or responsibility settings", async () => {
-    const { state: nonce } = await startStripeConnection(OWNER_ID);
-    accountsRetrieve.mockResolvedValueOnce({ id: "acct_seller", type: "express", charges_enabled: true, payouts_enabled: true });
-    await expect(completeStripeConnection(OWNER_ID, new URLSearchParams({ state: nonce, code: "ac_authorized" }), nonce)).rejects.toThrow("independent Stripe account");
-    expect(state.payment_connections).toHaveLength(0);
   });
 });
 
@@ -138,16 +155,16 @@ describe("connected-account checkout and delivery", () => {
   it("pauses checkout after disconnection without falling back, even if linking is disabled", async () => {
     connection();
     await disconnectStripe(OWNER_ID);
-    expect(oauthDeauthorize).toHaveBeenCalledWith({ client_id: "ca_testApplication", stripe_user_id: "acct_seller" }, { maxNetworkRetries: 0 });
+    expect(oauthDeauthorize).not.toHaveBeenCalled();
     vi.stubEnv("STRIPE_CONNECT_ENABLED", "false");
     await expect(paymentContext()).rejects.toThrow("finish its Stripe");
     expect(sessionsCreate).not.toHaveBeenCalled();
   });
   it("checks current Stripe readiness and fails closed on provider outages", async () => {
     connection(); const product = seedProduct();
-    accountsRetrieve.mockResolvedValueOnce({ id: "acct_seller", charges_enabled: true, payouts_enabled: false, capabilities: { card_payments: "active" }, requirements: { currently_due: ["external_account"] } });
+    accountsV2Retrieve.mockResolvedValueOnce(v2Account({ configuration: { merchant: { capabilities: { card_payments: { status: "active" }, stripe_balance: { payouts: { status: "pending" } } } } } }));
     await expect(startCheckout(product.id, randomUUID())).rejects.toThrow("finish its Stripe");
-    accountsRetrieve.mockRejectedValueOnce(new Error("network outage"));
+    accountsV2Retrieve.mockRejectedValueOnce(new Error("network outage"));
     await expect(startCheckout(product.id, randomUUID())).rejects.toThrow("verification is temporarily unavailable");
     expect(sessionsCreate).not.toHaveBeenCalled();
   });
@@ -184,9 +201,28 @@ describe("connected-account checkout and delivery", () => {
     expect(c.status).toBe("connected");
   });
   it("does not allow the same Stripe account to be attached to another store", async () => {
-    connection({ store_id: randomUUID() });
-    const { state: nonce } = await startStripeConnection(OWNER_ID);
-    await expect(completeStripeConnection(OWNER_ID, new URLSearchParams({ state: nonce, code: "ac_authorized" }), nonce)).rejects.toThrow("another store");
+    connection({ store_id: randomUUID(), external_account_id: "acct_created0" });
+    const { state: nonce } = await startStripeConnection(OWNER_ID, STORE_ID, "GB");
+    await expect(completeStripeConnection(OWNER_ID, new URLSearchParams({ state: nonce, code: "ac_authorized" }), nonce)).rejects.toThrow("Could not save");
     expect(state.payment_connections).toHaveLength(1);
+  });
+});
+
+describe("v2 lifecycle notifications", () => {
+  function notification(id = "acct_seller", signature = "sig") { return new Request("https://delivery.example.com/api/stripe-connect-events", { method: "POST", headers: { "stripe-signature": signature }, body: JSON.stringify({ type: "v2.core.account[requirements].updated", related_object: { id, type: "v2.core.account" } }) }); }
+  it("verifies signatures, ignores unknown accounts and updates from fresh provider state", async () => {
+    const c = connection();
+    parseEventNotification.mockImplementationOnce(() => { throw new Error("bad signature"); });
+    expect((await accountWebhook(notification())).status).toBe(400);
+    expect((await accountWebhook(notification("acct_unknown"))).status).toBe(200); expect(accountsV2Retrieve).not.toHaveBeenCalled();
+    accountsV2Retrieve.mockResolvedValueOnce(v2Account({ closed: true }));
+    expect((await accountWebhook(notification())).status).toBe(200); expect(c.status).toBe("disconnected");
+    await accountWebhook(notification()); expect(accountsV2Retrieve).toHaveBeenCalledTimes(1);
+  });
+  it("does not silently upgrade historical OAuth accounts or mix live/test modes", async () => {
+    const c = connection({ integration: "oauth" }); await accountWebhook(notification()); expect(accountsV2Retrieve).not.toHaveBeenCalled();
+    c.integration = "accounts_v2"; accountsV2Retrieve.mockResolvedValueOnce(v2Account({ livemode: true }));
+    expect((await accountWebhook(notification())).status).toBe(500); expect(c.status).toBe("connected");
+    await expect(paymentContext(randomUUID())).rejects.toThrow("Connect Stripe");
   });
 });

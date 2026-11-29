@@ -81,11 +81,13 @@ export type Order = {
 export type DelayNotice = { sentAt: string; shipBy: string; reason: string };
 export type FulfillmentStatus = "needs_ordering" | "ordered" | "shipped" | "delivered" | "cancelled";
 
+export type StripeOnboardingAccount = { id: string; store_id: string; owner_user_id: string; livemode: boolean; country: string; display_name: string; contact_email: string; account_id: string | null; created_at: string };
 export type Database = {
   public: {
     Tables: {
       domain_purchases: { Row: DomainPurchase; Insert: Pick<DomainPurchase, "id" | "store_id" | "owner_user_id" | "product_id" | "hostname" | "origin" | "livemode" | "amount" | "renewal_amount" | "years" | "request_hash" | "contact"> & Partial<DomainPurchase>; Update: Partial<DomainPurchase>; Relationships: [] };
       store_domains: { Row: StoreDomain; Insert: Pick<StoreDomain, "id" | "store_id" | "product_id" | "hostname"> & Partial<StoreDomain>; Update: Partial<StoreDomain>; Relationships: [] };
+      stripe_onboarding_accounts: { Row: StripeOnboardingAccount; Insert: Partial<StripeOnboardingAccount> & Pick<StripeOnboardingAccount, "store_id" | "owner_user_id" | "livemode" | "country" | "display_name" | "contact_email">; Update: Partial<StripeOnboardingAccount>; Relationships: [] };
       payment_connections: { Row: PaymentConnection; Insert: Partial<PaymentConnection> & Pick<PaymentConnection, "store_id" | "provider" | "external_account_id" | "livemode" | "status">; Update: Partial<PaymentConnection>; Relationships: [] };
       payment_oauth_attempts: { Row: PaymentOAuthAttempt; Insert: PaymentOAuthAttempt; Update: Partial<PaymentOAuthAttempt>; Relationships: [] };
       product_payment_refs: { Row: ProductPaymentRef; Insert: ProductPaymentRef; Update: Partial<ProductPaymentRef>; Relationships: [] };
@@ -119,6 +121,9 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      reserve_stripe_onboarding_account: { Args: { p_store_id: string; p_owner_id: string; p_livemode: boolean; p_country: string; p_name: string; p_email: string }; Returns: StripeOnboardingAccount[] };
+      activate_v2_payment_connection: { Args: { p_store_id: string; p_owner_id: string; p_account_id: string; p_livemode: boolean; p_charges_enabled: boolean; p_payouts_enabled: boolean; p_country: string; p_requirements: string[]; p_attempt_hash: string }; Returns: string };
+      disconnect_stripe_connection: { Args: { p_store_id: string; p_owner_id: string; p_livemode: boolean }; Returns: boolean };
       provision_workspace: { Args: { p_user_id: string; p_name: string; p_email: string }; Returns: string };
       consume_workspace_download: { Args: { p_token_hash: string }; Returns: { product_id: string; product_snapshot: DeliveryProduct | null; store_id: string }[] };
       consume_workspace_gift_download: { Args: { p_token_hash: string; p_max: number }; Returns: { gift_product_id: string | null; store_id: string }[] };

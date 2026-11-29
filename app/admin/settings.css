@@ -90,3 +90,5 @@
   .settings-page .stripe-connect-button > svg { width: 14px; height: 14px; }
   .settings-page .payment-actions > .text-link { min-height: 38px; }
 }
+
+.stripe-country{display:grid;gap:10px;max-width:380px;margin:24px 0}.stripe-country label{font-size:13px;font-weight:650;color:#454165}.stripe-country .stripe-country-trigger{width:100%;height:48px;background:#fff;border-color:#dcd8f2;border-radius:12px;padding:0 14px;color:#302752;box-shadow:0 2px 5px #35247706}.stripe-country .payment-note{margin:0;line-height:1.6}

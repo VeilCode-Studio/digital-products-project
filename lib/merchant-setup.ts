@@ -1,7 +1,7 @@
 import "server-only";
 import { getStore, listProducts } from "./catalog";
 import type { CatalogProduct, Store } from "./catalog.types";
-import { connectConfigured, connectEnabled, currentStripeConnection, stripeLivemode, accountStatus, refreshConnection } from "./payment-connections";
+import { connectConfigured, connectEnabled, currentStripeConnection, stripeOnboardingCountry, stripeLivemode, accountStatus, refreshConnection } from "./payment-connections";
 import { getDownloadAvailability } from "./product-files";
 import { loadStoreEditor } from "./manage-stores";
 import { parseStorePolicies } from "./store-policies";
@@ -13,8 +13,8 @@ import { getStripe } from "./stripe";
 import { setupProduct, setupSteps, type SetupState } from "./setup-state";
 
 export async function merchantSetup(storeId: string, knownProducts?: CatalogProduct[], verifyPayments = false): Promise<SetupState> {
-  const [store, products, savedConnection] = await Promise.all([
-    getStore(storeId) as Promise<Store>, knownProducts ? Promise.resolve(knownProducts) : listProducts(false, undefined, storeId) as Promise<CatalogProduct[]>, currentStripeConnection(storeId),
+  const [store, products, savedConnection, businessCountry] = await Promise.all([
+    getStore(storeId) as Promise<Store>, knownProducts ? Promise.resolve(knownProducts) : listProducts(false, undefined, storeId) as Promise<CatalogProduct[]>, currentStripeConnection(storeId), stripeOnboardingCountry(storeId),
   ]);
   const connection = savedConnection && verifyPayments ? await refreshConnection(savedConnection) : savedConnection;
   const kind = store.onboarding_kind ?? products[0]?.kind ?? null;
@@ -51,6 +51,6 @@ export async function merchantSetup(storeId: string, knownProducts?: CatalogProd
     store, kind, steps, ready, completed: steps.filter(s => s.done).length, finished: !!store.onboarding_completed_at && ready,
     product: product ? { id: product.id, name: product.name, kind: product.kind, status: product.status, previewHref: productPageHref(product), editorHref: `/admin/products/${encodeURIComponent(product.id)}`, coverUrl: product.cover_path ? `/api/products/${encodeURIComponent(product.id)}/cover/${product.revision}` : null } : null,
     productProblems, shippingProblems, storefrontHref: storePath(storeId) || "/",
-    payments: { enabled: connectEnabled(), configured: connectConfigured(), livemode: stripeLivemode(), legacyAccount: storeId === STORE_ID, connection: connection ? { accountId: connection.external_account_id, status: connection.status, country: connection.country, requirementsCount: connection.requirements.length } : null },
+    payments: { businessCountry, enabled: connectEnabled(), configured: connectConfigured(), livemode: stripeLivemode(), legacyAccount: storeId === STORE_ID, connection: connection ? { accountId: connection.external_account_id, status: connection.status, country: connection.country, requirementsCount: connection.requirements.length } : null },
   };
 }

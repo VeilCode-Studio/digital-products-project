@@ -12,6 +12,8 @@ type Result = { data: unknown; error: DbError };
 type Row = Record<string, unknown>;
 export const OWNER_ID = "975ac870-5ab8-43a5-9d70-c051c42fc61f";
 export const state = {
+  stripe_onboarding_accounts: [] as Row[],
+  v2Accounts: new Map<string, Row>(),
   domain_purchases: [] as DomainPurchase[],
   store_domains: [] as StoreDomain[],
   orders: [] as Order[], products: [] as CatalogProduct[], checkouts: [] as Checkout[], stores: [] as Store[],
@@ -51,7 +53,7 @@ export function seedProduct(overrides: Partial<CatalogProduct> = {}): CatalogPro
 function rows(table: string): Row[] {
   if (table === "domain_purchases") return state.domain_purchases as unknown as Row[];
   if (table === "store_domains") return state.store_domains as unknown as Row[];
-  if (!["orders", "products", "checkouts", "stores", "payment_connections", "payment_oauth_attempts", "product_payment_refs", "product_variants", "shipping_rates", "shipping_profiles", "research_products", "integration_tokens", "mcp_clients", "mcp_connections", "mcp_secrets", "mcp_activity", "mcp_uploads", "short_links", "short_link_clicks", "discount_codes", "subscribers", "reviews"].includes(table)) throw new Error(`Unexpected table: ${table}`);
+  if (!["stripe_onboarding_accounts", "orders", "products", "checkouts", "stores", "payment_connections", "payment_oauth_attempts", "product_payment_refs", "product_variants", "shipping_rates", "shipping_profiles", "research_products", "integration_tokens", "mcp_clients", "mcp_connections", "mcp_secrets", "mcp_activity", "mcp_uploads", "short_links", "short_link_clicks", "discount_codes", "subscribers", "reviews"].includes(table)) throw new Error(`Unexpected table: ${table}`);
   return state[table as "orders"] as unknown as Row[];
 }
 class Query implements PromiseLike<Result> {
@@ -152,6 +154,23 @@ export const storageRemove = vi.fn();
 export const storageCopy = vi.fn();
 export const rpc = vi.fn(async (name: string, args: Row) => {
   if (state.dbError) return { data: null, error: { code: "08000" } };
+  if (name === "reserve_stripe_onboarding_account") {
+    if (!state.stores.some(s => s.id === args.p_store_id && s.owner_user_id === args.p_owner_id)) return { data: null, error: { code: "42501" } };
+    let row = state.stripe_onboarding_accounts.find(r => r.store_id === args.p_store_id && r.livemode === args.p_livemode);
+    if (!row) { row = { id: randomUUID(), store_id: args.p_store_id, owner_user_id: args.p_owner_id, livemode: args.p_livemode, country: args.p_country, display_name: args.p_name, contact_email: args.p_email, account_id: null, created_at: new Date().toISOString() }; state.stripe_onboarding_accounts.push(row); }
+    return { data: [{ ...row }], error: null };
+  }
+  if (name === "activate_v2_payment_connection") {
+    const attempt = state.payment_oauth_attempts.find(a => a.state_hash === args.p_attempt_hash && a.store_id === args.p_store_id && a.owner_user_id === args.p_owner_id && a.livemode === args.p_livemode && a.flow === "accounts_v2" && a.account_id === args.p_account_id && !a.consumed_at && Date.parse(a.expires_at) > Date.now());
+    if (!attempt) return { data: null, error: { code: "P0001" } };
+    attempt.consumed_at = new Date().toISOString();
+  }
+  if (name === "disconnect_stripe_connection") {
+    if (!state.stores.some(s => s.id === args.p_store_id && s.owner_user_id === args.p_owner_id)) return { data: null, error: { code: "42501" } };
+    state.payment_oauth_attempts.filter(a => a.store_id === args.p_store_id && a.owner_user_id === args.p_owner_id && a.livemode === args.p_livemode && !a.consumed_at).forEach(a => a.consumed_at = new Date().toISOString());
+    state.payment_connections.filter(c => c.store_id === args.p_store_id && c.livemode === args.p_livemode && c.is_current).forEach(c => Object.assign(c, { status: "disconnected", charges_enabled: false, payouts_enabled: false, updated_at: new Date().toISOString() }));
+    return { data: true, error: null };
+  }
   if (name === "provision_workspace") {
     const existing = state.stores.find(s => s.owner_user_id === args.p_user_id);
     if (existing) return { data: existing.id, error: null };
@@ -176,13 +195,13 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
     state.short_link_clicks.push({ id: state.short_link_clicks.length + 1, link_id: args.p_link_id, created_at: new Date().toISOString(), country: args.p_country, device: args.p_device, in_app: args.p_in_app });
     return { data: null, error: null };
   }
-  if (name === "activate_payment_connection") {
+  if (name === "activate_payment_connection" || name === "activate_v2_payment_connection") {
     if (!state.stores.some(s => s.id === args.p_store_id && s.owner_user_id === args.p_owner_id)) return { data: null, error: { code: "42501" } };
     const existing = state.payment_connections.find(c => c.external_account_id === args.p_account_id && c.livemode === args.p_livemode);
     if (existing && existing.store_id !== args.p_store_id) return { data: null, error: { code: "23505" } };
     state.payment_connections.filter(c => c.store_id === args.p_store_id && c.livemode === args.p_livemode).forEach(c => c.is_current = false);
     const connection = existing ?? { id: randomUUID(), store_id: args.p_store_id as string, provider: "stripe" as const, external_account_id: args.p_account_id as string, livemode: args.p_livemode as boolean, created_at: new Date().toISOString() };
-    Object.assign(connection, { is_current: true, status: args.p_charges_enabled && args.p_payouts_enabled ? "connected" : "restricted", charges_enabled: args.p_charges_enabled, payouts_enabled: args.p_payouts_enabled, country: args.p_country, requirements: args.p_requirements, updated_at: new Date().toISOString() });
+    Object.assign(connection, { integration: "accounts_v2", is_current: true, status: args.p_charges_enabled && args.p_payouts_enabled ? "connected" : "restricted", charges_enabled: args.p_charges_enabled, payouts_enabled: args.p_payouts_enabled, country: args.p_country, requirements: args.p_requirements, updated_at: new Date().toISOString() });
     if (!existing) state.payment_connections.push(connection as PaymentConnection);
     return { data: connection.id, error: null };
   }
@@ -254,11 +273,22 @@ export const sessionsRetrieve = vi.fn();
 export const shippingRatesRetrieve = vi.fn();
 export const refundsCreate = vi.fn();
 export const refundsRetrieve = vi.fn();
+export const accountsV2Create = vi.fn();
+export const accountsV2Retrieve = vi.fn();
+export const accountLinksCreate = vi.fn();
+export const parseEventNotification = vi.fn();
+export function v2Account(overrides: Row = {}): Row {
+  const id = String(overrides.id ?? "acct_seller");
+  const provision = state.stripe_onboarding_accounts.find(p => p.account_id === id);
+  const storeId = provision?.store_id ?? state.payment_connections.find(c => c.external_account_id === id)?.store_id ?? STORE_ID;
+  return { id, object: "v2.core.account", livemode: false, closed: false, dashboard: "full", identity: { country: "gb" }, defaults: { responsibilities: { fees_collector: "stripe", losses_collector: "stripe", requirements_collector: "stripe" } }, configuration: { merchant: { capabilities: { card_payments: { status: "active" }, stripe_balance: { payouts: { status: "active" } } } } }, requirements: { entries: [] }, metadata: { app: "veilcode-store", store_id: storeId, owner_user_id: provision?.owner_user_id ?? OWNER_ID, provision_id: provision?.id }, ...overrides };
+}
 export const accountsRetrieve = vi.fn();
 export const oauthToken = vi.fn();
 export const oauthDeauthorize = vi.fn();
 export const oauthAuthorizeUrl = vi.fn();
 export function resetFakes() {
+  state.stripe_onboarding_accounts = []; state.v2Accounts.clear();
   state.domain_purchases = [];
   state.store_domains = [];
   state.orders = []; state.products = []; state.checkouts = [];
@@ -305,6 +335,14 @@ export function resetFakes() {
     state.sessions.set(session.id, session); return session;
   });
   sessionsRetrieve.mockReset().mockImplementation(async (id: string) => ({ ...state.sessions.get(id) }));
+  accountsV2Create.mockReset().mockImplementation(async (input: Row, options: { idempotencyKey: string }) => {
+    let account = state.v2Accounts.get(options.idempotencyKey);
+    if (!account) { account = v2Account({ id: `acct_created${state.v2Accounts.size}`, ...input, defaults: { responsibilities: { fees_collector: "stripe", losses_collector: "stripe", requirements_collector: "stripe" } }, configuration: { merchant: { capabilities: { card_payments: { status: "active" }, stripe_balance: { payouts: { status: "active" } } } } } }); state.v2Accounts.set(options.idempotencyKey, account); }
+    return structuredClone(account);
+  });
+  accountsV2Retrieve.mockReset().mockImplementation(async (id: string) => structuredClone([...state.v2Accounts.values()].find(a => a.id === id) ?? v2Account({ id })));
+  accountLinksCreate.mockReset().mockImplementation(async (input: Row) => ({ ...input, livemode: false, url: "https://connect.stripe.com/setup/single-use-test" }));
+  parseEventNotification.mockReset().mockImplementation((body: string) => JSON.parse(body));
   accountsRetrieve.mockReset().mockImplementation(async (id: string) => ({ id, type: "standard", country: "GB", charges_enabled: true, payouts_enabled: true, capabilities: { card_payments: "active" }, requirements: { currently_due: [] } }));
   oauthToken.mockReset().mockResolvedValue({ stripe_user_id: "acct_seller", scope: "read_write", livemode: false });
   oauthDeauthorize.mockReset().mockResolvedValue({ stripe_user_id: "acct_seller" });

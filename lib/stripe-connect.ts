@@ -1,75 +1,118 @@
-import "server-only";
+﻿import "server-only";
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { getEnv } from "./env";
 import { getSupabase } from "./supabase";
 import { getStripe } from "./stripe";
+import { getStore } from "./catalog";
 import { STORE_ID } from "./store-config";
 import { HttpError } from "./http";
-import { accountStatus, assertStoreOwner, connectClientId, connectConfigured, connectEnabled, currentStripeConnection, stripeLivemode } from "./payment-connections";
+import { assertStoreOwner, connectConfigured, connectEnabled, stripeLivemode } from "./payment-connections";
+import { ACCOUNT_V2_INCLUDE, retrieveMerchantAccount, assertMerchantAccount, merchantAccountStatus, logStripeFailure } from "./stripe-account-v2";
+import type { StripeOnboardingAccount } from "./database.types";
+import { STRIPE_COUNTRIES } from "./stripe-countries";
 
 export const CONNECT_COOKIE = "veilcode_stripe_connect";
-const stateHash = (state: string) => createHash("sha256").update(state).digest("hex");
+export const CONNECT_TTL = 3600;
+const stateHash = (value: string) => createHash("sha256").update(value).digest("hex");
+type Provision = StripeOnboardingAccount;
 function assertConnectEnabled() {
   if (!connectEnabled()) throw new HttpError(503, "Stripe connections are not enabled yet.");
-  if (!connectConfigured()) throw new HttpError(503, "Stripe connection setup is incomplete. Please contact the store owner.");
+  if (!connectConfigured()) throw new HttpError(503, "Stripe connection setup is incomplete. Please contact support.");
 }
-export async function startStripeConnection(ownerId: string, storeId = STORE_ID) {
-  assertConnectEnabled();
-  await assertStoreOwner(ownerId, storeId);
-  const clientId = connectClientId();
+async function provisionFor(ownerId: string, storeId: string) {
+  const { data, error } = await getSupabase().from("stripe_onboarding_accounts").select("*")
+    .eq("store_id", storeId).eq("owner_user_id", ownerId).eq("livemode", stripeLivemode()).maybeSingle();
+  if (error) throw new HttpError(503, "Stripe setup is temporarily unavailable. Please try again.");
+  return data as Provision | null;
+}
+function checkProvision(account: Awaited<ReturnType<typeof retrieveMerchantAccount>>, provision: Provision) {
+  assertMerchantAccount(account, provision.store_id, provision.livemode);
+  if (account.closed || account.metadata?.provision_id !== provision.id || account.metadata?.owner_user_id !== provision.owner_user_id ||
+      account.identity?.country?.toUpperCase() !== provision.country) throw new HttpError(409, "This Stripe account cannot be used for this store. Please contact support.");
+}
+async function onboardingLink(accountId: string, nonce: string) {
+  const base = new URL("/api/admin/payments/stripe/callback", getEnv().APP_URL);
+  base.searchParams.set("state", nonce);
+  const refresh = new URL(base); refresh.pathname = "/api/admin/payments/stripe/refresh-onboarding";
+  const link = await getStripe().v2.core.accountLinks.create({ account: accountId, use_case: {
+    type: "account_onboarding", account_onboarding: { collection_options: { fields: "eventually_due" },
+      return_url: base.toString(), refresh_url: refresh.toString() },
+  } });
+  if (link.livemode !== stripeLivemode() || link.account !== accountId) throw new HttpError(503, "Stripe returned an incompatible onboarding link.");
+  const url = new URL(link.url);
+  if (url.protocol !== "https:" || !(url.hostname === "stripe.com" || url.hostname.endsWith(".stripe.com"))) throw new HttpError(503, "Stripe returned an invalid onboarding link.");
+  return link.url;
+}
+export async function startStripeConnection(ownerId: string, storeId = STORE_ID, selectedCountry?: unknown) {
+  assertConnectEnabled(); await assertStoreOwner(ownerId, storeId);
+  const [store, existing] = await Promise.all([getStore(storeId), provisionFor(ownerId, storeId)]);
+  const country = typeof selectedCountry === "string" ? selectedCountry.toUpperCase() : existing?.country;
+  if (!country || !STRIPE_COUNTRIES.some(code => code === country)) throw new HttpError(400, "Choose the country where your business is based.");
+  if (existing && country !== existing.country) throw new HttpError(409, "Your Stripe business country is already saved. Continue with the existing setup.");
+  const reserved = await getSupabase().rpc("reserve_stripe_onboarding_account", {
+    p_store_id: storeId, p_owner_id: ownerId, p_livemode: stripeLivemode(), p_country: country, p_name: store.name, p_email: store.support_email,
+  });
+  const provision = reserved.data?.[0] as Provision | undefined;
+  if (reserved.error || !provision || provision.owner_user_id !== ownerId || provision.store_id !== storeId || provision.country !== country) throw new HttpError(503, "Stripe setup could not be reserved. Please try again.");
+  let accountId = provision.account_id;
+  if (!accountId) {
+    // Never repeat an unknown creation after Stripe's minimum 24h idempotency retention.
+    if (Date.now() - Date.parse(provision.created_at) > 23 * 3600_000) throw new HttpError(503, "Your unfinished Stripe setup needs a support review. Please contact support.");
+    let account;
+    try {
+      account = await getStripe().v2.core.accounts.create({ display_name: provision.display_name, contact_email: provision.contact_email,
+        identity: { country: provision.country.toLowerCase() }, dashboard: "full",
+        configuration: { merchant: { capabilities: { card_payments: { requested: true } } } },
+        defaults: { responsibilities: { fees_collector: "stripe", losses_collector: "stripe" } },
+        metadata: { app: "veilcode-store", store_id: storeId, owner_user_id: ownerId, provision_id: provision.id }, include: ACCOUNT_V2_INCLUDE,
+      }, { idempotencyKey: `merchant-v2-${provision.id}` });
+    } catch (error) {
+      logStripeFailure("create-account", error);
+      if ((error as { statusCode?: number; type?: string }).statusCode === 400 && (error as { type?: string }).type === "StripeInvalidRequestError") await getSupabase().from("stripe_onboarding_accounts").delete().eq("id", provision.id).eq("owner_user_id", ownerId).is("account_id", null);
+      throw new HttpError(503, "Stripe could not start your account setup. Please try again or contact support.");
+    }
+    checkProvision(account, provision); accountId = account.id;
+    const saved = await getSupabase().from("stripe_onboarding_accounts").update({ account_id: accountId }).eq("id", provision.id)
+      .eq("owner_user_id", ownerId).is("account_id", null).select("account_id").maybeSingle();
+    if (saved.error || (!saved.data && (await provisionFor(ownerId, storeId))?.account_id !== accountId)) throw new HttpError(503, "Stripe setup could not be saved. Please try again; your account will be reused.");
+  } else checkProvision(await retrieveMerchantAccount(accountId), provision);
   const state = randomBytes(32).toString("base64url");
-  const { error } = await getSupabase().from("payment_oauth_attempts").insert({
-    state_hash: stateHash(state), store_id: storeId, owner_user_id: ownerId,
-    livemode: stripeLivemode(), expires_at: new Date(Date.now() + 10 * 60_000).toISOString(), consumed_at: null,
-  });
-  if (error) throw new HttpError(503, "Could not start the connection. Please try again.");
-  const url = getStripe().oauth.authorizeUrl({
-    client_id: clientId, response_type: "code", scope: "read_write", state, always_prompt: true,
-    redirect_uri: new URL("/api/admin/payments/stripe/callback", getEnv().APP_URL).toString(),
-  });
-  return { state, url };
+  const attempt = await getSupabase().from("payment_oauth_attempts").insert({ state_hash: stateHash(state), store_id: storeId,
+    owner_user_id: ownerId, livemode: stripeLivemode(), expires_at: new Date(Date.now() + CONNECT_TTL * 1000).toISOString(), consumed_at: null, flow: "accounts_v2", account_id: accountId });
+  if (attempt.error) throw new HttpError(503, "Stripe setup could not be started. Please try again.");
+  return { state, url: await onboardingLink(accountId, state) };
 }
-export async function completeStripeConnection(ownerId: string, params: URLSearchParams, cookieState?: string, storeId = STORE_ID) {
-  assertConnectEnabled();
-  await assertStoreOwner(ownerId, storeId);
+async function verifiedAttempt(ownerId: string, storeId: string, params: URLSearchParams, cookieState?: string) {
+  assertConnectEnabled(); await assertStoreOwner(ownerId, storeId);
   const state = params.get("state");
   if (!state || !cookieState || !/^[A-Za-z0-9_-]{43}$/.test(state) || !/^[A-Za-z0-9_-]{43}$/.test(cookieState) ||
-      !timingSafeEqual(Buffer.from(state), Buffer.from(cookieState))) throw new HttpError(400, "Connection expired. Please start again.");
-  const { data, error } = await getSupabase().from("payment_oauth_attempts").update({ consumed_at: new Date().toISOString() })
-    .eq("state_hash", stateHash(state)).eq("store_id", storeId).eq("owner_user_id", ownerId)
-    .eq("livemode", stripeLivemode()).is("consumed_at", null).gt("expires_at", new Date().toISOString()).select("state_hash").maybeSingle();
-  if (error || !data) throw new HttpError(400, "Connection expired. Please start again.");
-  if (params.has("error")) return "cancelled";
-  const code = params.get("code");
-  if (!code || code.length > 1000) throw new HttpError(400, "Stripe did not authorize the connection.");
-  const stripe = getStripe();
-  // OAuth codes are not idempotent: exchanging a code twice can revoke access.
-  const token = await stripe.oauth.token({ grant_type: "authorization_code", code }, { maxNetworkRetries: 0 });
-  if (!token.stripe_user_id || token.scope !== "read_write" || token.livemode !== stripeLivemode()) throw new HttpError(400, "Stripe returned an incompatible connection.");
-  const account = await stripe.accounts.retrieve(token.stripe_user_id);
-  if (account.type !== "standard" || (account.controller?.stripe_dashboard?.type && account.controller.stripe_dashboard.type !== "full") ||
-      (account.controller?.fees?.payer && account.controller.fees.payer !== "account") ||
-      (account.controller?.losses?.payments && account.controller.losses.payments !== "stripe")) {
-    throw new HttpError(400, "Connect an independent Stripe account with full Dashboard access.");
-  }
-  const status = accountStatus(account);
-  const activated = await getSupabase().rpc("activate_payment_connection", {
-    p_store_id: storeId, p_owner_id: ownerId, p_account_id: account.id, p_livemode: stripeLivemode(),
-    p_charges_enabled: status.charges_enabled, p_payouts_enabled: status.payouts_enabled,
-    p_country: status.country ?? "", p_requirements: status.requirements,
-  });
-  if (activated.error || !activated.data) throw new HttpError(409, "Could not link that account. It may already belong to another store. Start the connection again.");
-  // No OAuth access/refresh tokens are persisted or returned to the browser.
+      !timingSafeEqual(Buffer.from(state), Buffer.from(cookieState))) throw new HttpError(400, "Connection expired. Please start again from Store settings.");
+  const { data, error } = await getSupabase().from("payment_oauth_attempts").select("account_id").eq("state_hash", stateHash(state)).eq("store_id", storeId)
+    .eq("owner_user_id", ownerId).eq("livemode", stripeLivemode()).eq("flow", "accounts_v2").is("consumed_at", null)
+    .gt("expires_at", new Date().toISOString()).maybeSingle();
+  if (error || !data?.account_id) throw new HttpError(400, "Connection expired. Please start again from Store settings.");
+  const provision = await provisionFor(ownerId, storeId);
+  if (!provision || provision.account_id !== data.account_id) throw new HttpError(400, "Stripe setup does not belong to this store.");
+  return { provision, state };
+}
+export async function refreshStripeOnboarding(ownerId: string, params: URLSearchParams, cookieState?: string, storeId = STORE_ID) {
+  const { provision, state } = await verifiedAttempt(ownerId, storeId, params, cookieState);
+  checkProvision(await retrieveMerchantAccount(provision.account_id!), provision);
+  return onboardingLink(provision.account_id!, state);
+}
+export async function completeStripeConnection(ownerId: string, params: URLSearchParams, cookieState?: string, storeId = STORE_ID) {
+  const { provision, state } = await verifiedAttempt(ownerId, storeId, params, cookieState);
+  const account = await retrieveMerchantAccount(provision.account_id!); checkProvision(account, provision);
+  const status = merchantAccountStatus(account);
+  const activated = await getSupabase().rpc("activate_v2_payment_connection", { p_store_id: storeId, p_owner_id: ownerId, p_account_id: account.id,
+    p_livemode: stripeLivemode(), p_charges_enabled: status.charges_enabled, p_payouts_enabled: status.payouts_enabled,
+    p_country: status.country ?? "", p_requirements: status.requirements, p_attempt_hash: stateHash(state) });
+  if (activated.error || !activated.data) throw new HttpError(409, "Could not save your Stripe connection. Please start setup again.");
   return status.status;
 }
 export async function disconnectStripe(ownerId: string, storeId = STORE_ID) {
-  assertConnectEnabled();
+  if (!connectEnabled()) throw new HttpError(503, "Stripe connections are not enabled yet.");
   await assertStoreOwner(ownerId, storeId);
-  const connection = await currentStripeConnection(storeId);
-  if (!connection || connection.status === "disconnected") return;
-  await getStripe().oauth.deauthorize({ client_id: connectClientId(), stripe_user_id: connection.external_account_id }, { maxNetworkRetries: 0 });
-  const { error } = await getSupabase().from("payment_connections").update({
-    status: "disconnected", charges_enabled: false, payouts_enabled: false, updated_at: new Date().toISOString(),
-  }).eq("id", connection.id).eq("store_id", storeId);
-  if (error) throw new HttpError(503, "Stripe disconnected. Reload to check the updated payment status.");
+  const { error } = await getSupabase().rpc("disconnect_stripe_connection", { p_store_id: storeId, p_owner_id: ownerId, p_livemode: stripeLivemode() });
+  if (error) throw new HttpError(503, "Stripe could not be disconnected. Please try again.");
 }

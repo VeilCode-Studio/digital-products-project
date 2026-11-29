@@ -4,6 +4,8 @@ import { fakeSupabaseKey } from "./env";
 vi.mock("stripe", async () => {
   const fakes = await import("./fakes");
   return { default: class {
+    v2 = { core: { accounts: { create: fakes.accountsV2Create, retrieve: fakes.accountsV2Retrieve }, accountLinks: { create: fakes.accountLinksCreate } } };
+    parseEventNotification = fakes.parseEventNotification;
     webhooks = { constructEvent: fakes.constructEvent };
     products = { retrieve: fakes.productsRetrieve, create: fakes.productsCreate, update: fakes.productsUpdate };
     prices = { retrieve: fakes.pricesRetrieve, create: fakes.pricesCreate };
@@ -54,6 +56,6 @@ beforeEach(() => {
   vi.stubEnv("WORKSPACE_ONBOARDING_ENABLED", "false");
   vi.stubEnv("WORKSPACE_ONBOARDING_PRODUCTION_ENABLED", "false");
   vi.stubEnv("STRIPE_CONNECT_ENABLED", "false");
-  vi.stubEnv("STRIPE_CONNECT_CLIENT_ID", "ca_testApplication");
+  vi.stubEnv("STRIPE_CONNECT_V2_WEBHOOK_SECRET", "whsec_v2connected");
   vi.stubEnv("STRIPE_CONNECT_WEBHOOK_SECRET", "whsec_connected");
 });

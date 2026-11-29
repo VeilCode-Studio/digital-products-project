@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, expect, it, vi } from "vitest";
-import { OWNER_ID, resetFakes, state, seedProduct, storageExists, seedPhysicalStore, accountsRetrieve } from "./fakes";
+import { OWNER_ID, resetFakes, state, seedProduct, storageExists, seedPhysicalStore, accountsV2Retrieve, v2Account } from "./fakes";
 import { merchantSetup } from "../lib/merchant-setup";
 import { setupSteps } from "../lib/setup-state";
 import { stubDevelopment } from "./env";
@@ -86,10 +86,10 @@ it("treats a storage outage as unverified and never completes setup", async () =
 });
 it("rechecks Stripe before finishing and rejects a newly restricted account or verification outage", async () => {
   seedProduct({ store_id: merchant }); connect();
-  accountsRetrieve.mockRejectedValueOnce(new Error("Stripe unavailable"));
+  accountsV2Retrieve.mockRejectedValueOnce(new Error("Stripe unavailable"));
   expect((await POST(request({ action: "complete" }))).status).toBe(503);
   expect(state.stores[1].onboarding_completed_at).toBeNull();
-  accountsRetrieve.mockResolvedValueOnce({ id: "acct_merchant", charges_enabled: false, payouts_enabled: true, capabilities: { card_payments: "inactive" }, requirements: { currently_due: ["business_profile.url"] } });
+  accountsV2Retrieve.mockResolvedValueOnce(v2Account({ id: "acct_merchant", configuration: { merchant: { capabilities: { card_payments: { status: "pending" } } } } }));
   expect((await POST(request({ action: "complete" }))).status).toBe(409);
   expect(state.stores[1].onboarding_completed_at).toBeNull();
   expect(state.payment_connections[0].status).toBe("restricted");
