@@ -1,3 +1,9 @@
+# Connections assistant cluster
+
+Files: `components/connections/assistant-cluster.tsx`, `app/admin/connections.css`. Added 2026-11-29.
+
+Use local vendor icons in raised, lightly tilted tiles with terminal badges and faint orbit lines. Keep the illustration to the right of the heading on wide screens, below the copy on phones. It is decorative (`aria-hidden`, no pointer events or focus stops), not connection status. A transform-only float runs once and settles within 4.8 seconds; reduced-motion preferences retain the static arrangement. Source attribution is in `public/brand/assistants/SOURCES.md`.
+
 # Premium admin workspace
 
 Files: `app/admin-theme.css`, `components/catalog-list.tsx`, `components/catalog-artwork.tsx`. Updated 2026-11-29.
