@@ -1,3 +1,9 @@
+# Password recovery layout
+
+Files: `app/auth/[screen]/page.tsx`, `app/auth/account.css`, `components/account-form.tsx`, `components/ui/card.tsx`. Added 2026-11-29.
+
+Password recovery and new-password screens use a centered shadcn Card, constrained to 460px, on a soft gray canvas. Keep the existing brand header, a quiet key icon, concise instructions, 50px fields and primary action, and a 44px back-to-sign-in link together. Use 36px card padding on desktop and 24px horizontal padding on phones. Scope all styling to `account-*` classes so navigation from the split login page cannot change its layout. Preserve the existing shadcn Input/Button, request handlers, validation, duplicate-submit protection, token handling, and accessible error/status roles. Success and expired-link messages remain inside the card.
+
 # Connections assistant cluster
 
 Files: `components/connections/assistant-cluster.tsx`, `app/admin/connections.css`. Added 2026-11-29.

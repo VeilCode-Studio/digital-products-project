@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { ArrowLeft } from "lucide-react";
 
 export function AccountForm({ mode }: { mode: "signup" | "recover" | "reset" | "confirm" }) {
   const router = useRouter();
@@ -38,9 +39,9 @@ export function AccountForm({ mode }: { mode: "signup" | "recover" | "reset" | "
     {(mode === "signup" || mode === "recover") && <label>Email address<Input name="email" type="email" autoComplete="email" maxLength={254} required disabled={pending || !!message} /></label>}
     {(mode === "signup" || mode === "reset") && <label>{mode === "reset" ? "New password" : "Password"}<Input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required disabled={pending || !!message} /><span className="muted">Use at least 12 characters.</span></label>}
     {error && <p className="form-error" role="alert">{error}</p>}
-    {message && <p role="status">{message}</p>}
+    {message && <p className="account-message" role="status">{message}</p>}
     {mode !== "confirm" && <Button type="submit" className="button primary" disabled={pending || !!message}>{pending ? "Please wait…" : mode === "signup" ? "Create your workspace" : mode === "recover" ? "Send reset link" : "Save new password"}</Button>}
     {mode === "confirm" && pending && <p role="status">Verifying your email…</p>}
-    <Link href="/admin/login">Back to sign in</Link>
+    <Link href="/admin/login" className="account-back">{(mode === "recover" || mode === "reset") && <ArrowLeft size={16} aria-hidden="true" />}Back to sign in</Link>
   </form>;
 }
