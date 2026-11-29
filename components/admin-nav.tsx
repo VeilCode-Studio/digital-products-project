@@ -25,6 +25,7 @@ export const ADMIN_GROUPS = [
     { href: "/admin/links", label: "Short links", Icon: Link2 },
   ] },
   { label: "Setup", links: [
+    { href: "/admin/setup", label: "Setup guide", Icon: ClipboardCheck },
     { href: "/admin/domains", label: "Domains", Icon: Globe },
     { href: "/admin/connections", label: "Connections", Icon: Plug },
     { href: "/admin/settings", label: "Store settings", Icon: Settings },

@@ -29,9 +29,15 @@ export async function POST(req: Request) {
       if (!(error instanceof HttpError) || error.status !== 403) throw error;
       await provisionWorkspace(data.user, data.user.user_metadata?.store_name ?? "My store");
     }
+    let next = "/admin";
+    if (data.user.id !== ownerId) {
+      const { data: store, error: setupError } = await getSupabase().from("stores").select("onboarding_completed_at").eq("owner_user_id", data.user.id).single();
+      if (setupError || !store) throw new HttpError(503, "Your workspace could not be checked. Try signing in again.");
+      if (!store.onboarding_completed_at) next = "/admin/setup";
+    }
     // The refresh cookie lets proxy.ts renew the hour-long session, so the owner stays signed in.
     const jar = await cookies();
     for (const [name, value, options] of ownerSessionCookies(data.session)) jar.set(name, value, options);
-    return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ ok: true, next }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return apiError(error); }
 }

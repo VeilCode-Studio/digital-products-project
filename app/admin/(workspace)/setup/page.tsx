@@ -1,0 +1,17 @@
+import { ownerPage } from "@/lib/auth";
+import { workspaceForUser } from "@/lib/workspace";
+import { merchantSetup } from "@/lib/merchant-setup";
+import { SetupGuide } from "@/components/setup-guide";
+import { NavSection } from "@/components/admin-nav";
+import type { SetupStepId } from "@/lib/setup-state";
+import "../../settings.css";
+import "../../setup.css";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Set up your store" };
+export default async function SetupPage({ searchParams }: { searchParams: Promise<{ step?: string }> }) {
+  const owner = await ownerPage(), { storeId } = await workspaceForUser(owner.id);
+  const [setup, params] = await Promise.all([merchantSetup(storeId), searchParams]);
+  const step = setup.steps.some(s => s.id === params.step) ? params.step as SetupStepId : undefined;
+  return <><NavSection href="/admin/setup" /><SetupGuide setup={setup} initialStep={step} /></>;
+}

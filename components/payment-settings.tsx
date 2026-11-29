@@ -9,8 +9,9 @@ export type PaymentSettingsProps = {
   enabled: boolean; configured: boolean; livemode: boolean;
   connection: { accountId: string; status: "connected" | "restricted" | "disconnected"; country: string | null; requirementsCount: number } | null;
   result?: string;
+  legacyAccount?: boolean;
 };
-export function PaymentSettings({ enabled, configured, livemode, connection, result }: PaymentSettingsProps) {
+export function PaymentSettings({ enabled, configured, livemode, connection, result, legacyAccount = true }: PaymentSettingsProps) {
   const router = useRouter();
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -29,7 +30,7 @@ export function PaymentSettings({ enabled, configured, livemode, connection, res
   }
   return <section className="workspace-panel form-panel settings-form payment-settings" aria-labelledby="payment-heading">
     <div className="payment-heading"><div><span className="eyebrow">WHERE YOUR SALES LAND</span><h2 id="payment-heading">Payments</h2></div><span className="payment-mode">{livemode ? "Live payments" : "Test payments"}</span></div>
-    <div className="payment-provider"><span className="payment-icon" aria-hidden="true"><Image src="/brand/stripe/wordmark-white.svg" alt="" width={55} height={23} unoptimized /></span><div><h3>Stripe</h3><p className="muted">Secure checkout. Payments to your own account.</p></div><span className={`payment-status ${connected ? "is-connected" : connection?.status === "restricted" ? "is-restricted" : ""}`}>{connection ? (connected ? "Connected" : connection.status === "restricted" ? "Action required" : "Disconnected") : "Current account"}</span></div>
+    <div className="payment-provider"><span className="payment-icon" aria-hidden="true"><Image src="/brand/stripe/wordmark-white.svg" alt="" width={55} height={23} unoptimized /></span><div><h3>Stripe</h3><p className="muted">Secure checkout. Payments to your own account.</p></div><span className={`payment-status ${connected ? "is-connected" : connection?.status === "restricted" ? "is-restricted" : ""}`}>{connection ? (connected ? "Connected" : connection.status === "restricted" ? "Action required" : "Disconnected") : legacyAccount ? "Current account" : "Not connected"}</span></div>
     {connection ? <><p className="payment-detail">{connection.accountId}{connection.country ? ` · ${connection.country}` : ""}</p><p className="muted">{connected ? "Your connected account receives new sales. Manage payouts, refunds, and disputes in Stripe." : connection.status === "disconnected" ? "New checkouts are paused. Reconnect Stripe to accept payments again. Existing orders remain available." : "Finish your Stripe account setup before accepting payments."}</p>{connection.requirementsCount > 0 && <p className="muted">Stripe needs {connection.requirementsCount} account {connection.requirementsCount === 1 ? "detail" : "details"}. Open Stripe to review them.</p>}</> : <p className="muted">Your store continues to use its current Stripe account. Connect a different account when you’re ready.</p>}
     {result && <p role="status" className={result === "failed" ? "form-error" : "save-success"}>{result === "failed" ? "The connection could not be completed. Please try again." : result === "cancelled" ? "Connection cancelled. Your payment settings have not changed." : result === "restricted" ? "Account linked. Finish its setup in Stripe to accept payments." : <><Check size={16} />Your Stripe account is connected.</>}</p>}
     {error && <p className="form-error" role="alert">{error}</p>}

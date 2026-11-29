@@ -21,7 +21,7 @@ export function AccountForm({ mode }: { mode: "signup" | "recover" | "reset" | "
     window.history.replaceState(null, "", window.location.pathname);
     if (mode !== "confirm") return;
     void fetch("/api/auth/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(tokens.current) })
-      .then(async response => { if (!response.ok) throw new Error("This verification link has expired. Try signing in or request another email."); router.replace("/admin"); router.refresh(); })
+      .then(async response => { if (!response.ok) throw new Error("This verification link has expired. Try signing in or request another email."); router.replace("/admin/setup"); router.refresh(); })
       .catch(failure => { setError(failure.message); setPending(false); });
   }, [mode, router]);
   return <form className="login-form" onSubmit={async event => {
