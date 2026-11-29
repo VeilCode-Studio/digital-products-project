@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { STORE_ID } from "@/lib/store-config";
 import { productPath } from "@/lib/storefront-paths";
 import { notFound } from "next/navigation";
-import { CircleCheck, Mail, PackageCheck, Truck } from "lucide-react";
+import { CircleCheck, Clock, Mail, PackageCheck, Truck } from "lucide-react";
 import { getStorefront } from "@/lib/storefront";
 import { StoreFrame } from "@/components/storefront/store-frame";
 import { AdEvent } from "@/components/storefront/tiktok";
@@ -38,7 +38,7 @@ async function purchaseFor(storeProductId: string, ref: unknown, storeId = STORE
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const store = await getStorefront((await params).slug, {}, (await params).storeId);
   // A confirmation page is never useful in search results.
-  return { title: { absolute: store ? `Order confirmed | ${store.brand.name}` : "Order confirmed" }, robots: { index: false, follow: false } };
+  return { title: { absolute: store ? `Your order | ${store.brand.name}` : "Your order" }, robots: { index: false, follow: false } };
 }
 
 export default async function ThankYouPage({ params, searchParams }: Params) {
@@ -62,12 +62,12 @@ export default async function ThankYouPage({ params, searchParams }: Params) {
       {purchase && (store.brand.tiktokPixelId || store.brand.metaPixelId) && <AdEvent event="Purchase" params={purchase.params} eventId={purchase.eventId} />}
       <main className="st-section st-thanks">
         <div className="st-shell narrow">
-          <span className="st-icon large st-thanks-mark"><CircleCheck size={32} strokeWidth={1.6} aria-hidden /></span>
+          <span className="st-icon large st-thanks-mark">{purchase ? <CircleCheck size={32} strokeWidth={1.6} aria-hidden /> : <Clock size={32} strokeWidth={1.6} aria-hidden />}</span>
           <h1 className="st-display">{purchase ? "Thank you. Your order is confirmed." : "Checking your payment"}</h1>
           <p className="st-lede">{purchase ? `Your payment went through and your ${store.product.name} is reserved for you.` : "Confirmation may take a moment. Your order email will confirm when the payment succeeds. Refresh this page shortly to check again."}</p>
-          <ol className="st-thanks-steps">
+          {purchase && <ol className="st-thanks-steps">
             {steps.map((step) => <li key={step.title}><span className="st-icon"><step.icon size={22} strokeWidth={1.75} aria-hidden /></span><div><h2>{step.title}</h2><p>{step.text}</p></div></li>)}
-          </ol>
+          </ol>}
           {/* Each store is its own brand, so only the code for next time shows here, not the digital collection. */}
           {purchase && <ThankYouOffers offers={{ code, products: [] }} accent="var(--st-accent)" />}
           <div className="st-thanks-actions">

@@ -29,7 +29,10 @@ it("shows payment confirmation only after the physical order has been recorded",
   const checkoutId = crypto.randomUUID();
   await startPhysicalCheckout({ productId: "glow-lamp", variantId: "0b5e3c3e-6f4a-4f63-9a3c-1f0d3a1e2b01", quantity: 1, checkoutId });
   const props = { params: Promise.resolve({ slug: "glow" }), searchParams: Promise.resolve({ ref: checkoutId }) };
-  expect(renderToStaticMarkup(await PhysicalThankYou(props))).toContain("Checking your payment");
+  const pending = renderToStaticMarkup(await PhysicalThankYou(props));
+  expect(pending).toContain("Checking your payment");
+  expect(pending).not.toContain("Confirmation on its way");
+  expect(pending).not.toContain("We&#x27;ve emailed your receipt");
   seedPhysicalOrder({ stripe_session_id: state.checkouts[0].stripe_session_id! });
   expect(renderToStaticMarkup(await PhysicalThankYou(props))).toContain("Thank you. Your order is confirmed.");
 });

@@ -6,6 +6,8 @@ The implementation is deployed to staging. Production remains unchanged. These p
 
 Use staging project `wbmrrbfnkfraagkvyics`, not the production project.
 
+Signup is now enabled, email confirmation remains required, and the staging recovery redirect has been verified. Inbox delivery and the independent signup verification click remain to be checked. The originally supplied inbox is already the legacy owner; an alias or different address is required to test a new user.
+
 1. In Authentication → Sign In / Providers, enable **Allow new users to sign up**. Keep email confirmation enabled.
 2. In Authentication → URL Configuration, allow these redirects:
    - `https://staging.pod.veilcode.studio/auth/confirm`
