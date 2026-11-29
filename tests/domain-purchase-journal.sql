@@ -1,10 +1,10 @@
--- Run against staging with a privileged migration connection. Everything is rolled back.
+-- Run against a reviewed deployment with a privileged migration connection. Everything is rolled back.
 begin;
 set local role service_role;
 do $$
 declare
   v_store uuid; v_owner uuid; v_product text; v_id uuid := gen_random_uuid();
-  v_other uuid := gen_random_uuid(); v_count integer; v_contact jsonb;
+  v_other uuid := gen_random_uuid(); v_foreign_product text := gen_random_uuid()::text; v_count integer; v_contact jsonb;
 begin
   select s.id, s.owner_user_id, p.id into strict v_store, v_owner, v_product
   from public.stores s join public.products p on p.store_id=s.id
@@ -80,10 +80,10 @@ begin
     values(gen_random_uuid(),v_other,v_owner,v_product,'foreign.example.com','https://staging.example.com',false,699,1203,1,repeat('b',64),'{}');
     raise exception 'A user purchased for a store they do not own';
   exception when insufficient_privilege then null; end;
-  update public.stores set owner_user_id=v_owner where id=v_other;
+  insert into public.products(id,store_id,name,slug) values(v_foreign_product,v_other,'Foreign journal fixture','journal-'||v_foreign_product);
   begin
     insert into public.domain_purchases(id,store_id,owner_user_id,product_id,hostname,origin,livemode,amount,renewal_amount,years,request_hash,contact)
-    values(gen_random_uuid(),v_other,v_owner,v_product,'foreign.example.com','https://staging.example.com',false,699,1203,1,repeat('b',64),'{}');
+    values(gen_random_uuid(),v_store,v_owner,v_foreign_product,'foreign.example.com','https://staging.example.com',false,699,1203,1,repeat('b',64),'{}');
     raise exception 'A product from another store was accepted';
   exception when foreign_key_violation then null; end;
 

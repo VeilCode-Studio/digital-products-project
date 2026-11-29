@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, expect, it, vi } from "vitest";
 import { resetFakes, seedProduct, state, OWNER_ID, sessionsCreate, refundsCreate, sendEmail, rpc } from "./fakes";
-import { stubDevelopment } from "./env";
+import { fakeSupabaseKey, stubDevelopment } from "./env";
 import { STORE_ID } from "../lib/store-config";
 import { startDomainPurchase } from "../lib/domain-purchase-checkout";
 import { domainPurchaseContext, domainPurchaseMode } from "../lib/domain-purchase-mode";
@@ -123,6 +123,32 @@ it("keeps a refund timeout pending and retries with the same Stripe idempotency 
   await advanceDomainPurchase(state.domain_purchases[0]);
   expect(state.domain_purchases[0].status).toBe("refunded");
   expect(refundsCreate.mock.calls[0][1].idempotencyKey).toBe(refundsCreate.mock.calls[1][1].idempotencyKey);
+});
+it("bounds an unanswered live registration and preserves uncertainty without another buy or refund", async () => {
+  const { row, session } = await checkout();
+  row.status = "paid"; row.stripe_payment_intent_id = "pi_live_budget_fixture";
+  row.livemode = true; row.simulation_scenario = null; row.origin = "https://delivery.example.com";
+  stubDevelopment({ VERCEL: "1", VERCEL_ENV: "production", DEPLOYMENT_ENV: "production", APP_URL: row.origin,
+    SUPABASE_URL: "https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY: fakeSupabaseKey("service_role"),
+    STRIPE_SECRET_KEY: "sk_live_fixture", DOMAIN_PURCHASE_MODE: "live", DOMAIN_VERCEL_TOKEN: "provider-fixture", DOMAIN_VERCEL_TEAM_ID: "team-fixture" });
+  state.sessions.set(String(session.id), { ...paid(session), livemode: true });
+  vi.useFakeTimers();
+  const timers = vi.spyOn(AbortSignal, "timeout").mockImplementation(ms => {
+    const controller = new AbortController(); setTimeout(() => controller.abort(new DOMException("Timed out", "TimeoutError")), ms); return controller.signal;
+  });
+  vi.mocked(fetch).mockImplementation(async (url, options) => {
+    if (String(url).endsWith("/search")) return Response.json({ results: [quote] });
+    if (String(url).includes("/buy?")) return new Promise((_resolve, reject) => options?.signal?.addEventListener("abort", () => reject(options.signal?.reason), { once: true }));
+    throw new Error("Unexpected provider request");
+  });
+  try {
+    const pending = advanceDomainPurchase(row);
+    await vi.advanceTimersByTimeAsync(12001);
+    expect(await pending).toMatchObject({ status: "registration_unknown", failure_code: "registrar_timeout" });
+    await advanceDomainPurchase(state.domain_purchases[0]);
+    expect(vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes("/buy?")).length).toBe(1);
+    expect(refundsCreate).not.toHaveBeenCalled();
+  } finally { timers.mockRestore(); vi.useRealTimers(); }
 });
 it("isolates status access by owner and payment environment", async () => {
   const { row } = await checkout();
