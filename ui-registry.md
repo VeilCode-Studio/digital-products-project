@@ -133,10 +133,12 @@ Use the shadcn Sonner component once in the admin layout, at the top right, with
 
 ### Store payment connections
 
-Files: `components/payment-settings.tsx`, `app/admin/settings/page.tsx`, `app/globals.css`
-Last updated: 2026-10-18
+Files: `components/settings-form.tsx`, `components/payment-settings.tsx`, `app/admin/(workspace)/settings/page.tsx`, `app/admin/settings.css`, `public/brand/stripe/`
+Last updated: 2026-11-29
 
-Use the existing white workspace panel, `--line` border, 10px panel corners, and form-panel spacing. Provider headings use 15px/600 text; the icon has a blue wash with 8px corners. Connection and environment labels use 11px text and 5px corners; connected status uses a muted green surface. Keep primary connect/reconnect, secondary status refresh, and the external Stripe Dashboard link together in a wrapping action row. Disconnect stays below a divider and requires an inline confirmation explaining the checkout pause. Status/error messages use `role=status`/`role=alert`; controls disable during requests. Account IDs wrap, and the same panel reflows without horizontal overflow on mobile. Never show a working connect button until the authorization and webhook settings are ready.
+Use the shared white workspace panel with 22px corners inside the Settings blue/lilac gradient canvas (`app/admin/settings.css`). Stripe's payment panel uses a purple gradient header (`#533afd` to `#7965df`), a pale violet lower wash, the official white wordmark on purple, navy text, and a purple connect action. Preserve the wordmark's original color and proportions; provenance lives in `public/brand/stripe/SOURCES.md`. Use 30px panel padding, 18px on phones, 12–13px supporting text, 17px provider headings, and 44px primary actions. Keep green exclusive to the real connected status. Account and environment labels use quiet filled surfaces and 8–9px corners.
+
+Settings fields use existing shadcn Input/Textarea/Button components, light blue-gray surfaces, 10px field corners, 13px labels and 14px input text (16px on phones). A divided footer anchors Save settings. Keep the connect/reconnect action, status refresh, and external Stripe Dashboard link together. Disconnect Stripe is a distinct, muted red outline button below a divider; it opens the existing inline confirmation explaining the checkout pause, with separate confirm and Keep connected actions. Preserve enabled/configured gates and all request handlers. Status/error messages retain `role=status`/`role=alert`; controls disable during requests. Account IDs wrap, and all controls reflow without horizontal overflow. Never show a working connect button until authorization and webhook settings are ready.
 
 ### Workspace profile and sign-out confirmation
 

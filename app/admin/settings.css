@@ -1,0 +1,92 @@
+/* Settings-only surfaces; account state and payment actions remain in the existing components. */
+.admin-shell .settings-page {
+  max-width: 1100px; padding: 30px; border: 1px solid #e2e7f3; border-radius: 28px;
+  background: radial-gradient(ellipse at 0% 0%, #dce9ffb3, transparent 48%), radial-gradient(ellipse at 100% 18%, #e7ddffab, transparent 45%), linear-gradient(165deg, #f2f6ff, #f5f4fd 65%, #edf4fc);
+}
+.admin-shell .settings-heading { gap: 24px; margin: 0 0 28px; }
+.settings-heading-icon { flex: none; display: grid; place-items: center; width: 58px; height: 58px; border: 1px solid #ffffff; border-radius: 18px; color: #3e5ec7; background: #ffffff9c; box-shadow: 0 5px 16px -10px #4052aa40, inset 0 1px 0 #fff; }
+.admin-shell .settings-heading .eyebrow { color: #5267a4; }
+.admin-shell .settings-page .settings-form { max-width: none; padding: 30px; border-color: #e0e5f0; box-shadow: 0 2px 4px #30457604, 0 16px 35px -26px #30457640; }
+.settings-section-heading { display: flex; align-items: center; gap: 14px; margin-bottom: 26px; padding-bottom: 24px; border-bottom: 1px solid #edf0f6; }
+.settings-section-icon { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid #e0e8ff; border-radius: 13px; background: #f0f4ff; color: #365bcf; }
+.admin-shell .settings-page .settings-section-heading h2 { margin: 0 0 5px; font-size: 18px; font-weight: 600; letter-spacing: -.025em; }
+.settings-section-heading p { margin: 0; font-size: 12.5px; line-height: 1.6; }
+.settings-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 24px; }
+.settings-field-wide { grid-column: 1 / -1; }
+.admin-shell .settings-fields label { min-width: 0; margin: 0; font-size: 13px; font-weight: 550; color: #454d60; }
+.admin-shell .settings-fields input, .admin-shell .settings-fields textarea { margin-top: 8px; padding: 12px 14px; border: 1px solid #dce2ee; border-radius: 10px; background: #fafbfe; font-size: 14px; color: #253049; box-shadow: inset 0 1px 2px #25304903; }
+.admin-shell .settings-fields input { height: 46px; }
+.admin-shell .settings-fields textarea { min-height: 120px; line-height: 1.65; resize: vertical; }
+.admin-shell .settings-fields input:focus, .admin-shell .settings-fields textarea:focus { background: #fff; border-color: #6f8af2; box-shadow: 0 0 0 3px #2b59ff12; }
+.settings-fields .optional { margin-left: 5px; color: #7b8294; font-size: 11px; font-weight: 400; }
+.settings-form-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 16px; margin-top: 28px; padding-top: 22px; border-top: 1px solid #edf0f6; }
+.settings-form-footer > p { flex: 1 1 220px; margin: 0; font-size: 12.5px; }
+.settings-form-footer > .button { margin-left: auto; min-height: 44px; }
+
+/* Stripe's unmodified white wordmark, purple surfaces, and clear connection states. */
+.admin-shell .settings-page .payment-settings { margin-top: 24px; background: radial-gradient(ellipse at 100% 100%, #e9e3ff94, transparent 64%), #fff; border-color: #d9d0fa; }
+.settings-page .payment-heading { margin: -30px -30px 28px; padding: 25px 30px; border-bottom: 1px solid #ffffff2e; color: #fff; background: radial-gradient(ellipse at 90% 0%, #b2a2ff91, transparent 58%), linear-gradient(120deg, #533afd, #6557e5 66%, #7965df); }
+.admin-shell .settings-page .payment-heading h2 { margin: 0; color: #fff; font-size: 22px; font-weight: 600; letter-spacing: -.035em; }
+.admin-shell .settings-page .payment-heading .eyebrow { color: #f1ebff; font-size: 9.5px; letter-spacing: .1em; }
+.settings-page .payment-mode { padding: 6px 10px; border: 1px solid #ffffff52; border-radius: 9px; color: #fff; background: #ffffff12; font-size: 11px; font-weight: 550; }
+.settings-page .payment-provider { gap: 16px; flex-wrap: nowrap; }
+.settings-page .payment-icon { flex: none; width: 82px; height: 62px; border: 1px solid #5841e3; border-radius: 16px; background: linear-gradient(150deg, #6f58ff, #533afd); box-shadow: inset 0 1px 0 #ffffff2e, 0 8px 18px -12px #533afd9c; }
+.settings-page .payment-icon img { width: 55px; height: auto; }
+.settings-page .payment-provider > div { min-width: 0; }
+.settings-page .payment-provider h3 { color: #283552; font-size: 17px; font-weight: 600; letter-spacing: -.025em; }
+.settings-page .payment-provider p { font-size: 12.5px; line-height: 1.6; }
+.settings-page .payment-status { flex: none; padding: 6px 10px; border: 1px solid #e1ddf2; border-radius: 8px; background: #f3f0fc; color: #625683; font-weight: 550; }
+.settings-page .payment-status.is-connected { border-color: #d2e9de; background: #eaf7f0; color: #216345; }
+.settings-page .payment-status.is-restricted { border-color: #efdfba; background: #fff6df; color: #8e641e; }
+.settings-page .payment-detail { width: fit-content; max-width: 100%; margin-top: 24px; padding: 7px 10px; border: 1px solid #e7e2f5; border-radius: 8px; background: #faf8ff; color: #615579; font-size: 12px; }
+.settings-page .payment-settings > .muted { color: #6a647d; font-size: 13px; line-height: 1.75; }
+.settings-page .payment-actions { gap: 12px; }
+.settings-page .payment-actions > .button { min-height: 44px; font-size: 12.5px; }
+.admin-shell .settings-page .stripe-connect-button { gap: 10px; border-color: #5136e3; background: linear-gradient(180deg, #7054ff, #533afd); box-shadow: inset 0 1px 0 #ffffff2e, 0 5px 12px -7px #533afd85; }
+.admin-shell .settings-page .stripe-connect-button:hover:not(:disabled) { border-color: #4127d3; background: #482bdf; box-shadow: 0 5px 14px -7px #533afdab; }
+.settings-page .stripe-button-mark { flex: none; width: 34px; height: auto; margin-right: 1px; }
+.settings-page .stripe-connect-button > span { padding-left: 10px; border-left: 1px solid #ffffff4d; }
+.settings-page .payment-actions > .text-link { color: #6346c5; font-size: 12px; }
+.settings-page .payment-actions > .text-link:hover { color: #482bdf; }
+.settings-page .payment-note { max-width: 70ch; }
+.settings-page .payment-disconnect { margin-top: 26px; padding-top: 20px; border-color: #e7e1f3; }
+.settings-page .payment-disconnect .button { padding: 10px 14px; min-height: 44px; border: 1px solid #e7e1f3; font-size: 12px; }
+.admin-shell .settings-page .payment-disconnect-trigger { border-color: #e6dae0; color: #9c4456; background: #ffffffa3; }
+.admin-shell .settings-page .payment-disconnect-trigger:hover:not(:disabled) { border-color: #dcb4be; background: #fff5f6; }
+.settings-page .payment-disconnect-confirm { padding: 16px; border: 1px solid #efd5dc; border-radius: 12px; background: #fff7f8; }
+.settings-page .payment-disconnect-confirm p { margin: 0 0 14px; color: #85394c; font-size: 12.5px; line-height: 1.65; }
+.settings-page .payment-disconnect-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.admin-shell .settings-page .payment-danger { border-color: #b9435b; background: #b9435b; color: #fff; }
+.admin-shell .settings-page .payment-danger:hover:not(:disabled) { background: #a3314b; }
+@media (max-width: 900px) {
+  .admin-shell .settings-page { padding: 24px; }
+  .admin-shell .settings-page .settings-form { padding: 24px; }
+  .settings-page .payment-heading { margin: -24px -24px 24px; padding: 22px 24px; }
+}
+@media (max-width: 600px) {
+  .admin-shell .settings-page { padding: 18px 14px; border-radius: 22px; }
+  .admin-shell .settings-heading { flex-direction: row; align-items: center; gap: 12px; margin: 0 2px 24px; }
+  .settings-heading-icon { width: 44px; height: 44px; border-radius: 14px; }
+  .settings-heading-icon svg { width: 22px; }
+  .admin-shell .settings-heading h1 { font-size: 29px; }
+  .admin-shell .settings-page .settings-form { padding: 22px 18px; border-radius: 18px; }
+  .settings-section-heading { align-items: flex-start; gap: 12px; padding-bottom: 20px; margin-bottom: 22px; }
+  .settings-section-icon { width: 38px; height: 38px; border-radius: 11px; }
+  .admin-shell .settings-page .settings-section-heading h2 { font-size: 16px; }
+  .settings-fields { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .admin-shell .settings-fields input, .admin-shell .settings-fields textarea { font-size: 16px; }
+  .settings-form-footer { margin-top: 22px; padding-top: 20px; }
+  .settings-form-footer > .button { width: 100%; }
+  .settings-page .payment-heading { margin: -22px -18px 24px; padding: 22px 18px; gap: 12px; }
+  .settings-page .payment-provider { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; }
+  .settings-page .payment-icon { width: 70px; height: 56px; border-radius: 13px; }
+  .settings-page .payment-icon img { width: 47px; }
+  .settings-page .payment-status { grid-column: 1 / -1; justify-self: start; margin-left: 0; }
+  .settings-page .payment-actions { align-items: stretch; }
+  .settings-page .payment-actions > .button { flex: 1 1 100%; }
+  .settings-page .payment-actions > .stripe-connect-button { min-width: 0; gap: 8px; padding-inline: 12px; font-size: 12px; }
+  .settings-page .stripe-button-mark { width: 26px; }
+  .settings-page .stripe-connect-button > span { padding-left: 8px; }
+  .settings-page .stripe-connect-button > svg { width: 14px; height: 14px; }
+  .settings-page .payment-actions > .text-link { min-height: 38px; }
+}

@@ -5,6 +5,8 @@ import { NavSection } from "@/components/admin-nav";
 import { SettingsForm } from "@/components/settings-form";
 import { PaymentSettings } from "@/components/payment-settings";
 import { connectEnabled, connectConfigured, currentStripeConnection, stripeLivemode } from "@/lib/payment-connections";
+import { SlidersHorizontal } from "lucide-react";
+import "../../settings.css";
 
 export const dynamic = "force-dynamic";
 export default async function Settings({ searchParams }: { searchParams: Promise<{ payment?: string }> }) {
@@ -12,5 +14,5 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const { storeId } = await workspaceForUser(owner.id);
   const [store, connection, params] = await Promise.all([getStore(storeId), currentStripeConnection(storeId), searchParams]);
   const result = ["connected", "restricted", "cancelled", "failed"].includes(params.payment ?? "") ? params.payment : undefined;
-  return <><NavSection href="/admin/settings" /><div className="admin-page-heading"><div><span className="eyebrow">MAKE YOURSELF AT HOME</span><h1>Store settings</h1><p>A few details that make this space yours.</p></div></div><SettingsForm store={store} /><PaymentSettings enabled={connectEnabled()} configured={connectConfigured()} livemode={stripeLivemode()} connection={connection ? { accountId: connection.external_account_id, status: connection.status, country: connection.country, requirementsCount: connection.requirements.length } : null} result={result} /></>;
+  return <><NavSection href="/admin/settings" /><div className="settings-page"><div className="admin-page-heading settings-heading"><div><span className="eyebrow">MAKE YOURSELF AT HOME</span><h1>Store settings</h1><p>A few details that make this space yours.</p></div><span className="settings-heading-icon" aria-hidden="true"><SlidersHorizontal size={26} strokeWidth={1.6} /></span></div><SettingsForm store={store} /><PaymentSettings enabled={connectEnabled()} configured={connectConfigured()} livemode={stripeLivemode()} connection={connection ? { accountId: connection.external_account_id, status: connection.status, country: connection.country, requirementsCount: connection.requirements.length } : null} result={result} /></div></>;
 }
