@@ -8,18 +8,19 @@
 :is(.se, .se-picker) p { font-size: 12px; line-height: 1.7; margin: 0; }
 .se-file-input { display: none !important; }
 .se .form-panel + .form-panel, .se .workspace-panel { margin-bottom: 18px; }
-.se-back { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; text-decoration: none; margin-bottom: 18px; }
+.se .se-back { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; text-decoration: none; margin: 0 0 28px; }
 
 /* Header */
-.se-head { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 20px; scroll-margin-top: 20px; }
-.se-head-title { display: flex; align-items: center; gap: 14px; min-width: 0; }
+.se-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px 28px; margin-bottom: 28px; scroll-margin-top: 20px; }
+.se-head-title { display: flex; flex: 1 1 340px; align-items: center; gap: 14px; min-width: 0; }
+.se-head-title > div { min-width: 0; }
 .se-head-icon { display: grid; place-items: center; flex: none; width: 46px; height: 46px; border-radius: 10px; background: var(--blue-wash); color: var(--accent); }
 .se-head h1 { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0 0 4px; font-size: 25px; font-weight: 550; letter-spacing: -.045em; line-height: 1.2; overflow-wrap: anywhere; }
 .se-head h1 .badge { letter-spacing: 0; }
 .se-head-url { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); font-size: 12px; text-decoration: none; }
 .se-head-url:hover { color: var(--accent); }
-.se-head-actions { display: flex; gap: 8px; flex: none; }
-.se-head-actions .button { min-width: 92px; }
+.se-head-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex: 0 1 auto; margin-left: auto; }
+.se-head-actions .button { height: 38px; min-height: 38px; min-width: 92px; margin: 0; padding: 0 14px; }
 
 /* Tabs */
 .se-tabs { position: sticky; top: 0; z-index: 6; display: flex; gap: 2px; margin: 0 -4px 20px; padding: 8px 4px; overflow-x: auto; background: var(--surface); }
@@ -304,7 +305,9 @@
 }
 @media (max-width: 600px) {
   .se-head { flex-direction: column; align-items: stretch; }
-  .se-head-actions .button { flex: 1; }
+  .se-head-title { flex-basis: auto; }
+  .se-head-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; margin-left: 0; gap: 8px; }
+  .se-head-actions .button { min-width: 0; padding: 0 8px; font-size: 12px; }
   .se-head h1 { font-size: 21px; }
   .se-grid-2, .se-grid-3 { grid-template-columns: minmax(0, 1fr); }
   .se-grid-3 > :last-child { grid-column: auto; }

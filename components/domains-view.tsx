@@ -1,9 +1,10 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ExternalLink, Globe, RefreshCw, Search, Trash2 } from "lucide-react";
+import { Check, ExternalLink, Globe, LoaderCircle, LockKeyhole, RefreshCw, Search, ShieldCheck, ShoppingBag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DomainPurchaseDialog } from "@/components/domain-purchase-dialog";
@@ -63,9 +64,9 @@ export function DomainsView({ domains, products, ready, purchasePreview, selecte
   }
   const quoted = canPreview(quote);
   const connectHelp = !ready ? connectionNotice ?? "Domain connections need service configuration before a domain can be added."
-    : !productId ? "Create a product or store before connecting a domain."
-    : !hostname.trim() ? "Enter a domain you already own to enable Connect domain. Searching for an available domain does not purchase it."
-    : "Connect this domain, then follow the DNS instructions. Searching for an available domain does not purchase it.";
+    : !productId ? "Create a product first to connect its domain."
+    : !hostname.trim() ? "Use a domain you own. We'll guide the DNS setup."
+    : "Connect, then follow the DNS instructions to finish setup.";
   return <div className="domains-workspace">
     {error && <p className="domains-error" role="alert">{error}</p>}
     <div className="domains-grid">
@@ -83,17 +84,17 @@ export function DomainsView({ domains, products, ready, purchasePreview, selecte
           <label htmlFor="domain-host">Domain name</label>
           <Input id="domain-host" aria-describedby="domain-host-help" autoCapitalize="none" autoCorrect="off" placeholder="shop.mybrand.com" value={hostname} onChange={(event) => setHostname(event.target.value)} required maxLength={253} />
           <Button type="submit" className="button" aria-describedby="domain-host-help" disabled={!ready || !productId || !hostname.trim() || !!pending}>{pending === "connect" ? "Connecting…" : "Connect domain"}</Button>
-          <p id="domain-host-help" className="domains-footnote" role="status">{connectHelp}</p>
+          <div id="domain-host-help" className="domains-connect-help" role="status"><ShieldCheck size={17} aria-hidden /><p>{connectHelp}</p></div>
         </form>
-        <p className="domains-footnote">One primary domain per product. A draft stays private until you publish it.</p>
+        <div className="domains-connect-policy"><span>One domain per product</span><span><LockKeyhole size={12} aria-hidden />Drafts stay private</span></div>
       </section>
       {purchasePreview && <section className="workspace-panel domains-panel domains-search" aria-labelledby="find-domain-title">
-        <span className="domains-badge">{purchaseMode === "sandbox" ? "SANDBOX PURCHASES" : paymentTest ? "STRIPE TEST PAYMENTS" : "DOMAIN SEARCH"}</span>
+        <Badge className="domains-badge"><ShoppingBag aria-hidden />{purchaseMode === "sandbox" ? "SANDBOX PURCHASES" : paymentTest ? "STRIPE TEST PAYMENTS" : purchaseMode === "live" ? "BUY A DOMAIN" : "DOMAIN SEARCH"}</Badge>
         <h2 id="find-domain-title">Find your next address</h2>
         <p>{purchaseMode === "sandbox" ? "Try the full purchase flow: test payments, simulated registration and refunds. No real money moves and no real domain is registered." : purchaseMode === "live" ? "Find an available address, review its price and registrant details, then pay securely through Stripe." : paymentTest ? "Search a domain, review its quote, then test successful or declined payments in Stripe Checkout. No real money moves and no real domain is registered." : "Check domain availability and registration and renewal prices. Domain purchasing is not available yet."}</p>
         <form onSubmit={(event) => { event.preventDefault(); setQuote(null); void run("search", { action: "search", hostname: search }, (data) => setQuote(data.quotes[0] ?? null)); }}>
           <label htmlFor="domain-search">Domain to search</label>
-          <div className="domains-search-input"><Input id="domain-search" placeholder="mynewbrand.com" autoCapitalize="none" autoCorrect="off" value={search} onChange={(event) => { setSearch(event.target.value); setQuote(null); }} required maxLength={253} /><Button type="submit" className="button secondary" disabled={!!pending || !search.trim()}><Search size={16} aria-hidden />{pending === "search" ? "Searching…" : "Search"}</Button></div>
+          <div className="domains-search-input"><Input id="domain-search" placeholder="mynewbrand.com" autoCapitalize="none" autoCorrect="off" value={search} onChange={(event) => { setSearch(event.target.value); setQuote(null); }} required maxLength={253} /><Button type="submit" size="icon" className="button domains-search-button" aria-label={pending === "search" ? "Searching domains" : "Search domains"} aria-busy={pending === "search"} title="Search domains" disabled={!!pending || !search.trim()}>{pending === "search" ? <LoaderCircle className="domains-search-spinner" aria-hidden /> : <Search aria-hidden />}</Button></div>
         </form>
         {quote && <DomainSearchResult quote={quote} pending={!!pending} purchaseLabel={purchaseMode === "live" ? "Review domain purchase" : "Review and test payment"} onPreview={purchaseMode || paymentTest ? () => { setError(""); setRenew(false); setRequestId(crypto.randomUUID()); setReview(true); } : undefined} />}
         {paymentTest && <details className="domain-test-cards"><summary>Test a successful or declined payment</summary><p>Use these cards in Stripe Checkout with any future expiry and any three-digit CVC.</p><dl><div><dt>Successful payment</dt><dd><code>4242 4242 4242 4242</code></dd></div><div><dt>Card declined</dt><dd><code>4000 0000 0000 0002</code></dd></div></dl><p>Do not enter a real card. A declined payment can be retried in the same Checkout session.</p></details>}

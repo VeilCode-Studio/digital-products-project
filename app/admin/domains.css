@@ -15,7 +15,26 @@
 .domains-actions { align-items: center; }
 .domains-search-input input { min-width: 0; flex: 1; }
 .domains-badge, .domains-status { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 600; letter-spacing: .025em; }
-.domains-badge { margin-bottom: 20px; background: var(--surface-soft, #f5f4f1); }
+.domains-badge {
+  height: auto; gap: 7px; margin-bottom: 20px; padding: 7px 12px;
+  border-color: #12645f; background: linear-gradient(135deg, #175a68, #167565); color: #fff;
+  box-shadow: inset 0 1px 0 #ffffff30, 0 2px 3px #123b4a16, 0 5px 12px -4px #12645f40;
+  font-size: 10px; font-weight: 650; letter-spacing: .055em; line-height: 1.4;
+}
+.domains-search-input > .domains-search-button {
+  width: 46px; flex: 0 0 46px; padding: 0; border-radius: 12px; border-color: #244fea;
+  color: #fff; background: linear-gradient(180deg, #416bff, var(--accent));
+  box-shadow: inset 0 1px 0 #ffffff30, 0 4px 10px -3px #2b59ff40;
+}
+.domains-search-input > .domains-search-button:hover:not(:disabled) { background: #244fea; box-shadow: inset 0 1px 0 #ffffff30, 0 5px 14px -3px #2b59ff55; }
+.domains-search-button svg { width: 18px; height: 18px; }
+.domains-search-spinner { animation: domain-search-spin 1s linear infinite; }
+@keyframes domain-search-spin { to { transform: rotate(360deg); } }
+.domains-connect-help { display: flex; align-items: flex-start; gap: 9px; padding: 12px 14px; margin-top: 4px; border: 1px solid #e5eafb; border-radius: 10px; background: #f7f9ff; }
+.domains-connect-help > svg { flex: none; margin-top: 1px; color: var(--accent); }
+.domains-panel .domains-connect-help p { margin: 0; font-size: 12px; line-height: 1.6; color: #53617e; }
+.domains-connect-policy { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; line-height: 1.6; }
+.domains-connect-policy > span { display: inline-flex; align-items: center; gap: 5px; }
 .domains-quote { margin-top: 24px; padding-top: 22px; border-top: 1px solid var(--line); }
 .domains-quote > strong { font-size: 20px; overflow-wrap: anywhere; display: block; }
 .domains-available { display: flex; align-items: center; gap: 5px; margin: 8px 0 18px; font-size: 13px; }
@@ -109,5 +128,5 @@
 .domain-payment-steps li[data-complete="true"]::before { content: "✓"; }
 .domain-payment-registration { border-top: 1px solid var(--line); padding-top: 16px; }
 @media (max-width: 400px) { .domain-purchase-dialog { padding: 22px; border-radius: 18px; gap: 20px; } .domain-purchase-summary { padding: 16px; } .domain-purchase-name strong { font-size: 17px; } .domain-purchase-prices dt span { display: block; } }
-@media (prefers-reduced-motion: reduce) { .domain-purchase-dialog { animation: none !important; } }
-@media (max-width: 600px) { .domains-panel { padding: 20px; } .domain-row-head { flex-direction: column; gap: 8px; } .domains-search-input { flex-wrap: wrap; } .domains-search-input .button { width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .domain-purchase-dialog, .domains-search-spinner { animation: none !important; } }
+@media (max-width: 600px) { .domains-panel { padding: 20px; } .domain-row-head { flex-direction: column; gap: 8px; } }

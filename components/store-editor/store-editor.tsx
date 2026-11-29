@@ -4,6 +4,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import { ArrowLeft, ArrowUpRight, Check, CircleAlert, Copy, EyeOff, Globe, History, RefreshCw, Rocket, Smartphone, Sparkles, Store } from "lucide-react";
 import { STORE_ID } from "@/lib/store-config";
+import { Button } from "@/components/ui/button";
 import type { StoreEditorData } from "@/lib/manage-stores";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { MediaLibrary, MediaProvider } from "./media";
@@ -196,7 +197,7 @@ export function StoreEditor({ data }: { data: StoreEditorData }) {
   const cjUrl = draft.variants.find((variant) => /^https:\/\/([a-z0-9-]+\.)*cjdropshipping\.com\//i.test(variant.supplierUrl))?.supplierUrl ?? null;
   return <MediaProvider productId={productId} mediaBase={data.mediaBase} initial={data.media} used={used} cjUrl={cjUrl}>
     <div className="se">
-      <div className="domains-actions"><Link href="/admin/stores" className="back-link se-back"><ArrowLeft size={15} aria-hidden /> All stores</Link><Link href={`/admin/domains?product=${encodeURIComponent(productId)}`} className="button secondary"><Globe size={15} aria-hidden /> Domains</Link></div>
+      <Link href="/admin/stores" className="back-link se-back"><ArrowLeft size={15} aria-hidden /> All stores</Link>
       <div className="se-head" ref={heading}>
         <div className="se-head-title">
           <span className="se-head-icon"><Store size={20} aria-hidden /></span>
@@ -206,8 +207,9 @@ export function StoreEditor({ data }: { data: StoreEditorData }) {
           </div>
         </div>
         <div className="se-head-actions">
-          <a className="button secondary small" href={previewPath} target="_blank" rel="noopener noreferrer"><Smartphone size={15} aria-hidden />Preview</a>
-          <button type="button" className="button primary small" disabled={!dirty || !!saving} onClick={() => save()}>{saving === "save" ? "Saving…" : dirty ? "Save" : <><Check size={15} aria-hidden />Saved</>}</button>
+          <Button nativeButton={false} render={<Link href={`/admin/domains?product=${encodeURIComponent(productId)}`} />} variant="outline" className="button secondary small"><Globe size={15} aria-hidden />Domains</Button>
+          <Button nativeButton={false} render={<a href={previewPath} target="_blank" rel="noopener noreferrer" />} variant="outline" className="button secondary small"><Smartphone size={15} aria-hidden />Preview</Button>
+          <Button type="button" className="button primary small" disabled={!dirty || !!saving} onClick={() => save()}>{saving === "save" ? "Saving…" : dirty ? "Save" : <><Check size={15} aria-hidden />Saved</>}</Button>
         </div>
       </div>
 
