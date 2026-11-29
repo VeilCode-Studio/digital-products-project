@@ -1,3 +1,11 @@
+# Premium admin workspace
+
+Files: `app/admin-theme.css`, `components/catalog-list.tsx`, `components/catalog-artwork.tsx`. Updated 2026-11-29.
+
+The shared admin uses a charcoal navigation rail, an inset workspace with 26px outer corners, white panels with 22px corners, subtle neutral shadows and existing cobalt action accents. Selected navigation is raised charcoal with a pale blue icon. Keep existing navigation groups, controls, labels and destinations intact. The mobile navigation retains its current grid.
+
+Catalog cards use uploaded digital covers or the physical product's validated hero image. Draft digital covers load directly in the authenticated browser; never expose private download paths or use images from another product's storage namespace. Missing/broken artwork uses a decorative book/store fallback. Preserve every existing price, status, preview, duplication and edit action. No stock product images or invented product data.
+
 # Store domain settings
 
 Files: `components/domains-view.tsx`, `app/admin/domains.css`. Added 2026-11-26.

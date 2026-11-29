@@ -1,13 +1,26 @@
 import Link from "next/link";
-import { ArrowUpRight, Eye, Package, PencilLine, Store } from "lucide-react";
+import { ArrowUpRight, Eye, PencilLine } from "lucide-react";
 import type { CatalogProduct } from "@/lib/catalog.types";
 import { formatMoney } from "@/lib/store-config";
 import { THEME_TOKENS, type ThemeId } from "@/lib/store-themes";
 import { productPageHref } from "@/lib/product-links";
 import { DuplicateStoreButton } from "@/components/duplicate-store-button";
+import { CatalogArtwork } from "@/components/catalog-artwork";
+import { parseStorePage } from "@/lib/store-page";
+import { storefrontMediaBase } from "@/lib/storefront";
+
+function artwork(product: CatalogProduct): string | null {
+  if (product.kind !== "physical") return product.cover_path ? `/api/products/${encodeURIComponent(product.id)}/cover/${product.revision}` : null;
+  try {
+    const page = parseStorePage(product.page, product.store_id, product.id);
+    const hero = page.sections.find(section => section.type === "hero" && section.enabled);
+    const image = hero?.type === "hero" ? hero.data.media.find(item => item.kind === "image") : undefined;
+    return image ? storefrontMediaBase() + image.path : null;
+  } catch { return null; }
+}
 
 /**
- * The rows of /admin/products (digital) and /admin/stores (physical). `prices` holds each physical
+ * The catalog cards of /admin/products (digital) and /admin/stores (physical). `prices` holds each physical
  * store's lowest active variant price; digital products carry their own.
  */
 export function CatalogList({ products, prices }: { products: CatalogProduct[]; prices?: Map<string, number> }) {
@@ -17,22 +30,26 @@ export function CatalogList({ products, prices }: { products: CatalogProduct[]; 
     const price = physical ? (lowest === undefined ? "No price yet" : `from ${formatMoney(lowest, product.currency)}`)
       : product.price_amount === null ? "Price not set" : formatMoney(product.price_amount, product.currency);
     const theme = product.theme && product.theme in THEME_TOKENS ? ` · ${THEME_TOKENS[product.theme as ThemeId].label}` : "";
-    return <div className="catalog-row" key={product.id}>
-      <div className="catalog-icon">{physical ? <Store size={24} /> : <Package size={24} />}</div>
-      <div className="catalog-name">
-        <Link href={`/admin/products/${product.id}`}>{product.name}</Link>
-        <span>{physical ? `/s/${product.slug}${theme}` : `/p/${product.slug}`}</span>
+    return <article className="catalog-row catalog-card" key={product.id}>
+      <CatalogArtwork src={artwork(product)} physical={physical} />
+      <div className="catalog-card-body">
+        <div className="catalog-card-meta">
+          <span className={`badge ${product.status}`}>{product.status === "published" ? (physical ? "Live" : "Published") : "Draft"}</span>
+          <strong className="catalog-price">{price}</strong>
+        </div>
+        <div className="catalog-name">
+          <Link href={`/admin/products/${product.id}`}>{product.name}</Link>
+          <span>{physical ? `/s/${product.slug}${theme}` : `/p/${product.slug}`}</span>
+        </div>
+        <div className="catalog-actions">
+          <a className="button secondary small" href={productPageHref(product)} target="_blank" rel="noopener noreferrer"
+            aria-label={`${product.status === "published" ? "View" : "Preview"} the page for ${product.name} in a new tab`}>
+            {product.status === "published" ? <>View <ArrowUpRight size={14} aria-hidden="true" /></> : <>Preview <Eye size={14} aria-hidden="true" /></>}
+          </a>
+          {physical && <DuplicateStoreButton id={product.id} name={product.name} />}
+          <Link className="button secondary small" href={`/admin/products/${product.id}`}><PencilLine size={14} aria-hidden="true" /> Edit</Link>
+        </div>
       </div>
-      <span className={`badge ${product.status}`}>{product.status === "published" ? (physical ? "Live" : "Published") : "Draft"}</span>
-      <strong className="catalog-price">{price}</strong>
-      <div className="catalog-actions">
-        <a className="button secondary small" href={productPageHref(product)} target="_blank" rel="noopener noreferrer"
-          aria-label={`${product.status === "published" ? "View" : "Preview"} the page for ${product.name} in a new tab`}>
-          {product.status === "published" ? <>View <ArrowUpRight size={14} aria-hidden="true" /></> : <>Preview <Eye size={14} aria-hidden="true" /></>}
-        </a>
-        {physical && <DuplicateStoreButton id={product.id} name={product.name} />}
-        <Link className="button secondary small" href={`/admin/products/${product.id}`}><PencilLine size={14} aria-hidden="true" /> Edit</Link>
-      </div>
-    </div>;
+    </article>;
   })}</div>;
 }

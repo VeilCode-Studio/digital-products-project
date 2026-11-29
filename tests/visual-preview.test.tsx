@@ -23,6 +23,29 @@ import EditProduct from "../app/admin/(workspace)/products/[id]/page";
 import { AdminShell } from "../components/admin-shell";
 import { PaymentSettings } from "../components/payment-settings";
 import { DomainsView } from "../components/domains-view";
+import ProductsPage from "../app/admin/(workspace)/products/page";
+import StoresPage from "../app/admin/(workspace)/stores/page";
+import { CatalogList } from "../components/catalog-list";
+
+it("keeps catalog actions and private-file boundaries while displaying uploaded artwork", () => {
+  resetFakes();
+  const digital = seedProduct({ cover_path: "cover.png", storage_path: "private-download.pdf" });
+  const digitalMarkup = renderToStaticMarkup(<CatalogList products={[digital]} />);
+  expect(digitalMarkup).toContain(`/api/products/${digital.id}/cover/${digital.revision}`);
+  expect(digitalMarkup).toContain(`/admin/products/${digital.id}`);
+  expect(digitalMarkup).toContain("Edit");
+  expect(digitalMarkup).not.toContain("private-download.pdf");
+  const { product } = seedPhysicalStore();
+  const valid = renderToStaticMarkup(<CatalogList products={[product]} />);
+  expect(valid).toContain(`${product.store_id}/${product.id}/media/a.webp`);
+  expect(valid).toContain("Duplicate");
+  const foreign = structuredClone(product);
+  foreign.page = { version: 1, sections: [{ id: "hero", type: "hero", data: { headline: "Foreign media", media: [{ path: "another-store/another-product/media/private.webp", kind: "image", alt: "" }] } }] };
+  const fallback = renderToStaticMarkup(<CatalogList products={[foreign]} />);
+  expect(fallback).not.toContain("another-store");
+  expect(fallback).toContain("Product store");
+  expect(fallback).toContain(`/admin/products/${product.id}`);
+});
 
 it("shows payment confirmation only after the physical order has been recorded", async () => {
   resetFakes(); seedPhysicalStore();
@@ -53,7 +76,9 @@ it("renders real store and owner pages with an isolated catalog for browser revi
     "domains.html": <AdminShell active="/admin/domains"><div className="admin-page-heading"><div><span className="eyebrow">AN ADDRESS OF YOUR OWN</span><h1>Store domains</h1><p>Connect a memorable address to each product or physical store.</p></div></div><DomainsView domains={[]} products={[{ id: physical.id, name: physical.name, kind: "physical", status: "published" }]} ready purchasePreview purchaseMode="live" /></AdminShell>,
     "store-editor.html": <AdminShell active="/admin/stores">{await EditProduct({ params: Promise.resolve({ id: physical.id }), searchParams: Promise.resolve({}) })}</AdminShell>,
     "index.html": await Home(),
-    "dashboard.html": await Dashboard(),
+    "dashboard.html": <AdminShell>{await Dashboard()}</AdminShell>,
+    "products.html": <AdminShell active="/admin/products">{await ProductsPage()}</AdminShell>,
+    "stores.html": <AdminShell active="/admin/stores">{await StoresPage()}</AdminShell>,
     "product.html": await ProductPage({ params: Promise.resolve({ slug: product.slug }), searchParams: Promise.resolve({}) }),
     "editor.html": await EditProduct({ params: Promise.resolve({ id: product.id }), searchParams: Promise.resolve({}) }),
     "payments.html": <AdminShell active="/admin/settings"><div className="admin-page-heading"><div><span className="eyebrow">MAKE YOURSELF AT HOME</span><h1>Store settings</h1><p>Manage where your sales land.</p></div></div><PaymentSettings enabled configured livemode={false} connection={{ accountId: "acct_exampleStore", status: "connected", country: "GB", requirementsCount: 0 }} /></AdminShell>,
@@ -67,7 +92,7 @@ it("renders real store and owner pages with an isolated catalog for browser revi
   for (const [filename, view] of Object.entries(views)) {
     const markup = renderToStaticMarkup(view);
     expect(markup).not.toContain("owner-token");
-    await writeFile(join(output, filename), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Local visual fixture</title><style>${css}${filename === "domains.html" ? domainCss : filename === "store-editor.html" ? editorCss : ""}</style></head><body>${markup}</body></html>`, "utf8");
+    await writeFile(join(output, filename), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Local visual fixture</title><style>${css}${filename === "domains.html" ? domainCss : filename === "store-editor.html" ? editorCss : ["dashboard.html", "products.html", "stores.html", "payments.html", "payments-setup.html"].includes(filename) ? await readFile(join(process.cwd(), "app/admin-theme.css"), "utf8") : ""}</style></head><body>${markup}</body></html>`, "utf8");
   }
 });
 
