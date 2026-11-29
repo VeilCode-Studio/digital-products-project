@@ -6,7 +6,7 @@ The implementation is deployed to staging. Production remains unchanged. These p
 
 Use staging project `wbmrrbfnkfraagkvyics`, not the production project.
 
-Signup is now enabled, email confirmation remains required, and the staging recovery redirect has been verified. Inbox delivery and the independent signup verification click remain to be checked. The originally supplied inbox is already the legacy owner; an alias or different address is required to test a new user.
+Signup is enabled, email confirmation remains required, and the staging recovery redirect has been verified. The approved Gmail alias completed real email confirmation and received its own workspace. Password recovery was verified with synthetic recovery sessions; inbox delivery and a user-chosen replacement password remain to be checked.
 
 1. In Authentication → Sign In / Providers, enable **Allow new users to sign up**. Keep email confirmation enabled.
 2. In Authentication → URL Configuration, allow these redirects:
@@ -19,7 +19,7 @@ The application verifies the user with Supabase before creating an owned workspa
 
 ## Stripe account linking
 
-The sandbox Connect webhook is created and its signing secret is configured for the staging branch. The OAuth client ID is missing.
+The sandbox Connect webhook and signing secret are configured for the staging branch. The matching platform's test OAuth client ID is now configured in Vercel, staging has been redeployed, and its OAuth callback is saved in Stripe. Both users can start authorization; cancellation, replay and foreign-workspace callback checks passed. Steps 1–3 below are completed and retained as setup reference. Merchant consent and the connected-account payment check in step 4 remain outstanding.
 
 1. In the platform's Stripe Dashboard, open Connect settings → Onboarding options / OAuth and copy the client ID (`ca_…`). Use the test client ID if Stripe presents separate test and live IDs. This is different from an API key or webhook signing secret.
 2. Add `https://staging.pod.veilcode.studio/api/admin/payments/stripe/callback` as an allowed test OAuth redirect.
