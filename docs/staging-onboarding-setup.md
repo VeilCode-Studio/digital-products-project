@@ -1,12 +1,12 @@
 # Remaining staging setup
 
-The implementation is deployed to staging. Production remains unchanged. These provider settings and consent steps are still required to finish end-to-end acceptance.
+The implementation is deployed to staging and production. Public production signup, real domain purchases and live Stripe linking remain gated as described in [production release evidence](production-onboarding-release.md). The following provider settings and consent steps remain relevant to end-to-end acceptance.
 
 ## Supabase signup and email
 
 Use staging project `wbmrrbfnkfraagkvyics`, not the production project.
 
-Signup is enabled, email confirmation remains required, and the staging recovery redirect has been verified. The approved Gmail alias completed real email confirmation and received its own workspace. Password recovery was verified with synthetic recovery sessions; inbox delivery and a user-chosen replacement password remain to be checked.
+Signup is enabled, email confirmation remains required, and the staging recovery redirect has been verified. The approved Gmail alias completed real email confirmation and received its own workspace. Password recovery was verified with synthetic recovery sessions, and the actual recovery email was found in the approved inbox. A user-chosen replacement password remains a manual acceptance step.
 
 1. In Authentication → Sign In / Providers, enable **Allow new users to sign up**. Keep email confirmation enabled.
 2. In Authentication → URL Configuration, allow these redirects:

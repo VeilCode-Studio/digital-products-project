@@ -2,6 +2,8 @@
 
 The requested outcome is a working domain flow and an application that onboards independent users. This document records the full acceptance scope; shipping a sandbox or hiding unfinished buttons does not satisfy it. Changes are reviewed in staging before production release.
 
+Latest status: the reviewed implementation is now deployed to production. See [production release evidence and remaining external gates](production-onboarding-release.md). Earlier chronological staging notes below are retained as history; they do not imply that public signup, live domain purchasing or live Stripe linking are enabled.
+
 ## Domains
 
 - Verify provider configuration against the intended project, with clear authentication, permission and availability failures. Missing or unusable credentials must not create pending domain records.
