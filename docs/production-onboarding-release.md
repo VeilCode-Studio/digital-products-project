@@ -2,7 +2,7 @@
 
 ## Release scope
 
-Release the staging-reviewed workspace isolation, verified authentication and recovery, independent storefront routes, domain management and purchase journal. Keep public signup and live domain purchases closed until their explicit approval requests are answered. Keep live Stripe account linking disabled while Stripe withholds the live OAuth client ID.
+Release the staging-reviewed workspace isolation, verified authentication and recovery, independent storefront routes, domain management and purchase journal. The owner subsequently explicitly approved real domain purchases in production, and `DOMAIN_PURCHASE_MODE=live` is now configured for the production deployment. Public signup remains closed pending its separate approval. Keep live Stripe account linking disabled while Stripe withholds the live OAuth client ID.
 
 The README is deliberately unchanged.
 
@@ -33,11 +33,11 @@ The production platform Stripe webhook now also receives `checkout.session.async
 
 The production Connect setting has the matching live application ID, but Stripe's live OAuth dashboard explicitly says **Unavailable**, with OAuth disabled pending platform-profile completion or review. `STRIPE_CONNECT_ENABLED=false` remains intentional; an internal application ID cannot bypass this restriction.
 
-Automatic approval review also rejected setting `DOMAIN_PURCHASE_MODE=live`, citing the earlier staging requirement and absence of a real registration test. No workaround was attempted. Live purchasing remains disabled pending the explicit user answer; deployment of its tested implementation does not enable charging or registration.
+Automatic approval review initially rejected setting `DOMAIN_PURCHASE_MODE=live`, citing the earlier staging requirement and absence of a real registration test. The owner then explicitly approved enabling real purchases in production. The production-only variable was successfully applied following that approval. The deployed flow collects the reviewed domain, price, registrant contact and terms before redirecting to live Stripe Checkout. Enabling the feature does not authorize the agent to buy a test domain; a real registrar transaction remains unverified until a specifically authorized purchase is completed.
 
 ## External acceptance still required
 
-- Approve public production signup and live domain purchasing separately, then apply their narrowly scoped flags/configuration and redeploy.
+- Approve public production signup, then apply its narrowly scoped Auth/application configuration and redeploy. Live domain purchasing has received its explicit approval and production configuration.
 - Resolve Stripe's platform profile/review requirement, save the production OAuth callback, enable Connect and verify merchant consent plus a connected-account payment/order/email/download.
 - Sign in to Hostinger and add only the unused `store-preview.answersteady.com` CNAME: name `store-preview`, target `026cb6b5ac77fcc4.vercel-dns-017.com`, TTL `300`. The browser was signed out and no active DNS connector was available. Preserve the apex, `www`, mail and current website. Removal/reconnect passed; DNS/HTTPS/routing remain pending.
 - If desired, finish the recovery flow with a user-chosen replacement password. Delivery is verified; do not change the user's password on their behalf.
