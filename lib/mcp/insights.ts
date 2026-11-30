@@ -1,3 +1,4 @@
+import { featureEnabled } from "../platform-features";
 import "server-only";
 import { productPath } from "../storefront-paths";
 import { getSupabase } from "../supabase";
@@ -89,7 +90,9 @@ export async function storeOverview(days = 30, storeId = STORE_ID) {
     getStore(storeId),
     ordersSince(now - window * DAY, 1000, storeId),
     listProducts(false, undefined, storeId),
-    listResearch(storeId),
+    (await featureEnabled("research"))
+      ? listResearch(storeId)
+      : Promise.resolve([]),
   ]);
   const paid = orders.filter(
     (order) => order.amount_total !== null && order.currency,
@@ -350,8 +353,11 @@ export async function listCatalogue(
   kind?: "digital" | "physical",
   storeId = STORE_ID,
 ) {
+  const storefronts = await featureEnabled("storefronts");
   return {
-    products: (await listProducts(false, kind, storeId)).map(productSummary),
+    products: (await listProducts(false, kind, storeId))
+      .filter((p) => !p.storefront_id || storefronts)
+      .map(productSummary),
   };
 }
 

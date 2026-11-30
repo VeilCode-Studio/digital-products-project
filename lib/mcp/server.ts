@@ -1,3 +1,12 @@
+import {
+  requireFeature,
+  requireCatalogFeature,
+  FeatureDisabledError,
+} from "../platform-features";
+import {
+  featureForTool,
+  type PlatformFeatureFlags,
+} from "../platform-feature-definitions";
 import { listStorefronts, resolveStorefront } from "../storefronts";
 import { getStore } from "../catalog";
 import {
@@ -149,7 +158,10 @@ function summarise(args: Record<string, unknown>) {
   return typeof pick === "string" ? pick : "";
 }
 
-export function buildMcpServer(caller: Caller) {
+export function buildMcpServer(
+  caller: Caller,
+  featureFlags?: PlatformFeatureFlags,
+) {
   const storeId = caller.connection.store_id;
   const server = new McpServer(
     { name: "podstore", title: "PodStore", version: "1.0.0" },
@@ -157,7 +169,7 @@ export function buildMcpServer(caller: Caller) {
   );
   const allowed = new Set<McpScope>(caller.scopes);
   const previewUri = "ui://veilcode/storefront-preview-v1.html";
-  if (allowed.has("read"))
+  if (allowed.has("read") && featureFlags?.storefronts !== false)
     server.registerResource(
       "storefront-preview",
       previewUri,
@@ -166,30 +178,33 @@ export function buildMcpServer(caller: Caller) {
         description:
           "Private storefront preview inside a compatible assistant.",
       },
-      async () => ({
-        contents: [
-          {
-            uri: previewUri,
-            mimeType: "text/html;profile=mcp-app",
-            text: widget.html,
-            _meta: {
-              ui: {
-                prefersBorder: true,
-                csp: {
-                  resourceDomains: [
-                    new URL(getEnv().SUPABASE_URL).origin,
-                    new URL(getEnv().APP_URL).origin,
-                  ],
-                  connectDomains: [],
-                  frameDomains: [],
+      async () => {
+        await requireFeature("storefronts");
+        return {
+          contents: [
+            {
+              uri: previewUri,
+              mimeType: "text/html;profile=mcp-app",
+              text: widget.html,
+              _meta: {
+                ui: {
+                  prefersBorder: true,
+                  csp: {
+                    resourceDomains: [
+                      new URL(getEnv().SUPABASE_URL).origin,
+                      new URL(getEnv().APP_URL).origin,
+                    ],
+                    connectDomains: [],
+                    frameDomains: [],
+                  },
                 },
+                "openai/widgetDescription":
+                  "Browse a private VeilCode storefront draft, its categories, pages and products. Checkout is disabled.",
               },
-              "openai/widgetDescription":
-                "Browse a private VeilCode storefront draft, its categories, pages and products. Checkout is disabled.",
             },
-          },
-        ],
-      }),
+          ],
+        };
+      },
     );
 
   function tool<S extends z.ZodRawShape>(
@@ -204,7 +219,11 @@ export function buildMcpServer(caller: Caller) {
     },
     run: (args: z.infer<z.ZodObject<S>>) => Promise<object>,
   ) {
-    if (!allowed.has(scope)) return;
+    if (
+      !allowed.has(scope) ||
+      (featureForTool(name) && featureFlags?.[featureForTool(name)!] === false)
+    )
+      return;
     server.registerTool(
       name,
       {
@@ -216,6 +235,16 @@ export function buildMcpServer(caller: Caller) {
       },
       (async (args: z.infer<z.ZodObject<S>>) => {
         try {
+          await requireFeature("assistants");
+          const feature = featureForTool(name);
+          if (feature) await requireFeature(feature);
+          const target =
+            (args as Record<string, unknown>).product_id ??
+            (args as Record<string, unknown>).id;
+          if (typeof target === "string") {
+            const product = await getCatalogProduct(target, storeId);
+            await requireCatalogFeature(product?.storefront_id);
+          }
           if (
             storeId !== STORE_ID &&
             [
@@ -259,6 +288,8 @@ export function buildMcpServer(caller: Caller) {
           }
           return ok(data);
         } catch (error) {
+          if (error instanceof FeatureDisabledError)
+            return failure(error.message);
           const message =
             error instanceof HttpError
               ? error.message

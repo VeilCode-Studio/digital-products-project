@@ -1,3 +1,4 @@
+import { requireFeature } from "./platform-features";
 import "server-only";
 import { resolveStorefront } from "./storefronts";
 import { randomUUID } from "node:crypto";
@@ -182,6 +183,7 @@ export async function connectDomain(
   const wholeStore =
     typeof productId === "string" &&
     (productId === "storefront" || productId.startsWith("storefront:"));
+  if (wholeStore) await requireFeature("storefronts");
   const storefront = wholeStore
     ? await resolveStorefront(
         storeId,
@@ -408,6 +410,8 @@ export async function searchDomain(
   input: unknown,
   signal = AbortSignal.timeout(24_000),
 ): Promise<DomainQuote[]> {
+  await requireFeature("domain_shopping");
+
   getDeployment();
   if (!domainPurchasePreview())
     throw new HttpError(
@@ -478,6 +482,8 @@ export async function searchDomain(
 }
 
 export async function rehearsePurchase(input: unknown, expectedPrice: unknown) {
+  await requireFeature("domain_shopping");
+
   const [quote] = await searchDomain(input);
   if (
     !quote?.available ||

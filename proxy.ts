@@ -11,6 +11,11 @@ import { getEnv } from "@/lib/env";
 import { getSupabase } from "@/lib/supabase";
 import { STORE_ID } from "@/lib/store-config";
 import {
+  featureForPath,
+  PLATFORM_FEATURES,
+} from "@/lib/platform-feature-definitions";
+import { featureEnabled } from "@/lib/platform-features";
+import {
   resolveStorefrontPreview,
   storefrontPreviewPathAvailable,
 } from "@/lib/storefront-previews";
@@ -37,6 +42,37 @@ async function storefrontOwnsPath(
 
 /** Keeps the owner signed in: renews the hour-long session before it runs out. Pages still check access themselves. */
 export async function proxy(request: NextRequest) {
+  const gated = featureForPath(request.nextUrl.pathname);
+  if (gated) {
+    try {
+      if (!(await featureEnabled(gated)))
+        return new NextResponse(
+          request.nextUrl.pathname.startsWith("/api/")
+            ? JSON.stringify({
+                error: `${PLATFORM_FEATURES[gated].title} is temporarily turned off by the platform owner.`,
+                code: "FEATURE_DISABLED",
+              })
+            : `${PLATFORM_FEATURES[gated].title} is temporarily unavailable. Please return to the workspace.`,
+          {
+            status: 503,
+            headers: {
+              "Content-Type": request.nextUrl.pathname.startsWith("/api/")
+                ? "application/json"
+                : "text/plain; charset=utf-8",
+              "Cache-Control": "private, no-store",
+              "Retry-After": "5",
+              "X-Robots-Tag": "noindex, nofollow",
+              "Access-Control-Allow-Origin": "*",
+            },
+          },
+        );
+    } catch {
+      return new NextResponse("Feature settings temporarily unavailable", {
+        status: 503,
+        headers: { "Cache-Control": "no-store", "Retry-After": "5" },
+      });
+    }
+  }
   const requestHeaders = new Headers(request.headers);
   requestHeaders.delete("x-veilcode-storefront-id");
   const siteRoute = /^\/sites\/([0-9a-f-]{36})(\/.*)?$/.exec(

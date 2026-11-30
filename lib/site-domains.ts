@@ -6,7 +6,9 @@ import { normalizeDomain } from "./domain-rules";
 import { getEnv } from "./env";
 import { HttpError } from "./http";
 import { requestedStorefrontId } from "./storefront-request";
+import { featureEnabled } from "./platform-features";
 export async function siteDomain(host: string) {
+  if (!(await featureEnabled("storefronts"))) return null;
   if (process.env.CUSTOM_DOMAINS_ENABLED !== "true") return null;
   const hostname = normalizeDomain(host);
   if (!hostname) return null;

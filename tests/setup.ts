@@ -3,20 +3,50 @@ import { fakeSupabaseKey } from "./env";
 
 vi.mock("stripe", async () => {
   const fakes = await import("./fakes");
-  return { default: class {
-    v2 = { core: { accounts: { create: fakes.accountsV2Create, retrieve: fakes.accountsV2Retrieve }, accountLinks: { create: fakes.accountLinksCreate } } };
-    parseEventNotification = fakes.parseEventNotification;
-    webhooks = { constructEvent: fakes.constructEvent };
-    products = { retrieve: fakes.productsRetrieve, create: fakes.productsCreate, update: fakes.productsUpdate };
-    prices = { retrieve: fakes.pricesRetrieve, create: fakes.pricesCreate };
-    checkout = { sessions: { create: fakes.sessionsCreate, retrieve: fakes.sessionsRetrieve, listLineItems: fakes.sessionsListLineItems } };
-    shippingRates = { retrieve: fakes.shippingRatesRetrieve };
-    refunds = { create: fakes.refundsCreate, retrieve: fakes.refundsRetrieve };
-    accounts = { retrieve: fakes.accountsRetrieve };
-    coupons = { create: fakes.couponsCreate };
-    promotionCodes = { create: fakes.promotionCodesCreate, update: fakes.promotionCodesUpdate };
-    oauth = { authorizeUrl: fakes.oauthAuthorizeUrl, token: fakes.oauthToken, deauthorize: fakes.oauthDeauthorize };
-  } };
+  return {
+    default: class {
+      v2 = {
+        core: {
+          accounts: {
+            create: fakes.accountsV2Create,
+            retrieve: fakes.accountsV2Retrieve,
+          },
+          accountLinks: { create: fakes.accountLinksCreate },
+        },
+      };
+      parseEventNotification = fakes.parseEventNotification;
+      webhooks = { constructEvent: fakes.constructEvent };
+      products = {
+        retrieve: fakes.productsRetrieve,
+        create: fakes.productsCreate,
+        update: fakes.productsUpdate,
+      };
+      prices = { retrieve: fakes.pricesRetrieve, create: fakes.pricesCreate };
+      checkout = {
+        sessions: {
+          create: fakes.sessionsCreate,
+          retrieve: fakes.sessionsRetrieve,
+          listLineItems: fakes.sessionsListLineItems,
+        },
+      };
+      shippingRates = { retrieve: fakes.shippingRatesRetrieve };
+      refunds = {
+        create: fakes.refundsCreate,
+        retrieve: fakes.refundsRetrieve,
+      };
+      accounts = { retrieve: fakes.accountsRetrieve };
+      coupons = { create: fakes.couponsCreate };
+      promotionCodes = {
+        create: fakes.promotionCodesCreate,
+        update: fakes.promotionCodesUpdate,
+      };
+      oauth = {
+        authorizeUrl: fakes.oauthAuthorizeUrl,
+        token: fakes.oauthToken,
+        deauthorize: fakes.oauthDeauthorize,
+      };
+    },
+  };
 });
 vi.mock("@supabase/supabase-js", async () => {
   const { supabase } = await import("./fakes");
@@ -24,15 +54,36 @@ vi.mock("@supabase/supabase-js", async () => {
 });
 vi.mock("resend", async () => {
   const { sendEmail } = await import("./fakes");
-  return { Resend: class { emails = { send: sendEmail }; } };
+  return {
+    Resend: class {
+      emails = { send: sendEmail };
+    },
+  };
 });
 // next/font only works inside the Next compiler, so pages that load a font get a stand-in class name.
 vi.mock("next/font/google", () => ({
-  Mona_Sans: () => ({ className: "font-mona", variable: "font-mona", style: { fontFamily: "Mona Sans" } }),
-  ...Object.fromEntries(["Inter", "Space_Grotesk", "Fraunces", "Bricolage_Grotesque", "Manrope", "Plus_Jakarta_Sans"].map(name => [name, () => ({ className: name, variable: name, style: { fontFamily: name } })])),
+  Mona_Sans: () => ({
+    className: "font-mona",
+    variable: "font-mona",
+    style: { fontFamily: "Mona Sans" },
+  }),
+  ...Object.fromEntries(
+    [
+      "Inter",
+      "Space_Grotesk",
+      "Fraunces",
+      "Bricolage_Grotesque",
+      "Manrope",
+      "Plus_Jakarta_Sans",
+    ].map((name) => [
+      name,
+      () => ({ className: name, variable: name, style: { fontFamily: name } }),
+    ]),
+  ),
 }));
 
-beforeEach(() => {
+beforeEach(async () => {
+  (await import("../lib/platform-features")).clearFeatureCache();
   // Default: a production deployment on Vercel that is still in Stripe test mode.
   vi.stubEnv("VERCEL", "1");
   vi.stubEnv("VERCEL_ENV", "production");
@@ -50,7 +101,10 @@ beforeEach(() => {
   vi.stubEnv("SUPABASE_PUBLISHABLE_KEY", "sb_publishable_example");
   vi.stubEnv("SUPABASE_BUCKET", "products");
   vi.stubEnv("RESEND_API_KEY", "re_example");
-  vi.stubEnv("L2K_TEMPLATES_URL", "https://drive.google.com/drive/folders/templates");
+  vi.stubEnv(
+    "L2K_TEMPLATES_URL",
+    "https://drive.google.com/drive/folders/templates",
+  );
   vi.stubEnv("ADMIN_SECRET", "a-long-test-admin-secret");
   vi.stubEnv("OWNER_USER_ID", "975ac870-5ab8-43a5-9d70-c051c42fc61f");
   vi.stubEnv("WORKSPACE_ONBOARDING_ENABLED", "false");

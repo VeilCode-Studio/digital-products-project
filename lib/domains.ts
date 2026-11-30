@@ -1,4 +1,5 @@
 import "server-only";
+import { featureEnabled } from "./platform-features";
 import { siteDomain } from "./site-domains";
 import { getSupabase } from "./supabase";
 import { getEnv, getDeployment } from "./env";
@@ -46,7 +47,10 @@ export async function domainProduct(host: string) {
     if (error instanceof HttpError && error.status === 404) return null;
     throw error;
   }
-  return product.status === "published" ? product : null;
+  return product.status === "published" &&
+    (!product.storefront_id || (await featureEnabled("storefronts")))
+    ? product
+    : null;
 }
 
 export async function domainTarget(id: unknown, storeId = STORE_ID) {

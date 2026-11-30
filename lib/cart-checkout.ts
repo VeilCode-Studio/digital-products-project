@@ -66,6 +66,8 @@ export async function startCartCheckout(
   rawItems: unknown,
   storefrontId?: unknown,
 ) {
+  const { requireFeature } = await import("./platform-features");
+  await requireFeature("storefronts");
   if (
     typeof storeId !== "string" ||
     !STORE_UUID.test(storeId) ||

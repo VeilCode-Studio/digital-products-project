@@ -15,8 +15,10 @@ import { siteProducts } from "./site-products";
 import { paymentContext } from "./payment-connections";
 import { STORE_UUID } from "./storefront-paths";
 import type { StorefrontRecord } from "./storefront-record.types";
+import { requireFeature, featureEnabled } from "./platform-features";
 
 export async function listStorefronts(storeId: string) {
+  if (!(await featureEnabled("storefronts"))) return [];
   const { data, error } = await getSupabase()
     .from("storefronts")
     .select("*")
@@ -28,6 +30,7 @@ export async function listStorefronts(storeId: string) {
 }
 export const getStorefrontRecord = cache(
   async (storeId: string, id: string) => {
+    await requireFeature("storefronts");
     if (!STORE_UUID.test(id)) throw new HttpError(404, "Storefront not found.");
     const { data, error } = await getSupabase()
       .from("storefronts")
@@ -63,6 +66,7 @@ export async function createStorefront(
   ownerId: string,
   input: { name: string; mode: StoreMode; brief?: string; seed?: number },
 ) {
+  await requireFeature("storefronts");
   const store = await getStore(storeId);
   if (store.owner_user_id !== ownerId)
     throw new HttpError(403, "Workspace access denied.");
@@ -107,6 +111,7 @@ export async function createStorefront(
   };
 }
 export async function loadSiteEditor(storeId: string, storefrontId?: string) {
+  await requireFeature("storefronts");
   const [store, row, all] = await Promise.all([
     getStore(storeId),
     resolveStorefront(storeId, storefrontId, true),
@@ -142,6 +147,7 @@ export async function publishedSite(
   storeId: string,
   storefrontId?: string,
 ): Promise<StoreSite | null> {
+  if (!(await featureEnabled("storefronts"))) return null;
   const row = await resolveStorefront(storeId, storefrontId).catch((e) => {
     if (e instanceof HttpError && e.status === 404) return null;
     throw e;
@@ -158,6 +164,7 @@ export async function saveStoreSite(
   ownerId: string,
   body: Record<string, unknown>,
 ) {
+  await requireFeature("storefronts");
   if ((await getStore(storeId)).owner_user_id !== ownerId)
     throw new HttpError(403, "Workspace access denied.");
   let site: StoreSite;
@@ -275,6 +282,8 @@ export async function manageStoreSite(
   ownerId: string,
   body: Record<string, unknown>,
 ) {
+  await requireFeature("storefronts");
+
   if (
     !["delete", "unpublish"].includes(String(body.action)) ||
     !Number.isSafeInteger(body.revision)
@@ -326,6 +335,8 @@ export async function assertStorefrontProductTarget(
   storeId: string,
   id: unknown,
 ) {
+  if (id != null && id !== "") await requireFeature("storefronts");
+
   if (id == null || id === "") return null;
   if (typeof id !== "string") throw new HttpError(400, "Choose a storefront.");
   const row = await getStorefrontRecord(storeId, id);

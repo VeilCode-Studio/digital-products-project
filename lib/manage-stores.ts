@@ -5,6 +5,7 @@ import { HttpError } from "./http";
 import { STORE_ID } from "./store-config";
 import { getCatalogProduct } from "./catalog";
 import { assertStorefrontProductTarget } from "./storefronts";
+import { requireCatalogFeature } from "./platform-features";
 import {
   mediaPrefix,
   parseStorePage,
@@ -113,6 +114,7 @@ async function loadPhysical(id: unknown, storeId: string) {
   )) as CatalogProduct | null;
   if (!product || product.kind !== "physical")
     throw new HttpError(404, "This store doesn't exist.");
+  await requireCatalogFeature(product.storefront_id);
   return product;
 }
 

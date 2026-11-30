@@ -1,3 +1,4 @@
+import { requireFeature } from "./platform-features";
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { getSupabase } from "./supabase";
@@ -170,6 +171,8 @@ async function loadResearch(id: unknown, storeId: string) {
 export async function listResearch(
   storeId = STORE_ID,
 ): Promise<ResearchCard[]> {
+  await requireFeature("research");
+
   const supabase = getSupabase();
   const [ideas, stores] = await Promise.all([
     supabase
@@ -217,6 +220,8 @@ export async function createResearch(
   raw: Record<string, unknown>,
   storeId = STORE_ID,
 ) {
+  await requireFeature("research");
+
   const { title, ...fields } = parseResearchFields(raw, true);
   const { data, error } = await getSupabase()
     .from("research_products")
@@ -247,6 +252,8 @@ export async function updateResearch(
   raw: Record<string, unknown>,
   storeId = STORE_ID,
 ) {
+  await requireFeature("research");
+
   const id = researchId(raw.id);
   const fields = parseResearchFields(raw);
   const { data, error } = await getSupabase()
@@ -271,6 +278,8 @@ export async function deleteResearch(
   raw: Record<string, unknown>,
   storeId = STORE_ID,
 ) {
+  await requireFeature("research");
+
   const id = researchId(raw.id);
   const { error } = await getSupabase()
     .from("research_products")
@@ -292,6 +301,8 @@ export async function createStoreFromResearch(
   raw: Record<string, unknown>,
   storeId = STORE_ID,
 ) {
+  await requireFeature("research");
+
   const idea = await loadResearch(raw.id, storeId);
   if (idea.kind === "digital")
     throw new HttpError(

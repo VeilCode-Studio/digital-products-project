@@ -210,6 +210,10 @@ export async function getStorefront(
   const draft = saved.status !== "published" || (unsaved && !!owner);
   if (saved.status !== "published" && !owner) return null;
   if (saved.deleted_at) return null;
+  if (saved.storefront_id) {
+    const { requireCatalogFeature } = await import("./platform-features");
+    await requireCatalogFeature(saved.storefront_id);
+  }
   if (!owner && saved.storefront_id) {
     const { productChannelAvailable } = await import("./catalog");
     if (!(await productChannelAvailable(saved))) return null;

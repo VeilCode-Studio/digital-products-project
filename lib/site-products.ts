@@ -11,6 +11,10 @@ export async function siteProducts(
   base = `/shops/${storeId}`,
   site?: StoreSite,
 ): Promise<SiteProduct[]> {
+  if (site) {
+    const { requireFeature } = await import("./platform-features");
+    await requireFeature("storefronts");
+  }
   const [products, variants] = await Promise.all([
     listProducts(published, undefined, storeId, site?.id),
     getSupabase()

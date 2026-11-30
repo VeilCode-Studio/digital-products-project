@@ -1,3 +1,4 @@
+import { requireCatalogFeature } from "@/lib/platform-features";
 import { notFound } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, Check } from "lucide-react";
@@ -25,6 +26,7 @@ export default async function EditProduct({
   const { storeId } = await workspaceForUser(owner.id);
   const product = await getCatalogProduct((await params).id, storeId);
   if (!product) notFound();
+  await requireCatalogFeature(product.storefront_id);
   if (product.kind === "physical") {
     const data = await loadStoreEditor(product.id, storeId);
     return (

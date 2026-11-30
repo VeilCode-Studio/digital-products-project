@@ -1,3 +1,4 @@
+import { requireFeature } from "./platform-features";
 import "server-only";
 import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
@@ -12,40 +13,80 @@ const API = "https://developers.cjdropshipping.com/api2.0/v1";
 /** Ask for a fresh token this long before the current one expires. */
 const REFRESH_MARGIN = 3 * 86400_000;
 
-type Envelope<T> = { code?: number; result?: boolean; success?: boolean; message?: string; data?: T };
+type Envelope<T> = {
+  code?: number;
+  result?: boolean;
+  success?: boolean;
+  message?: string;
+  data?: T;
+};
 
 export const cjConfigured = () => !!process.env.CJ_API_KEY?.trim();
 
 /** "12.5", 12.5 or a range like "3.20-4.10" (the lowest variant price) to cents. */
 export function toCents(value: unknown): number | null {
-  const first = typeof value === "number" ? value : typeof value === "string" ? Number.parseFloat(value.split(/\s*-{1,2}\s*/)[0]) : NaN;
+  const first =
+    typeof value === "number"
+      ? value
+      : typeof value === "string"
+        ? Number.parseFloat(value.split(/\s*-{1,2}\s*/)[0])
+        : NaN;
   return Number.isFinite(first) && first >= 0 ? Math.round(first * 100) : null;
 }
 
 async function requestToken(apiKey: string) {
   const response = await fetch(`${API}/authentication/getAccessToken`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ apiKey }),
-    cache: "no-store", signal: AbortSignal.timeout(15_000),
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ apiKey }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
   });
-  const body = await response.json().catch(() => ({})) as Envelope<{ accessToken?: string; accessTokenExpiryDate?: string }>;
+  const body = (await response.json().catch(() => ({}))) as Envelope<{
+    accessToken?: string;
+    accessTokenExpiryDate?: string;
+  }>;
   const token = body.data?.accessToken;
-  if (!response.ok || !body.result || !token) throw new HttpError(502, "CJ didn't accept the API key. Check CJ_API_KEY in this environment.");
+  if (!response.ok || !body.result || !token)
+    throw new HttpError(
+      502,
+      "CJ didn't accept the API key. Check CJ_API_KEY in this environment.",
+    );
   const expiry = Date.parse(body.data?.accessTokenExpiryDate ?? "");
   // CJ's tokens last 180 days; assume 14 if it doesn't say, so a bad date never pins a dead token.
-  return { token, expiresAt: new Date(Number.isNaN(expiry) ? Date.now() + 14 * 86400_000 : expiry).toISOString() };
+  return {
+    token,
+    expiresAt: new Date(
+      Number.isNaN(expiry) ? Date.now() + 14 * 86400_000 : expiry,
+    ).toISOString(),
+  };
 }
 
 async function accessToken(forceNew = false) {
   const apiKey = process.env.CJ_API_KEY?.trim();
-  if (!apiKey) throw new HttpError(503, "Add CJ_API_KEY to this environment to search CJ from here.");
+  if (!apiKey)
+    throw new HttpError(
+      503,
+      "Add CJ_API_KEY to this environment to search CJ from here.",
+    );
   const supabase = getSupabase();
   if (!forceNew) {
-    const { data } = await supabase.from("integration_tokens").select("access_token, expires_at").eq("provider", "cj").maybeSingle();
+    const { data } = await supabase
+      .from("integration_tokens")
+      .select("access_token, expires_at")
+      .eq("provider", "cj")
+      .maybeSingle();
     const saved = data as { access_token: string; expires_at: string } | null;
-    if (saved && Date.parse(saved.expires_at) - Date.now() > REFRESH_MARGIN) return saved.access_token;
+    if (saved && Date.parse(saved.expires_at) - Date.now() > REFRESH_MARGIN)
+      return saved.access_token;
   }
   const fresh = await requestToken(apiKey);
-  await supabase.from("integration_tokens").upsert({ provider: "cj", access_token: fresh.token, expires_at: fresh.expiresAt, updated_at: new Date().toISOString() });
+  await supabase.from("integration_tokens").upsert({
+    provider: "cj",
+    access_token: fresh.token,
+    expires_at: fresh.expiresAt,
+    updated_at: new Date().toISOString(),
+  });
   return fresh.token;
 }
 
@@ -62,69 +103,140 @@ async function takeSlot() {
   if (wait) await sleep(wait);
 }
 
-async function cj<T>(path: string, init: RequestInit = {}, retried = false, rateRetried = false): Promise<T> {
+async function cj<T>(
+  path: string,
+  init: RequestInit = {},
+  retried = false,
+  rateRetried = false,
+): Promise<T> {
   const token = await accessToken(retried);
   await takeSlot();
   let response: Response;
   try {
     response = await fetch(`${API}${path}`, {
-      ...init, headers: { "Content-Type": "application/json", "CJ-Access-Token": token, ...init.headers },
-      cache: "no-store", signal: AbortSignal.timeout(20_000),
+      ...init,
+      headers: {
+        "Content-Type": "application/json",
+        "CJ-Access-Token": token,
+        ...init.headers,
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(20_000),
     });
   } catch {
     // 504, not 502: the daily check reads 502 as "CJ answered and no longer lists this product".
     throw new HttpError(504, "Couldn't reach CJ. Try again in a moment.");
   }
-  const body = await response.json().catch(() => ({})) as Envelope<T>;
+  const body = (await response.json().catch(() => ({}))) as Envelope<T>;
   // 1600001: the token was rejected (expired or replaced). Get a new one once and retry.
-  if ((response.status === 401 || body.code === 1600001) && !retried) return cj(path, init, true, rateRetried);
+  if ((response.status === 401 || body.code === 1600001) && !retried)
+    return cj(path, init, true, rateRetried);
   if (response.status === 429 || body.code === 1600200) {
-    if (!rateRetried) { await sleep(RATE_WAIT); return cj(path, init, retried, true); }
-    throw new HttpError(429, "CJ is limiting requests right now. Wait a few seconds and try again.");
+    if (!rateRetried) {
+      await sleep(RATE_WAIT);
+      return cj(path, init, retried, true);
+    }
+    throw new HttpError(
+      429,
+      "CJ is limiting requests right now. Wait a few seconds and try again.",
+    );
   }
-  if (response.status >= 500) throw new HttpError(504, "CJ is having trouble right now. Try again in a moment.");
-  if (!response.ok || body.result === false || body.data === undefined) throw new HttpError(502, body.message ? `CJ: ${body.message.slice(0, 160)}` : "CJ couldn't answer that request.");
+  if (response.status >= 500)
+    throw new HttpError(
+      504,
+      "CJ is having trouble right now. Try again in a moment.",
+    );
+  if (!response.ok || body.result === false || body.data === undefined)
+    throw new HttpError(
+      502,
+      body.message
+        ? `CJ: ${body.message.slice(0, 160)}`
+        : "CJ couldn't answer that request.",
+    );
   return body.data;
 }
 
 /** CJ's product page address: the name as a slug, then the product id. */
 export function cjProductUrl(name: string, pid: string) {
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "product";
+  const slug =
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 80) || "product";
   return `https://cjdropshipping.com/product/${slug}-p-${encodeURIComponent(pid)}.html`;
 }
 
-type ListV2 = { content?: { productList?: {
-  id?: string; nameEn?: string; bigImage?: string; sellPrice?: string | number; categoryName?: string; threeCategoryName?: string; listedNum?: number;
-  warehouseInventoryNum?: number | string; deliveryCycle?: number | string;
-}[] }[] };
+type ListV2 = {
+  content?: {
+    productList?: {
+      id?: string;
+      nameEn?: string;
+      bigImage?: string;
+      sellPrice?: string | number;
+      categoryName?: string;
+      threeCategoryName?: string;
+      listedNum?: number;
+      warehouseInventoryNum?: number | string;
+      deliveryCycle?: number | string;
+    }[];
+  }[];
+};
 
 const count = (value: unknown) => {
-  const number = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN;
+  const number =
+    typeof value === "number"
+      ? value
+      : typeof value === "string" && value.trim()
+        ? Number(value)
+        : NaN;
   return Number.isFinite(number) && number >= 0 ? Math.floor(number) : null;
 };
 
 /** `usStock`: only products CJ holds in its US warehouses (listV2's countryCode filter), which arrive in days, not weeks. */
-export async function searchCj(keyword: string, usStock = false): Promise<CjProduct[]> {
-  const params = new URLSearchParams({ keyWord: keyword, page: "1", size: "24", ...(usStock ? { countryCode: "US" } : {}) });
+export async function searchCj(
+  keyword: string,
+  usStock = false,
+): Promise<CjProduct[]> {
+  await requireFeature("research");
+
+  const params = new URLSearchParams({
+    keyWord: keyword,
+    page: "1",
+    size: "24",
+    ...(usStock ? { countryCode: "US" } : {}),
+  });
   const data = await cj<ListV2>(`/product/listV2?${params}`);
-  return (data.content ?? []).flatMap((group) => group.productList ?? [])
+  return (data.content ?? [])
+    .flatMap((group) => group.productList ?? [])
     .filter((product) => product.id && product.nameEn)
     .map((product) => ({
-      id: product.id!, name: product.nameEn!.slice(0, 200),
+      id: product.id!,
+      name: product.nameEn!.slice(0, 200),
       image: product.bigImage?.startsWith("https://") ? product.bigImage : null,
-      cost: toCents(product.sellPrice), category: product.threeCategoryName ?? product.categoryName ?? null,
-      listed: typeof product.listedNum === "number" ? product.listedNum : null, url: cjProductUrl(product.nameEn!, product.id!),
-      stock: count(product.warehouseInventoryNum), deliveryDays: count(product.deliveryCycle), usStock,
+      cost: toCents(product.sellPrice),
+      category: product.threeCategoryName ?? product.categoryName ?? null,
+      listed: typeof product.listedNum === "number" ? product.listedNum : null,
+      url: cjProductUrl(product.nameEn!, product.id!),
+      stock: count(product.warehouseInventoryNum),
+      deliveryDays: count(product.deliveryCycle),
+      usStock,
     }));
 }
 
 type Inventory = { countryCode?: string; totalInventory?: number | string };
-type DetailVariant = { vid?: string; variantSku?: string; variantSellPrice?: number | string; inventories?: Inventory[] | null };
+type DetailVariant = {
+  vid?: string;
+  variantSku?: string;
+  variantSellPrice?: number | string;
+  inventories?: Inventory[] | null;
+};
 
 /** A variant's stock across CJ's warehouses, and in the US. Null when CJ didn't say (never read as sold out). */
 export function variantStock(inventories: Inventory[] | undefined) {
   if (!Array.isArray(inventories)) return { total: null, us: null };
-  let total = 0; let us = 0;
+  let total = 0;
+  let us = 0;
   for (const inventory of inventories) {
     const amount = count(inventory.totalInventory) ?? 0;
     total += amount;
@@ -134,35 +246,75 @@ export function variantStock(inventories: Inventory[] | undefined) {
 }
 
 type Stock = ReturnType<typeof variantStock>;
-type InventoryByPid = { variantInventories?: { vid?: string; inventory?: Inventory[] }[] };
+type InventoryByPid = {
+  variantInventories?: { vid?: string; inventory?: Inventory[] }[];
+};
 
 /**
  * Each variant's stock, by CJ variant id. product/query leaves `inventories` empty in practice, so stock
  * comes from its own call. Null when CJ can't say right now: unknown stock is never read as sold out.
  */
-export async function cjInventory(pid: string): Promise<Map<string, Stock> | null> {
-  const data = await cj<InventoryByPid>(`/product/stock/getInventoryByPid?${new URLSearchParams({ pid })}`).catch(() => null);
+export async function cjInventory(
+  pid: string,
+): Promise<Map<string, Stock> | null> {
+  const data = await cj<InventoryByPid>(
+    `/product/stock/getInventoryByPid?${new URLSearchParams({ pid })}`,
+  ).catch(() => null);
   if (!data || !Array.isArray(data.variantInventories)) return null;
-  return new Map(data.variantInventories.filter((variant) => variant.vid).map((variant) => [variant.vid!, variantStock(variant.inventory)]));
+  return new Map(
+    data.variantInventories
+      .filter((variant) => variant.vid)
+      .map((variant) => [variant.vid!, variantStock(variant.inventory)]),
+  );
 }
 
-const stockFor = (variant: DetailVariant, inventory: Map<string, Stock> | null): Stock =>
-  (variant.vid && inventory?.get(variant.vid)) || variantStock(variant.inventories ?? undefined);
+const stockFor = (
+  variant: DetailVariant,
+  inventory: Map<string, Stock> | null,
+): Stock =>
+  (variant.vid && inventory?.get(variant.vid)) ||
+  variantStock(variant.inventories ?? undefined);
 
-type Detail = { pid?: string; productNameEn?: string; bigImage?: string; sellPrice?: number | string; variants?: DetailVariant[] };
-type Freight = { logisticName?: string; logisticPrice?: number | string; logisticAging?: string }[];
+type Detail = {
+  pid?: string;
+  productNameEn?: string;
+  bigImage?: string;
+  sellPrice?: number | string;
+  variants?: DetailVariant[];
+};
+type Freight = {
+  logisticName?: string;
+  logisticPrice?: number | string;
+  logisticAging?: string;
+}[];
 type Quote = { cost: number; name: string | null; days: string | null };
 
 /** The cheapest way CJ can ship one unit of a variant from `from` to the US, or null when it can't quote. */
-async function cheapestQuote(vid: string, from: "US" | "CN"): Promise<Quote | null> {
+async function cheapestQuote(
+  vid: string,
+  from: "US" | "CN",
+): Promise<Quote | null> {
   // A quote is a bonus: the product is still worth saving when CJ can't quote shipping for it.
   const quotes = await cj<Freight>("/logistic/freightCalculate", {
-    method: "POST", body: JSON.stringify({ startCountryCode: from, endCountryCode: "US", products: [{ quantity: 1, vid }] }),
+    method: "POST",
+    body: JSON.stringify({
+      startCountryCode: from,
+      endCountryCode: "US",
+      products: [{ quantity: 1, vid }],
+    }),
   }).catch(() => [] as Freight);
-  return (Array.isArray(quotes) ? quotes : [])
-    .map((quote) => ({ cost: toCents(quote.logisticPrice), name: quote.logisticName?.slice(0, 80) ?? null, days: quote.logisticAging ? `${quote.logisticAging.slice(0, 30)} days` : null }))
-    .filter((quote): quote is Quote => quote.cost !== null)
-    .sort((a, b) => a.cost - b.cost)[0] ?? null;
+  return (
+    (Array.isArray(quotes) ? quotes : [])
+      .map((quote) => ({
+        cost: toCents(quote.logisticPrice),
+        name: quote.logisticName?.slice(0, 80) ?? null,
+        days: quote.logisticAging
+          ? `${quote.logisticAging.slice(0, 30)} days`
+          : null,
+      }))
+      .filter((quote): quote is Quote => quote.cost !== null)
+      .sort((a, b) => a.cost - b.cost)[0] ?? null
+  );
 }
 
 /**
@@ -170,32 +322,65 @@ async function cheapestQuote(vid: string, from: "US" | "CN"): Promise<Quote | nu
  * variant in a US warehouse, shipping is quoted from there (days, not weeks), falling back to China.
  */
 export async function cjDetail(pid: string): Promise<CjDetail> {
-  if (!/^[A-Za-z0-9-]{1,64}$/.test(pid)) throw new HttpError(400, "That CJ product id isn't valid.");
-  const product = await cj<Detail>(`/product/query?${new URLSearchParams({ pid })}`);
+  await requireFeature("research");
+
+  if (!/^[A-Za-z0-9-]{1,64}$/.test(pid))
+    throw new HttpError(400, "That CJ product id isn't valid.");
+  const product = await cj<Detail>(
+    `/product/query?${new URLSearchParams({ pid })}`,
+  );
   const variants = (product.variants ?? []).filter((variant) => variant.vid);
   const inventory = variants.length ? await cjInventory(pid) : null;
-  const priced = variants.map((variant) => ({ vid: variant.vid!, cost: toCents(variant.variantSellPrice), stock: stockFor(variant, inventory) }))
+  const priced = variants
+    .map((variant) => ({
+      vid: variant.vid!,
+      cost: toCents(variant.variantSellPrice),
+      stock: stockFor(variant, inventory),
+    }))
     .filter((variant) => variant.cost !== null);
   const cheapest = priced.sort((a, b) => a.cost! - b.cost!)[0];
   const cost = cheapest?.cost ?? toCents(product.sellPrice);
-  if (cost === null) throw new HttpError(502, "CJ didn't return a price for that product.");
+  if (cost === null)
+    throw new HttpError(502, "CJ didn't return a price for that product.");
 
   let shipping: Quote | null = null;
   let shipsFrom: CjDetail["shipsFrom"] = null;
   if (cheapest) {
-    if ((cheapest.stock.us ?? 0) > 0) { shipping = await cheapestQuote(cheapest.vid, "US"); if (shipping) shipsFrom = "US"; }
-    if (!shipping) { shipping = await cheapestQuote(cheapest.vid, "CN"); if (shipping) shipsFrom = "CN"; }
+    if ((cheapest.stock.us ?? 0) > 0) {
+      shipping = await cheapestQuote(cheapest.vid, "US");
+      if (shipping) shipsFrom = "US";
+    }
+    if (!shipping) {
+      shipping = await cheapestQuote(cheapest.vid, "CN");
+      if (shipping) shipsFrom = "CN";
+    }
   }
   const stocks = variants.map((variant) => stockFor(variant, inventory));
   const known = stocks.some((stock) => stock.total !== null);
   const name = (product.productNameEn ?? "CJ product").slice(0, 200);
   return {
-    source: "cj", id: pid, name, url: cjProductUrl(name, pid),
-    cost, shipping: shipping?.cost ?? null,
-    shippingName: shipping?.name ? (shipsFrom === "US" ? `${shipping.name} (US warehouse)` : shipping.name).slice(0, 80) : null, days: shipping?.days ?? null,
-    image: product.bigImage?.startsWith("https://") ? product.bigImage : null, variants: variants.length,
-    shipsFrom, stock: known ? stocks.reduce((sum, stock) => sum + (stock.total ?? 0), 0) : null,
-    usStock: known ? stocks.reduce((sum, stock) => sum + (stock.us ?? 0), 0) : null,
+    source: "cj",
+    id: pid,
+    name,
+    url: cjProductUrl(name, pid),
+    cost,
+    shipping: shipping?.cost ?? null,
+    shippingName: shipping?.name
+      ? (shipsFrom === "US"
+          ? `${shipping.name} (US warehouse)`
+          : shipping.name
+        ).slice(0, 80)
+      : null,
+    days: shipping?.days ?? null,
+    image: product.bigImage?.startsWith("https://") ? product.bigImage : null,
+    variants: variants.length,
+    shipsFrom,
+    stock: known
+      ? stocks.reduce((sum, stock) => sum + (stock.total ?? 0), 0)
+      : null,
+    usStock: known
+      ? stocks.reduce((sum, stock) => sum + (stock.us ?? 0), 0)
+      : null,
   };
 }
 
@@ -205,19 +390,35 @@ export function cjPidFromUrl(url: string | null) {
   try {
     const parsed = new URL(url);
     if (!/(^|\.)cjdropshipping\.com$/.test(parsed.hostname)) return null;
-    return decodeURIComponent(parsed.pathname).match(/-p-([A-Za-z0-9-]{1,64})\.html$/)?.[1] ?? null;
-  } catch { return null; }
+    return (
+      decodeURIComponent(parsed.pathname).match(
+        /-p-([A-Za-z0-9-]{1,64})\.html$/,
+      )?.[1] ?? null
+    );
+  } catch {
+    return null;
+  }
 }
 
-export type CjVariantPrice = { vid: string; sku: string | null; cost: number; stock?: number | null; usStock?: number | null };
+export type CjVariantPrice = {
+  vid: string;
+  sku: string | null;
+  cost: number;
+  stock?: number | null;
+  usStock?: number | null;
+};
 
 /**
  * Every variant's current CJ price and stock, for the daily margin check (lib/margins.ts). Null when CJ
  * answers that it no longer lists the product; a network failure throws instead, so it's never read as that.
  */
-export async function cjVariantPrices(pid: string): Promise<CjVariantPrice[] | null> {
+export async function cjVariantPrices(
+  pid: string,
+): Promise<CjVariantPrice[] | null> {
   if (!/^[A-Za-z0-9-]{1,64}$/.test(pid)) return null;
-  const product = await cj<Detail>(`/product/query?${new URLSearchParams({ pid })}`).catch((error) => {
+  const product = await cj<Detail>(
+    `/product/query?${new URLSearchParams({ pid })}`,
+  ).catch((error) => {
     if (error instanceof HttpError && error.status === 502) return null;
     throw error;
   });
@@ -226,40 +427,97 @@ export async function cjVariantPrices(pid: string): Promise<CjVariantPrice[] | n
   const variants = (product.variants ?? [])
     .map((variant) => {
       const stock = stockFor(variant, inventory);
-      return { vid: variant.vid ?? "", sku: variant.variantSku ?? null, cost: toCents(variant.variantSellPrice), stock: stock.total, usStock: stock.us };
+      return {
+        vid: variant.vid ?? "",
+        sku: variant.variantSku ?? null,
+        cost: toCents(variant.variantSellPrice),
+        stock: stock.total,
+        usStock: stock.us,
+      };
     })
-    .filter((variant): variant is { vid: string; sku: string | null; cost: number; stock: number | null; usStock: number | null } => !!variant.vid && variant.cost !== null);
+    .filter(
+      (
+        variant,
+      ): variant is {
+        vid: string;
+        sku: string | null;
+        cost: number;
+        stock: number | null;
+        usStock: number | null;
+      } => !!variant.vid && variant.cost !== null,
+    );
   if (variants.length) return variants;
   const cost = toCents(product.sellPrice);
-  return cost === null ? [] : [{ vid: pid, sku: null, cost, stock: null, usStock: null }];
+  return cost === null
+    ? []
+    : [{ vid: pid, sku: null, cost, stock: null, usStock: null }];
 }
 
 // ---- Orders (lib/cj-orders.ts). Shapes checked against CJ's live API with a sandbox order. ----
 
-export type CjQuote = { name: string; cost: number; minDays: number | null; maxDays: number | null };
+export type CjQuote = {
+  name: string;
+  cost: number;
+  minDays: number | null;
+  maxDays: number | null;
+};
 
 /** Every way CJ can ship these variants from `from` to a US address, cheapest first. */
-export async function cjShippingQuotes(from: "US" | "CN", zip: string | null, products: { vid: string; quantity: number }[]): Promise<CjQuote[]> {
+export async function cjShippingQuotes(
+  from: "US" | "CN",
+  zip: string | null,
+  products: { vid: string; quantity: number }[],
+): Promise<CjQuote[]> {
   const quotes = await cj<Freight>("/logistic/freightCalculate", {
-    method: "POST", body: JSON.stringify({ startCountryCode: from, endCountryCode: "US", ...(zip ? { zip } : {}), products }),
+    method: "POST",
+    body: JSON.stringify({
+      startCountryCode: from,
+      endCountryCode: "US",
+      ...(zip ? { zip } : {}),
+      products,
+    }),
   });
-  return (Array.isArray(quotes) ? quotes : []).flatMap((quote) => {
-    const cost = toCents(quote.logisticPrice);
-    if (cost === null || !quote.logisticName) return [];
-    const [min, max] = (quote.logisticAging ?? "").split("-").map((part) => count(part.trim()));
-    return [{ name: quote.logisticName.slice(0, 80), cost, minDays: min ?? null, maxDays: max ?? min ?? null }];
-  }).sort((a, b) => a.cost - b.cost);
+  return (Array.isArray(quotes) ? quotes : [])
+    .flatMap((quote) => {
+      const cost = toCents(quote.logisticPrice);
+      if (cost === null || !quote.logisticName) return [];
+      const [min, max] = (quote.logisticAging ?? "")
+        .split("-")
+        .map((part) => count(part.trim()));
+      return [
+        {
+          name: quote.logisticName.slice(0, 80),
+          cost,
+          minDays: min ?? null,
+          maxDays: max ?? min ?? null,
+        },
+      ];
+    })
+    .sort((a, b) => a.cost - b.cost);
 }
 
 /** What's available to spend in the CJ wallet, in cents. */
 export async function cjBalance(): Promise<number> {
-  const data = await cj<{ amount?: number | string }>("/shopping/pay/getBalance");
+  const data = await cj<{ amount?: number | string }>(
+    "/shopping/pay/getBalance",
+  );
   return toCents(data.amount) ?? 0;
 }
 
 export type CjOrderInput = {
-  orderNumber: string; logisticName: string; from: "US" | "CN"; sandbox: boolean;
-  address: { name: string; line1: string; line2: string | null; city: string; state: string; zip: string; phone: string | null };
+  orderNumber: string;
+  logisticName: string;
+  from: "US" | "CN";
+  sandbox: boolean;
+  address: {
+    name: string;
+    line1: string;
+    line2: string | null;
+    city: string;
+    state: string;
+    zip: string;
+    phone: string | null;
+  };
   products: { vid: string; quantity: number; lineId: string }[];
 };
 
@@ -268,35 +526,84 @@ export type CjOrderInput = {
  * sandbox order that's created but never paid or charged.
  */
 export async function cjCreateOrder(input: CjOrderInput) {
-  const data = await cj<{ orderId?: string; productAmount?: number | string; postageAmount?: number | string; orderStatus?: string }>("/shopping/order/createOrderV2", {
+  const data = await cj<{
+    orderId?: string;
+    productAmount?: number | string;
+    postageAmount?: number | string;
+    orderStatus?: string;
+  }>("/shopping/order/createOrderV2", {
     method: "POST",
     body: JSON.stringify({
-      orderNumber: input.orderNumber, shippingCountryCode: "US", shippingCountry: "United States",
-      shippingProvince: input.address.state, shippingCity: input.address.city, shippingZip: input.address.zip,
-      shippingAddress: input.address.line1, ...(input.address.line2 ? { shippingAddress2: input.address.line2 } : {}),
-      shippingCustomerName: input.address.name, ...(input.address.phone ? { shippingPhone: input.address.phone } : {}),
-      logisticName: input.logisticName, fromCountryCode: input.from,
-      payType: input.sandbox ? 3 : 2, ...(input.sandbox ? { isSandbox: 1 } : {}),
-      products: input.products.map((product) => ({ vid: product.vid, quantity: product.quantity, storeLineItemId: product.lineId })),
+      orderNumber: input.orderNumber,
+      shippingCountryCode: "US",
+      shippingCountry: "United States",
+      shippingProvince: input.address.state,
+      shippingCity: input.address.city,
+      shippingZip: input.address.zip,
+      shippingAddress: input.address.line1,
+      ...(input.address.line2 ? { shippingAddress2: input.address.line2 } : {}),
+      shippingCustomerName: input.address.name,
+      ...(input.address.phone ? { shippingPhone: input.address.phone } : {}),
+      logisticName: input.logisticName,
+      fromCountryCode: input.from,
+      payType: input.sandbox ? 3 : 2,
+      ...(input.sandbox ? { isSandbox: 1 } : {}),
+      products: input.products.map((product) => ({
+        vid: product.vid,
+        quantity: product.quantity,
+        storeLineItemId: product.lineId,
+      })),
     }),
   });
-  if (!data.orderId) throw new HttpError(502, "CJ didn't confirm the order. Check your CJ orders before trying again.");
-  return { orderId: data.orderId.slice(0, 64), productAmount: toCents(data.productAmount), postageAmount: toCents(data.postageAmount), status: data.orderStatus || null };
+  if (!data.orderId)
+    throw new HttpError(
+      502,
+      "CJ didn't confirm the order. Check your CJ orders before trying again.",
+    );
+  return {
+    orderId: data.orderId.slice(0, 64),
+    productAmount: toCents(data.productAmount),
+    postageAmount: toCents(data.postageAmount),
+    status: data.orderStatus || null,
+  };
 }
 
-export type CjOrderState = { status: string | null; trackNumber: string | null; trackingUrl: string | null; carrier: string | null; amount: number | null };
+export type CjOrderState = {
+  status: string | null;
+  trackNumber: string | null;
+  trackingUrl: string | null;
+  carrier: string | null;
+  amount: number | null;
+};
 
 /** A CJ order's status and tracking. Null when CJ doesn't know the order. */
-export async function cjOrderDetail(orderId: string): Promise<CjOrderState | null> {
+export async function cjOrderDetail(
+  orderId: string,
+): Promise<CjOrderState | null> {
   if (!/^[A-Za-z0-9-]{4,64}$/.test(orderId)) return null;
-  const data = await cj<{ orderStatus?: string; trackNumber?: string | null; trackingUrl?: string | null; logisticName?: string | null; trackingProvider?: string | null; orderAmount?: number | string }>(
+  const data = await cj<{
+    orderStatus?: string;
+    trackNumber?: string | null;
+    trackingUrl?: string | null;
+    logisticName?: string | null;
+    trackingProvider?: string | null;
+    orderAmount?: number | string;
+  }>(
     `/shopping/order/getOrderDetail?${new URLSearchParams({ orderId })}`,
-  ).catch((error) => { if (error instanceof HttpError && error.status === 502) return null; throw error; });
+  ).catch((error) => {
+    if (error instanceof HttpError && error.status === 502) return null;
+    throw error;
+  });
   if (!data) return null;
   return {
-    status: data.orderStatus?.toUpperCase() ?? null, trackNumber: data.trackNumber?.trim() || null,
-    trackingUrl: data.trackingUrl?.startsWith("https://") ? data.trackingUrl : null,
-    carrier: (data.trackingProvider || data.logisticName || "").slice(0, 60) || null, amount: toCents(data.orderAmount),
+    status: data.orderStatus?.toUpperCase() ?? null,
+    trackNumber: data.trackNumber?.trim() || null,
+    trackingUrl: data.trackingUrl?.startsWith("https://")
+      ? data.trackingUrl
+      : null,
+    carrier:
+      (data.trackingProvider || data.logisticName || "").slice(0, 60) || null,
+    amount: toCents(data.orderAmount),
   };
 }
 
@@ -305,34 +612,71 @@ export async function cjOrderDetail(orderId: string): Promise<CjOrderState | nul
 const CJ_IMAGE_HOST = /(^|\.)cjdropshipping\.com$/;
 const cjImage = (value: unknown): value is string => {
   if (typeof value !== "string" || !value.startsWith("https://")) return false;
-  try { return CJ_IMAGE_HOST.test(new URL(value).hostname); } catch { return false; }
+  try {
+    return CJ_IMAGE_HOST.test(new URL(value).hostname);
+  } catch {
+    return false;
+  }
 };
 
 /** A product's photos on CJ's CDN: the gallery first, then variant photos, without repeats. */
-export async function cjProductImages(pid: string, max = 12): Promise<string[]> {
-  if (!/^[A-Za-z0-9-]{1,64}$/.test(pid)) throw new HttpError(400, "That CJ product id isn't valid.");
-  const product = await cj<{ bigImage?: string; productImageSet?: unknown; variants?: { variantImage?: string }[] }>(`/product/query?${new URLSearchParams({ pid })}`);
-  const gallery = Array.isArray(product.productImageSet) ? product.productImageSet : [];
-  return [...new Set([product.bigImage, ...gallery, ...(product.variants ?? []).map((variant) => variant.variantImage)].filter(cjImage))].slice(0, max);
+export async function cjProductImages(
+  pid: string,
+  max = 12,
+): Promise<string[]> {
+  if (!/^[A-Za-z0-9-]{1,64}$/.test(pid))
+    throw new HttpError(400, "That CJ product id isn't valid.");
+  const product = await cj<{
+    bigImage?: string;
+    productImageSet?: unknown;
+    variants?: { variantImage?: string }[];
+  }>(`/product/query?${new URLSearchParams({ pid })}`);
+  const gallery = Array.isArray(product.productImageSet)
+    ? product.productImageSet
+    : [];
+  return [
+    ...new Set(
+      [
+        product.bigImage,
+        ...gallery,
+        ...(product.variants ?? []).map((variant) => variant.variantImage),
+      ].filter(cjImage),
+    ),
+  ].slice(0, max);
 }
 
 /** Points CJ's order, tracking, stock and product notifications at `url`. CJ test-calls it before saving. */
 export async function cjSetWebhooks(url: string) {
   const topic = { type: "ENABLE", callbackUrls: [url] };
-  await cj<unknown>("/webhook/set", { method: "POST", body: JSON.stringify({ product: topic, stock: topic, order: topic, logistics: topic }) });
+  await cj<unknown>("/webhook/set", {
+    method: "POST",
+    body: JSON.stringify({
+      product: topic,
+      stock: topic,
+      order: topic,
+      logistics: topic,
+    }),
+  });
 }
 
 /** Asks CJ for product, variant and stock notifications on these products. Subscriptions last 30 days. */
 export async function cjSubscribeProducts(pids: string[]) {
-  const valid = [...new Set(pids.filter((pid) => /^[A-Za-z0-9-]{1,64}$/.test(pid)))];
+  const valid = [
+    ...new Set(pids.filter((pid) => /^[A-Za-z0-9-]{1,64}$/.test(pid))),
+  ];
   for (let start = 0; start < valid.length; start += 100) {
-    await cj<unknown>("/webhook/product/subscribe", { method: "POST", body: JSON.stringify({ productIds: valid.slice(start, start + 100) }) });
+    await cj<unknown>("/webhook/product/subscribe", {
+      method: "POST",
+      body: JSON.stringify({ productIds: valid.slice(start, start + 100) }),
+    });
   }
   return valid.length;
 }
 
 /** How many products CJ is sending notifications for. 0 also when notifications aren't connected. */
 export async function cjSubscribedProducts(): Promise<number> {
-  const data = await cj<{ totalRecords?: number }>("/webhook/product/subscribe/list");
+  const data = await cj<{ totalRecords?: number }>(
+    "/webhook/product/subscribe/list",
+  );
   return count(data.totalRecords) ?? 0;
 }

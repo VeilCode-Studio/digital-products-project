@@ -1,3 +1,4 @@
+import { featureEnabled } from "@/lib/platform-features";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { ownerPage } from "@/lib/auth";
@@ -19,7 +20,9 @@ export default async function NewStorePage({
   const { assertStorefrontProductTarget } = await import("@/lib/storefronts");
   const storefrontId =
     (await assertStorefrontProductTarget(storeId, storefront)) ?? undefined;
-  const research = await listResearch(storeId);
+  const research = (await featureEnabled("research"))
+    ? await listResearch(storeId)
+    : [];
   // Physical ideas that are still in play and don't have a store yet.
   const ideas = research
     .filter(

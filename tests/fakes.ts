@@ -1,3 +1,8 @@
+import {
+  PLATFORM_FEATURES,
+  type PlatformFeatureRow,
+  type PlatformFeatureAudit,
+} from "../lib/platform-feature-definitions";
 import { randomUUID } from "node:crypto";
 import { vi } from "vitest";
 import type { Order } from "../lib/orders";
@@ -27,7 +32,23 @@ type DbError = { code: string; message: string } | null;
 type Result = { data: unknown; error: DbError };
 type Row = Record<string, unknown>;
 export const OWNER_ID = "975ac870-5ab8-43a5-9d70-c051c42fc61f";
+const featureDefaults = () =>
+  ["production", "preview", "development"].flatMap((environment) =>
+    Object.keys(PLATFORM_FEATURES).map(
+      (key) =>
+        ({
+          environment,
+          key,
+          enabled: true,
+          revision: 0,
+          updated_at: new Date().toISOString(),
+          updated_by: null,
+        }) as PlatformFeatureRow,
+    ),
+  );
 export const state = {
+  platform_features: featureDefaults(),
+  platform_feature_audit: [] as PlatformFeatureAudit[],
   storefronts: [] as StorefrontRecord[],
   storefront_preview_links: [] as StorefrontPreviewLink[],
   cart_downloads: [] as Row[],
@@ -187,6 +208,8 @@ function rows(table: string): Row[] {
   if (table === "store_domains") return state.store_domains as unknown as Row[];
   if (
     ![
+      "platform_features",
+      "platform_feature_audit",
       "storefronts",
       "storefront_preview_links",
       "cart_downloads",
@@ -546,6 +569,31 @@ export const storageRemove = vi.fn();
 export const storageCopy = vi.fn();
 export const rpc = vi.fn(async (name: string, args: Row) => {
   if (state.dbError) return { data: null, error: { code: "08000" } };
+  if (name === "set_platform_feature") {
+    const row = state.platform_features.find(
+      (r) => r.environment === args.p_environment && r.key === args.p_key,
+    );
+    if (!row || row.revision !== args.p_revision)
+      return { data: null, error: { code: "PT409" } };
+    if (row.enabled === args.p_enabled)
+      return { data: row.revision, error: null };
+    state.platform_feature_audit.push({
+      id: randomUUID(),
+      environment: row.environment,
+      key: row.key,
+      previous_enabled: row.enabled,
+      enabled: args.p_enabled as boolean,
+      revision: row.revision + 1,
+      actor_id: args.p_actor as string,
+      reason: args.p_reason as string,
+      created_at: new Date().toISOString(),
+    });
+    row.enabled = args.p_enabled as boolean;
+    row.revision++;
+    row.updated_by = args.p_actor as string;
+    row.updated_at = new Date().toISOString();
+    return { data: row.revision, error: null };
+  }
   if (name === "save_storefront") {
     if (
       !state.stores.some(
@@ -1010,6 +1058,8 @@ export const oauthToken = vi.fn();
 export const oauthDeauthorize = vi.fn();
 export const oauthAuthorizeUrl = vi.fn();
 export function resetFakes() {
+  state.platform_features = featureDefaults();
+  state.platform_feature_audit = [];
   state.storefronts = [];
   state.storefront_preview_links = [];
   state.cart_downloads = [];
@@ -1038,19 +1088,15 @@ export function resetFakes() {
   state.discount_codes = [];
   state.subscribers = [];
   state.reviews = [];
-  couponsCreate
-    .mockReset()
-    .mockImplementation(async (input: Row) => ({
-      id: `coupon_${randomUUID().slice(0, 8)}`,
-      ...input,
-    }));
-  promotionCodesCreate
-    .mockReset()
-    .mockImplementation(async (input: Row) => ({
-      id: `promo_${randomUUID().slice(0, 8)}`,
-      active: true,
-      ...input,
-    }));
+  couponsCreate.mockReset().mockImplementation(async (input: Row) => ({
+    id: `coupon_${randomUUID().slice(0, 8)}`,
+    ...input,
+  }));
+  promotionCodesCreate.mockReset().mockImplementation(async (input: Row) => ({
+    id: `promo_${randomUUID().slice(0, 8)}`,
+    active: true,
+    ...input,
+  }));
   promotionCodesUpdate
     .mockReset()
     .mockImplementation(async (id: string, input: Row) => ({ id, ...input }));
@@ -1060,14 +1106,12 @@ export function resetFakes() {
     return { ...rate };
   });
   state.stripeShippingRates.clear();
-  refundsCreate
-    .mockReset()
-    .mockImplementation(async (input: Row) => ({
-      id: "re_test_1",
-      amount: input.amount ?? 10795,
-      payment_intent: input.payment_intent,
-      status: "succeeded",
-    }));
+  refundsCreate.mockReset().mockImplementation(async (input: Row) => ({
+    id: "re_test_1",
+    amount: input.amount ?? 10795,
+    payment_intent: input.payment_intent,
+    status: "succeeded",
+  }));
   refundsRetrieve.mockReset();
   state.stores = [
     {
@@ -1093,14 +1137,12 @@ export function resetFakes() {
   sendEmail
     .mockReset()
     .mockResolvedValue({ data: { id: "email_1" }, error: null });
-  signUrl
-    .mockReset()
-    .mockResolvedValue({
-      data: {
-        signedUrl: "https://example.supabase.co/private-file?signature=example",
-      },
-      error: null,
-    });
+  signUrl.mockReset().mockResolvedValue({
+    data: {
+      signedUrl: "https://example.supabase.co/private-file?signature=example",
+    },
+    error: null,
+  });
   upload
     .mockReset()
     .mockResolvedValue({ data: { path: "uploaded" }, error: null });
@@ -1108,23 +1150,19 @@ export function resetFakes() {
     .mockReset()
     .mockResolvedValue({ data: new Blob(["image"]), error: null });
   storageExists.mockReset().mockResolvedValue({ data: true, error: null });
-  signedUpload
-    .mockReset()
-    .mockImplementation(async (path: string) => ({
-      data: {
-        path,
-        signedUrl:
-          "https://example.supabase.co/storage/v1/object/upload/sign/example?token=fixture",
-        token: "fixture",
-      },
-      error: null,
-    }));
-  storageInfo
-    .mockReset()
-    .mockResolvedValue({
-      data: { size: 5, contentType: "application/pdf" },
-      error: null,
-    });
+  signedUpload.mockReset().mockImplementation(async (path: string) => ({
+    data: {
+      path,
+      signedUrl:
+        "https://example.supabase.co/storage/v1/object/upload/sign/example?token=fixture",
+      token: "fixture",
+    },
+    error: null,
+  }));
+  storageInfo.mockReset().mockResolvedValue({
+    data: { size: 5, contentType: "application/pdf" },
+    error: null,
+  });
   storageList.mockReset().mockResolvedValue({ data: [], error: null });
   storageRemove.mockReset().mockResolvedValue({ data: [], error: null });
   storageCopy
@@ -1277,34 +1315,28 @@ export function resetFakes() {
           v2Account({ id }),
       ),
     );
-  accountLinksCreate
-    .mockReset()
-    .mockImplementation(async (input: Row) => ({
-      ...input,
-      livemode: false,
-      url: "https://connect.stripe.com/setup/single-use-test",
-    }));
+  accountLinksCreate.mockReset().mockImplementation(async (input: Row) => ({
+    ...input,
+    livemode: false,
+    url: "https://connect.stripe.com/setup/single-use-test",
+  }));
   parseEventNotification
     .mockReset()
     .mockImplementation((body: string) => JSON.parse(body));
-  accountsRetrieve
-    .mockReset()
-    .mockImplementation(async (id: string) => ({
-      id,
-      type: "standard",
-      country: "GB",
-      charges_enabled: true,
-      payouts_enabled: true,
-      capabilities: { card_payments: "active" },
-      requirements: { currently_due: [] },
-    }));
-  oauthToken
-    .mockReset()
-    .mockResolvedValue({
-      stripe_user_id: "acct_seller",
-      scope: "read_write",
-      livemode: false,
-    });
+  accountsRetrieve.mockReset().mockImplementation(async (id: string) => ({
+    id,
+    type: "standard",
+    country: "GB",
+    charges_enabled: true,
+    payouts_enabled: true,
+    capabilities: { card_payments: "active" },
+    requirements: { currently_due: [] },
+  }));
+  oauthToken.mockReset().mockResolvedValue({
+    stripe_user_id: "acct_seller",
+    scope: "read_write",
+    livemode: false,
+  });
   oauthDeauthorize
     .mockReset()
     .mockResolvedValue({ stripe_user_id: "acct_seller" });
@@ -1318,32 +1350,26 @@ export function resetFakes() {
     .mockReset()
     .mockResolvedValue({ data: { user: null, session: null }, error: null });
   resetPassword.mockReset().mockResolvedValue({ data: {}, error: null });
-  setSession
-    .mockReset()
-    .mockResolvedValue({
-      data: { user: null, session: null },
-      error: { message: "Invalid session" },
-    });
+  setSession.mockReset().mockResolvedValue({
+    data: { user: null, session: null },
+    error: { message: "Invalid session" },
+  });
   updateUser.mockReset().mockResolvedValue({ data: {}, error: null });
-  getUser
-    .mockReset()
-    .mockResolvedValue({
-      data: { user: { id: OWNER_ID, email: "owner@example.com" } },
-      error: null,
-    });
-  signIn
-    .mockReset()
-    .mockResolvedValue({
-      data: {
-        user: { id: OWNER_ID },
-        session: {
-          access_token: "owner-token",
-          refresh_token: "owner-refresh",
-          expires_in: 3600,
-        },
+  getUser.mockReset().mockResolvedValue({
+    data: { user: { id: OWNER_ID, email: "owner@example.com" } },
+    error: null,
+  });
+  signIn.mockReset().mockResolvedValue({
+    data: {
+      user: { id: OWNER_ID },
+      session: {
+        access_token: "owner-token",
+        refresh_token: "owner-refresh",
+        expires_in: 3600,
       },
-      error: null,
-    });
+    },
+    error: null,
+  });
   refreshSession.mockReset();
   signOut.mockReset().mockResolvedValue({ error: null });
 }

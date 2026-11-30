@@ -1,3 +1,4 @@
+import { featureEnabled } from "@/lib/platform-features";
 import { listStorefronts } from "@/lib/storefronts";
 import { ownerPage } from "@/lib/auth";
 import { workspaceForUser } from "@/lib/workspace";
@@ -41,6 +42,7 @@ export default async function DomainsPage({
     domain_request?: string;
   }>;
 }) {
+  const shopping = await featureEnabled("domain_shopping");
   const owner = await ownerPage();
   const { storeId } = await workspaceForUser(owner.id);
   const query = await searchParams;
@@ -156,7 +158,7 @@ export default async function DomainsPage({
         ]}
         ready={!unavailable && domainsEnabled() && service.ready}
         connectionNotice={service.message}
-        purchasePreview={domainPurchasePreview()}
+        purchasePreview={shopping && domainPurchasePreview()}
         selectedProduct={query.product}
         paymentTest={paymentTest}
         purchaseMode={purchaseMode}

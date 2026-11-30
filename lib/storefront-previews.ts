@@ -6,12 +6,14 @@ import { getStorefrontRecord } from "./storefronts";
 import { HttpError } from "./http";
 import { getEnv } from "./env";
 import { LEGAL_KINDS } from "./site-legal";
+import { requireFeature, featureEnabled } from "./platform-features";
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export async function createStorefrontPreview(
   storeId: string,
   ownerId: string,
   id: string,
 ) {
+  await requireFeature("storefronts");
   const [row, store] = await Promise.all([
     getStorefrontRecord(storeId, id),
     getStore(storeId),
@@ -42,6 +44,7 @@ export async function createStorefrontPreview(
   };
 }
 export async function resolveStorefrontPreview(token: string) {
+  if (!(await featureEnabled("storefronts"))) return null;
   if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
   const { data, error } = await getSupabase()
     .from("storefront_preview_links")

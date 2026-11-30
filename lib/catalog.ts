@@ -11,6 +11,7 @@ import { getProduct } from "./products";
 import { ownerUser } from "./auth";
 import { workspaceForUser } from "./workspace";
 import { STORE_UUID } from "./storefront-paths";
+import { featureEnabled, requireCatalogFeature } from "./platform-features";
 
 /** Cached per request, since the workspace layout and its page can both need it. */
 export const getStore = cache(async function getStore(storeId = STORE_ID) {
@@ -41,6 +42,7 @@ export async function listProducts(
       : query.is("storefront_id", null);
   }
   if (published && storefrontId) {
+    if (!(await featureEnabled("storefronts"))) return [];
     const { data: parent, error: parentError } = await getSupabase()
       .from("storefronts")
       .select("site_published")
@@ -90,6 +92,7 @@ export async function getPublishedProductById(id: string) {
 export async function productChannelAvailable(product: CatalogProduct) {
   if (product.deleted_at) return false;
   if (!product.storefront_id) return true;
+  if (!(await featureEnabled("storefronts"))) return false;
   const { data, error } = await getSupabase()
     .from("storefronts")
     .select("site_published")
@@ -145,6 +148,7 @@ export async function getDigitalPage(
     .is("deleted_at", null)
     .maybeSingle();
   if (error) throw new Error("Could not load product");
+  await requireCatalogFeature(data?.storefront_id);
   return data;
 }
 export function snapshotProduct(product: CatalogProduct): DeliveryProduct {

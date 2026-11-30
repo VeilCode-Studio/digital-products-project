@@ -3,6 +3,10 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  FEATURE_NAV,
+  type PlatformFeatureFlags,
+} from "@/lib/platform-feature-definitions";
+import {
   BarChart3,
   ClipboardCheck,
   Globe,
@@ -120,7 +124,9 @@ export function NavSection({ href }: { href: string }) {
   return null;
 }
 
-export function AdminNav() {
+export function AdminNav({
+  featureFlags,
+}: { featureFlags?: PlatformFeatureFlags } = {}) {
   const pathname = usePathname();
   const { override } = useContext(SectionContext);
   const fromUrl = sectionFor(pathname);
@@ -154,17 +160,23 @@ export function AdminNav() {
               {group.label}
             </span>
           )}
-          {group.links.map(({ href, label, Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className={active === href ? "active" : ""}
-              aria-current={active === href ? "page" : undefined}
-            >
-              <Icon size={18} />
-              {label}
-            </Link>
-          ))}
+          {group.links
+            .filter(
+              ({ href }) =>
+                !FEATURE_NAV[href] ||
+                featureFlags?.[FEATURE_NAV[href]!] !== false,
+            )
+            .map(({ href, label, Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                className={active === href ? "active" : ""}
+                aria-current={active === href ? "page" : undefined}
+              >
+                <Icon size={18} />
+                {label}
+              </Link>
+            ))}
         </div>
       ))}
     </nav>

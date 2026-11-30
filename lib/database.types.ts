@@ -181,6 +181,20 @@ export type CartDownload = {
 export type Database = {
   public: {
     Tables: {
+      platform_features: {
+        Row: import("./platform-feature-definitions").PlatformFeatureRow;
+        Insert: import("./platform-feature-definitions").PlatformFeatureRow;
+        Update: Partial<
+          import("./platform-feature-definitions").PlatformFeatureRow
+        >;
+        Relationships: [];
+      };
+      platform_feature_audit: {
+        Row: import("./platform-feature-definitions").PlatformFeatureAudit;
+        Insert: import("./platform-feature-definitions").PlatformFeatureAudit;
+        Update: never;
+        Relationships: [];
+      };
       storefronts: {
         Row: import("./storefront-record.types").StorefrontRecord;
         Insert: Partial<import("./storefront-record.types").StorefrontRecord> &
@@ -431,6 +445,17 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      set_platform_feature: {
+        Args: {
+          p_environment: string;
+          p_key: string;
+          p_enabled: boolean;
+          p_revision: number;
+          p_actor: string;
+          p_reason: string;
+        };
+        Returns: number;
+      };
       save_storefront: {
         Args: {
           p_store_id: string;

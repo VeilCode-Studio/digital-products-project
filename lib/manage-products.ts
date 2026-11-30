@@ -18,6 +18,7 @@ import {
   validateUploadSize,
 } from "./product-uploads";
 import { knownRelatedIds } from "./related-products";
+import { requireCatalogFeature } from "./platform-features";
 
 export async function uploadProductFile(
   productId: string,
@@ -132,6 +133,9 @@ export async function saveProduct(form: FormData, storeId = STORE_ID) {
   }
   const templates_url = validHttps(input.templates_url, "Resource link");
   let product = await getCatalogProduct(input.id, storeId);
+  await requireCatalogFeature(
+    product?.storefront_id ?? form.get("storefront_id"),
+  );
   if (!product) {
     if (input.revision !== 0)
       throw new HttpError(409, "This product no longer exists.");
