@@ -14,6 +14,12 @@ import { STORE_ID } from "../lib/store-config";
 beforeEach(() => {
   resetFakes();
 });
+it("treats missing and unpublished storefronts as unavailable while preserving database errors", async () => {
+  expect(await publishedSite(randomUUID())).toBeNull();
+  expect(await publishedSite(STORE_ID)).toBeNull();
+  state.dbError = true;
+  await expect(publishedSite(STORE_ID)).rejects.toThrow("Could not load storefront");
+});
 it("composes reproducible and varied accessible directions from the merchant brief", () => {
   const looks = new Set();
   for (let seed = 0; seed < 100; seed++) {

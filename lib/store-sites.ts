@@ -106,8 +106,13 @@ export async function loadSiteEditor(storeId: string) {
 export async function publishedSite(
   storeId: string,
 ): Promise<StoreSite | null> {
-  const store = await getStore(storeId);
-  if (!store.site_published) return null;
+  const { data: store, error } = await getSupabase()
+    .from("stores")
+    .select("site_published")
+    .eq("id", storeId)
+    .maybeSingle();
+  if (error) throw new Error("Could not load storefront");
+  if (!store?.site_published) return null;
   try {
     return parseStoreSite(store.site_published);
   } catch {
