@@ -114,17 +114,20 @@ export function PlatformControls({ initial }: { initial: Data }) {
                 <span className={`platform-feature-icon ${key}`}>
                   <Icon size={25} />
                 </span>
-                <Switch
-                  checked={row.enabled}
-                  aria-label={feature.title}
-                  disabled={pending}
-                  onCheckedChange={(enabled) => {
-                    setSelection({ key, enabled });
-                    setReason("");
-                    setConfirmation("");
-                    setError("");
-                  }}
-                />
+                <div className="platform-feature-toggle">
+                  <span aria-hidden="true">{row.enabled ? "On" : "Off"}</span>
+                  <Switch
+                    checked={row.enabled}
+                    aria-label={feature.title}
+                    disabled={pending}
+                    onCheckedChange={(enabled) => {
+                      setSelection({ key, enabled });
+                      setReason("");
+                      setConfirmation("");
+                      setError("");
+                    }}
+                  />
+                </div>
               </div>
               <span className="platform-feature-status">
                 <i />
@@ -229,7 +232,7 @@ export function PlatformControls({ initial }: { initial: Data }) {
             · all workspaces
           </div>
           <label>
-            Reason for this change
+            <span>Reason for this change</span>
             <Input
               value={reason}
               onChange={(e) => setReason(e.target.value)}
@@ -240,7 +243,9 @@ export function PlatformControls({ initial }: { initial: Data }) {
           </label>
           {selection && !selection.enabled && (
             <label>
-              Type <strong>DISABLE</strong> to confirm
+              <span>
+                Type <strong>DISABLE</strong> to confirm
+              </span>
               <Input
                 value={confirmation}
                 onChange={(e) => setConfirmation(e.target.value)}

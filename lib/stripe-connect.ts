@@ -68,7 +68,17 @@ export async function startStripeConnection(ownerId: string, storeId = STORE_ID,
       }, { idempotencyKey: `merchant-v2-${provision.id}` });
     } catch (error) {
       logStripeFailure("create-account", error);
-      if ((error as { statusCode?: number; type?: string }).statusCode === 400 && (error as { type?: string }).type === "StripeInvalidRequestError") await getSupabase().from("stripe_onboarding_accounts").delete().eq("id", provision.id).eq("owner_user_id", ownerId).is("account_id", null);
+      const failure = error as { statusCode?: number; type?: string; requestId?: string };
+      // A definite validation/auth rejection cannot have created an account.
+      // Retain the reservation for ambiguous failures so retries stay idempotent.
+      const rejected = (failure.statusCode === 400 && failure.type === "StripeInvalidRequestError") ||
+        (failure.statusCode === 401 && failure.type === "StripeAuthenticationError") ||
+        (failure.statusCode === 403 && failure.type === "StripePermissionError");
+      if (rejected) await getSupabase().from("stripe_onboarding_accounts").delete().eq("id", provision.id).eq("owner_user_id", ownerId).is("account_id", null);
+      if (failure.statusCode === 403 && failure.type === "StripePermissionError") {
+        const reference = /^req_[A-Za-z0-9]{1,80}$/.test(failure.requestId ?? "") ? ` Reference: ${failure.requestId}.` : "";
+        throw new HttpError(503, `Stripe denied permission to start account setup. Please contact support.${reference}`);
+      }
       throw new HttpError(503, "Stripe could not start your account setup. Please try again or contact support.");
     }
     checkProvision(account, provision); accountId = account.id;

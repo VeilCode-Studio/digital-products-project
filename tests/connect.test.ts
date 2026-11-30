@@ -69,6 +69,17 @@ describe("Accounts v2 onboarding", () => {
     await expect(startStripeConnection(OWNER_ID, STORE_ID, "GB")).rejects.toThrow("support review");
     expect(accountsV2Create).toHaveBeenCalledTimes(2);
   });
+  it("releases a definitively denied creation and provides a safe support reference", async () => {
+    accountsV2Create.mockRejectedValueOnce({ statusCode: 403, type: "StripePermissionError", code: "forbidden", requestId: "req_denied123", message: "private provider details" });
+    await expect(startStripeConnection(OWNER_ID, STORE_ID, "GB")).rejects.toThrow("Stripe denied permission to start account setup. Please contact support. Reference: req_denied123.");
+    expect(state.stripe_onboarding_accounts).toHaveLength(0);
+    expect(state.payment_oauth_attempts).toHaveLength(0);
+    expect(state.v2Accounts.size).toBe(0);
+    expect(accountLinksCreate).not.toHaveBeenCalled();
+    await startStripeConnection(OWNER_ID, STORE_ID, "GB");
+    expect(state.stripe_onboarding_accounts).toHaveLength(1);
+    expect(state.v2Accounts.size).toBe(1);
+  });
   it("rejects invalid countries, cross-origin requests, anonymous users and non-owners", async () => {
     await expect(startStripeConnection(OWNER_ID, STORE_ID, "ZZ")).rejects.toMatchObject({ status: 400 });
     await expect(startStripeConnection(randomUUID(), STORE_ID, "GB")).rejects.toMatchObject({ status: 403 });
