@@ -162,7 +162,8 @@ export function parseSiteLook(value: unknown): SiteLook {
   if (
     contrastRatio(look.background, look.text) < 4.5 ||
     contrastRatio(look.surface, look.text) < 4.5 ||
-    contrastRatio(look.background, look.muted) < 4.5 || contrastRatio(look.surface, look.muted) < 4.5
+    contrastRatio(look.background, look.muted) < 4.5 ||
+    contrastRatio(look.surface, look.muted) < 4.5
   )
     fail(
       "Increase the contrast between your background and text colors so everyone can read your store.",
@@ -296,9 +297,27 @@ export function generateSiteLook(brief: string, seed = 0): SiteLook {
           : PALETTES.map((_, i) => i);
   const [background, surface, text, paletteMuted, accent] =
     PALETTES[choices[hash % choices.length]];
-  let muted=paletteMuted;
-  for(let step=1;step<=10&&(contrastRatio(background,muted)<4.5||contrastRatio(surface,muted)<4.5);step++){
-    muted="#"+[1,3,5].map(offset=>Math.round(parseInt(paletteMuted.slice(offset,offset+2),16)*(1-step/10)+parseInt(text.slice(offset,offset+2),16)*step/10).toString(16).padStart(2,"0")).join("");
+  let muted = paletteMuted;
+  for (
+    let step = 1;
+    step <= 10 &&
+    (contrastRatio(background, muted) < 4.5 ||
+      contrastRatio(surface, muted) < 4.5);
+    step++
+  ) {
+    muted =
+      "#" +
+      [1, 3, 5]
+        .map((offset) =>
+          Math.round(
+            parseInt(paletteMuted.slice(offset, offset + 2), 16) *
+              (1 - step / 10) +
+              (parseInt(text.slice(offset, offset + 2), 16) * step) / 10,
+          )
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join("");
   }
   return {
     background,
@@ -398,7 +417,10 @@ export function siteVariables(look: SiteLook): Record<string, string> {
 }
 export function siteLink(target: string, site: StoreSite, base: string) {
   if (target === "home") return base || "/";
-  if (target === "shop") return `${base}/shop`;
+  if (target === "shop")
+    return site.mode === "spotlight"
+      ? `${base || "/"}#products`
+      : `${base}/shop`;
   const [kind, id] = target.split(":");
   const entry =
     kind === "collection"
@@ -411,3 +433,37 @@ export function siteLink(target: string, site: StoreSite, base: string) {
 
 export const siteMediaSrc = (path: string) =>
   `/api/site-media?path=${encodeURIComponent(path)}`;
+
+/** Keep automatic copy in step with the brief, while preserving words the merchant has edited. */
+export function updateSiteDraft(
+  current: StoreSite,
+  update: Partial<StoreSite>,
+): StoreSite {
+  const next = { ...current, ...update };
+  if (
+    !update.sections &&
+    (update.name !== undefined ||
+      update.mode !== undefined ||
+      update.description !== undefined)
+  ) {
+    next.sections = current.sections.map((section) =>
+      section.type !== "hero"
+        ? section
+        : {
+            ...section,
+            title:
+              section.title === `Discover ${current.name}.` ||
+              section.title === "One good idea. Made for you."
+                ? next.mode === "catalog"
+                  ? `Discover ${next.name}.`
+                  : "One good idea. Made for you."
+                : section.title,
+            text:
+              section.text === current.description
+                ? next.description
+                : section.text,
+          },
+    );
+  }
+  return next;
+}

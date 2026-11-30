@@ -999,3 +999,25 @@
     padding-bottom: 65px;
   }
 }
+
+.builder-panel label,
+.builder-panel input,
+.builder-panel textarea {
+  margin: 0;
+}
+.builder-preview-stage .catalog-page-copy {
+  padding: 35px 6% 50px;
+}
+.builder-preview-stage .catalog-shop h1 {
+  font-size: 37px;
+}
+.builder-preview-stage .catalog-shop-toolbar {
+  gap: 10px;
+}
+.builder-preview-stage .catalog-shop-toolbar > span {
+  display: none;
+}
+.builder-preview-stage .catalog-shop-toolbar > [data-slot="select-trigger"] {
+  font-size: 10px;
+  max-width: 125px;
+}

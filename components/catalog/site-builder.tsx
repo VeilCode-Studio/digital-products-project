@@ -36,9 +36,10 @@ import {
 } from "@/components/ui/select";
 import { SiteImagePicker } from "./site-image-picker";
 import { StoreModeChoice } from "./store-mode-choice";
-import { SiteFrame, SiteHome } from "./site-view";
+import { SiteFrame, SiteHome, SiteShop } from "./site-view";
 import {
   generateSiteLook,
+  updateSiteDraft,
   SITE_FONTS,
   SITE_LAYOUTS,
   siteSlug,
@@ -80,6 +81,7 @@ export function SiteBuilder({
     [step, setStep] = useState("start"),
     [phone, setPhone] = useState(false),
     [pending, setPending] = useState(false),
+    [uploads, setUploads] = useState(0),
     [dirty, setDirty] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
@@ -97,7 +99,7 @@ export function SiteBuilder({
     return () => window.removeEventListener("beforeunload", protect);
   }, [dirty]);
   function change(update: Partial<StoreSite>) {
-    setSite((current) => ({ ...current, ...update }));
+    setSite((current) => updateSiteDraft(current, update));
     setDirty(true);
     setError("");
     setMessage("");
@@ -105,7 +107,13 @@ export function SiteBuilder({
   function look(update: Partial<SiteLook>) {
     change({ look: { ...site.look, ...update } });
   }
+  const imageBusy = (busy: boolean) =>
+    setUploads((n) => Math.max(0, n + (busy ? 1 : -1)));
   async function save(publish = false) {
+    if (uploads) {
+      setError("Wait for your images to finish uploading, then save.");
+      return false;
+    }
     setPending(true);
     setError("");
     setMessage("");
@@ -202,7 +210,7 @@ export function SiteBuilder({
           <Button
             variant="outline"
             className="button secondary"
-            disabled={pending}
+            disabled={pending || uploads > 0}
             onClick={() => save()}
           >
             <Save size={15} />
@@ -210,7 +218,7 @@ export function SiteBuilder({
           </Button>
           {published && (
             <Link
-              href={liveUrl??base}
+              href={liveUrl ?? base}
               target="_blank"
               rel="noopener noreferrer"
               className="button secondary"
@@ -264,6 +272,7 @@ export function SiteBuilder({
                 </label>
                 <SiteImagePicker
                   label="Your logo"
+                  onPendingChange={imageBusy}
                   value={site.logoPath}
                   onChange={(logoPath) => change({ logoPath })}
                 />
@@ -831,6 +840,7 @@ export function SiteBuilder({
                 </label>
                 <SiteImagePicker
                   label="Homepage photograph"
+                  onPendingChange={imageBusy}
                   value={site.heroImagePath}
                   onChange={(heroImagePath) => change({ heroImagePath })}
                 />
@@ -970,7 +980,7 @@ export function SiteBuilder({
                 </p>
                 <Button
                   className="button primary builder-publish-button"
-                  disabled={pending}
+                  disabled={pending || uploads > 0}
                   onClick={() => save(true)}
                 >
                   <Rocket size={17} />
@@ -986,7 +996,14 @@ export function SiteBuilder({
                 </Link>
                 <div className="builder-address">
                   <small>Your storefront address</small>
-                  <code>{liveUrl??base}</code><Link href="/admin/domains?product=storefront" className="text-link">Use your own domain<ArrowUpRight size={14}/></Link>
+                  <code>{liveUrl ?? base}</code>
+                  <Link
+                    href="/admin/domains?product=storefront"
+                    className="text-link"
+                  >
+                    Use your own domain
+                    <ArrowUpRight size={14} />
+                  </Link>
                 </div>
               </>
             )}
@@ -1006,7 +1023,7 @@ export function SiteBuilder({
                 <Button
                   variant="ghost"
                   onClick={() => save()}
-                  disabled={pending}
+                  disabled={pending || uploads > 0}
                 >
                   <Save size={14} />
                   Save progress
@@ -1069,7 +1086,28 @@ export function SiteBuilder({
               <span>{site.name}</span>
             </div>
             <SiteFrame site={site} base={base} preview>
-              <SiteHome site={site} products={products} base={base} preview />
+              {step === "pages" && site.pages.length > 0 ? (
+                <main className="catalog-page-copy">
+                  <span className="catalog-eyebrow">{site.name}</span>
+                  <h1>{site.pages.at(-1)!.title}</h1>
+                  <p>{site.pages.at(-1)!.body}</p>
+                </main>
+              ) : step === "products" ||
+                (step === "collections" && site.collections.length > 0) ? (
+                <SiteShop
+                  key={step}
+                  site={site}
+                  products={products}
+                  collection={
+                    step === "collections"
+                      ? site.collections.at(-1)?.slug
+                      : undefined
+                  }
+                  preview
+                />
+              ) : (
+                <SiteHome site={site} products={products} base={base} preview />
+              )}
             </SiteFrame>
           </div>
           <p className="builder-preview-caption">

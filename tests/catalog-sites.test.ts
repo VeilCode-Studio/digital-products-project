@@ -4,6 +4,7 @@ import {
   starterSite,
   parseStoreSite,
   generateSiteLook,
+  updateSiteDraft,
   parseSiteLook,
   siteLink,
 } from "../lib/store-site";
@@ -152,4 +153,24 @@ it("builds navigation exclusively from internal configured pages and collections
   expect(siteLink("page:about", site, "/shops/test")).toBe(
     "/shops/test/pages/our-story",
   );
+});
+
+it("updates automatic starter copy when the brand changes and preserves custom copy", () => {
+  const site = starterSite("Original", "catalog", "A digital studio");
+  const next = updateSiteDraft(site, {
+    name: "Fieldwork",
+    description: "Useful tools",
+  });
+  expect(next.sections[0]).toMatchObject({
+    title: "Discover Fieldwork.",
+    text: "Useful tools",
+  });
+  next.sections[0].title = "A considered working day.";
+  next.sections[0].text = "Custom words";
+  expect(
+    updateSiteDraft(next, {
+      name: "Another name",
+      description: "New description",
+    }).sections[0],
+  ).toMatchObject({ title: "A considered working day.", text: "Custom words" });
 });

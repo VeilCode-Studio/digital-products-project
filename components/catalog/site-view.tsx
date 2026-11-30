@@ -402,8 +402,14 @@ export function SiteShop({
     [sort, setSort] = useState("featured"),
     [limit, setLimit] = useState(24);
   const c = site.collections.find((c) => c.slug === collection);
+  const visibleProducts =
+    site.mode === "spotlight"
+      ? products.filter((p) => p.id === (site.heroProductId ?? products[0]?.id))
+      : products;
   const list = (
-    c ? products.filter((p) => c.productIds.includes(p.id)) : products
+    c
+      ? visibleProducts.filter((p) => c.productIds.includes(p.id))
+      : visibleProducts
   )
     .filter((p) =>
       `${p.name} ${p.tagline}`.toLowerCase().includes(query.toLowerCase()),

@@ -42,7 +42,7 @@ export async function siteProducts(
       }));
     let offers: import("./store-page").QuantityOffer[] = [];
     let image = p.cover_path
-      ? `/api/products/${encodeURIComponent(p.id)}/cover/${p.revision}`
+      ? `/api/products/${encodeURIComponent(p.id)}/cover/${p.revision}${p.status === "draft" ? "?preview=1" : ""}`
       : null;
     if (p.kind === "physical") {
       try {

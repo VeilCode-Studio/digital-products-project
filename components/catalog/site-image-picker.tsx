@@ -9,10 +9,12 @@ export function SiteImagePicker({
   label,
   value,
   onChange,
+  onPendingChange,
 }: {
   label: string;
   value: string | null;
   onChange: (path: string | null) => void;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const [pending, setPending] = useState(false),
     [error, setError] = useState("");
@@ -52,6 +54,7 @@ export function SiteImagePicker({
               if (!file) return;
               e.target.value = "";
               setPending(true);
+              onPendingChange?.(true);
               setError("");
               try {
                 if (file.size > 4 * 1024 * 1024)
@@ -71,6 +74,7 @@ export function SiteImagePicker({
                 );
               } finally {
                 setPending(false);
+                onPendingChange?.(false);
               }
             }}
           />
