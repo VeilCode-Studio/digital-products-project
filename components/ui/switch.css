@@ -1,4 +1,4 @@
-.thumb {
+.vc-switch-thumb {
   pointer-events: none;
   position: absolute;
   display: block;
@@ -10,14 +10,14 @@
   background: var(--background, white);
   transition: left 160ms ease;
 }
-.thumb[data-checked] {
+.vc-switch-thumb[data-checked] {
   left: calc(100% - var(--switch-thumb-size, 16px) - var(--switch-inset, 1px));
 }
-.small {
+.vc-switch-small {
   --switch-thumb-size: 12px;
 }
 @media (prefers-reduced-motion: reduce) {
-  .thumb {
+  .vc-switch-thumb {
     transition: none;
   }
 }

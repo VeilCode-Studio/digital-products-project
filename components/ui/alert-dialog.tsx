@@ -3,7 +3,7 @@
 import * as React from "react";
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
 import { cn } from "cn";
-import styles from "./alert-dialog.module.css";
+import "./alert-dialog.css";
 
 import { Button } from "@/components/ui/button";
 
@@ -56,7 +56,7 @@ function AlertDialogContent({
       className={cn(
         "group/alert-dialog-content z-50 grid w-full gap-4 rounded-xl bg-popover p-4 text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
         positioning === "viewport"
-          ? styles.popup
+          ? "vc-alert-popup"
           : "fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
         className,
       )}
@@ -66,10 +66,10 @@ function AlertDialogContent({
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay
-        className={positioning === "viewport" ? styles.backdrop : undefined}
+        className={positioning === "viewport" ? "vc-alert-backdrop" : undefined}
       />
       {positioning === "viewport" ? (
-        <AlertDialogPrimitive.Viewport className={styles.viewport}>
+        <AlertDialogPrimitive.Viewport className="vc-alert-viewport">
           {popup}
         </AlertDialogPrimitive.Viewport>
       ) : (

@@ -1,4 +1,4 @@
-.viewport {
+.vc-alert-viewport {
   position: fixed;
   inset: 0;
   z-index: 1200;
@@ -8,10 +8,10 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
-.backdrop {
+.vc-alert-backdrop {
   z-index: 1199;
 }
-.popup {
+.vc-alert-popup {
   position: relative;
   min-height: 0;
   max-height: calc(100dvh - 32px);
