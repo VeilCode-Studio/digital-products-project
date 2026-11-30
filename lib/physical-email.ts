@@ -148,6 +148,7 @@ export async function sendTrackingEmail(order: Order, { resend = false } = {}) {
 }
 
 export async function sendOrderConfirmation(order: Order) {
+  if (order.cart_snapshot) { await (await import("./cart-fulfillment")).deliverCartOrder(order, { force: true }); return; }
   // One confirmation per order, even when Stripe retries the webhook.
   await sendToCustomer(order, buildOrderConfirmation(order), `order-confirmation-${order.stripe_session_id}`);
 }

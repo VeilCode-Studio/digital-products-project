@@ -104,7 +104,7 @@ export function DomainsView({ domains, products, ready, purchasePreview, selecte
       <h2 id="connected-domains-title">Your domains</h2>
       {!domains.length && <p>No custom domains yet. Your existing product and store links continue to work.</p>}
       {domains.map((domain) => <article className="domain-row" key={domain.id}>
-        <div className="domain-row-head"><div><strong>{domain.hostname}</strong><p>{products.find((p) => p.id === domain.product_id)?.name ?? "Product"}</p></div><span className={`domains-status ${domain.status}`}>{domain.status === "active" ? "Connected" : "Awaiting verification"}</span></div>
+        <div className="domain-row-head"><div><strong>{domain.hostname}</strong><p>{products.find((p) => p.id === (domain.product_id??"storefront"))?.name ?? "Product"}</p></div><span className={`domains-status ${domain.status}`}>{domain.status === "active" ? "Connected" : "Awaiting verification"}</span></div>
         {domain.status === "pending" && <p>Add the records below at your DNS provider, then check the connection. Keep your email and other existing DNS records. HTTPS may take a little longer after DNS is ready.</p>}
         {domain.verification.length > 0 && <div className="domains-dns"><table><caption>Required DNS records</caption><thead><tr><th scope="col">Type</th><th scope="col">Name</th><th scope="col">Value</th></tr></thead><tbody>{domain.verification.map((record, index) => <tr key={index}><td>{record.type}</td><td><code>{record.name}</code></td><td><code>{record.value}</code></td></tr>)}</tbody></table></div>}
         {domain.status === "pending" && !domain.verification.length && <p className="domains-note">Check the connection to load the provider&apos;s DNS instructions. If the domain was not added successfully, remove this connection and try again.</p>}
@@ -115,7 +115,7 @@ export function DomainsView({ domains, products, ready, purchasePreview, selecte
         </div>
       </article>)}
     </section>
-    {purchaseMode && quoted && quote && review && <DomainRegistrationDialog key={requestId} requestId={requestId} quote={quote} products={products} productId={productId} sandbox={purchaseMode === "sandbox"} open={review} onOpenChange={setReview} />}
+    {purchaseMode && quoted && quote && review && <DomainRegistrationDialog key={requestId} requestId={requestId} quote={quote} products={products.filter(p=>p.kind!=="site")} productId={productId==="storefront"?products.find(p=>p.kind!=="site")?.id??"":productId} sandbox={purchaseMode === "sandbox"} open={review} onOpenChange={setReview} />}
     {!purchaseMode && paymentTest && quoted && quote && <DomainPurchaseDialog quote={quote} open={review} onOpenChange={setReview} pending={!!pending} renew={renew} onRenewChange={setRenew} error={error} paymentTest={paymentTest}
       onConfirm={() => {
         if (pending) return;

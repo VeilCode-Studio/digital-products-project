@@ -27,15 +27,15 @@ export default async function StoresPage() {
   const [stores, prices] = await Promise.all([listProducts(false, "physical", storeId), storePrices(storeId)]);
   return <><NavSection href="/admin/stores" />
     <div className="admin-page-heading">
-      <div><span className="eyebrow">ONE PRODUCT, ONE STORE</span><h1>Physical stores</h1><p>Single-product stores for items shipped from your supplier.</p></div>
+      <div><span className="eyebrow">PRODUCTS WITH POSSIBILITIES</span><h1>Physical products</h1><p>Your products, options and delivery details. Bring them together in Storefront.</p></div>
       <div className="admin-heading-actions">
-        <Link href="/admin/products/new-store" className="button primary"><Store size={17} /> New store</Link>
+        <Link href="/admin/products/new-store" className="button primary"><Store size={17} /> New product</Link>
       </div>
     </div>
     <section className="workspace-panel">
-      <div className="panel-heading"><h2>Your stores <span className="count">{stores.length}</span></h2><span className="muted">{stores.filter((product) => product.status === "published").length} live</span></div>
+      <div className="panel-heading"><h2>Your products <span className="count">{stores.length}</span></h2><span className="muted">{stores.filter((product) => product.status === "published").length} live</span></div>
       {stores.length ? <CatalogList products={stores} prices={prices} />
-        : <div className="empty-state"><Store size={29} /><h3>Your first store starts here.</h3><p>Pick a winning product from Research, or start one from scratch.</p><Link href="/admin/products/new-store" className="button primary"><Store size={16} /> New store</Link></div>}
+        : <div className="empty-state"><Store size={29} /><h3>Your first physical product starts here.</h3><p>Pick a winning product from Research, or start one from scratch.</p><Link href="/admin/products/new-store" className="button primary"><Store size={16} /> New product</Link></div>}
     </section>
     <p className="workspace-note">Orders for these stores arrive under Fulfilment, ready to place with the supplier.</p>
   </>;

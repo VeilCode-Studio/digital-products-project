@@ -14,6 +14,7 @@ export async function deliverOrder(input: {
   force?: boolean;
   email?: string;
 }) {
+  if (input.order.cart_snapshot) return (await import("./cart-fulfillment")).deliverCartOrder(input.order, { force: input.force, email: input.email });
   const lockId = randomUUID();
   let order = await claimDelivery(input.order.stripe_session_id, lockId, !!input.force);
   if (!order) {

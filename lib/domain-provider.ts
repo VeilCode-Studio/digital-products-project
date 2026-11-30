@@ -1,4 +1,5 @@
 import "server-only";
+import { getStore } from "./catalog";
 import { randomUUID } from "node:crypto";
 import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
@@ -67,14 +68,16 @@ async function ownedDomain(id: unknown, storeId = STORE_ID) {
 export async function connectDomain(productId: unknown, input: unknown, storeId = STORE_ID) {
   const signal = AbortSignal.timeout(35_000);
   if (!domainConnectionReady()) throw new HttpError(503, "Domain connections need to be configured for this environment.");
-  const target = await domainTarget(productId, storeId);
+  const wholeStore=productId==="storefront";
+  if(wholeStore){const store=await getStore(storeId);if(!store.site_draft&&!store.site_published)throw new HttpError(409,"Save your storefront design before connecting its domain.");}
+  const target = wholeStore?null:await domainTarget(productId, storeId);
   const hostname = assertDomainName(input);
   const branch = domainBranch();
   const service = await domainServiceState(signal);
   if (!service.ready) throw new HttpError(503, service.message);
   // Reserve first: concurrent requests cannot attach one domain to two products.
   const { data, error } = await getSupabase().from("store_domains").insert({
-    id: randomUUID(), store_id: storeId, product_id: target.id, hostname, status: "pending", verification: [], checked_at: null,
+    id: randomUUID(), store_id: storeId, product_id: target?.id??null, hostname, status: "pending", verification: [], checked_at: null,
   }).select("*").single();
   if (error || !data) throw new HttpError(error?.code === "23505" ? 409 : 503, "This domain or store already has a connection. Remove the existing connection before adding another.");
   // On a provider timeout keep the pending reservation for reconciliation; never force/reassign.

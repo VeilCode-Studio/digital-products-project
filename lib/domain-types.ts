@@ -1,6 +1,6 @@
 export type DnsRecord = { type: string; name: string; value: string };
 export type StoreDomain = {
-  id: string; store_id: string; product_id: string; hostname: string;
+  id: string; store_id: string; product_id: string | null; hostname: string;
   status: "pending" | "active"; verification: DnsRecord[];
   checked_at: string | null; created_at: string;
 };

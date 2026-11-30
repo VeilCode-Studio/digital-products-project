@@ -12,6 +12,7 @@ type Result = { data: unknown; error: DbError };
 type Row = Record<string, unknown>;
 export const OWNER_ID = "975ac870-5ab8-43a5-9d70-c051c42fc61f";
 export const state = {
+  cart_downloads: [] as Row[],
   stripe_onboarding_accounts: [] as Row[],
   v2Accounts: new Map<string, Row>(),
   domain_purchases: [] as DomainPurchase[],
@@ -53,7 +54,7 @@ export function seedProduct(overrides: Partial<CatalogProduct> = {}): CatalogPro
 function rows(table: string): Row[] {
   if (table === "domain_purchases") return state.domain_purchases as unknown as Row[];
   if (table === "store_domains") return state.store_domains as unknown as Row[];
-  if (!["stripe_onboarding_accounts", "orders", "products", "checkouts", "stores", "payment_connections", "payment_oauth_attempts", "product_payment_refs", "product_variants", "shipping_rates", "shipping_profiles", "research_products", "integration_tokens", "mcp_clients", "mcp_connections", "mcp_secrets", "mcp_activity", "mcp_uploads", "short_links", "short_link_clicks", "discount_codes", "subscribers", "reviews"].includes(table)) throw new Error(`Unexpected table: ${table}`);
+  if (!["cart_downloads", "stripe_onboarding_accounts", "orders", "products", "checkouts", "stores", "payment_connections", "payment_oauth_attempts", "product_payment_refs", "product_variants", "shipping_rates", "shipping_profiles", "research_products", "integration_tokens", "mcp_clients", "mcp_connections", "mcp_secrets", "mcp_activity", "mcp_uploads", "short_links", "short_link_clicks", "discount_codes", "subscribers", "reviews"].includes(table)) throw new Error(`Unexpected table: ${table}`);
   return state[table as "orders"] as unknown as Row[];
 }
 class Query implements PromiseLike<Result> {
@@ -81,10 +82,11 @@ class Query implements PromiseLike<Result> {
     if (state.dbError) return { data: null, error: { code: "08000", message: "Database unavailable" } };
     const tableRows = rows(this.table);
     if (this.operation === "upsert") {
-      const existing = this.table === "integration_tokens" ? tableRows.find(row => row.provider === this.values.provider)
+      const existing = this.table === "cart_downloads" ? tableRows.find(row => row.order_id === this.values.order_id && row.product_id === this.values.product_id)
+        : this.table === "integration_tokens" ? tableRows.find(row => row.provider === this.values.provider)
         : this.table === "mcp_clients" ? tableRows.find(row => row.client_id === this.values.client_id)
         : tableRows.find(row => row.connection_id === this.values.connection_id && row.product_id === this.values.product_id);
-      if (existing) Object.assign(existing, this.values); else tableRows.push({ created_at: new Date().toISOString(), ...this.values });
+      if (existing) Object.assign(existing, this.values); else tableRows.push({ ...(this.table === "cart_downloads" ? { id: randomUUID(), download_count: 0 } : {}), created_at: new Date().toISOString(), ...this.values });
       return { data: null, error: null };
     }
     if (this.operation === "insert") {
@@ -154,6 +156,12 @@ export const storageRemove = vi.fn();
 export const storageCopy = vi.fn();
 export const rpc = vi.fn(async (name: string, args: Row) => {
   if (state.dbError) return { data: null, error: { code: "08000" } };
+  if(name === "consume_cart_download") {
+    const row=state.cart_downloads.find(r=>r.token_hash===args.p_hash && Number(r.download_count)<5 && Date.parse(String(r.expires_at))>Date.now());
+    const order=row&&state.orders.find(o=>o.id===row.order_id);
+    if(!row||!order||order.cancelled_at||(order.refunded_amount!=null&&order.refunded_amount>=(order.amount_total??0)))return{data:[],error:null};
+    row.download_count=Number(row.download_count)+1;return{data:[{...row}],error:null};
+  }
   if (name === "reserve_stripe_onboarding_account") {
     if (!state.stores.some(s => s.id === args.p_store_id && s.owner_user_id === args.p_owner_id)) return { data: null, error: { code: "42501" } };
     let row = state.stripe_onboarding_accounts.find(r => r.store_id === args.p_store_id && r.livemode === args.p_livemode);
@@ -270,6 +278,7 @@ export const couponsCreate = vi.fn();
 export const promotionCodesCreate = vi.fn();
 export const promotionCodesUpdate = vi.fn();
 export const sessionsRetrieve = vi.fn();
+export const sessionsListLineItems = vi.fn();
 export const shippingRatesRetrieve = vi.fn();
 export const refundsCreate = vi.fn();
 export const refundsRetrieve = vi.fn();
@@ -288,6 +297,7 @@ export const oauthToken = vi.fn();
 export const oauthDeauthorize = vi.fn();
 export const oauthAuthorizeUrl = vi.fn();
 export function resetFakes() {
+  state.cart_downloads = [];
   state.stripe_onboarding_accounts = []; state.v2Accounts.clear();
   state.domain_purchases = [];
   state.store_domains = [];
@@ -304,7 +314,7 @@ export function resetFakes() {
   state.stripeShippingRates.clear();
   refundsCreate.mockReset().mockImplementation(async (input: Row) => ({ id: "re_test_1", amount: input.amount ?? 10795, payment_intent: input.payment_intent, status: "succeeded" }));
   refundsRetrieve.mockReset();
-  state.stores = [{ id: STORE_ID, owner_user_id: OWNER_ID, name: "PodStore", tagline: "Good systems. Better work.", bio: "Practical studio tools.", support_email: "support@veilcode.studio", website_url: "https://veilcode.studio" }];
+  state.stores = [{ id: STORE_ID, owner_user_id: OWNER_ID, name: "PodStore", site_revision: 0, site_draft: null, site_published: null, site_mode: null, tagline: "Good systems. Better work.", bio: "Practical studio tools.", support_email: "support@veilcode.studio", website_url: "https://veilcode.studio" }];
   state.dbError = false; state.insertError = null; state.markSentError = false;
   state.stripeProducts.clear(); state.stripePrices.clear(); state.sessions.clear();
   sendEmail.mockReset().mockResolvedValue({ data: { id: "email_1" }, error: null });
@@ -334,6 +344,7 @@ export function resetFakes() {
     const session = { id: `cs_test_${state.sessions.size}`, url: "https://checkout.stripe.com/c/pay/test", status: "open", _key: options?.idempotencyKey, ...input };
     state.sessions.set(session.id, session); return session;
   });
+  sessionsListLineItems.mockReset().mockImplementation(async(id:string)=>{const session=state.sessions.get(id);const lines=session?.line_items;return {has_more:false,data:Array.isArray(lines)?lines.map((l:Row)=>{const price=l.price_data as Row;return{quantity:l.quantity,currency:price.currency,price:{unit_amount:price.unit_amount,product:price.product_data}}}):[]}});
   sessionsRetrieve.mockReset().mockImplementation(async (id: string) => ({ ...state.sessions.get(id) }));
   accountsV2Create.mockReset().mockImplementation(async (input: Row, options: { idempotencyKey: string }) => {
     let account = state.v2Accounts.get(options.idempotencyKey);

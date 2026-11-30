@@ -1,3 +1,4 @@
+import { publicSiteUrl } from "@/lib/site-domains";
 import { storePath } from "@/lib/storefront-paths";
 import { ownerPage } from "@/lib/auth";
 import { getStore } from "@/lib/catalog";
@@ -12,5 +13,5 @@ export default async function WorkspaceLayout({ children }: { children: React.Re
   const owner = await ownerPage();
   const { storeId } = await workspaceForUser(owner.id);
   const store = await getStore(storeId);
-  return <AdminShell owner={owner} storeName={store.name} storefrontHref={storePath(storeId) || "/"}>{children}</AdminShell>;
+  return <AdminShell owner={owner} storeName={store.name} storefrontHref={store.site_published ? await publicSiteUrl(storeId) : storePath(storeId) || "/"}>{children}</AdminShell>;
 }

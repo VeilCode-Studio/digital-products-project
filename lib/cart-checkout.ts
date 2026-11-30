@@ -1,0 +1,387 @@
+import "server-only";
+import { createHash } from "node:crypto";
+import { getSupabase } from "./supabase";
+import { publicSiteUrl } from "./site-domains";
+import { getEnv } from "./env";
+import { getStripe } from "./stripe";
+import { getStore, getPublishedProductById, snapshotProduct } from "./catalog";
+import { paymentContext, stripeOptions } from "./payment-connections";
+import { publishedSite } from "./store-sites";
+import { assertDownloadAvailable } from "./product-files";
+import { findCheckout, bindCheckoutSession } from "./checkout";
+import { HttpError } from "./http";
+import { STORE_UUID } from "./storefront-paths";
+import { parseStorePolicies } from "./store-policies";
+import {
+  discountedUnit,
+  offerFor,
+  parseStorePage,
+  storePageReadiness,
+  type QuantityOffer,
+} from "./store-page";
+import { variantLabel, storefrontMediaBase } from "./storefront";
+import type { CartSelection, CartSnapshot } from "./cart-types";
+import type { Checkout, PhysicalSnapshot } from "./catalog.types";
+
+export function parseCartItems(value: unknown): CartSelection[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 20)
+    throw new HttpError(400, "Choose between 1 and 20 items for your bag.");
+  const seen = new Set<string>();
+  return value
+    .map((v) => {
+      if (
+        !v ||
+        typeof v !== "object" ||
+        typeof v.productId !== "string" ||
+        !/^[a-z0-9][a-z0-9-]{0,99}$/i.test(v.productId) ||
+        (v.variantId !== null &&
+          (typeof v.variantId !== "string" || !STORE_UUID.test(v.variantId))) ||
+        !Number.isInteger(v.quantity) ||
+        v.quantity < 1 ||
+        v.quantity > 10
+      )
+        throw new HttpError(
+          400,
+          "A bag item is invalid. Refresh your selection.",
+        );
+      const key = `${v.productId}:${v.variantId}`;
+      if (seen.has(key))
+        throw new HttpError(400, "Combine repeated items into one quantity.");
+      seen.add(key);
+      return {
+        productId: v.productId,
+        variantId: v.variantId,
+        quantity: v.quantity,
+      };
+    })
+    .sort((a, b) =>
+      `${a.productId}:${a.variantId}`.localeCompare(
+        `${b.productId}:${b.variantId}`,
+      ),
+    );
+}
+export async function startCartCheckout(
+  storeId: unknown,
+  checkoutId: unknown,
+  rawItems: unknown,
+) {
+  if (
+    typeof storeId !== "string" ||
+    !STORE_UUID.test(storeId) ||
+    typeof checkoutId !== "string" ||
+    !STORE_UUID.test(checkoutId)
+  )
+    throw new HttpError(400, "Refresh your bag and try again.");
+  const items = parseCartItems(rawItems),
+    requestHash = createHash("sha256")
+      .update(JSON.stringify(items))
+      .digest("hex");
+  const site = await publishedSite(storeId);
+  if (!site) throw new HttpError(404, "This storefront is not available.");
+  const context = await paymentContext(storeId),
+    options = stripeOptions(context),
+    stripe = getStripe();
+  let checkout = await findCheckout(checkoutId, storeId);
+  const same = (c: Checkout) =>
+    c.cart_snapshot?.requestHash === requestHash &&
+    (c.payment_connection_id ?? null) === context.connectionId &&
+    c.checkout_origin === new URL(getEnv().APP_URL).origin;
+  if (checkout && !same(checkout))
+    throw new HttpError(
+      409,
+      "Your bag or payment account changed. Please try checkout again.",
+    );
+  if (checkout?.stripe_session_id) {
+    const existing = await stripe.checkout.sessions.retrieve(
+      checkout.stripe_session_id,
+      {},
+      options,
+    );
+    if (existing.status !== "open" || !existing.url)
+      throw new HttpError(
+        409,
+        "This checkout ended. Please open a new checkout.",
+      );
+    return existing.url;
+  }
+  if (!checkout) {
+    const store = await getStore(storeId),
+      db = getSupabase();
+    const snapshot: CartSnapshot = {
+      version: 1,
+      requestHash,
+      brand: site.name,
+      supportEmail: store.support_email,
+      currency: "",
+      shippingAmount: 0,
+      physical: null,
+      lines: [],
+    };
+    const physical: PhysicalSnapshot = {
+      brand: { name: site.name, supportEmail: store.support_email },
+      currency: "usd",
+      items: [],
+      shippingOptions: [],
+    };
+    const shippingProfiles = new Set<string>();
+    let minDays = 1,
+      maxDays = 1,
+      processingMin = 0,
+      processingMax = 0;
+    for (const item of items) {
+      const p = await getPublishedProductById(item.productId);
+      if (!p || p.store_id !== storeId)
+        throw new HttpError(
+          409,
+          "An item is no longer available from this store.",
+        );
+      if (snapshot.currency && snapshot.currency !== p.currency)
+        throw new HttpError(
+          400,
+          "Choose products in one currency for this checkout.",
+        );
+      snapshot.currency = p.currency;
+      if (p.kind === "digital") {
+        if (
+          item.variantId !== null ||
+          item.quantity !== 1 ||
+          !p.price_amount ||
+          !p.storage_path ||
+          !p.download_filename
+        )
+          throw new HttpError(
+            400,
+            "Digital downloads can be purchased once per order.",
+          );
+        await assertDownloadAvailable(
+          p.storage_path,
+          "This download is temporarily unavailable.",
+        );
+        snapshot.lines.push({
+          productId: p.id,
+          variantId: null,
+          name: p.name,
+          label: "Digital download",
+          quantity: 1,
+          unitAmount: p.price_amount,
+          image: null,
+          digital: snapshotProduct(p),
+        });
+      } else {
+        if (p.currency !== "usd" || !p.shipping_profile_id)
+          throw new HttpError(
+            409,
+            "Shipping is not available for this product and currency.",
+          );
+        let offers: QuantityOffer[] = [];
+        try {
+          const page = parseStorePage(p.page, storeId, p.id);
+          const hero = page.sections.find((s) => s.type === "hero");
+          if (hero?.type === "hero") offers = hero.data.offers;
+          if (storePageReadiness(page).length) throw Error();
+          const policies = parseStorePolicies(p.policies);
+          processingMin = Math.max(processingMin, policies.processingDays.min);
+          processingMax = Math.max(processingMax, policies.processingDays.max);
+        } catch {
+          throw new HttpError(
+            409,
+            "This product’s delivery information is being updated.",
+          );
+        }
+        if (!item.variantId)
+          throw new HttpError(
+            400,
+            "Choose a product option before checking out.",
+          );
+        const { data: v, error } = await db
+          .from("product_variants")
+          .select("*")
+          .eq("id", item.variantId)
+          .eq("product_id", p.id)
+          .eq("store_id", storeId)
+          .eq("active", true)
+          .maybeSingle();
+        if (error)
+          throw new HttpError(503, "Product options could not be checked.");
+        if (!v)
+          throw new HttpError(409, "A selected option is no longer available.");
+        const unitAmount = discountedUnit(
+          v.price_amount,
+          offerFor(offers, item.quantity),
+        );
+        const label = variantLabel(v.options),
+          image = v.image_path?.startsWith(`${storeId}/${p.id}/`)
+            ? storefrontMediaBase() + v.image_path
+            : null;
+        snapshot.lines.push({
+          productId: p.id,
+          variantId: v.id,
+          name: p.name,
+          label,
+          quantity: item.quantity,
+          unitAmount,
+          image,
+          digital: null,
+        });
+        physical.items.push({
+          productId: p.id,
+          variantId: v.id,
+          name: p.name,
+          variantLabel: label,
+          sku: v.sku,
+          unitAmount,
+          quantity: item.quantity,
+          imagePath: v.image_path,
+          supplierUrl: v.supplier_url,
+          supplierSku: v.supplier_sku,
+        });
+        if (!shippingProfiles.has(p.shipping_profile_id)) {
+          const { data: rates, error } = await db
+            .from("shipping_rates")
+            .select("*")
+            .eq("store_id", storeId)
+            .eq("profile_id", p.shipping_profile_id)
+            .eq("market", "US")
+            .eq("currency", "usd")
+            .eq("active", true)
+            .order("amount");
+          if (error) throw new HttpError(503, "Shipping could not be checked.");
+          const rate = rates?.[0];
+          if (!rate)
+            throw new HttpError(
+              409,
+              "Delivery is not available for an item in your bag.",
+            );
+          snapshot.shippingAmount += rate.amount;
+          minDays = Math.max(minDays, rate.min_days);
+          maxDays = Math.max(maxDays, rate.max_days);
+          shippingProfiles.add(p.shipping_profile_id);
+        }
+      }
+    }
+    if (physical.items.length) {
+      physical.shippingOptions = [
+        {
+          rateId: "cart-standard",
+          name: "Standard delivery",
+          amount: snapshot.shippingAmount,
+          minDays,
+          maxDays,
+        },
+      ];
+      physical.processingDays = { min: processingMin, max: processingMax };
+      snapshot.physical = physical;
+    }
+    const amount = snapshot.lines.reduce(
+      (n, l) => n + l.unitAmount * l.quantity,
+      0,
+    );
+    if (
+      !Number.isSafeInteger(amount) ||
+      amount < 50 ||
+      amount + snapshot.shippingAmount > 99999999
+    )
+      throw new HttpError(
+        400,
+        "This order total is outside the supported range.",
+      );
+    const primary = snapshot.lines.find((l) => !l.digital) ?? snapshot.lines[0];
+    const product = await getPublishedProductById(primary.productId);
+    if (!product || product.store_id !== storeId)
+      throw new HttpError(409, "Refresh your bag before checking out.");
+    const reservation = {
+      id: checkoutId,
+      store_id: storeId,
+      product_id: primary.productId,
+      product_slug: product.slug,
+      kind: physical.items.length
+        ? ("physical" as const)
+        : ("digital" as const),
+      variant_id: primary.variantId,
+      quantity: primary.quantity,
+      physical_snapshot: snapshot.physical,
+      product_snapshot: primary.digital,
+      stripe_price_id: null,
+      stripe_session_id: null,
+      amount,
+      currency: snapshot.currency,
+      cart_snapshot: snapshot,
+      payment_connection_id: context.connectionId,
+      checkout_origin: new URL(getEnv().APP_URL).origin,
+    };
+    const saved = await db
+      .from("checkouts")
+      .insert(reservation)
+      .select("*")
+      .single();
+    if (saved.error && saved.error.code !== "23505")
+      throw new HttpError(503, "Your checkout could not be reserved.");
+    checkout = saved.data ?? (await findCheckout(checkoutId, storeId));
+    if (!checkout || !same(checkout))
+      throw new HttpError(409, "Your bag changed. Please try again.");
+  }
+  const s = checkout.cart_snapshot!,
+    shipping = s.physical?.shippingOptions[0],
+    base = await publicSiteUrl(storeId);
+  const session = await stripe.checkout.sessions.create(
+    {
+      mode: "payment",
+      line_items: s.lines.map((l) => ({
+        quantity: l.quantity,
+        price_data: {
+          currency: s.currency,
+          unit_amount: l.unitAmount,
+          product_data: {
+            name: l.name,
+            metadata: {
+              store_id: storeId,
+              product_id: l.productId,
+              variant_id: l.variantId ?? "",
+            },
+            ...(l.label ? { description: l.label } : {}),
+            ...(l.image ? { images: [l.image] } : {}),
+          },
+        },
+      })),
+      ...(shipping
+        ? {
+            shipping_address_collection: { allowed_countries: ["US"] },
+            shipping_options: [
+              {
+                shipping_rate_data: {
+                  type: "fixed_amount",
+                  display_name: shipping.name,
+                  fixed_amount: {
+                    amount: shipping.amount,
+                    currency: s.currency,
+                  },
+                  delivery_estimate: {
+                    minimum: { unit: "business_day", value: shipping.minDays },
+                    maximum: { unit: "business_day", value: shipping.maxDays },
+                  },
+                  metadata: { rate_id: shipping.rateId },
+                },
+              },
+            ],
+          }
+        : {}),
+      allow_promotion_codes: true,
+      client_reference_id: checkout.id,
+      metadata: {
+        app: "veilcode-cart",
+        store_id: storeId,
+        checkout_id: checkout.id,
+        product_id: checkout.product_id,
+      },
+      success_url: `${base}/order?ref=${checkout.id}`,
+      cancel_url: `${base}/shop`,
+      after_expiration: { recovery: { enabled: false } },
+      allowed_payment_method_types: ["card"],
+    },
+    { ...options, idempotencyKey: `cart-${checkout.id}` },
+  );
+  if (!session.url)
+    throw new HttpError(503, "Secure checkout could not be opened.");
+  await bindCheckoutSession(checkout.id, session.id, storeId);
+  return session.url;
+}

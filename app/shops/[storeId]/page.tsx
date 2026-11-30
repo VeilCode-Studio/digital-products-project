@@ -5,6 +5,9 @@ import { ProductTile, SiteFooter, SiteHeader } from "@/components/site/chrome";
 import { monaSans } from "@/app/studio-fonts";
 import { productPath, STORE_UUID } from "@/lib/storefront-paths";
 import "@/app/studio.css";
+import { siteBaseForRequest } from "@/lib/site-domains";
+import { publishedSite, siteProducts } from "@/lib/store-sites";
+import { SiteHome } from "@/components/catalog/site-view";
 
 export const dynamic = "force-dynamic";
 export default async function Shop({ params }: { params: Promise<{ storeId: string }> }) {
@@ -12,6 +15,8 @@ export default async function Shop({ params }: { params: Promise<{ storeId: stri
   if (!STORE_UUID.test(storeId)) notFound();
   const store = await getStore(storeId).catch(() => null);
   if (!store) notFound();
+  const site = await publishedSite(storeId);
+  if (site) { const base=await siteBaseForRequest(storeId); return <SiteHome site={site} products={await siteProducts(storeId,true,base)} base={base} />; }
   const products = await listProducts(true, undefined, storeId);
   return <div className={`vc ${monaSans.variable}`}>
     <SiteHeader store={store} nav={false} />

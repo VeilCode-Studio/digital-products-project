@@ -1,4 +1,5 @@
 import "server-only";
+import { primarySiteDomain, siteDomain } from "./site-domains";
 import { getSupabase } from "./supabase";
 import { getEnv, getDeployment } from "./env";
 import { STORE_ID } from "./store-config";
@@ -22,7 +23,7 @@ export async function domainProduct(host: string) {
   if (!hostname) return null;
   const { data, error } = await getSupabase().from("store_domains").select("*").eq("hostname", hostname).eq("status", "active").maybeSingle();
   if (error) throw new HttpError(503, "Store domains are temporarily unavailable.");
-  if (!data) return null;
+  if (!data || !data.product_id) return null;
   let product;
   try { product = await domainTarget(data.product_id, data.store_id); }
   catch (error) { if (error instanceof HttpError && error.status === 404) return null; throw error; }
@@ -46,7 +47,9 @@ export async function primaryDomain(productId: string, storeId = STORE_ID): Prom
 
 export async function publicProductUrl(product: Pick<CatalogProduct, "id" | "slug" | "kind"> & { store_id?: string }) {
   const domain = await primaryDomain(product.id, product.store_id);
-  return domain ? `https://${domain.hostname}/` : new URL(storefrontPath(product), getEnv().APP_URL).toString();
+  if(domain)return `https://${domain.hostname}/`;
+  if(product.store_id){const siteHost=await primarySiteDomain(product.store_id);if(siteHost)return `https://${siteHost}/${product.kind==="physical"?"s":"p"}/${encodeURIComponent(product.slug)}`;}
+  return new URL(storefrontPath(product), getEnv().APP_URL).toString();
 }
 
 /** Admin and OAuth keep using sameOrigin(). Only shopper routes call this helper. */
@@ -55,6 +58,8 @@ export async function shopperOrigin(req: Request, productId?: string) {
   if (origin === new URL(getEnv().APP_URL).origin) return;
   const url = new URL(req.url);
   if (origin !== url.origin || url.protocol !== "https:") throw new HttpError(403, "Please submit this form from the store.");
+  const whole=await siteDomain(url.hostname);
+  if(whole){if(productId)await domainTarget(productId,whole.storeId);return;}
   const product = await domainProduct(url.hostname);
   if (!product || (productId && product.id !== productId)) throw new HttpError(403, "Please submit this form from the store.");
 }

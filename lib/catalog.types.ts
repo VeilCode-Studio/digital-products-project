@@ -10,6 +10,10 @@ export type DeliveryProduct = {
 export type Store = {
   id: string; owner_user_id: string | null; name: string; tagline: string;
   bio: string; support_email: string; website_url: string | null;
+  site_mode?: import("./store-site").StoreMode | null;
+  site_draft?: import("./store-site").StoreSite | null;
+  site_published?: import("./store-site").StoreSite | null;
+  site_revision?: number; site_published_at?: string | null;
   enabled_markets?: Market[];
   onboarding_kind?: ProductKind | null;
   onboarding_completed_at?: string | null;
@@ -83,6 +87,7 @@ export type ShippingAddress = {
 export type AdAttribution = { ttclid: string | null; ttp: string | null; ip: string | null; userAgent: string | null; url: string | null; fbc?: string | null; fbp?: string | null };
 
 export type Checkout = {
+  cart_snapshot?: import("./cart-types").CartSnapshot | null;
   id: string; store_id: string; product_id: string; stripe_session_id: string | null;
   stripe_price_id: string | null; amount: number; currency: string;
   product_slug: string;

@@ -1,18 +1,15 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { headers } from "next/headers";
+import { getEnv } from "@/lib/env";
+import { domainProduct } from "@/lib/domains";
 import { getStore } from "@/lib/catalog";
+import { notFound } from "next/navigation";
+import { siteBaseForRequest } from "@/lib/site-domains";
 import { STORE_UUID } from "@/lib/storefront-paths";
-
-export async function generateMetadata({ params }: { params: Promise<{ storeId: string }> }): Promise<Metadata> {
-  const { storeId } = await params;
-  if (!STORE_UUID.test(storeId)) notFound();
-  const store = await getStore(storeId).catch(() => null);
-  if (!store) notFound();
-  return {
-    title: { default: store.name, template: `%s | ${store.name}` },
-    description: store.tagline || `Shop ${store.name}.`,
-    openGraph: { siteName: store.name, type: "website" },
-  };
-}
-
-export default function ShopLayout({ children }: { children: React.ReactNode }) { return children; }
+import { publishedSite, siteProducts } from "@/lib/store-sites";
+import { SiteFrame } from "@/components/catalog/site-view";
+import { StoreCartProvider } from "@/components/catalog/store-cart";
+import { storeFontVariables } from "@/app/s/[slug]/fonts";
+import "@/components/catalog/catalog-site.css";
+export async function generateMetadata({params}:{params:Promise<{storeId:string}>}):Promise<Metadata>{const {storeId}=await params;if(!STORE_UUID.test(storeId))notFound();const store=await getStore(storeId).catch(()=>null);if(!store)notFound();const site=store.site_published;return{title:{default:site?.name??store.name,template:`%s | ${site?.name??store.name}`},description:site?.description||store.tagline||`Shop ${store.name}.`,openGraph:{siteName:site?.name??store.name,type:"website"}}}
+export default async function ShopLayout({params,children}:{params:Promise<{storeId:string}>;children:React.ReactNode}){const {storeId}=await params;if(!STORE_UUID.test(storeId))notFound();const site=await publishedSite(storeId).catch(()=>null);if(!site)return children;const host=(await headers()).get("host")?.split(":")[0];if(host&&host!==new URL(getEnv().APP_URL).hostname&&await domainProduct(host))return children;const base=await siteBaseForRequest(storeId),products=await siteProducts(storeId,true,base);return <div className={storeFontVariables}><StoreCartProvider key={storeId} storeId={storeId} products={products}><SiteFrame site={site} base={base}>{children}</SiteFrame></StoreCartProvider></div>}

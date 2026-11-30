@@ -1,3 +1,6 @@
+import { publishedSite } from "@/lib/store-sites";
+import { siteDomain } from "@/lib/site-domains";
+import { siteDomainPath } from "@/lib/site-domain-rules";
 import { storePath } from "@/lib/storefront-paths";
 import type { NextRequest } from "next/server";
 import { renewOwnerSession } from "@/lib/owner-session";
@@ -16,6 +19,15 @@ export async function proxy(request: NextRequest) {
     const deploymentHosts = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL];
     if (host !== platform && !deploymentHosts.includes(host)) {
       try {
+        const wholeStore=await siteDomain(host);
+        if(wholeStore){
+          const path=request.nextUrl.pathname,base=`/shops/${wholeStore.storeId}`;
+          if(path.startsWith("/admin"))return NextResponse.redirect(new URL(path,getEnv().APP_URL));
+          if(path===base||path.startsWith(base+"/")){const url=request.nextUrl.clone();url.pathname=path.slice(base.length)||"/";return NextResponse.redirect(url,308);}
+          const destination=siteDomainPath(path,wholeStore.storeId);if(!destination)return new NextResponse("Page not found",{status:404});
+          if(destination!==path){const url=request.nextUrl.clone();url.pathname=destination;return NextResponse.rewrite(url);}
+          return NextResponse.next();
+        }
         const product = await domainProduct(host);
         if (!product) return new NextResponse("Store not found", { status: 404 });
         const path = request.nextUrl.pathname;
@@ -49,7 +61,7 @@ export async function proxy(request: NextRequest) {
     }
     // Old platform product links resolve to the primary domain. Draft previews always stay here.
     const match = /^\/(?:shops\/([0-9a-f-]{36})\/)?(s|p)\/([a-z0-9-]+)$/.exec(request.nextUrl.pathname);
-    if (match && !request.nextUrl.searchParams.has("preview")) {
+    if (match && !request.nextUrl.searchParams.has("preview") && !(match[1] && await publishedSite(match[1]))) {
       const { data } = await getSupabase().from("products").select("*").eq("store_id", match[1] ?? STORE_ID).eq("slug", match[3]).eq("status", "published").maybeSingle();
       if (data && (data.kind === "physical" ? "s" : "p") === match[2]) {
         const target = new URL(await publicProductUrl(data));

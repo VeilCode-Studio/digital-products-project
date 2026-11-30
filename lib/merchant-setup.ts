@@ -46,11 +46,12 @@ export async function merchantSetup(storeId: string, knownProducts?: CatalogProd
     product: !!product && productProblems.length === 0, physical: kind === "physical", shipping: !!product && shippingProblems.length === 0,
     payments: paymentsReady, published: product?.status === "published",
   });
+  if (store.site_mode) steps.splice(1,0,{id:"design",title:"Your storefront",detail:"Your look, collections and navigation",done:!!store.site_published});
   const ready = steps.every(s => s.done);
   return {
     store, kind, steps, ready, completed: steps.filter(s => s.done).length, finished: !!store.onboarding_completed_at && ready,
     product: product ? { id: product.id, name: product.name, kind: product.kind, status: product.status, previewHref: productPageHref(product), editorHref: `/admin/products/${encodeURIComponent(product.id)}`, coverUrl: product.cover_path ? `/api/products/${encodeURIComponent(product.id)}/cover/${product.revision}` : null } : null,
-    productProblems, shippingProblems, storefrontHref: storePath(storeId) || "/",
+    productProblems, shippingProblems, storefrontHref: store.site_published ? `/shops/${storeId}` : storePath(storeId) || "/",
     payments: { businessCountry, enabled: connectEnabled(), configured: connectConfigured(), livemode: stripeLivemode(), legacyAccount: storeId === STORE_ID, connection: connection ? { accountId: connection.external_account_id, status: connection.status, country: connection.country, requirementsCount: connection.requirements.length } : null },
   };
 }

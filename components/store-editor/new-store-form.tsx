@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Radar } from "lucide-react";
@@ -59,8 +60,8 @@ export function NewStoreForm({ ideas = [] }: { ideas?: StoreIdea[] }) {
         onChange={(value) => { setSlugTouched(true); setSlug(value.toLowerCase().replace(/[^a-z0-9-]/g, "")); }} />
     </section>
     <section className="workspace-panel form-panel">
-      <div className="form-section-heading"><span className="step-number">02</span><div><h2>Pick a look</h2><p>Each theme sets the type, colours and shapes. You&apos;ll add your logo and colour next.</p></div></div>
-      <ThemePicker value={theme} onChange={setTheme} />
+      <div className="form-section-heading"><span className="step-number">02</span><div><h2>Pick a starting style</h2><p>You can customize your store?s colors, typography and layout in Storefront.</p></div></div>
+      <ThemePicker value={theme} onChange={setTheme} /><Link className="text-link" href="/admin/site">Create your own storefront look <ArrowRight size={14}/></Link>
     </section>
     {error && <p className="form-error" role="alert">{error}</p>}
     <button className="button primary" disabled={pending || !name.trim() || !slug}>{pending ? "Creating your store…" : <>Create store <ArrowRight size={16} aria-hidden /></>}</button>

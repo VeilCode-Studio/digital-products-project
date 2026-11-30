@@ -1,4 +1,4 @@
-import type { CatalogProduct, Checkout, Store, DeliveryProduct, PhysicalSnapshot, ProductVariant, ShippingAddress } from "./catalog.types";
+import type { CatalogProduct, Checkout, Store, DeliveryProduct, PhysicalSnapshot, ProductVariant, ShippingAddress, ShippingRate, ShippingProfile } from "./catalog.types";
 import type { PaymentConnection, PaymentOAuthAttempt, ProductPaymentRef } from "./payment.types";
 import type { RateInput, VariantInput } from "./store-input";
 import type { ResearchProduct } from "./research.types";
@@ -29,6 +29,7 @@ export type ShortLink = {
 export type ShortLinkClick = { id: number; link_id: string; created_at: string; country: string | null; device: "mobile" | "tablet" | "desktop" | null; in_app: "tiktok" | "instagram" | "facebook" | null };
 export type IntegrationToken = { provider: "cj"; access_token: string; expires_at: string; updated_at: string };
 export type Order = {
+  cart_snapshot?: import("./cart-types").CartSnapshot | null;
   id: string;
   stripe_session_id: string;
   product_id: string;
@@ -82,11 +83,13 @@ export type DelayNotice = { sentAt: string; shipBy: string; reason: string };
 export type FulfillmentStatus = "needs_ordering" | "ordered" | "shipped" | "delivered" | "cancelled";
 
 export type StripeOnboardingAccount = { id: string; store_id: string; owner_user_id: string; livemode: boolean; country: string; display_name: string; contact_email: string; account_id: string | null; created_at: string };
+export type CartDownload = { id: string; order_id: string; store_id: string; product_id: string; product_snapshot: DeliveryProduct; token_hash: string; expires_at: string; download_count: number };
 export type Database = {
   public: {
     Tables: {
       domain_purchases: { Row: DomainPurchase; Insert: Pick<DomainPurchase, "id" | "store_id" | "owner_user_id" | "product_id" | "hostname" | "origin" | "livemode" | "amount" | "renewal_amount" | "years" | "request_hash" | "contact"> & Partial<DomainPurchase>; Update: Partial<DomainPurchase>; Relationships: [] };
       store_domains: { Row: StoreDomain; Insert: Pick<StoreDomain, "id" | "store_id" | "product_id" | "hostname"> & Partial<StoreDomain>; Update: Partial<StoreDomain>; Relationships: [] };
+      cart_downloads: { Row: CartDownload; Insert: Omit<CartDownload, "id" | "download_count"> & Partial<CartDownload>; Update: Partial<CartDownload>; Relationships: [] };
       stripe_onboarding_accounts: { Row: StripeOnboardingAccount; Insert: Partial<StripeOnboardingAccount> & Pick<StripeOnboardingAccount, "store_id" | "owner_user_id" | "livemode" | "country" | "display_name" | "contact_email">; Update: Partial<StripeOnboardingAccount>; Relationships: [] };
       payment_connections: { Row: PaymentConnection; Insert: Partial<PaymentConnection> & Pick<PaymentConnection, "store_id" | "provider" | "external_account_id" | "livemode" | "status">; Update: Partial<PaymentConnection>; Relationships: [] };
       payment_oauth_attempts: { Row: PaymentOAuthAttempt; Insert: PaymentOAuthAttempt; Update: Partial<PaymentOAuthAttempt>; Relationships: [] };
@@ -109,6 +112,8 @@ export type Database = {
       discount_codes: { Row: DiscountCode; Insert: Omit<DiscountCode, "id" | "active" | "created_at" | "updated_at"> & Partial<DiscountCode>; Update: Partial<DiscountCode>; Relationships: [] };
       short_link_clicks: { Row: ShortLinkClick; Insert: Pick<ShortLinkClick, "link_id"> & Partial<ShortLinkClick>; Update: Partial<ShortLinkClick>; Relationships: [] };
       stores: { Row: Store; Insert: Store; Update: Partial<Store>; Relationships: [] };
+      shipping_rates: { Row: ShippingRate; Insert: ShippingRate; Update: Partial<ShippingRate>; Relationships: [] };
+      shipping_profiles: { Row: ShippingProfile; Insert: ShippingProfile; Update: Partial<ShippingProfile>; Relationships: [] };
       product_variants: { Row: ProductVariant; Insert: Pick<ProductVariant, "id" | "store_id" | "product_id" | "price_amount"> & Partial<ProductVariant>; Update: Partial<ProductVariant>; Relationships: [] };
       products: { Row: CatalogProduct; Insert: Pick<CatalogProduct, "id" | "store_id" | "slug" | "name"> & Partial<CatalogProduct>; Update: Partial<CatalogProduct>; Relationships: [] };
       checkouts: { Row: Checkout; Insert: Omit<Checkout, "created_at"> & { created_at?: string }; Update: Partial<Checkout>; Relationships: [] };
@@ -121,6 +126,7 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      consume_cart_download: { Args: { p_hash: string }; Returns: CartDownload[] };
       reserve_stripe_onboarding_account: { Args: { p_store_id: string; p_owner_id: string; p_livemode: boolean; p_country: string; p_name: string; p_email: string }; Returns: StripeOnboardingAccount[] };
       activate_v2_payment_connection: { Args: { p_store_id: string; p_owner_id: string; p_account_id: string; p_livemode: boolean; p_charges_enabled: boolean; p_payouts_enabled: boolean; p_country: string; p_requirements: string[]; p_attempt_hash: string }; Returns: string };
       disconnect_stripe_connection: { Args: { p_store_id: string; p_owner_id: string; p_livemode: boolean }; Returns: boolean };

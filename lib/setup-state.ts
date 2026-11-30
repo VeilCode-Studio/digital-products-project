@@ -1,7 +1,7 @@
 import type { CatalogProduct, ProductKind, Store } from "./catalog.types";
 import type { PaymentSettingsProps } from "../components/payment-settings";
 
-export type SetupStepId = "profile" | "product" | "shipping" | "payments" | "launch";
+export type SetupStepId = "profile" | "design" | "product" | "shipping" | "payments" | "launch";
 export type SetupStep = { id: SetupStepId; title: string; detail: string; done: boolean };
 export type SetupState = {
   store: Store; kind: ProductKind | null; steps: SetupStep[]; completed: number; ready: boolean; finished: boolean;

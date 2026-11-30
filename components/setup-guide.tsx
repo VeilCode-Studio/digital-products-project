@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import { ArrowRight, ArrowUpRight, Check, CircleCheck, FileText, Globe, Package, RefreshCw, Sparkles, Store, Truck, CreditCard, Rocket } from "lucide-react";
+import { StoreModeChoice } from "./catalog/store-mode-choice";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
@@ -11,7 +12,7 @@ import { SettingsForm } from "@/components/settings-form";
 import { PaymentSettings } from "@/components/payment-settings";
 import type { SetupState, SetupStepId } from "@/lib/setup-state";
 
-const ICONS = { profile: Store, product: Package, shipping: Truck, payments: CreditCard, launch: Rocket };
+const ICONS = { design: Sparkles, profile: Store, product: Package, shipping: Truck, payments: CreditCard, launch: Rocket };
 export function SetupGuide({ setup, initialStep }: { setup: SetupState; initialStep?: SetupStepId }) {
   const router = useRouter();
   const [selected, setSelected] = useState<SetupStepId>(initialStep ?? setup.steps.find(s => !s.done)?.id ?? "launch");
@@ -19,7 +20,7 @@ export function SetupGuide({ setup, initialStep }: { setup: SetupState; initialS
   const step = setup.steps.find(s => s.id === selected) ?? setup.steps[0];
   const changeStep = (id: SetupStepId) => { setSelected(id); setError(""); window.history.replaceState(null, "", `/admin/setup?step=${id}`); };
   const next = () => changeStep(setup.steps[Math.min(setup.steps.findIndex(s => s.id === step.id) + 1, setup.steps.length - 1)].id);
-  async function save(body: { action: "kind"; kind: "digital" | "physical" } | { action: "complete" }) {
+  async function save(body: { action: "mode"; mode: "spotlight" | "catalog" } | { action: "kind"; kind: "digital" | "physical" } | { action: "complete" }) {
     if (body.action === "kind" && body.kind === setup.kind) return;
     setPending(true); setError("");
     try {
@@ -36,10 +37,12 @@ export function SetupGuide({ setup, initialStep }: { setup: SetupState; initialS
     <header className="setup-hero"><div><span className="eyebrow">YOUR NEXT CHAPTER</span><h1>{setup.finished ? "Your store is ready." : "Let’s bring your store to life."}</h1><p>A few focused steps, then you’re ready to share. Your progress stays with your workspace.</p><div className="setup-progress-label"><strong>{setup.completed} of {setup.steps.length} steps complete</strong><span>{Math.round(setup.completed / setup.steps.length * 100)}%</span></div><Progress className="setup-progress" value={setup.completed / setup.steps.length * 100} aria-label="Store setup progress" /></div>
       <div className="setup-art" aria-hidden="true"><div className="setup-art-browser"><span /><span /><span /><small>Your storefront</small></div><div className="setup-art-shop"><Store size={20} /><strong>{setup.store.name}</strong><span className="setup-art-line" /><div className="setup-art-product">{setup.product?.coverUrl ? <Image src={setup.product.coverUrl} alt="" width={96} height={88} unoptimized /> : setup.kind === "physical" ? <Package size={48} strokeWidth={1.1} /> : <FileText size={48} strokeWidth={1.1} />}<div><b>{setup.product?.name ?? "Your first good idea"}</b><span>{setup.kind === "physical" ? "Made for your customers" : "Ready to make something useful"}</span></div></div><span className="setup-art-cta">{setup.ready ? "Ready to share" : "Taking shape"}<ArrowUpRight size={13} /></span></div><span className="setup-art-tag"><Check size={13} />One step closer</span></div>
     </header>
+    {!setup.store.site_mode && <section className="setup-format-choice"><span className="eyebrow">START WITH THE RIGHT SHAPE</span><h2>One hero product, or a whole collection?</h2><p>Choose your store format first. Both support your own look, product pages and secure payments.</p><StoreModeChoice value={null} disabled={pending} onChange={mode=>save({action:"mode",mode})}/></section>}
     <div className="setup-layout">
       <nav className="setup-steps" aria-label="Store setup steps">{setup.steps.map((item, index) => { const Icon = ICONS[item.id]; return <Button key={item.id} variant="ghost" type="button" className={`setup-step ${step.id === item.id ? "is-active" : ""}`} aria-current={step.id === item.id ? "step" : undefined} onClick={() => changeStep(item.id)}><span className={`setup-step-number ${item.done ? "is-done" : ""}`}>{item.done ? <Check size={15} /> : <Icon size={16} />}</span><span><small>Step {index + 1}{item.done ? " · Complete" : ""}</small><strong>{item.title}</strong><em>{item.detail}</em></span><ArrowRight size={15} /></Button>; })}</nav>
       <div className="setup-detail" aria-live="polite">
         {error && <p role="alert" className="form-error">{error}</p>}
+        {step.id === "design" && <Card className="setup-card"><span className="setup-big-icon"><Sparkles size={26}/></span><h2>Make your store feel like you.</h2><p>Choose a visual direction, add your products and collections, and make every color, page and section your own.</p><Link href="/admin/site" className="button primary">Open your storefront studio<ArrowUpRight size={15}/></Link><StepFooter done={step.done} onNext={next} onRefresh={()=>router.refresh()}/></Card>}
         {step.id === "profile" && <SettingsForm store={setup.store} onSaved={next} submitLabel="Save and continue" />}
         {step.id === "product" && <Card className="setup-card"><span className="setup-kicker">MAKE IT YOURS</span><h2>What will you sell first?</h2><p>Start with one type. You can sell digital and physical products from the same workspace.</p><div className="setup-types">{(["digital", "physical"] as const).map(kind => <Button key={kind} type="button" variant="outline" className={`setup-type ${setup.kind === kind ? "is-selected" : ""}`} aria-pressed={setup.kind === kind} disabled={pending} onClick={() => save({ action: "kind", kind })}>{kind === "digital" ? <FileText size={28} /> : <Package size={28} />}<strong>{kind === "digital" ? "Digital products" : "Physical products"}</strong><span>{kind === "digital" ? "PDFs, templates and downloadable tools" : "Products with variants, delivery and returns"}</span>{setup.kind === kind && <Check size={16} className="setup-type-check" />}</Button>)}</div>
           {setup.kind && <><div className="setup-task"><h3>{setup.product ? setup.product.name : "Create your first draft"}</h3>{setup.product ? <p>Your {setup.product.status === "published" ? "published product" : "draft"} is saved. Finish these details in the product editor.</p> : <p>Add a name, price, images and {setup.kind === "digital" ? "the file your customer will download" : "your product’s variants"}. Drafts stay private.</p>}{setup.productProblems.length > 0 && setup.product && <ul className="setup-problems">{setup.productProblems.map(problem => <li key={problem}>{problem}</li>)}</ul>}<Link className="button primary" href={setup.product?.editorHref ?? (setup.kind === "digital" ? "/admin/products/new" : "/admin/products/new-store")}>{setup.product ? "Open product editor" : "Create first product"}<ArrowUpRight size={15} /></Link></div><StepFooter done={step.done} onNext={next} onRefresh={() => router.refresh()} /></>}

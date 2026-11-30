@@ -8,9 +8,10 @@ import { BarChart3, ClipboardCheck, Globe, LayoutDashboard, Link2, Mail, Message
 export const ADMIN_GROUPS = [
   { label: null, links: [{ href: "/admin", label: "Overview", Icon: LayoutDashboard }] },
   { label: "Build", links: [
+    { href: "/admin/site", label: "Storefront", Icon: LayoutDashboard },
     { href: "/admin/research", label: "Research", Icon: Radar },
     { href: "/admin/products", label: "Digital products", Icon: Package },
-    { href: "/admin/stores", label: "Physical stores", Icon: Store },
+    { href: "/admin/stores", label: "Physical products", Icon: Store },
   ] },
   { label: "Sell", links: [
     { href: "/admin/orders", label: "Orders", Icon: Receipt },

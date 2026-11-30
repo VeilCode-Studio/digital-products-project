@@ -1,6 +1,6 @@
 import { ownerPage } from "@/lib/auth";
 import { workspaceForUser } from "@/lib/workspace";
-import { listProducts } from "@/lib/catalog";
+import { getStore, listProducts } from "@/lib/catalog";
 import { listDomains, domainsEnabled } from "@/lib/domains";
 import { domainServiceState } from "@/lib/domain-provider";
 import { domainPurchasePreview } from "@/lib/domain-rules";
@@ -40,7 +40,7 @@ export default async function DomainsPage({ searchParams }: { searchParams: Prom
     try { payment = await domainTestPayment(sessionId, owner.id); }
     catch (error) { paymentError = error instanceof HttpError ? error.message : "Payment status is unavailable. Check again shortly."; }
   }
-  const [products, service] = await Promise.all([listProducts(false, undefined, storeId), domainServiceState()]);
+  const [products, service, store] = await Promise.all([listProducts(false, undefined, storeId), domainServiceState(),getStore(storeId)]);
   let domains: StoreDomain[] = [];
   let unavailable = false;
   try { domains = await listDomains(storeId); } catch { unavailable = true; }
@@ -49,6 +49,6 @@ export default async function DomainsPage({ searchParams }: { searchParams: Prom
     {paymentTest && (sessionId || query.domain_payment_return === "cancelled") && <DomainPaymentResult key={sessionId ?? "cancelled"} initial={payment} sessionId={sessionId} initialError={paymentError} returnedCancelled={query.domain_payment_return === "cancelled"} />}
     {purchaseId && <DomainRegistrationResult key={purchaseId} id={purchaseId} initial={purchase} initialError={purchaseError} />}
     {unavailable && <p className="domains-error" role="alert">Domain records could not be loaded. Check the database update before connecting a domain.</p>}
-    <DomainsView domains={domains} products={products.map((p) => ({ id: p.id, name: p.name, kind: p.kind ?? "digital", status: p.status }))} ready={!unavailable && domainsEnabled() && service.ready} connectionNotice={service.message} purchasePreview={domainPurchasePreview()} selectedProduct={query.product} paymentTest={paymentTest} purchaseMode={purchaseMode} />
+    <DomainsView domains={domains} products={[...(store.site_draft||store.site_published?[{id:"storefront",name:`${store.site_published?.name??store.site_draft?.name??store.name} ? Entire storefront`,kind:"site",status:store.site_published?"published":"draft"}]:[]),...products.map((p) => ({ id: p.id, name: p.name, kind: p.kind ?? "digital", status: p.status }))]} ready={!unavailable && domainsEnabled() && service.ready} connectionNotice={service.message} purchasePreview={domainPurchasePreview()} selectedProduct={query.product} paymentTest={paymentTest} purchaseMode={purchaseMode} />
   </>;
 }

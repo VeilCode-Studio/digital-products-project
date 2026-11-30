@@ -20,7 +20,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
     if (action === "signup") {
       const name = typeof body.name === "string" ? body.name.trim() : "";
       if (!validEmail || password.length < 12 || password.length > 128 || !name || name.length > 80 || /[\u0000-\u001f\u007f]/.test(name)) throw new HttpError(400, "Add a store name, valid email, and a password of 12 to 128 characters.");
-      const { error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: `${getEnv().APP_URL}/auth/confirm`, data: { store_name: name } } });
+      if (body.store_mode !== undefined && body.store_mode !== "spotlight" && body.store_mode !== "catalog") throw new HttpError(400, "Choose a Spotlight or Catalog store.");
+      const { error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: `${getEnv().APP_URL}/auth/confirm`, data: { store_name: name, ...(body.store_mode ? { site_mode: body.store_mode } : {}) } } });
       if (error && error.code !== "user_already_exists") throw new HttpError(400, "Account creation could not be completed. Check your details or try again shortly.");
       return Response.json({ ok: true, message: "Check your email to verify your account, then sign in." }, { headers: { "Cache-Control": "no-store" } });
     }

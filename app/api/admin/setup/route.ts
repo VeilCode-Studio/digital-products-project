@@ -9,8 +9,11 @@ export async function POST(req: Request) {
     sameOrigin(req);
     const { storeId, ownerId } = await requireWorkspace();
     const body = await jsonObject(req, 2000);
-    let update: { onboarding_kind?: "digital" | "physical"; onboarding_completed_at: string | null };
-    if (body.action === "kind") {
+    let update: { site_mode?: "spotlight" | "catalog"; onboarding_kind?: "digital" | "physical"; onboarding_completed_at: string | null };
+    if (body.action === "mode") {
+      if(body.mode!=="spotlight"&&body.mode!=="catalog")throw new HttpError(400,"Choose a Spotlight or Catalog store.");
+      update={site_mode:body.mode,onboarding_completed_at:null};
+    } else if (body.action === "kind") {
       if (body.kind !== "digital" && body.kind !== "physical") throw new HttpError(400, "Choose digital or physical products.");
       update = { onboarding_kind: body.kind, onboarding_completed_at: null };
     } else if (body.action === "complete") {

@@ -1,4 +1,5 @@
 "use client";
+import { useStoreCart } from "./catalog/store-cart";
 import { useRef, useState } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 
@@ -7,10 +8,12 @@ import { ArrowRight, LockKeyhole } from "lucide-react";
  * a shorter label and no note underneath. Styles: app/studio.css.
  */
 export function CheckoutButton({ productId, price, compact = false }: { productId: string; price: string; compact?: boolean }) {
+  const cart=useStoreCart();
   const requestId = useRef<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   async function checkout() {
+    if (cart) { cart.addById(productId); return; }
     setPending(true); setError("");
     requestId.current ??= crypto.randomUUID();
     try {

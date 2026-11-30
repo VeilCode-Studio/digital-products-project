@@ -1,0 +1,33 @@
+/** Explicit paths on a whole-store domain. Management, other tenants and unrelated APIs stay private. */
+export function siteDomainPath(path: string, storeId: string): string | null {
+  const base = `/shops/${storeId}`;
+  if (path === "/") return base;
+  if (path === base || path.startsWith(`${base}/`)) return path;
+  if (
+    path === "/shop" ||
+    path === "/order" ||
+    /^\/(collections|pages)\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path) ||
+    /^\/(p|s)\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/(?:thank-you|cancel|policies\/(?:privacy|terms|shipping|returns|contact)))?$/.test(
+      path,
+    ) ||
+    ["/privacy", "/terms", "/refunds", "/support", "/data-deletion"].includes(
+      path,
+    )
+  )
+    return base + path;
+  if (
+    [
+      "/api/cart/checkout",
+      "/api/cart/status",
+      "/api/cart/download",
+      "/api/site-media",
+      "/api/checkout",
+      "/api/checkout/physical",
+      "/api/subscribe",
+      "/api/orders/cancel",
+    ].includes(path) ||
+    /^\/api\/products\/[a-zA-Z0-9-]+\/cover(?:\/\d+)?$/.test(path)
+  )
+    return path;
+  return null;
+}

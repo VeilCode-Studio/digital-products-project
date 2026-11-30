@@ -4,10 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { StoreModeChoice } from "./catalog/store-mode-choice";
+import type { StoreMode } from "@/lib/store-site";
 import { ArrowLeft } from "lucide-react";
 
 export function AccountForm({ mode }: { mode: "signup" | "recover" | "reset" | "confirm" }) {
   const router = useRouter();
+  const [storeMode,setStoreMode]=useState<StoreMode|null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(mode === "confirm");
@@ -35,12 +38,13 @@ export function AccountForm({ mode }: { mode: "signup" | "recover" | "reset" | "
       setMessage(result.message); setPending(false);
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Please try again."); setPending(false); }
   }}>
+    {mode === "signup" && <div className="signup-store-format"><h2>What kind of store will you build?</h2><p>Choose a starting point. You can change it as your business grows.</p><StoreModeChoice value={storeMode} onChange={setStoreMode} disabled={pending || !!message}/><input type="hidden" name="store_mode" value={storeMode ?? ""}/></div>}
     {mode === "signup" && <label>Store name<Input name="name" autoComplete="organization" maxLength={80} required disabled={pending || !!message} /></label>}
     {(mode === "signup" || mode === "recover") && <label>Email address<Input name="email" type="email" autoComplete="email" maxLength={254} required disabled={pending || !!message} /></label>}
     {(mode === "signup" || mode === "reset") && <label>{mode === "reset" ? "New password" : "Password"}<Input name="password" type="password" autoComplete="new-password" minLength={12} maxLength={128} required disabled={pending || !!message} /><span className="muted">Use at least 12 characters.</span></label>}
     {error && <p className="form-error" role="alert">{error}</p>}
     {message && <p className="account-message" role="status">{message}</p>}
-    {mode !== "confirm" && <Button type="submit" className="button primary" disabled={pending || !!message}>{pending ? "Please wait…" : mode === "signup" ? "Create your workspace" : mode === "recover" ? "Send reset link" : "Save new password"}</Button>}
+    {mode !== "confirm" && <Button type="submit" className="button primary" disabled={pending || !!message || mode === "signup" && !storeMode}>{pending ? "Please wait…" : mode === "signup" ? "Create your workspace" : mode === "recover" ? "Send reset link" : "Save new password"}</Button>}
     {mode === "confirm" && pending && <p role="status">Verifying your email…</p>}
     <Link href="/admin/login" className="account-back">{(mode === "recover" || mode === "reset") && <ArrowLeft size={16} aria-hidden="true" />}Back to sign in</Link>
   </form>;

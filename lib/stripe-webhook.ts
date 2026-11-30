@@ -1,3 +1,4 @@
+import { fulfillCart } from "./cart-fulfillment";
 import { discountFromSession } from "./discount-codes";
 import type Stripe from "stripe";
 import { getEnv } from "@/lib/env";
@@ -80,6 +81,7 @@ export async function handleStripeWebhook(req: Request, connected = false) {
     return Response.json({ received: true });
   }
   try {
+    if (session.metadata?.app === "veilcode-cart") { await fulfillCart(session, connection); return Response.json({ received: true }); }
     let productId: string;
     let productSnapshot: DeliveryProduct | undefined;
     // Paid through a recovery link: a new session for the same reservation takes it over first. Stripe
