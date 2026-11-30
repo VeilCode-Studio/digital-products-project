@@ -141,9 +141,12 @@ export async function createStore(raw: Record<string, unknown>, storeId = STORE_
   const slug = storeSlug(raw.slug);
   const theme = (THEMES as readonly string[]).includes(raw.theme as string) ? raw.theme as ThemeId : "clean-minimal";
   const id = randomUUID();
+  let brand: Brand;
+  try {brand=parseBrand({name:name.slice(0,40).trim(),look:raw.look},storeId,id);}
+  catch(error){if(error instanceof BrandError)throw new HttpError(400,error.message);throw error;}
   const { error } = await getSupabase().from("products").insert({
     id, store_id: storeId, slug, name, kind: "physical", status: "draft", currency: "usd", theme,
-    brand: { name: name.slice(0, 40).trim() }, page: starterStorePage(), policies: {},
+    brand, page: starterStorePage(), policies: {},
   });
   if (error) {
     throw error.code === "23505" ? new HttpError(409, "That store URL is already in use. Choose another.") : new HttpError(500, "Could not create the store. Please try again.");
@@ -152,6 +155,16 @@ export async function createStore(raw: Record<string, unknown>, storeId = STORE_
 }
 
 const today = () => new Date().toISOString().slice(0, 10);
+
+/** Take a product store offline while retaining past orders and their original assets. */
+export async function deleteStoreProduct(raw: Record<string, unknown>, storeId = STORE_ID) {
+  const product = await loadPhysical(raw.id, storeId);
+  if (!Number.isSafeInteger(raw.revision) || raw.revision !== product.revision) throw conflict();
+  if (raw.confirm_name !== product.name) throw new HttpError(400, "Type the store name to confirm deletion.");
+  const { data, error } = await getSupabase().rpc("delete_store_product", {p_store_id:storeId,p_product_id:product.id,p_revision:product.revision,p_confirm_name:product.name});
+  if (error || data!==true) throw new HttpError(error?.code === 'PT409' ? 409 : error?.code === 'PT404' ? 404 : 503, error?.code === 'PT409' ? "This store changed. Reload before deleting." : "The store could not be deleted. Please try again.");
+  return {id:product.id,deleted:true};
+}
 
 /**
  * Copies a store into a new draft to test another product or angle: page, brand, policies, shipping

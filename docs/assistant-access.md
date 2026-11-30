@@ -19,7 +19,13 @@ Staging is behind Vercel's login, so outside assistants can only reach productio
 - **Research products** (`research`): CJ search and costs, Meta ads (UK/EU), and saving or updating ideas on the research board, including research done elsewhere.
 - **Build drafts** (`build`): create and edit draft stores and digital products, and add images and files (from a link, a ChatGPT attachment, or uploaded in pieces).
 
-Assistants never publish, refund, or change payments or settings. Live stores and products are read-only to them. Every tool call is logged under Connections → Activity, and any connection can be narrowed or switched off there.
+- **Publish & delete stores** (`manage`): publish products and storefronts after readiness checks, unpublish storefronts, delete storefront designs and remove physical product stores with exact name/revision confirmation. This is a separate owner opt-in; existing connections keep their grants.
+
+Assistants cannot charge customers, refund payments or change account credentials. Build permission saves storefront drafts separately from the live design. Every tool call is logged under Connections → Activity, and any connection can be narrowed or switched off there.
+
+Storefront tools: `get_storefront`, `generate_storefront_look`, `preview_storefront`, `create_storefront_draft`, `save_storefront_draft`, `start_storefront_image_upload`, `import_storefront_image`, `publish_product`, `publish_storefront`, `unpublish_storefront`, `delete_storefront`, `delete_product_store`.
+
+`preview_storefront` returns a standard MCP Apps resource (`text/html;profile=mcp-app`, linked with `_meta.ui.resourceUri`). Compatible clients render the actual shared storefront components inside the conversation, with category/page/product navigation, search and phone/desktop views. Checkout is disabled. Unsupported clients retain a text summary and the editor URL. Private draft images use signed URLs lasting ten minutes; refresh renews them. No owner cookie, customer data, downloadable product file or service credential is placed in the widget. Refresh the assistant's tool list after upgrading the server. Grant `manage` in Connections only to assistants the owner wants to publish or delete stores.
 
 ## Tools
 

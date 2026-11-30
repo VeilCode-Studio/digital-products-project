@@ -4,6 +4,9 @@ import { contrastRatio, statementSuffix, THEME_TOKENS, THEMES, type ThemeId } fr
 import { ImagePathField } from "./media";
 import { TextField } from "./fields";
 import type { Draft } from "./draft";
+import { Button } from "@/components/ui/button";
+import { CustomLookControls } from "@/components/catalog/custom-look-controls";
+import { generateSiteLook } from "@/lib/store-site";
 
 type Props = { draft: Draft; update: (update: (draft: Draft) => Draft) => void; serverPixels?: string[]; metaServerPixels?: string[] };
 
@@ -37,7 +40,8 @@ export function BrandTab({ draft, update, serverPixels = [], metaServerPixels = 
   return <>
     <section className="workspace-panel form-panel">
       <div className="form-section-heading"><span className="step-number"><Palette size={15} aria-hidden /></span><div><h2>Theme</h2><p>The overall look: type, colour, corners and spacing. Switch any time; your content stays.</p></div></div>
-      <ThemePicker value={draft.theme} accent={draft.brand.accent} onChange={(theme) => update((current) => ({ ...current, theme }))} />
+      <div className="look-mode-buttons"><Button type="button" variant={!draft.brand.look?"default":"outline"} onClick={()=>setBrand({look:null})}>Choose a starting style</Button><Button type="button" variant={draft.brand.look?"default":"outline"} onClick={()=>setBrand({look:draft.brand.look??generateSiteLook(draft.name,0),accent:null})}>Design my own look</Button></div>
+      {draft.brand.look ? <CustomLookControls value={draft.brand.look} onChange={look=>setBrand({look,accent:null})} brief={draft.name}/> : <ThemePicker value={draft.theme} accent={draft.brand.accent} onChange={(theme) => update((current) => ({ ...current, theme }))} />}
     </section>
     <section className="workspace-panel form-panel">
       <div className="form-section-heading"><span className="step-number">Aa</span><div><h2>Brand</h2><p>How the store introduces itself, in the header, emails and on card statements.</p></div></div>

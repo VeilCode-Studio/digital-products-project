@@ -8,6 +8,8 @@ import { DuplicateStoreButton } from "@/components/duplicate-store-button";
 import { CatalogArtwork } from "@/components/catalog-artwork";
 import { parseStorePage } from "@/lib/store-page";
 import { storefrontMediaBase } from "@/lib/storefront";
+import { Button } from "@/components/ui/button";
+import { DeleteStoreButton } from "@/components/delete-store-button";
 
 function artwork(product: CatalogProduct): string | null {
   if (product.kind !== "physical") return product.cover_path ? `/api/products/${encodeURIComponent(product.id)}/cover/${product.revision}` : null;
@@ -29,7 +31,7 @@ export function CatalogList({ products, prices }: { products: CatalogProduct[]; 
     const lowest = prices?.get(product.id);
     const price = physical ? (lowest === undefined ? "No price yet" : `from ${formatMoney(lowest, product.currency)}`)
       : product.price_amount === null ? "Price not set" : formatMoney(product.price_amount, product.currency);
-    const theme = product.theme && product.theme in THEME_TOKENS ? ` · ${THEME_TOKENS[product.theme as ThemeId].label}` : "";
+    const theme = product.brand?.look ? " · Custom look" : product.theme && product.theme in THEME_TOKENS ? ` · ${THEME_TOKENS[product.theme as ThemeId].label}` : "";
     return <article className="catalog-row catalog-card" key={product.id}>
       <CatalogArtwork src={artwork(product)} physical={physical} />
       <div className="catalog-card-body">
@@ -42,12 +44,13 @@ export function CatalogList({ products, prices }: { products: CatalogProduct[]; 
           <span>{physical ? `/s/${product.slug}${theme}` : `/p/${product.slug}`}</span>
         </div>
         <div className="catalog-actions">
-          <a className="button secondary small" href={productPageHref(product)} target="_blank" rel="noopener noreferrer"
+          <Button nativeButton={false} render={<Link href={`/admin/products/${product.id}`}/>} className="catalog-action catalog-edit"><PencilLine size={15} aria-hidden="true" /> Edit</Button>
+          <Button nativeButton={false} variant="outline" className="catalog-action" render={<a href={productPageHref(product)} target="_blank" rel="noopener noreferrer"/>}
             aria-label={`${product.status === "published" ? "View" : "Preview"} the page for ${product.name} in a new tab`}>
             {product.status === "published" ? <>View <ArrowUpRight size={14} aria-hidden="true" /></> : <>Preview <Eye size={14} aria-hidden="true" /></>}
-          </a>
+          </Button>
           {physical && <DuplicateStoreButton id={product.id} name={product.name} />}
-          <Link className="button secondary small" href={`/admin/products/${product.id}`}><PencilLine size={14} aria-hidden="true" /> Edit</Link>
+          {physical && <DeleteStoreButton id={product.id} name={product.name} revision={product.revision}/>}
         </div>
       </div>
     </article>;

@@ -47,6 +47,7 @@ import {
   type StoreSite,
 } from "@/lib/store-site";
 import type { loadSiteEditor } from "@/lib/store-sites";
+import { DeleteStoreButton } from "@/components/delete-store-button";
 
 const STEPS = [
   { id: "start", label: "Your direction", icon: Sparkles },
@@ -85,7 +86,8 @@ export function SiteBuilder({
     [dirty, setDirty] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
-    [published, setPublished] = useState(initial.published);
+    [published, setPublished] = useState(initial.published),
+    [savedName,setSavedName] = useState(initial.site.name);
   const products = initial.products,
     base = `/shops/${storeId}`;
   useEffect(() => {
@@ -131,6 +133,7 @@ export function SiteBuilder({
       if (!response.ok)
         throw Error(result.error || "Your store could not be saved.");
       setRevision(result.revision);
+      setSavedName(site.name);
       setDirty(false);
       if (publish) setPublished(true);
       setMessage(
@@ -994,6 +997,7 @@ export function SiteBuilder({
                   Manage payments
                   <ArrowUpRight size={14} />
                 </Link>
+                {revision>0&&!pending&&<div className="builder-delete-area"><p>Start again with a new design. Products and orders are kept.</p><DeleteStoreButton name={savedName} revision={revision} storefront/></div>}
                 <div className="builder-address">
                   <small>Your storefront address</small>
                   <code>{liveUrl ?? base}</code>

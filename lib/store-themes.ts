@@ -2,6 +2,9 @@
 // A theme is a set of design tokens applied as CSS variables; fonts are loaded in
 // app/s/[slug]/fonts.ts. Stores pick a preset and may override the accent colour and logo.
 
+import { onAccent } from "./color-contrast";
+import { parseSiteLook, type SiteLook } from "./store-site";
+export { contrastRatio, onAccent } from "./color-contrast";
 export const THEMES = ["clean-minimal", "bold-dark", "soft-luxe", "vibrant-pop"] as const;
 export type ThemeId = (typeof THEMES)[number];
 
@@ -40,6 +43,7 @@ export const THEME_TOKENS: Record<ThemeId, ThemeTokens> = {
 };
 
 export type Brand = {
+  look?: SiteLook | null;
   name: string; logoPath: string | null; accent: string | null; supportEmail: string | null;
   /** TikTok pixel for ads measurement; see lib/tiktok.ts. */
   tiktokPixelId: string | null;
@@ -66,7 +70,12 @@ export function parseBrand(value: unknown, storeId: string, productId: string): 
   if (tiktokPixelId && !/^[A-Z0-9]{10,32}$/.test(tiktokPixelId)) throw new BrandError("The TikTok pixel ID is the code of letters and numbers shown in TikTok Events Manager, like C4ABCD1234EFGH5678IJ.");
   const metaPixelId = typeof raw.metaPixelId === "string" && raw.metaPixelId.trim() ? raw.metaPixelId.replace(/\s/g, "") : null;
   if (metaPixelId && !/^\d{10,20}$/.test(metaPixelId)) throw new BrandError("The Meta pixel ID is the number shown in Meta Events Manager under Data sources, like 1234567890123456.");
-  return { name, logoPath, accent, supportEmail, tiktokPixelId, metaPixelId };
+  let look: SiteLook | null = null;
+  if (raw.look != null) {
+    try { look = parseSiteLook(raw.look); }
+    catch (error) { throw new BrandError(error instanceof Error ? error.message : "Choose a valid custom look."); }
+  }
+  return { name, logoPath, accent, supportEmail, tiktokPixelId, metaPixelId, ...(look ? { look } : {}) };
 }
 
 /** The ad platforms a store measures with, in the words policies and notices use. */
@@ -80,29 +89,13 @@ export function statementSuffix(brandName: string) {
   return /[A-Z]/.test(clean) ? clean : null;
 }
 
-/** WCAG contrast ratio between two #rrggbb colours (1 to 21). */
-export function contrastRatio(a: string, b: string) {
-  const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (light + 0.05) / (dark + 0.05);
-}
-
-function luminance(hex: string) {
-  const channel = (offset: number) => {
-    const value = parseInt(hex.slice(offset, offset + 2), 16) / 255;
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
-}
-
-/** Black or white, whichever reads better on the accent (WCAG contrast). */
-export function onAccent(accent: string) {
-  const l = luminance(accent);
-  return (1.05) / (l + 0.05) >= (l + 0.05) / 0.05 ? "#ffffff" : "#0b0b0f";
-}
-
 /** CSS variables for a store's wrapper element. */
-export function themeVariables(theme: ThemeId, brand: Pick<Brand, "accent">): Record<string, string> {
+export function themeVariables(theme: ThemeId, brand: Pick<Brand, "accent" | "look">): Record<string, string> {
   const tokens = THEME_TOKENS[theme];
+  if (brand.look) {
+    const l = brand.look, accent = brand.accent ?? l.accent;
+    return { "--st-bg":l.background,"--st-surface":l.surface,"--st-surface-alt":l.surface,"--st-text":l.text,"--st-muted":l.muted,"--st-border":`color-mix(in srgb, ${l.text} 14%, transparent)`,"--st-accent":accent,"--st-on-accent":onAccent(accent),"--st-radius":`${l.radius}px`,"--st-button-radius":`${Math.min(l.radius,24)}px`,"--st-heading-weight":"600","--st-heading-tracking":"-.035em","--st-heading-font":`var(--font-${l.font})`,"--st-body-font":`var(--font-${l.bodyFont})` };
+  }
   const accent = brand.accent ?? tokens.accent;
   return {
     "--st-bg": tokens.bg, "--st-surface": tokens.surface, "--st-surface-alt": tokens.surfaceAlt,

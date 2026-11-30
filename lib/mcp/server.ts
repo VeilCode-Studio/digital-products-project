@@ -17,6 +17,10 @@ import { attachDigitalFile, createDigitalDraft, describeDigital, updateDigitalDr
 import { appendUpload, decodeBase64, downloadFile, finishUpload, startUpload } from "./files";
 import { STORE_ID } from "../store-config";
 import type { Caller } from "./oauth";
+import { assistantStorefront, assistantSaveSite, assistantCreateSite, assistantManageSite, assistantSiteImage, assistantSitePreview, assistantPublishProduct, generateSiteLook } from "./storefronts";
+import { deleteStoreProduct } from "../manage-stores";
+import { getEnv } from "../env";
+import widget from "./storefront-widget.generated.json";
 
 // The studio's MCP server (/api/mcp). One server for every assistant: Claude, ChatGPT, Codex and
 // Claude Code see the same tools. Each connection only gets the tools its scopes allow, and every call
@@ -29,9 +33,11 @@ Use these tools to report on the store, research products, and build drafts:
 - Research: search_meta_ads (UK/EU only — for US ads use another Meta Ad Library source and save what you find), search_cj_products and get_cj_product_costs for supplier costs, then save_research_idea. Research done anywhere (web, TikTok, Amazon, other tools) belongs on the board too: save it with save_research_idea and keep it current with update_research_idea.
 - Building: create_store (optionally from a research idea), get_store, edit the document, save_store_draft. Add images with import_file (a link, an uploaded file, or pieces via start_file_upload/upload_file_part). Digital products: create_digital_product_draft, update_digital_product_draft, and import_file for the cover and the PDF/ZIP.
 
-Rules: you can only create and change drafts. Publishing, refunds, payments and settings stay with the owner in the admin; tell them what's ready to review and link the preview. Amounts are in cents (USD unless stated). A healthy dropshipping margin is 30%+ before ad spend.`;
+Storefront Studio: get_storefront reads the Spotlight/Catalog design and its revision. create_storefront_draft starts a brand site; save_storefront_draft edits colors, fonts, layout, homepage, products, collections, pages and navigation. generate_storefront_look composes a custom look. Add logos/photos with import_storefront_image (or start_storefront_image_upload, upload_file_part, import_storefront_image for larger files). Call preview_storefront to show the design inside assistants supporting MCP Apps; other clients receive a text result.
 
-type Result = { content: { type: "text"; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
+Permissions: read inspects, research saves ideas, build changes drafts. Publishing and deletion tools exist ONLY with the owner's separate manage grant. Under manage, publish_product and publish_storefront run the same readiness checks as the admin. unpublish_storefront, delete_storefront and delete_product_store require the exact current name and revision. Deletion is destructive: explain what will be removed and only run it when the user requests that specific deletion. Never imply a saved draft is published. Refunds, financial transactions and account settings are unavailable. Amounts are in cents (USD unless stated). A healthy dropshipping margin is 30%+ before ad spend.`;
+
+type Result = { content: { type: "text"; text: string }[]; structuredContent?: Record<string, unknown>; _meta?:Record<string,unknown>; isError?: boolean };
 const ok = (data: object): Result => ({ content: [{ type: "text", text: JSON.stringify(data, null, 2) }], structuredContent: data as Record<string, unknown> });
 const failure = (message: string): Result => ({ content: [{ type: "text", text: message }], isError: true });
 
@@ -62,6 +68,8 @@ export function buildMcpServer(caller: Caller) {
   const storeId = caller.connection.store_id;
   const server = new McpServer({ name: "podstore", title: "PodStore", version: "1.0.0" }, { instructions: INSTRUCTIONS });
   const allowed = new Set<McpScope>(caller.scopes);
+  const previewUri='ui://veilcode/storefront-preview-v1.html';
+  if(allowed.has('read')) server.registerResource('storefront-preview',previewUri,{mimeType:'text/html;profile=mcp-app',description:'Private storefront preview inside a compatible assistant.'},async()=>({contents:[{uri:previewUri,mimeType:'text/html;profile=mcp-app',text:widget.html,_meta:{ui:{prefersBorder:true,csp:{resourceDomains:[new URL(getEnv().SUPABASE_URL).origin,new URL(getEnv().APP_URL).origin],connectDomains:[],frameDomains:[]}},'openai/widgetDescription':'Browse a private VeilCode storefront draft, its categories, pages and products. Checkout is disabled.'}}]}));
 
   function tool<S extends z.ZodRawShape>(scope: McpScope, name: string, config: { title: string; description: string; input: S; annotations: object; meta?: Record<string, unknown> },
     run: (args: z.infer<z.ZodObject<S>>) => Promise<object>) {
@@ -72,6 +80,10 @@ export function buildMcpServer(caller: Caller) {
           if (storeId !== STORE_ID && ["search_meta_ads", "search_cj_products", "get_cj_product_costs"].includes(name)) throw new HttpError(503, "Supplier search is not configured for this workspace. Save research manually.");
           const data = await run(args);
           await logActivity(caller.connection.id, name, summarise(args as Record<string, unknown>), true);
+          if(name==='preview_storefront') {
+            const preview=data as Awaited<ReturnType<typeof assistantSitePreview>>;
+            return {content:[{type:'text',text:`${preview.site.name}: ${preview.version} ${preview.site.mode} storefront, revision ${preview.revision}, ${preview.products.length} products. A visual preview is available in clients supporting MCP Apps. Checkout is disabled. Private image links last 10 minutes; refresh to renew.`}],structuredContent:{name:preview.site.name,mode:preview.site.mode,version:preview.version,revision:preview.revision,productCount:preview.products.length,editorUrl:preview.editorUrl},_meta:{storefrontPreview:preview}};
+          }
           return ok(data);
         } catch (error) {
           const message = error instanceof HttpError ? error.message : "Something went wrong on the studio's side. Try again in a moment.";
@@ -196,12 +208,12 @@ export function buildMcpServer(caller: Caller) {
     input: {
       slug: z.string().describe("Store URL: lowercase letters, numbers, hyphens (/s/<slug>)"),
       research_idea_id: z.string().optional(), name: z.string().max(120).optional().describe("Needed when not creating from a research idea"),
-      theme: z.enum(THEMES).optional(),
+      theme: z.enum(THEMES).optional(),look:z.record(z.string(),z.unknown()).optional().describe('Optional custom colors/fonts look from generate_storefront_look; not limited to presets.'),
     },
-  }, async ({ slug, research_idea_id, name, theme }) => {
+  }, async ({ slug, research_idea_id, name, theme, look }) => {
     const { productId } = research_idea_id
-      ? await createStoreFromResearch({ id: research_idea_id, slug, theme }, storeId)
-      : await createStore({ name, slug, theme }, storeId).then(({ id }) => ({ productId: id }));
+      ? await createStoreFromResearch({ id: research_idea_id, slug, theme, look }, storeId)
+      : await createStore({ name, slug, theme, look }, storeId).then(({ id }) => ({ productId: id }));
     return { productId, next: "Call get_store with this productId, fill in the page, variants, shipping and policies, then save_store_draft." };
   });
 
@@ -275,5 +287,25 @@ export function buildMcpServer(caller: Caller) {
     input: { upload_id: z.string(), index: z.number().int().min(0), data: z.string() },
   }, ({ upload_id, index, data }) => appendUpload(caller.connection.id, upload_id, index, data));
 
+  tool('read','get_storefront',{title:'Read your storefront',annotations:read,description:'The full Spotlight/Catalog design document, revision, products, publishing state and a guide to custom looks, collections, navigation and pages.',input:{}},()=>assistantStorefront(storeId));
+  tool('read','generate_storefront_look',{title:'Compose a custom look',annotations:read,description:'Generate an accessible starting look from a brand brief and seed. Does not save or publish. Customize the returned look in save_storefront_draft or create_store.',input:{brief:z.string().max(2000),seed:z.number().int().min(0).max(2147483647).default(0)}},async({brief,seed})=>({look:generateSiteLook(brief,seed)}));
+  tool('read','preview_storefront',{title:'Preview your storefront in chat',annotations:read,description:'Show the saved storefront inside compatible MCP Apps assistants. Includes private draft products and ten-minute image links, no checkout. Other clients get a text summary. Save edits first. Refresh to renew images.',input:{version:z.enum(['draft','published']).default('draft')},meta:{ui:{resourceUri:previewUri,visibility:['model','app']},'openai/outputTemplate':previewUri,'openai/toolInvocation/invoking':'Preparing your storefront…','openai/toolInvocation/invoked':'Storefront ready to explore'}},({version})=>assistantSitePreview(storeId,version));
+  tool('build','create_storefront_draft',{title:'Create a brand storefront draft',annotations:write,description:'Create a Spotlight or Catalog draft with a custom look from a brand brief. First read get_storefront and supply its current revision. Saves only a draft; existing live design stays unchanged.',input:{name:z.string().min(1).max(80),mode:z.enum(['spotlight','catalog']),brief:z.string().max(2000).default(''),revision:z.number().int().min(0),seed:z.number().int().min(0).max(2147483647).default(0)}},args=>assistantCreateSite(storeId,args));
+  tool('build','save_storefront_draft',{title:'Save storefront design',annotations:write,description:'Save the complete site from get_storefront, including own colors/fonts/layout, homepage, categories, product selections, pages and navigation. Provide its exact revision. A separate draft is saved even when the store is live; this never publishes.',input:{revision:z.number().int().min(0),site:z.record(z.string(),z.unknown())}},({revision,site})=>assistantSaveSite(storeId,revision,site));
+  tool('build','start_storefront_image_upload',{title:'Start a storefront image upload',annotations:write,description:'Start sending a logo or homepage image in chunks (up to 4 MB). Send upload_file_part then import_storefront_image with this upload ID. No product is required.',input:{filename:z.string().max(200),size_bytes:z.number().int().min(1).max(4*1024*1024)}},({filename,size_bytes})=>startUpload(caller.connection.id,null,filename,size_bytes));
+  tool('build','import_storefront_image',{title:'Add a storefront logo or photo',annotations:write,description:'Upload a PNG, JPG, WebP or AVIF for logoPath or heroImagePath. Give exactly one source: public HTTPS URL, file, upload_id from start_storefront_image_upload, or base64 (up to 1 MB inline). Maximum image 4 MB. Returns an owned path; save it in the site draft.',input:{url:z.string().optional(),file:fileSchema.optional(),upload_id:z.string().optional(),base64:z.string().max(1400000).optional()},meta:{'openai/fileParams':['file']}},async({url,file,upload_id,base64})=>{
+    if([url,file?.download_url,upload_id,base64].filter(Boolean).length!==1)throw new HttpError(400,'Give exactly one image source.');
+    let bytes:Uint8Array;
+    if(upload_id){const upload=await finishUpload(caller.connection.id,upload_id);if(upload.productId!==null)throw new HttpError(400,'Use an upload started for storefront imagery.');bytes=upload.bytes;}
+    else if(base64){bytes=decodeBase64(base64);if(bytes.length>1024*1024)throw new HttpError(400,'Use chunk upload for images larger than 1 MB.');}
+    else bytes=(await downloadFile(url??file!.download_url,4*1024*1024)).bytes;
+    return assistantSiteImage(storeId,bytes);
+  });
+  const confirmed={revision:z.number().int().min(0),confirm_name:z.string().min(1).max(120)};
+  tool('manage','publish_product',{title:'Publish a ready product',annotations:write,description:'Publish an owned physical or digital product after the user requests publication. Requires the exact name and revision. Runs the admin file, shipping, policies and merchant Stripe checks; does not charge a customer.',input:{...confirmed,product_id:z.string()}},({product_id,revision,confirm_name})=>assistantPublishProduct(storeId,product_id,revision,confirm_name));
+  tool('manage','publish_storefront',{title:'Publish storefront design',annotations:write,description:'Publish the saved storefront draft after the user requests going live. Requires its exact revision/name and published products plus a ready merchant Stripe account. Changes the public site.',input:confirmed},({revision,confirm_name})=>assistantManageSite(storeId,'publish',revision,confirm_name));
+  tool('manage','unpublish_storefront',{title:'Take storefront offline',annotations:{...write,destructiveHint:true},description:'Remove the published brand storefront after the user requests this. Keeps its draft, products, product pages and order history. Requires its exact revision/name.',input:confirmed},({revision,confirm_name})=>assistantManageSite(storeId,'unpublish',revision,confirm_name));
+  tool('manage','delete_storefront',{title:'Delete storefront design',annotations:{...write,destructiveHint:true},description:'Delete saved and published storefront design, homepage, categories and navigation after the user requests deletion of this exact storefront. Keeps products and orders. Cannot be undone in the app. Requires its exact revision/name.',input:confirmed},({revision,confirm_name})=>assistantManageSite(storeId,'delete',revision,confirm_name));
+  tool('manage','delete_product_store',{title:'Delete a product store',annotations:{...write,destructiveHint:true},description:'Remove one physical product store and take its page offline, only after the user requests deletion of this exact store. Retains past orders and files. Cannot be undone in the app. Requires exact revision/name from get_store.',input:{...confirmed,product_id:z.string()}},({product_id,revision,confirm_name})=>deleteStoreProduct({id:product_id,revision,confirm_name},storeId));
   return server;
 }

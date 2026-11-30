@@ -15,7 +15,7 @@ export const getStore = cache(async function getStore(storeId = STORE_ID) {
   return data;
 });
 export async function listProducts(published = false, kind?: ProductKind, storeId = STORE_ID) {
-  let query = getSupabase().from("products").select("*").eq("store_id", storeId);
+  let query = getSupabase().from("products").select("*").eq("store_id", storeId).is("deleted_at", null);
   if (published) query = query.eq("status", "published");
   if (kind) query = query.eq("kind", kind);
   const { data, error } = await query.order("sort_order").order("created_at", { ascending: false });
@@ -23,7 +23,7 @@ export async function listProducts(published = false, kind?: ProductKind, storeI
   return data ?? [];
 }
 export async function getCatalogProduct(id: string, storeId = STORE_ID) {
-  const { data, error } = await getSupabase().from("products").select("*").eq("store_id", storeId).eq("id", id).maybeSingle();
+  const { data, error } = await getSupabase().from("products").select("*").eq("store_id", storeId).eq("id", id).is("deleted_at", null).maybeSingle();
   if (error) throw new Error("Could not load product");
   return data;
 }
@@ -51,7 +51,7 @@ export async function getDigitalPage(slug: string, preview: boolean, storeId = S
   const owner = await ownerUser();
   if (!owner || (await workspaceForUser(owner.id)).storeId !== storeId) return null;
   const { data, error } = await getSupabase().from("products").select("*")
-    .eq("store_id", storeId).eq("slug", slug).eq("kind", "digital").maybeSingle();
+    .eq("store_id", storeId).eq("slug", slug).eq("kind", "digital").is("deleted_at", null).maybeSingle();
   if (error) throw new Error("Could not load product");
   return data;
 }

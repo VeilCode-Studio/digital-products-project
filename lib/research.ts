@@ -157,7 +157,7 @@ export async function createStoreFromResearch(raw: Record<string, unknown>, stor
   const idea = await loadResearch(raw.id, storeId);
   if (idea.kind === "digital") throw new HttpError(400, "Stores are for physical products. Create a digital product draft instead.");
   if (idea.store_product_id) throw new HttpError(409, "This idea already has a store. Open it from the card.");
-  const { id: productId } = await createStore({ name: idea.title, slug: raw.slug, theme: raw.theme }, storeId);
+  const { id: productId } = await createStore({ name: idea.title, slug: raw.slug, theme: raw.theme, look: raw.look }, storeId);
   const { error } = await getSupabase().from("research_products").update({
     store_product_id: productId, updated_at: new Date().toISOString(),
     ...(BEFORE_TESTING.includes(idea.stage) ? { stage: "testing" } : {}),

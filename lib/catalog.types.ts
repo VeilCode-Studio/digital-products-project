@@ -23,6 +23,7 @@ export type Store = {
   thank_you_code_id?: string | null;
 };
 export type CatalogProduct = {
+  deleted_at?: string | null;
   id: string; store_id: string; slug: string; name: string; tagline: string;
   description: string; includes: string[]; status: "draft" | "published";
   stripe_product_id: string | null; stripe_price_id: string | null;

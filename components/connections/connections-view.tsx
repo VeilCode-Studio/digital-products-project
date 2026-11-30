@@ -82,7 +82,7 @@ export function ConnectionsView({ endpoint, initialConnections, activity }: { en
 
   return <div className="conn">
     <section className="workspace-panel conn-setup" aria-labelledby="setup-title">
-      <div className="panel-heading"><div><h2 id="setup-title">Connect an assistant</h2><p>Every assistant uses the same address and gets the same tools.</p></div></div>
+      <div className="panel-heading"><div><h2 id="setup-title">Connect an assistant</h2><p>Build your storefront, organize collections and preview your design inside compatible assistants. Enable Publish &amp; delete stores below when you want an assistant to manage the live site.</p></div></div>
       <div className="conn-body">
         <span className="conn-label">Server address</span>
         <CopyField value={endpoint} label="server address" />

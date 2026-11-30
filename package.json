@@ -7,14 +7,16 @@
     "stripe:listen": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/stripe-listen.mjs",
     "orders:recover": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/recover-paid-orders.mjs",
     "env:check": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-environment.mjs",
-    "build": "next build",
+    "build": "npm run build:widget && next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:widget": "node scripts/build-storefront-widget.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@modelcontextprotocol/ext-apps": "2.0.4",
     "@modelcontextprotocol/sdk": "1.32.1",
     "@supabase/supabase-js": "2.118.0",
     "class-variance-authority": "^0.7.1",
@@ -36,6 +38,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "^4",

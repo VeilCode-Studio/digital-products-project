@@ -79,7 +79,7 @@ export function decodeBase64(data: string) {
 
 // â”€â”€ Uploads in pieces â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
-export async function startUpload(connectionId: string, productId: string, filename: string, size: number) {
+export async function startUpload(connectionId: string, productId: string | null, filename: string, size: number) {
   const name = filename.replace(/[^\w.\- ]+/g, "").trim().slice(0, 200) || "file";
   if (!Number.isSafeInteger(size) || size < 1 || size > MAX_FILE_BYTES) throw new HttpError(400, "Uploads can be up to 25 MB.");
   const { data, error } = await getSupabase().from("mcp_uploads").insert({ connection_id: connectionId, product_id: productId, filename: name, size, parts: [], received: 0 }).select("id").single();

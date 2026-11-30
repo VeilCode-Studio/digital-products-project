@@ -76,6 +76,12 @@ export async function updateDigitalDraft(id: string, fields: DigitalFields, stor
   return describeDigital(await saveProduct(toForm(product, product.id, fields), storeId));
 }
 
+export async function publishDigitalProduct(product: CatalogProduct, storeId: string) {
+  const form=toForm(product,product.id,{});
+  form.set('status','published');
+  return describeDigital(await saveProduct(form,storeId));
+}
+
 /** Attaches a cover image or the downloadable PDF/ZIP to a draft. */
 export async function attachDigitalFile(id: string, purpose: "cover" | "download", bytes: Uint8Array, filename: string, storeId = STORE_ID) {
   const product = await loadDraft(id, storeId);

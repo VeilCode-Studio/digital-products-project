@@ -1,4 +1,4 @@
-import { contrastRatio, onAccent } from "./store-themes";
+import { contrastRatio, onAccent } from "./color-contrast";
 
 export type StoreMode = "spotlight" | "catalog";
 export const SITE_LAYOUTS = [

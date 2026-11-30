@@ -5,7 +5,7 @@ import type { ResearchProduct } from "./research.types";
 import type { StoreDomain } from "./domain-types";
 import type { DomainPurchase } from "./domain-purchase.types";
 // Mirrors the migrations. Keep these types with the schema.
-export type McpScope = "read" | "research" | "build";
+export type McpScope = "read" | "research" | "build" | "manage";
 export type McpClient = { client_id: string; name: string; redirect_uris: string[]; secret_hash: string | null; jwks_uri: string | null; created_at: string };
 export type McpConnection = {
   id: string; store_id: string; kind: "oauth" | "token"; name: string; client_id: string | null; scopes: McpScope[];
@@ -16,7 +16,7 @@ export type McpSecret = {
   details: Record<string, unknown>; expires_at: string | null; used_at: string | null; created_at: string;
 };
 export type McpActivity = { id: number; connection_id: string; tool: string; summary: string; ok: boolean; created_at: string };
-export type McpUpload = { id: string; connection_id: string; product_id: string; filename: string; size: number; parts: string[]; received: number; created_at: string };
+export type McpUpload = { id: string; connection_id: string; product_id: string | null; filename: string; size: number; parts: string[]; received: number; created_at: string };
 import type { DiscountCode } from "./discount-codes";
 import type { Subscriber } from "./subscribers";
 import type { Review as ReviewRow } from "./reviews";
@@ -126,6 +126,7 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      delete_store_product: { Args: { p_store_id: string; p_product_id: string; p_revision: number; p_confirm_name: string }; Returns: boolean };
       consume_cart_download: { Args: { p_hash: string }; Returns: CartDownload[] };
       reserve_stripe_onboarding_account: { Args: { p_store_id: string; p_owner_id: string; p_livemode: boolean; p_country: string; p_name: string; p_email: string }; Returns: StripeOnboardingAccount[] };
       activate_v2_payment_connection: { Args: { p_store_id: string; p_owner_id: string; p_account_id: string; p_livemode: boolean; p_charges_enabled: boolean; p_payouts_enabled: boolean; p_country: string; p_requirements: string[]; p_attempt_hash: string }; Returns: string };

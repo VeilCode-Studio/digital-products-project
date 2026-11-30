@@ -1,6 +1,6 @@
 import { requireWorkspace } from "@/lib/workspace";
 import { apiError, HttpError, jsonObject, sameOrigin } from "@/lib/http";
-import { createStore, duplicateStore, saveStore, saveStorePreview } from "@/lib/manage-stores";
+import { createStore, duplicateStore, saveStore, saveStorePreview, deleteStoreProduct } from "@/lib/manage-stores";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -16,6 +16,7 @@ export async function POST(req: Request) {
     const result = body.action === "create" ? await createStore(body, storeId)
       : body.action === "save" ? await saveStore(body, storeId)
       : body.action === "duplicate" ? await duplicateStore(body, storeId)
+      : body.action === "delete" ? await deleteStoreProduct(body, storeId)
       : body.action === "preview" ? await saveStorePreview(body, storeId)
       : (() => { throw new HttpError(400, "Unknown action."); })();
     return Response.json({ ok: true, ...result }, { headers: { "Cache-Control": "no-store" } });

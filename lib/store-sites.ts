@@ -218,3 +218,16 @@ export async function saveStoreSite(
     );
   return { revision: data.site_revision, publishedAt: data.site_published_at };
 }
+
+/** Live lifecycle actions share the same owner/revision checks for admin and granted assistants. */
+export async function manageStoreSite(storeId: string, ownerId: string, body: Record<string, unknown>) {
+  if (!['delete','unpublish'].includes(String(body.action)) || !Number.isSafeInteger(body.revision)) throw new HttpError(400,"Reload your storefront before continuing.");
+  const store=await getStore(storeId);
+  const config=store.site_draft??store.site_published;
+  if(!config)throw new HttpError(404,"There is no saved storefront to remove.");
+  if(body.confirm_name!==config.name)throw new HttpError(400,"Type the storefront name to confirm.");
+  const {data,error}=await getSupabase().from('stores').update({site_published:null,site_published_at:null,site_revision:Number(body.revision)+1,...(body.action==='delete'?{site_draft:null}:{})}).eq('id',storeId).eq('owner_user_id',ownerId).eq('site_revision',Number(body.revision)).select('site_revision').maybeSingle();
+  if(error)throw new HttpError(503,"The storefront could not be updated.");
+  if(!data)throw new HttpError(409,"This storefront changed. Reload before continuing.");
+  return {revision:data.site_revision,deleted:body.action==='delete',published:false};
+}

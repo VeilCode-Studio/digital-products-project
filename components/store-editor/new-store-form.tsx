@@ -7,6 +7,9 @@ import { slugify } from "@/lib/store-input";
 import type { ThemeId } from "@/lib/store-themes";
 import { TextField } from "./fields";
 import { ThemePicker } from "./brand-tab";
+import { Button } from "@/components/ui/button";
+import { CustomLookControls } from "@/components/catalog/custom-look-controls";
+import { generateSiteLook, type SiteLook } from "@/lib/store-site";
 
 /** A physical research idea that doesn't have a store yet. */
 export type StoreIdea = { id: string; title: string; stage: string };
@@ -22,6 +25,7 @@ export function NewStoreForm({ ideas = [] }: { ideas?: StoreIdea[] }) {
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
   const [theme, setTheme] = useState<ThemeId>("clean-minimal");
+  const [look, setLook] = useState<SiteLook|null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -30,8 +34,8 @@ export function NewStoreForm({ ideas = [] }: { ideas?: StoreIdea[] }) {
     setPending(true); setError("");
     try {
       const response = ideaId
-        ? await fetch("/api/admin/research", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "create-store", id: ideaId, slug, theme }) })
-        : await fetch("/api/admin/stores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "create", name, slug, theme }) });
+        ? await fetch("/api/admin/research", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "create-store", id: ideaId, slug, theme, look }) })
+        : await fetch("/api/admin/stores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "create", name, slug, theme, look }) });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Couldn't create the store. Please try again.");
       router.push(`/admin/products/${result.productId ?? result.id}#product`);
@@ -60,8 +64,10 @@ export function NewStoreForm({ ideas = [] }: { ideas?: StoreIdea[] }) {
         onChange={(value) => { setSlugTouched(true); setSlug(value.toLowerCase().replace(/[^a-z0-9-]/g, "")); }} />
     </section>
     <section className="workspace-panel form-panel">
-      <div className="form-section-heading"><span className="step-number">02</span><div><h2>Pick a starting style</h2><p>You can customize your store?s colors, typography and layout in Storefront.</p></div></div>
-      <ThemePicker value={theme} onChange={setTheme} /><Link className="text-link" href="/admin/site">Create your own storefront look <ArrowRight size={14}/></Link>
+      <div className="form-section-heading"><span className="step-number">02</span><div><h2>Make it your own</h2><p>Start with a preset or design your own look before creating your product.</p></div></div>
+      <div className="look-mode-buttons"><Button type="button" variant={!look?"default":"outline"} onClick={()=>setLook(null)} disabled={pending}>Choose a starting style</Button><Button type="button" variant={look?"default":"outline"} onClick={()=>setLook(look??generateSiteLook(name,0))} disabled={pending}>Design my own look</Button></div>
+      {look ? <CustomLookControls value={look} onChange={setLook} brief={name} disabled={pending}/> : <ThemePicker value={theme} onChange={setTheme} />}
+      <Link className="storefront-create-link" href="/admin/site"><span><strong>Create your storefront</strong><small>Bring your products together with your own homepage, categories and navigation.</small></span><ArrowRight size={20}/></Link>
     </section>
     {error && <p className="form-error" role="alert">{error}</p>}
     <button className="button primary" disabled={pending || !name.trim() || !slug}>{pending ? "Creating your store…" : <>Create store <ArrowRight size={16} aria-hidden /></>}</button>
