@@ -10,6 +10,10 @@ import { domainPath, storefrontPath } from "@/lib/domain-rules";
 import { getEnv } from "@/lib/env";
 import { getSupabase } from "@/lib/supabase";
 import { STORE_ID } from "@/lib/store-config";
+import {
+  resolveStorefrontPreview,
+  storefrontPreviewPathAvailable,
+} from "@/lib/storefront-previews";
 
 async function storefrontOwnsPath(
   storeId: string,
@@ -45,6 +49,39 @@ export async function proxy(request: NextRequest) {
     process.env.VERCEL_BRANCH_URL,
     process.env.VERCEL_PROJECT_PRODUCTION_URL,
   ].includes(request.nextUrl.hostname);
+  if (
+    platformRequest &&
+    request.nextUrl.pathname.startsWith("/preview/storefront/")
+  ) {
+    const [token, ...path] = request.nextUrl.pathname
+      .slice("/preview/storefront/".length)
+      .split("/")
+      .filter(Boolean);
+    const securityHeaders = {
+      "Cache-Control": "private, no-store",
+      "Referrer-Policy": "no-referrer",
+      "X-Robots-Tag": "noindex, nofollow",
+    };
+    try {
+      const grant = await resolveStorefrontPreview(token ?? "");
+      if (!grant || !(await storefrontPreviewPathAvailable(grant, path)))
+        return new NextResponse("Preview not found or expired", {
+          status: 404,
+          headers: securityHeaders,
+        });
+      const response = NextResponse.next({
+        request: { headers: requestHeaders },
+      });
+      for (const [key, value] of Object.entries(securityHeaders))
+        response.headers.set(key, value);
+      return response;
+    } catch {
+      return new NextResponse("Preview temporarily unavailable", {
+        status: 503,
+        headers: securityHeaders,
+      });
+    }
+  }
   if (siteRoute && platformRequest) {
     if (
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(

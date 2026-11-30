@@ -5,6 +5,7 @@ import { getStore } from "./catalog";
 import { getStorefrontRecord } from "./storefronts";
 import { HttpError } from "./http";
 import { getEnv } from "./env";
+import { LEGAL_KINDS } from "./site-legal";
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 export async function createStorefrontPreview(
   storeId: string,
@@ -53,6 +54,36 @@ export async function resolveStorefrontPreview(token: string) {
   if (!data) return null;
   const row = await getStorefrontRecord(data.store_id, data.storefront_id);
   return row?.site_draft ? { ...data, record: row } : null;
+}
+/** Validate before rendering starts, so missing/expired links send an actual 404. */
+export async function storefrontPreviewPathAvailable(
+  grant: NonNullable<Awaited<ReturnType<typeof resolveStorefrontPreview>>>,
+  path: string[],
+) {
+  const site = grant.record.site_draft!;
+  if (!path.length) return true;
+  if (path.length === 1)
+    return path[0] === "shop" || LEGAL_KINDS.some((kind) => kind === path[0]);
+  if (path.length !== 2) return false;
+  if (path[0] === "collections")
+    return site.collections.some((c) => c.slug === path[1]);
+  if (path[0] === "pages") return site.pages.some((p) => p.slug === path[1]);
+  if (!["s", "p"].includes(path[0])) return false;
+  const { data, error } = await getSupabase()
+    .from("products")
+    .select("id")
+    .eq("store_id", grant.store_id)
+    .eq("storefront_id", grant.storefront_id)
+    .eq("slug", path[1])
+    .eq("kind", path[0] === "s" ? "physical" : "digital")
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (error) throw new HttpError(503, "Preview temporarily unavailable.");
+  return (
+    !!data &&
+    site.productIds.includes(data.id) &&
+    (site.mode !== "spotlight" || site.heroProductId === data.id)
+  );
 }
 export async function revokeStorefrontPreviews(
   storeId: string,

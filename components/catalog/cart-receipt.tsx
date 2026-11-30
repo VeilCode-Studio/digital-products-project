@@ -69,11 +69,18 @@ export function CartReceipt({
           ? `Your receipt and any download links will arrive by email.${hasPhysical ? " We’ll send tracking details when your physical items ship." : ""}`
           : "We’ll confirm by email once your payment is recorded. If you were charged, please don’t pay again. Contact the store if you need help."}
       </p>
-      <Link className="catalog-cta" href={`/shops/${storeId}/shop`}>
+      <Link
+        className="catalog-cta"
+        href={`${storefrontId ? `/sites/${storefrontId}` : `/shops/${storeId}`}/shop`}
+      >
         Keep exploring
       </Link>
       <p>
-        <Link href={`/shops/${storeId}/support`}>Contact the store</Link>
+        <Link
+          href={`${storefrontId ? `/sites/${storefrontId}` : `/shops/${storeId}`}/support`}
+        >
+          Contact the store
+        </Link>
       </p>
     </main>
   );

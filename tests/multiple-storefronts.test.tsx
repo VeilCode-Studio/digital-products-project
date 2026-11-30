@@ -253,6 +253,20 @@ it("shares an anonymous draft preview with only member presentation data and rev
   expect(JSON.stringify(state.storefront_preview_links)).not.toContain(token);
   const result = await resolveStorefrontPreview(token);
   expect(result?.storefront_id).toBe(f.id);
+  const origin = "https://delivery.example.com";
+  expect(
+    (await proxy(new NextRequest(`${origin}/preview/storefront/${token}/shop`)))
+      .status,
+  ).toBe(200);
+  expect(
+    (
+      await proxy(
+        new NextRequest(
+          `${origin}/preview/storefront/${token}/collections/missing`,
+        ),
+      )
+    ).status,
+  ).toBe(404);
   const html = renderToStaticMarkup(
     await SharedPreview({ params: Promise.resolve({ token, path: ["shop"] }) }),
   );
@@ -268,6 +282,10 @@ it("shares an anonymous draft preview with only member presentation data and rev
   expect(await resolveStorefrontPreview("invalid")).toBeNull();
   await revokeStorefrontPreviews(STORE_ID, OWNER_ID, f.id);
   expect(await resolveStorefrontPreview(token)).toBeNull();
+  expect(
+    (await proxy(new NextRequest(`${origin}/preview/storefront/${token}/shop`)))
+      .status,
+  ).toBe(404);
   const next = await createStorefrontPreview(STORE_ID, OWNER_ID, f.id);
   state.storefront_preview_links[1].expires_at = new Date(
     Date.now() - 1000,

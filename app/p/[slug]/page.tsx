@@ -308,7 +308,9 @@ export default async function ProductPage(props: Params) {
         <span>
           © {new Date().getFullYear()} {store.name}
         </span>
-        <Link href={`${storePath(product.store_id)}/privacy`}>
+        <Link
+          href={`${product.storefront_id ? `/sites/${product.storefront_id}` : storePath(product.store_id)}/privacy`}
+        >
           Privacy policy
         </Link>
       </footer>
