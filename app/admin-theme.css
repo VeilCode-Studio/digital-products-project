@@ -139,14 +139,19 @@
 .admin-shell .catalog-card .catalog-actions .store-delete-button {color:#9a4548;background:#fff8f8;border:1px solid #f1dfe0;box-shadow:none;}
 .admin-shell .catalog-card .catalog-actions .store-delete-button:hover {background:#fceced;}
 .store-delete-dialog {width:min(440px,calc(100vw - 32px))!important;max-width:440px!important;padding:26px!important;border-radius:22px!important;gap:20px!important;background:white!important;color:#20232a!important;}
-.store-delete-dialog [data-slot="alert-dialog-header"] {display:flex;align-items:flex-start;text-align:left;gap:12px;}
+.store-delete-dialog [data-slot="alert-dialog-header"] {display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:12px;}
 .store-delete-dialog [data-slot="alert-dialog-title"] {font-size:22px;letter-spacing:-.035em;}
 .store-delete-dialog [data-slot="alert-dialog-description"] {font-size:14px;line-height:1.7;color:#667085;}
 .store-delete-icon {display:grid;place-items:center;width:46px;height:46px;border-radius:14px;background:#fff0f0;color:#ad464c;}
 .store-delete-confirm {display:grid;gap:10px;font-size:13px;line-height:1.6;}
 .store-delete-confirm input {width:100%;height:46px!important;font-size:16px;}
 .store-delete-dialog [data-slot="alert-dialog-footer"] {margin:0;padding:20px 0 0;background:transparent;gap:10px;}
-.store-delete-dialog [data-slot="button"] {min-height:42px;padding-inline:16px;}
+.store-delete-dialog button {min-height:42px;padding-inline:16px;border-radius:10px;}
+.store-delete-dialog button[data-variant="destructive"] {background:#ad3f4c;color:white;border:1px solid #ad3f4c;}
+.store-delete-dialog button[data-variant="destructive"]:hover {background:#963440;}
+.admin-shell .catalog-card .catalog-actions [data-slot="button"] {text-decoration:none;color:#465064;}
+.admin-shell .catalog-card .catalog-actions .catalog-edit {color:white;}
+.admin-shell .catalog-card .catalog-actions .store-delete-button {color:#9a4548;}
 .admin-shell .badge { border-radius: 999px; padding: 4px 10px 4px 8px; font-weight: 550; }
 .admin-shell .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .85; }
 .admin-shell .badge.published { color: #1c3fd6; background: var(--ad-wash); }

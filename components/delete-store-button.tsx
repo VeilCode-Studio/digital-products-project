@@ -67,7 +67,7 @@ export function DeleteStoreButton({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <label className="store-delete-confirm">
-            Type <strong>{name}</strong> to confirm
+            <span>Type <strong>{name}</strong> to confirm</span>
             <Input
               aria-label="Store name to confirm deletion"
               autoComplete="off"

@@ -148,6 +148,13 @@ svg {
 .mcp-preview-canvas.is-phone .catalog-header {
   flex-wrap: wrap;
   padding: 18px;
+  gap: 18px;
+}
+.mcp-preview-canvas.is-phone .catalog-brand {
+  max-width: calc(100% - 115px);
+  font-size: 20px;
+  line-height: 1.25;
+  overflow-wrap: break-word;
 }
 .mcp-preview-canvas.is-phone .catalog-header nav {
   display: flex;

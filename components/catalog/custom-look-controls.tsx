@@ -101,6 +101,7 @@ export function CustomLookControls({
           <span>Heading font</span>
           <Select
             value={value.font}
+            items={SITE_FONTS.map(f=>({value:f,label:({inter:'Inter',space:'Space Grotesk',fraunces:'Fraunces',bricolage:'Bricolage Grotesque',manrope:'Manrope',jakarta:'Plus Jakarta Sans'})[f]}))}
             disabled={disabled}
             onValueChange={(v) => v && patch({ font: v as SiteLook["font"] })}
           >
@@ -129,6 +130,7 @@ export function CustomLookControls({
           <span>Body font</span>
           <Select
             value={value.bodyFont}
+            items={(['inter','manrope','jakarta'] as const).map(f=>({value:f,label:({inter:'Inter',manrope:'Manrope',jakarta:'Plus Jakarta Sans'})[f]}))}
             disabled={disabled}
             onValueChange={(v) =>
               v && patch({ bodyFont: v as SiteLook["bodyFont"] })
