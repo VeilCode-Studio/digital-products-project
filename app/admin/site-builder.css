@@ -1021,6 +1021,155 @@
   font-size: 10px;
   max-width: 125px;
 }
-.builder-delete-area {margin-top:28px;padding-top:22px;border-top:1px solid #eadfe1;}
-.builder-delete-area p {font-size:12px;color:#777b88;line-height:1.65;margin-bottom:12px;}
-.builder-delete-area .store-delete-button {color:#a14650;border:1px solid #efdbde;background:#fff8f9;padding:10px 16px;min-height:42px;}
+.builder-delete-area {
+  margin-top: 28px;
+  padding-top: 22px;
+  border-top: 1px solid #eadfe1;
+}
+.builder-delete-area p {
+  font-size: 12px;
+  color: #777b88;
+  line-height: 1.65;
+  margin-bottom: 12px;
+}
+.builder-delete-area .store-delete-button {
+  color: #a14650;
+  border: 1px solid #efdbde;
+  background: #fff8f9;
+  padding: 10px 16px;
+  min-height: 42px;
+}
+.storefront-manager-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 24px;
+  max-width: 1440px;
+}
+.storefront-manager-card {
+  overflow: hidden;
+  border: 1px solid #e4e7ef;
+  border-radius: 22px;
+  background: white;
+  box-shadow: 0 12px 32px -28px #20283833;
+}
+.storefront-miniature {
+  position: relative;
+  display: grid;
+  align-content: center;
+  gap: 18px;
+  height: 220px;
+  padding: 30px;
+  overflow: hidden;
+}
+.storefront-miniature > span {
+  position: absolute;
+  right: -15px;
+  top: 25px;
+  width: 48%;
+  height: 180px;
+  border-radius: 90px 90px 16px 16px;
+  transform: rotate(-8deg);
+}
+.storefront-miniature > strong {
+  position: relative;
+  max-width: 12ch;
+  font-size: 28px;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+  z-index: 1;
+}
+.storefront-miniature > i {
+  display: block;
+  width: 90px;
+  height: 25px;
+  border-radius: 8px;
+}
+.storefront-manager-copy {
+  display: grid;
+  gap: 14px;
+  padding: 24px;
+}
+.storefront-manager-copy h2 {
+  font-size: 21px !important;
+  line-height: 1.25;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.storefront-manager-copy p {
+  font-size: 12px;
+  color: #778096;
+  margin: 0 0 6px;
+}
+.storefront-manager-copy .badge {
+  justify-self: start;
+}
+.storefront-manager-copy [data-slot="button"] {
+  min-height: 42px;
+  padding: 10px 16px;
+  text-decoration: none;
+}
+.storefront-manager-copy > a:last-child {
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-decoration: none;
+}
+.storefront-preview-action {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.storefront-preview-action a {
+  font-size: 11px;
+  text-decoration: none;
+}
+.storefront-preview-action button {
+  min-height: 42px;
+  padding: 10px 16px;
+  border-radius: 10px;
+}
+.storefront-create-dialog {
+  width: min(720px, calc(100vw - 32px)) !important;
+  max-width: 720px !important;
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 28px !important;
+  background: white !important;
+  border-radius: 24px !important;
+}
+.storefront-create-dialog form {
+  display: grid;
+  gap: 22px;
+}
+.storefront-create-dialog [data-slot="dialog-title"] {
+  font-size: 28px;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.storefront-create-dialog [data-slot="dialog-description"] {
+  font-size: 14px;
+  color: #727c8f;
+  line-height: 1.65;
+}
+.storefront-create-dialog form > label {
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.storefront-create-dialog form > label input {
+  height: 46px;
+}
+.storefront-create-dialog [data-slot="button"] {
+  padding-inline: 18px;
+}
+@media (max-width: 520px) {
+  .storefront-create-dialog {
+    padding: 22px !important;
+  }
+  .storefront-create-dialog .site-mode-choices {
+    grid-template-columns: 1fr;
+  }
+}

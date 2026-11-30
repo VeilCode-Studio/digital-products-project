@@ -5,11 +5,13 @@ import { Check, LoaderCircle } from "lucide-react";
 import { useStoreCart } from "./store-cart";
 export function CartReceipt({
   storeId,
+  storefrontId,
   reference,
   paid,
   hasPhysical,
 }: {
   storeId: string;
+  storefrontId?: string;
   reference: string;
   paid: boolean;
   hasPhysical: boolean;
@@ -19,6 +21,11 @@ export function CartReceipt({
   const clear = useStoreCart()?.clear;
   useEffect(() => {
     if (complete) {
+      try {
+        localStorage.removeItem(
+          `veilcode-cart-v1-${storeId}${storefrontId ? "-" + storefrontId : ""}`,
+        );
+      } catch {}
       clear?.();
       return;
     }
@@ -45,7 +52,7 @@ export function CartReceipt({
       active = false;
       clearInterval(timer);
     };
-  }, [complete, storeId, reference, clear]);
+  }, [complete, storeId, storefrontId, reference, clear]);
   return (
     <main className="catalog-page-copy catalog-order">
       <span className="catalog-eyebrow">Your order</span>

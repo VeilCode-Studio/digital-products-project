@@ -1,147 +1,537 @@
 import { randomUUID } from "node:crypto";
 import { vi } from "vitest";
 import type { Order } from "../lib/orders";
-import type { CatalogProduct, Checkout, ProductVariant, ShippingProfile, ShippingRate, Store } from "../lib/catalog.types";
+import type {
+  CatalogProduct,
+  Checkout,
+  ProductVariant,
+  ShippingProfile,
+  ShippingRate,
+  Store,
+} from "../lib/catalog.types";
 import { STORE_ID } from "../lib/store-config";
-import type { PaymentConnection, PaymentOAuthAttempt, ProductPaymentRef } from "../lib/payment.types";
+import type {
+  PaymentConnection,
+  PaymentOAuthAttempt,
+  ProductPaymentRef,
+} from "../lib/payment.types";
 import type { StoreDomain } from "../lib/domain-types";
 import type { DomainPurchase } from "../lib/domain-purchase.types";
+import type {
+  StorefrontRecord,
+  StorefrontPreviewLink,
+} from "../lib/storefront-record.types";
+import { starterSite, type StoreSite } from "../lib/store-site";
 
 type DbError = { code: string; message: string } | null;
 type Result = { data: unknown; error: DbError };
 type Row = Record<string, unknown>;
 export const OWNER_ID = "975ac870-5ab8-43a5-9d70-c051c42fc61f";
 export const state = {
+  storefronts: [] as StorefrontRecord[],
+  storefront_preview_links: [] as StorefrontPreviewLink[],
   cart_downloads: [] as Row[],
   stripe_onboarding_accounts: [] as Row[],
   v2Accounts: new Map<string, Row>(),
   domain_purchases: [] as DomainPurchase[],
   store_domains: [] as StoreDomain[],
-  orders: [] as Order[], products: [] as CatalogProduct[], checkouts: [] as Checkout[], stores: [] as Store[],
-  payment_connections: [] as PaymentConnection[], payment_oauth_attempts: [] as PaymentOAuthAttempt[], product_payment_refs: [] as ProductPaymentRef[],
-  product_variants: [] as ProductVariant[], shipping_rates: [] as ShippingRate[], shipping_profiles: [] as ShippingProfile[],
-  research_products: [] as Row[], integration_tokens: [] as Row[],
-  mcp_clients: [] as Row[], mcp_connections: [] as Row[], mcp_secrets: [] as Row[], mcp_activity: [] as Row[], mcp_uploads: [] as Row[],
-  short_links: [] as Row[], short_link_clicks: [] as Row[], discount_codes: [] as Row[], subscribers: [] as Row[], reviews: [] as Row[],
-  dbError: false, insertError: null as DbError, markSentError: false,
-  stripeProducts: new Map<string, Row>(), stripePrices: new Map<string, Row>(), sessions: new Map<string, Row>(), stripeShippingRates: new Map<string, Row>(),
+  orders: [] as Order[],
+  products: [] as CatalogProduct[],
+  checkouts: [] as Checkout[],
+  stores: [] as Store[],
+  payment_connections: [] as PaymentConnection[],
+  payment_oauth_attempts: [] as PaymentOAuthAttempt[],
+  product_payment_refs: [] as ProductPaymentRef[],
+  product_variants: [] as ProductVariant[],
+  shipping_rates: [] as ShippingRate[],
+  shipping_profiles: [] as ShippingProfile[],
+  research_products: [] as Row[],
+  integration_tokens: [] as Row[],
+  mcp_clients: [] as Row[],
+  mcp_connections: [] as Row[],
+  mcp_secrets: [] as Row[],
+  mcp_activity: [] as Row[],
+  mcp_uploads: [] as Row[],
+  short_links: [] as Row[],
+  short_link_clicks: [] as Row[],
+  discount_codes: [] as Row[],
+  subscribers: [] as Row[],
+  reviews: [] as Row[],
+  dbError: false,
+  insertError: null as DbError,
+  markSentError: false,
+  stripeProducts: new Map<string, Row>(),
+  stripePrices: new Map<string, Row>(),
+  sessions: new Map<string, Row>(),
+  stripeShippingRates: new Map<string, Row>(),
 };
 export function seedOrder(overrides: Partial<Order> = {}): Order {
   const order: Order = {
-    id: randomUUID(), stripe_session_id: "cs_test_purchase", product_id: "lead-to-kickoff",
-    email: "buyer@example.com", amount_total: 2900, currency: "usd",
-    download_token_hash: "a".repeat(64), download_count: 0, max_downloads: 5,
-    token_expires_at: new Date(Date.now() + 86400_000).toISOString(), email_status: "pending",
-    email_sent_at: null, created_at: new Date().toISOString(), delivery_lock_id: null, delivery_locked_until: null,
-    store_id: STORE_ID, product_snapshot: null, ...overrides,
+    id: randomUUID(),
+    stripe_session_id: "cs_test_purchase",
+    product_id: "lead-to-kickoff",
+    email: "buyer@example.com",
+    amount_total: 2900,
+    currency: "usd",
+    download_token_hash: "a".repeat(64),
+    download_count: 0,
+    max_downloads: 5,
+    token_expires_at: new Date(Date.now() + 86400_000).toISOString(),
+    email_status: "pending",
+    email_sent_at: null,
+    created_at: new Date().toISOString(),
+    delivery_lock_id: null,
+    delivery_locked_until: null,
+    store_id: STORE_ID,
+    product_snapshot: null,
+    ...overrides,
   };
-  state.orders.push(order); return order;
+  state.orders.push(order);
+  return order;
 }
-export function seedProduct(overrides: Partial<CatalogProduct> = {}): CatalogProduct {
+export function seedProduct(
+  overrides: Partial<CatalogProduct> = {},
+): CatalogProduct {
   const product: CatalogProduct = {
-    id: randomUUID(), store_id: STORE_ID, slug: "studio-kit", name: "Studio Kit", tagline: "A useful kit.",
-    description: "Practical resources for your studio.", includes: ["A guide", "Templates"], status: "published",
-    stripe_product_id: "prod_seed", stripe_price_id: "price_seed", price_amount: 2900, currency: "usd", stripe_livemode: false,
-    storage_path: `${STORE_ID}/kit/file.pdf`, download_filename: "Studio-Kit.pdf", templates_url: null,
-    cover_path: null, cover_type: null, sort_order: 0, revision: 1, created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
-    kind: "digital", theme: null, brand: {}, page: null, shipping_profile_id: null, deleted_at:null, ...overrides,
+    id: randomUUID(),
+    store_id: STORE_ID,
+    slug: "studio-kit",
+    name: "Studio Kit",
+    tagline: "A useful kit.",
+    description: "Practical resources for your studio.",
+    includes: ["A guide", "Templates"],
+    status: "published",
+    stripe_product_id: "prod_seed",
+    stripe_price_id: "price_seed",
+    price_amount: 2900,
+    currency: "usd",
+    stripe_livemode: false,
+    storage_path: `${STORE_ID}/kit/file.pdf`,
+    download_filename: "Studio-Kit.pdf",
+    templates_url: null,
+    cover_path: null,
+    cover_type: null,
+    sort_order: 0,
+    revision: 1,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+    kind: "digital",
+    theme: null,
+    brand: {},
+    page: null,
+    shipping_profile_id: null,
+    deleted_at: null,
+    storefront_id: null,
+    ...overrides,
   };
   state.products.push(product);
-  if (product.stripe_product_id) state.stripeProducts.set(product.stripe_product_id, { id: product.stripe_product_id, name: product.name, livemode: false, metadata: { store_id: product.store_id, product_id: product.id } });
-  if (product.stripe_price_id) state.stripePrices.set(product.stripe_price_id, { id: product.stripe_price_id, unit_amount: product.price_amount, currency: product.currency, active: true, livemode: false, type: "one_time", product: product.stripe_product_id });
+  if (product.stripe_product_id)
+    state.stripeProducts.set(product.stripe_product_id, {
+      id: product.stripe_product_id,
+      name: product.name,
+      livemode: false,
+      metadata: { store_id: product.store_id, product_id: product.id },
+    });
+  if (product.stripe_price_id)
+    state.stripePrices.set(product.stripe_price_id, {
+      id: product.stripe_price_id,
+      unit_amount: product.price_amount,
+      currency: product.currency,
+      active: true,
+      livemode: false,
+      type: "one_time",
+      product: product.stripe_product_id,
+    });
   return product;
 }
+export function seedStorefront(
+  site: StoreSite = starterSite("Studio", "catalog"),
+  storeId = STORE_ID,
+  published = true,
+) {
+  const row: StorefrontRecord = {
+    id: site.id ?? randomUUID(),
+    store_id: storeId,
+    is_primary: !state.storefronts.some(
+      (f) => f.store_id === storeId && !f.deleted_at,
+    ),
+    site_draft: site,
+    site_published: published ? site : null,
+    revision: 0,
+    published_at: published ? new Date().toISOString() : null,
+    deleted_at: null,
+    created_at: new Date().toISOString(),
+  };
+  row.site_draft = { ...site, id: row.id };
+  if (published) row.site_published = row.site_draft;
+  state.storefronts.push(row);
+  mirrorStorefront(row);
+  for (const p of state.products)
+    if (p.store_id === storeId && site.productIds.includes(p.id))
+      p.storefront_id = row.id;
+  return row;
+}
+function mirrorStorefront(row: StorefrontRecord) {
+  const store = state.stores.find((s) => s.id === row.store_id);
+  if (store && row.is_primary)
+    Object.assign(store, {
+      site_draft: row.deleted_at ? null : row.site_draft,
+      site_published: row.deleted_at ? null : row.site_published,
+      site_revision: row.revision,
+      site_published_at: row.published_at,
+    });
+}
 function rows(table: string): Row[] {
-  if (table === "domain_purchases") return state.domain_purchases as unknown as Row[];
+  if (table === "domain_purchases")
+    return state.domain_purchases as unknown as Row[];
   if (table === "store_domains") return state.store_domains as unknown as Row[];
-  if (!["cart_downloads", "stripe_onboarding_accounts", "orders", "products", "checkouts", "stores", "payment_connections", "payment_oauth_attempts", "product_payment_refs", "product_variants", "shipping_rates", "shipping_profiles", "research_products", "integration_tokens", "mcp_clients", "mcp_connections", "mcp_secrets", "mcp_activity", "mcp_uploads", "short_links", "short_link_clicks", "discount_codes", "subscribers", "reviews"].includes(table)) throw new Error(`Unexpected table: ${table}`);
+  if (
+    ![
+      "storefronts",
+      "storefront_preview_links",
+      "cart_downloads",
+      "stripe_onboarding_accounts",
+      "orders",
+      "products",
+      "checkouts",
+      "stores",
+      "payment_connections",
+      "payment_oauth_attempts",
+      "product_payment_refs",
+      "product_variants",
+      "shipping_rates",
+      "shipping_profiles",
+      "research_products",
+      "integration_tokens",
+      "mcp_clients",
+      "mcp_connections",
+      "mcp_secrets",
+      "mcp_activity",
+      "mcp_uploads",
+      "short_links",
+      "short_link_clicks",
+      "discount_codes",
+      "subscribers",
+      "reviews",
+    ].includes(table)
+  )
+    throw new Error(`Unexpected table: ${table}`);
   return state[table as "orders"] as unknown as Row[];
 }
 class Query implements PromiseLike<Result> {
-  operation = "select"; values: Row = {}; filters: [string, unknown][] = [];
-  sorting: [string, boolean][] = []; rowLimit = Infinity; within: [string, unknown[]][] = []; notNull: string[] = [];
-  greater: [string, unknown][] = []; atLeast: [string, unknown][] = []; nulls: [string, unknown][] = [];
+  operation = "select";
+  values: Row = {};
+  filters: [string, unknown][] = [];
+  sorting: [string, boolean][] = [];
+  rowLimit = Infinity;
+  within: [string, unknown[]][] = [];
+  notNull: string[] = [];
+  greater: [string, unknown][] = [];
+  atLeast: [string, unknown][] = [];
+  nulls: [string, unknown][] = [];
   constructor(public table: string) {}
-  insert(values: Row) { this.operation = "insert"; this.values = values; return this; }
-  upsert(values: Row) { this.operation = "upsert"; this.values = values; return this; }
-  update(values: Row) { this.operation = "update"; this.values = values; return this; }
-  delete() { this.operation = "delete"; return this; }
-  select() { return this; }
-  eq(key: string, value: unknown) { this.filters.push([key, value]); return this; }
+  insert(values: Row) {
+    this.operation = "insert";
+    this.values = values;
+    return this;
+  }
+  upsert(values: Row) {
+    this.operation = "upsert";
+    this.values = values;
+    return this;
+  }
+  update(values: Row) {
+    this.operation = "update";
+    this.values = values;
+    return this;
+  }
+  delete() {
+    this.operation = "delete";
+    return this;
+  }
+  select() {
+    return this;
+  }
+  eq(key: string, value: unknown) {
+    this.filters.push([key, value]);
+    return this;
+  }
   // Like Postgres: a column that was never set is null.
-  is(key: string, value: unknown) { this.nulls.push([key, value]); return this; }
-  gt(key: string, value: unknown) { this.greater.push([key, value]); return this; }
-  gte(key: string, value: unknown) { this.atLeast.push([key, value]); return this; }
-  in(key: string, values: unknown[]) { this.within.push([key, values]); return this; }
-  not(key: string, operator: string, value: unknown) { if (operator === "is" && value === null) this.notNull.push(key); return this; }
-  order(key: string, options?: { ascending?: boolean }) { this.sorting.push([key, options?.ascending !== false]); return this; }
-  limit(value: number) { this.rowLimit = value; return this; }
-  single() { return Promise.resolve(this.execute(true)); }
-  maybeSingle() { return Promise.resolve(this.execute(true)); }
+  is(key: string, value: unknown) {
+    this.nulls.push([key, value]);
+    return this;
+  }
+  gt(key: string, value: unknown) {
+    this.greater.push([key, value]);
+    return this;
+  }
+  gte(key: string, value: unknown) {
+    this.atLeast.push([key, value]);
+    return this;
+  }
+  in(key: string, values: unknown[]) {
+    this.within.push([key, values]);
+    return this;
+  }
+  not(key: string, operator: string, value: unknown) {
+    if (operator === "is" && value === null) this.notNull.push(key);
+    return this;
+  }
+  order(key: string, options?: { ascending?: boolean }) {
+    this.sorting.push([key, options?.ascending !== false]);
+    return this;
+  }
+  limit(value: number) {
+    this.rowLimit = value;
+    return this;
+  }
+  single() {
+    return Promise.resolve(this.execute(true));
+  }
+  maybeSingle() {
+    return Promise.resolve(this.execute(true));
+  }
   execute(single = false): Result {
-    if (state.dbError) return { data: null, error: { code: "08000", message: "Database unavailable" } };
+    if (state.dbError)
+      return {
+        data: null,
+        error: { code: "08000", message: "Database unavailable" },
+      };
     const tableRows = rows(this.table);
     if (this.operation === "upsert") {
-      const existing = this.table === "cart_downloads" ? tableRows.find(row => row.order_id === this.values.order_id && row.product_id === this.values.product_id)
-        : this.table === "integration_tokens" ? tableRows.find(row => row.provider === this.values.provider)
-        : this.table === "mcp_clients" ? tableRows.find(row => row.client_id === this.values.client_id)
-        : tableRows.find(row => row.connection_id === this.values.connection_id && row.product_id === this.values.product_id);
-      if (existing) Object.assign(existing, this.values); else tableRows.push({ ...(this.table === "cart_downloads" ? { id: randomUUID(), download_count: 0 } : {}), created_at: new Date().toISOString(), ...this.values });
+      const existing =
+        this.table === "cart_downloads"
+          ? tableRows.find(
+              (row) =>
+                row.order_id === this.values.order_id &&
+                row.product_id === this.values.product_id,
+            )
+          : this.table === "integration_tokens"
+            ? tableRows.find((row) => row.provider === this.values.provider)
+            : this.table === "mcp_clients"
+              ? tableRows.find((row) => row.client_id === this.values.client_id)
+              : tableRows.find(
+                  (row) =>
+                    row.connection_id === this.values.connection_id &&
+                    row.product_id === this.values.product_id,
+                );
+      if (existing) Object.assign(existing, this.values);
+      else
+        tableRows.push({
+          ...(this.table === "cart_downloads"
+            ? { id: randomUUID(), download_count: 0 }
+            : {}),
+          created_at: new Date().toISOString(),
+          ...this.values,
+        });
       return { data: null, error: null };
     }
     if (this.operation === "insert") {
       if (state.insertError) return { data: null, error: state.insertError };
       if (Array.isArray(this.values)) {
-        const rows = (this.values as Row[]).map((values) => ({ created_at: new Date().toISOString(), ...values }));
+        const rows = (this.values as Row[]).map((values) => ({
+          created_at: new Date().toISOString(),
+          ...values,
+        }));
         tableRows.push(...rows);
         return { data: rows.map((row) => ({ ...row })), error: null };
       }
-      if (tableRows.some((row) => (this.values.id !== undefined && row.id === this.values.id) ||
-        (this.table === "orders" && (row.stripe_session_id === this.values.stripe_session_id || (this.values.download_token_hash != null && row.download_token_hash === this.values.download_token_hash))) ||
-        (this.table === "products" && row.store_id === this.values.store_id && row.slug === this.values.slug) ||
-        (this.table === "short_links" && row.slug === this.values.slug) ||
-        (this.table === "discount_codes" && row.store_id === this.values.store_id && row.code === this.values.code) ||
-        (this.table === "subscribers" && row.store_id === this.values.store_id && row.email === this.values.email) ||
-        (this.table === "reviews" && row.order_id === this.values.order_id))) {
-        return { data: null, error: { code: "23505", message: "Unique violation" } };
+      if (
+        tableRows.some(
+          (row) =>
+            (this.values.id !== undefined && row.id === this.values.id) ||
+            (this.table === "orders" &&
+              (row.stripe_session_id === this.values.stripe_session_id ||
+                (this.values.download_token_hash != null &&
+                  row.download_token_hash ===
+                    this.values.download_token_hash))) ||
+            (this.table === "products" &&
+              row.store_id === this.values.store_id &&
+              row.slug === this.values.slug) ||
+            (this.table === "short_links" && row.slug === this.values.slug) ||
+            (this.table === "discount_codes" &&
+              row.store_id === this.values.store_id &&
+              row.code === this.values.code) ||
+            (this.table === "subscribers" &&
+              row.store_id === this.values.store_id &&
+              row.email === this.values.email) ||
+            (this.table === "reviews" && row.order_id === this.values.order_id),
+        )
+      ) {
+        return {
+          data: null,
+          error: { code: "23505", message: "Unique violation" },
+        };
       }
       let data;
-      if (this.table === "orders") data = seedOrder(this.values as Partial<Order>);
-      else if (this.table === "products") data = seedProduct({ status: "draft", revision: 0, stripe_price_id: null, stripe_product_id: null, storage_path: null, download_filename: null, ...this.values } as Partial<CatalogProduct>);
-      else {
-        const defaults: Row = this.table === "mcp_connections" ? { id: randomUUID(), last_used_at: null, revoked_at: null, client_id: null }
-          : this.table === "domain_purchases" ? { updated_at: new Date().toISOString(), stripe_session_id: null, stripe_payment_intent_id: null, stripe_refund_id: null, registrar_order_id: null, failure_code: null, registered_at: null }
-          : this.table === "mcp_uploads" ? { id: randomUUID() } : this.table === "mcp_activity" ? { id: tableRows.length + 1 }
-          : this.table === "mcp_secrets" ? { details: {}, expires_at: null, used_at: null }
-          : this.table === "reviews" ? { id: randomUUID(), status: "pending", title: null, body: null, approved_at: null, updated_at: new Date().toISOString() }
-          : this.table === "subscribers" ? { id: randomUUID(), consent_text: null, consented_at: null, unsubscribed_at: null, download_count: 0, updated_at: new Date().toISOString() }
-          : this.table === "discount_codes" ? { id: randomUUID(), active: true, label: null, updated_at: new Date().toISOString() }
-          : this.table === "short_links" ? { id: randomUUID(), product_id: null, source: "tiktok", label: null, active: true, clicks: 0, last_clicked_at: null, updated_at: new Date().toISOString() } : {};
-        data = { created_at: new Date().toISOString(), ...defaults, ...this.values }; tableRows.push(data);
+      if (this.table === "orders")
+        data = seedOrder(this.values as Partial<Order>);
+      else if (this.table === "products") {
+        const f = this.values.storefront_id
+          ? state.storefronts.find(
+              (f) =>
+                f.id === this.values.storefront_id &&
+                f.store_id === this.values.store_id &&
+                !f.deleted_at &&
+                f.site_draft,
+            )
+          : null;
+        if (this.values.storefront_id && !f)
+          return {
+            data: null,
+            error: { code: "PT409", message: "Storefront unavailable" },
+          };
+        data = seedProduct({
+          status: "draft",
+          revision: 0,
+          stripe_price_id: null,
+          stripe_product_id: null,
+          storage_path: null,
+          download_filename: null,
+          ...this.values,
+        } as Partial<CatalogProduct>);
+        if (f?.site_draft) {
+          f.site_draft = {
+            ...f.site_draft,
+            productIds: [...f.site_draft.productIds, data.id],
+          };
+          f.revision++;
+          mirrorStorefront(f);
+        }
+      } else {
+        const defaults: Row =
+          this.table === "storefronts"
+            ? {
+                id: randomUUID(),
+                revision: 0,
+                is_primary: false,
+                site_draft: null,
+                site_published: null,
+                published_at: null,
+                deleted_at: null,
+              }
+            : this.table === "storefront_preview_links"
+              ? { id: randomUUID(), revoked_at: null }
+              : this.table === "mcp_connections"
+                ? {
+                    id: randomUUID(),
+                    last_used_at: null,
+                    revoked_at: null,
+                    client_id: null,
+                  }
+                : this.table === "domain_purchases"
+                  ? {
+                      updated_at: new Date().toISOString(),
+                      stripe_session_id: null,
+                      stripe_payment_intent_id: null,
+                      stripe_refund_id: null,
+                      registrar_order_id: null,
+                      failure_code: null,
+                      registered_at: null,
+                    }
+                  : this.table === "mcp_uploads"
+                    ? { id: randomUUID() }
+                    : this.table === "mcp_activity"
+                      ? { id: tableRows.length + 1 }
+                      : this.table === "mcp_secrets"
+                        ? { details: {}, expires_at: null, used_at: null }
+                        : this.table === "reviews"
+                          ? {
+                              id: randomUUID(),
+                              status: "pending",
+                              title: null,
+                              body: null,
+                              approved_at: null,
+                              updated_at: new Date().toISOString(),
+                            }
+                          : this.table === "subscribers"
+                            ? {
+                                id: randomUUID(),
+                                consent_text: null,
+                                consented_at: null,
+                                unsubscribed_at: null,
+                                download_count: 0,
+                                updated_at: new Date().toISOString(),
+                              }
+                            : this.table === "discount_codes"
+                              ? {
+                                  id: randomUUID(),
+                                  active: true,
+                                  label: null,
+                                  updated_at: new Date().toISOString(),
+                                }
+                              : this.table === "short_links"
+                                ? {
+                                    id: randomUUID(),
+                                    product_id: null,
+                                    source: "tiktok",
+                                    label: null,
+                                    active: true,
+                                    clicks: 0,
+                                    last_clicked_at: null,
+                                    updated_at: new Date().toISOString(),
+                                  }
+                                : {};
+        data = {
+          created_at: new Date().toISOString(),
+          ...defaults,
+          ...this.values,
+        };
+        tableRows.push(data);
+        if (this.table === "storefronts")
+          mirrorStorefront(data as unknown as StorefrontRecord);
       }
       return { data: { ...data }, error: null };
     }
-    let matches = tableRows.filter((row) => this.filters.every(([key, value]) => row[key] === value) && this.greater.every(([key, value]) => String(row[key]) > String(value)) && this.atLeast.every(([key, value]) => row[key] != null && String(row[key]) >= String(value))
-      && this.nulls.every(([key, value]) => (row[key] ?? null) === value) && this.within.every(([key, values]) => values.includes(row[key])) && this.notNull.every((key) => row[key] != null));
+    let matches = tableRows.filter(
+      (row) =>
+        this.filters.every(([key, value]) => row[key] === value) &&
+        this.greater.every(
+          ([key, value]) => String(row[key]) > String(value),
+        ) &&
+        this.atLeast.every(
+          ([key, value]) =>
+            row[key] != null && String(row[key]) >= String(value),
+        ) &&
+        this.nulls.every(([key, value]) => (row[key] ?? null) === value) &&
+        this.within.every(([key, values]) => values.includes(row[key])) &&
+        this.notNull.every((key) => row[key] != null),
+    );
     if (this.operation === "delete") {
       const doomed = new Set(matches);
-      state[this.table as "research_products"] = tableRows.filter((row) => !doomed.has(row));
+      state[this.table as "research_products"] = tableRows.filter(
+        (row) => !doomed.has(row),
+      );
       return { data: null, error: null };
     }
     if (this.operation === "update") {
-      if (state.markSentError && this.values.email_status === "sent") return { data: null, error: { code: "08000", message: "Write failed" } };
+      if (state.markSentError && this.values.email_status === "sent")
+        return {
+          data: null,
+          error: { code: "08000", message: "Write failed" },
+        };
       matches.forEach((row) => Object.assign(row, this.values));
+      if (this.table === "storefronts")
+        matches.forEach((row) =>
+          mirrorStorefront(row as unknown as StorefrontRecord),
+        );
     }
-    matches = matches.toSorted((a, b) => {
-      for (const [key, asc] of this.sorting) {
-        const comparison = a[key] === b[key] ? 0 : a[key]! > b[key]! ? 1 : -1;
-        if (comparison) return asc ? comparison : -comparison;
-      } return 0;
-    }).slice(0, this.rowLimit);
+    matches = matches
+      .toSorted((a, b) => {
+        for (const [key, asc] of this.sorting) {
+          const comparison = a[key] === b[key] ? 0 : a[key]! > b[key]! ? 1 : -1;
+          if (comparison) return asc ? comparison : -comparison;
+        }
+        return 0;
+      })
+      .slice(0, this.rowLimit);
     const copies = matches.map((row) => ({ ...row }));
-    return { data: single ? copies[0] ?? null : copies, error: null };
+    return { data: single ? (copies[0] ?? null) : copies, error: null };
   }
-  then<TResult1 = Result, TResult2 = never>(onfulfilled?: ((value: Result) => TResult1 | PromiseLike<TResult1>) | null, onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null): PromiseLike<TResult1 | TResult2> {
+  then<TResult1 = Result, TResult2 = never>(
+    onfulfilled?: ((value: Result) => TResult1 | PromiseLike<TResult1>) | null,
+    onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null,
+  ): PromiseLike<TResult1 | TResult2> {
     return Promise.resolve(this.execute()).then(onfulfilled, onrejected);
   }
 }
@@ -156,71 +546,266 @@ export const storageRemove = vi.fn();
 export const storageCopy = vi.fn();
 export const rpc = vi.fn(async (name: string, args: Row) => {
   if (state.dbError) return { data: null, error: { code: "08000" } };
-  if(name === "consume_cart_download") {
-    const row=state.cart_downloads.find(r=>r.token_hash===args.p_hash && Number(r.download_count)<5 && Date.parse(String(r.expires_at))>Date.now());
-    const order=row&&state.orders.find(o=>o.id===row.order_id);
-    if(!row||!order||order.cancelled_at||(order.refunded_amount!=null&&order.refunded_amount>=(order.amount_total??0)))return{data:[],error:null};
-    row.download_count=Number(row.download_count)+1;return{data:[{...row}],error:null};
+  if (name === "save_storefront") {
+    if (
+      !state.stores.some(
+        (s) => s.id === args.p_store_id && s.owner_user_id === args.p_owner_id,
+      )
+    )
+      return { data: null, error: { code: "PT403" } };
+    const f = state.storefronts.find(
+        (f) =>
+          f.id === args.p_id && f.store_id === args.p_store_id && !f.deleted_at,
+      ),
+      site = args.p_site as StoreSite;
+    if (!f || f.revision !== args.p_revision)
+      return { data: null, error: { code: "PT409" } };
+    const ps = state.products.filter(
+      (p) =>
+        p.store_id === args.p_store_id &&
+        !p.deleted_at &&
+        site.productIds.includes(p.id) &&
+        (!p.storefront_id || p.storefront_id === f.id),
+    );
+    if (ps.length !== site.productIds.length)
+      return { data: null, error: { code: "PT409" } };
+    ps.forEach((p) => (p.storefront_id = f.id));
+    f.site_draft = site;
+    f.revision++;
+    if (args.p_publish) {
+      f.site_published = site;
+      f.published_at = new Date().toISOString();
+    }
+    mirrorStorefront(f);
+    return { data: f.revision, error: null };
+  }
+  if (name === "consume_cart_download") {
+    const row = state.cart_downloads.find(
+      (r) =>
+        r.token_hash === args.p_hash &&
+        Number(r.download_count) < 5 &&
+        Date.parse(String(r.expires_at)) > Date.now(),
+    );
+    const order = row && state.orders.find((o) => o.id === row.order_id);
+    if (
+      !row ||
+      !order ||
+      order.cancelled_at ||
+      (order.refunded_amount != null &&
+        order.refunded_amount >= (order.amount_total ?? 0))
+    )
+      return { data: [], error: null };
+    row.download_count = Number(row.download_count) + 1;
+    return { data: [{ ...row }], error: null };
   }
   if (name === "reserve_stripe_onboarding_account") {
-    if (!state.stores.some(s => s.id === args.p_store_id && s.owner_user_id === args.p_owner_id)) return { data: null, error: { code: "42501" } };
-    let row = state.stripe_onboarding_accounts.find(r => r.store_id === args.p_store_id && r.livemode === args.p_livemode);
-    if (!row) { row = { id: randomUUID(), store_id: args.p_store_id, owner_user_id: args.p_owner_id, livemode: args.p_livemode, country: args.p_country, display_name: args.p_name, contact_email: args.p_email, account_id: null, created_at: new Date().toISOString() }; state.stripe_onboarding_accounts.push(row); }
+    if (
+      !state.stores.some(
+        (s) => s.id === args.p_store_id && s.owner_user_id === args.p_owner_id,
+      )
+    )
+      return { data: null, error: { code: "42501" } };
+    let row = state.stripe_onboarding_accounts.find(
+      (r) => r.store_id === args.p_store_id && r.livemode === args.p_livemode,
+    );
+    if (!row) {
+      row = {
+        id: randomUUID(),
+        store_id: args.p_store_id,
+        owner_user_id: args.p_owner_id,
+        livemode: args.p_livemode,
+        country: args.p_country,
+        display_name: args.p_name,
+        contact_email: args.p_email,
+        account_id: null,
+        created_at: new Date().toISOString(),
+      };
+      state.stripe_onboarding_accounts.push(row);
+    }
     return { data: [{ ...row }], error: null };
   }
   if (name === "activate_v2_payment_connection") {
-    const attempt = state.payment_oauth_attempts.find(a => a.state_hash === args.p_attempt_hash && a.store_id === args.p_store_id && a.owner_user_id === args.p_owner_id && a.livemode === args.p_livemode && a.flow === "accounts_v2" && a.account_id === args.p_account_id && !a.consumed_at && Date.parse(a.expires_at) > Date.now());
+    const attempt = state.payment_oauth_attempts.find(
+      (a) =>
+        a.state_hash === args.p_attempt_hash &&
+        a.store_id === args.p_store_id &&
+        a.owner_user_id === args.p_owner_id &&
+        a.livemode === args.p_livemode &&
+        a.flow === "accounts_v2" &&
+        a.account_id === args.p_account_id &&
+        !a.consumed_at &&
+        Date.parse(a.expires_at) > Date.now(),
+    );
     if (!attempt) return { data: null, error: { code: "P0001" } };
     attempt.consumed_at = new Date().toISOString();
   }
   if (name === "disconnect_stripe_connection") {
-    if (!state.stores.some(s => s.id === args.p_store_id && s.owner_user_id === args.p_owner_id)) return { data: null, error: { code: "42501" } };
-    state.payment_oauth_attempts.filter(a => a.store_id === args.p_store_id && a.owner_user_id === args.p_owner_id && a.livemode === args.p_livemode && !a.consumed_at).forEach(a => a.consumed_at = new Date().toISOString());
-    state.payment_connections.filter(c => c.store_id === args.p_store_id && c.livemode === args.p_livemode && c.is_current).forEach(c => Object.assign(c, { status: "disconnected", charges_enabled: false, payouts_enabled: false, updated_at: new Date().toISOString() }));
+    if (
+      !state.stores.some(
+        (s) => s.id === args.p_store_id && s.owner_user_id === args.p_owner_id,
+      )
+    )
+      return { data: null, error: { code: "42501" } };
+    state.payment_oauth_attempts
+      .filter(
+        (a) =>
+          a.store_id === args.p_store_id &&
+          a.owner_user_id === args.p_owner_id &&
+          a.livemode === args.p_livemode &&
+          !a.consumed_at,
+      )
+      .forEach((a) => (a.consumed_at = new Date().toISOString()));
+    state.payment_connections
+      .filter(
+        (c) =>
+          c.store_id === args.p_store_id &&
+          c.livemode === args.p_livemode &&
+          c.is_current,
+      )
+      .forEach((c) =>
+        Object.assign(c, {
+          status: "disconnected",
+          charges_enabled: false,
+          payouts_enabled: false,
+          updated_at: new Date().toISOString(),
+        }),
+      );
     return { data: true, error: null };
   }
   if (name === "provision_workspace") {
-    const existing = state.stores.find(s => s.owner_user_id === args.p_user_id);
+    const existing = state.stores.find(
+      (s) => s.owner_user_id === args.p_user_id,
+    );
     if (existing) return { data: existing.id, error: null };
-    const row = { id: randomUUID(), owner_user_id: args.p_user_id as string, name: args.p_name as string, support_email: args.p_email as string, tagline: "", bio: "", website_url: null };
-    state.stores.push(row); return { data: row.id, error: null };
+    const row = {
+      id: randomUUID(),
+      owner_user_id: args.p_user_id as string,
+      name: args.p_name as string,
+      support_email: args.p_email as string,
+      tagline: "",
+      bio: "",
+      website_url: null,
+    };
+    state.stores.push(row);
+    return { data: row.id, error: null };
   }
   if (name === "claim_domain_registration") {
-    const row = state.domain_purchases.find((purchase) => purchase.id === args.p_id && purchase.status === "paid");
+    const row = state.domain_purchases.find(
+      (purchase) => purchase.id === args.p_id && purchase.status === "paid",
+    );
     if (!row) return { data: [], error: null };
-    row.status = "registering"; row.updated_at = new Date().toISOString();
+    row.status = "registering";
+    row.updated_at = new Date().toISOString();
     return { data: [{ ...row }], error: null };
   }
-  if (name === "consume_gift_download" || name === "consume_workspace_gift_download") {
-    const row = state.subscribers.find((entry) => entry.download_token_hash === args.p_token_hash && Number(entry.download_count) < Number(args.p_max) && Date.parse(String(entry.token_expires_at)) > Date.now());
+  if (
+    name === "consume_gift_download" ||
+    name === "consume_workspace_gift_download"
+  ) {
+    const row = state.subscribers.find(
+      (entry) =>
+        entry.download_token_hash === args.p_token_hash &&
+        Number(entry.download_count) < Number(args.p_max) &&
+        Date.parse(String(entry.token_expires_at)) > Date.now(),
+    );
     if (!row) return { data: [], error: null };
     row.download_count = Number(row.download_count) + 1;
-    return { data: [{ gift_product_id: row.gift_product_id, store_id: row.store_id }], error: null };
+    return {
+      data: [{ gift_product_id: row.gift_product_id, store_id: row.store_id }],
+      error: null,
+    };
   }
   if (name === "record_short_link_click") {
     const link = state.short_links.find((row) => row.id === args.p_link_id);
-    if (link) { link.clicks = Number(link.clicks) + 1; link.last_clicked_at = new Date().toISOString(); }
-    state.short_link_clicks.push({ id: state.short_link_clicks.length + 1, link_id: args.p_link_id, created_at: new Date().toISOString(), country: args.p_country, device: args.p_device, in_app: args.p_in_app });
+    if (link) {
+      link.clicks = Number(link.clicks) + 1;
+      link.last_clicked_at = new Date().toISOString();
+    }
+    state.short_link_clicks.push({
+      id: state.short_link_clicks.length + 1,
+      link_id: args.p_link_id,
+      created_at: new Date().toISOString(),
+      country: args.p_country,
+      device: args.p_device,
+      in_app: args.p_in_app,
+    });
     return { data: null, error: null };
   }
-  if (name === "activate_payment_connection" || name === "activate_v2_payment_connection") {
-    if (!state.stores.some(s => s.id === args.p_store_id && s.owner_user_id === args.p_owner_id)) return { data: null, error: { code: "42501" } };
-    const existing = state.payment_connections.find(c => c.external_account_id === args.p_account_id && c.livemode === args.p_livemode);
-    if (existing && existing.store_id !== args.p_store_id) return { data: null, error: { code: "23505" } };
-    state.payment_connections.filter(c => c.store_id === args.p_store_id && c.livemode === args.p_livemode).forEach(c => c.is_current = false);
-    const connection = existing ?? { id: randomUUID(), store_id: args.p_store_id as string, provider: "stripe" as const, external_account_id: args.p_account_id as string, livemode: args.p_livemode as boolean, created_at: new Date().toISOString() };
-    Object.assign(connection, { integration: "accounts_v2", is_current: true, status: args.p_charges_enabled && args.p_payouts_enabled ? "connected" : "restricted", charges_enabled: args.p_charges_enabled, payouts_enabled: args.p_payouts_enabled, country: args.p_country, requirements: args.p_requirements, updated_at: new Date().toISOString() });
-    if (!existing) state.payment_connections.push(connection as PaymentConnection);
+  if (
+    name === "activate_payment_connection" ||
+    name === "activate_v2_payment_connection"
+  ) {
+    if (
+      !state.stores.some(
+        (s) => s.id === args.p_store_id && s.owner_user_id === args.p_owner_id,
+      )
+    )
+      return { data: null, error: { code: "42501" } };
+    const existing = state.payment_connections.find(
+      (c) =>
+        c.external_account_id === args.p_account_id &&
+        c.livemode === args.p_livemode,
+    );
+    if (existing && existing.store_id !== args.p_store_id)
+      return { data: null, error: { code: "23505" } };
+    state.payment_connections
+      .filter(
+        (c) => c.store_id === args.p_store_id && c.livemode === args.p_livemode,
+      )
+      .forEach((c) => (c.is_current = false));
+    const connection = existing ?? {
+      id: randomUUID(),
+      store_id: args.p_store_id as string,
+      provider: "stripe" as const,
+      external_account_id: args.p_account_id as string,
+      livemode: args.p_livemode as boolean,
+      created_at: new Date().toISOString(),
+    };
+    Object.assign(connection, {
+      integration: "accounts_v2",
+      is_current: true,
+      status:
+        args.p_charges_enabled && args.p_payouts_enabled
+          ? "connected"
+          : "restricted",
+      charges_enabled: args.p_charges_enabled,
+      payouts_enabled: args.p_payouts_enabled,
+      country: args.p_country,
+      requirements: args.p_requirements,
+      updated_at: new Date().toISOString(),
+    });
+    if (!existing)
+      state.payment_connections.push(connection as PaymentConnection);
     return { data: connection.id, error: null };
   }
   if (name === "consume_download" || name === "consume_workspace_download") {
-    const order = state.orders.find((order) => order.download_token_hash === args.p_token_hash && order.download_count < order.max_downloads && Date.parse(order.token_expires_at ?? "") > Date.now());
+    const order = state.orders.find(
+      (order) =>
+        order.download_token_hash === args.p_token_hash &&
+        order.download_count < order.max_downloads &&
+        Date.parse(order.token_expires_at ?? "") > Date.now(),
+    );
     if (!order) return { data: [], error: null };
     order.download_count++;
-    return { data: [{ product_id: order.product_id, product_snapshot: order.product_snapshot, store_id: order.store_id }], error: null };
+    return {
+      data: [
+        {
+          product_id: order.product_id,
+          product_snapshot: order.product_snapshot,
+          store_id: order.store_id,
+        },
+      ],
+      error: null,
+    };
   }
   if (name === "claim_delivery") {
-    const order = state.orders.find((order) => order.stripe_session_id === args.p_session_id && (args.p_force || order.email_status === "pending") && (!order.delivery_locked_until || Date.parse(order.delivery_locked_until) <= Date.now()));
+    const order = state.orders.find(
+      (order) =>
+        order.stripe_session_id === args.p_session_id &&
+        (args.p_force || order.email_status === "pending") &&
+        (!order.delivery_locked_until ||
+          Date.parse(order.delivery_locked_until) <= Date.now()),
+    );
     if (!order) return { data: [], error: null };
     order.delivery_lock_id = args.p_lock_id as string;
     order.delivery_locked_until = new Date(Date.now() + 300_000).toISOString();
@@ -228,27 +813,97 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
   }
   if (name === "save_shipping_profile") {
     // Mirrors supabase/migrations/20261113090000_store_editor.sql.
-    let profile = state.shipping_profiles.find((entry) => entry.id === args.p_profile_id);
-    if (profile && profile.store_id !== args.p_store_id) return { data: null, error: { code: "42501" } };
+    let profile = state.shipping_profiles.find(
+      (entry) => entry.id === args.p_profile_id,
+    );
+    if (profile && profile.store_id !== args.p_store_id)
+      return { data: null, error: { code: "42501" } };
     const rates = args.p_rates as Row[];
-    if (rates.some((rate) => state.shipping_rates.some((existing) => existing.id === rate.id && existing.profile_id !== args.p_profile_id))) return { data: null, error: { code: "42501" } };
-    if (!profile) state.shipping_profiles.push(profile = { id: args.p_profile_id as string, store_id: args.p_store_id as string, name: "", created_at: new Date().toISOString() });
+    if (
+      rates.some((rate) =>
+        state.shipping_rates.some(
+          (existing) =>
+            existing.id === rate.id &&
+            existing.profile_id !== args.p_profile_id,
+        ),
+      )
+    )
+      return { data: null, error: { code: "42501" } };
+    if (!profile)
+      state.shipping_profiles.push(
+        (profile = {
+          id: args.p_profile_id as string,
+          store_id: args.p_store_id as string,
+          name: "",
+          created_at: new Date().toISOString(),
+        }),
+      );
     profile.name = args.p_name as string;
-    state.shipping_rates = [...state.shipping_rates.filter((rate) => rate.profile_id !== profile!.id),
-      ...rates.map((rate, position) => ({ ...rate, store_id: profile!.store_id, profile_id: profile!.id, position, created_at: new Date().toISOString() }) as ShippingRate)];
+    state.shipping_rates = [
+      ...state.shipping_rates.filter((rate) => rate.profile_id !== profile!.id),
+      ...rates.map(
+        (rate, position) =>
+          ({
+            ...rate,
+            store_id: profile!.store_id,
+            profile_id: profile!.id,
+            position,
+            created_at: new Date().toISOString(),
+          }) as ShippingRate,
+      ),
+    ];
     return { data: profile.id, error: null };
   }
   if (name === "save_physical_store") {
-    const product = state.products.find((entry) => entry.id === args.p_product_id && entry.store_id === args.p_store_id && entry.kind === "physical");
-    if (!product || product.revision !== args.p_revision) return { data: null, error: { code: "PT409" } };
+    const product = state.products.find(
+      (entry) =>
+        entry.id === args.p_product_id &&
+        entry.store_id === args.p_store_id &&
+        entry.kind === "physical",
+    );
+    if (!product || product.revision !== args.p_revision)
+      return { data: null, error: { code: "PT409" } };
     const fields = args.p_product as Row;
-    if (state.products.some((entry) => entry !== product && entry.store_id === product.store_id && entry.slug === fields.slug)) return { data: null, error: { code: "23505" } };
+    if (
+      state.products.some(
+        (entry) =>
+          entry !== product &&
+          entry.store_id === product.store_id &&
+          entry.slug === fields.slug,
+      )
+    )
+      return { data: null, error: { code: "23505" } };
     const variants = args.p_variants as Row[];
-    if (variants.some((variant) => state.product_variants.some((existing) => existing.id === variant.id && existing.product_id !== product.id))) return { data: null, error: { code: "42501" } };
-    Object.assign(product, fields, { revision: product.revision + 1, updated_at: new Date().toISOString() });
+    if (
+      variants.some((variant) =>
+        state.product_variants.some(
+          (existing) =>
+            existing.id === variant.id && existing.product_id !== product.id,
+        ),
+      )
+    )
+      return { data: null, error: { code: "42501" } };
+    Object.assign(product, fields, {
+      revision: product.revision + 1,
+      updated_at: new Date().toISOString(),
+    });
     const now = new Date().toISOString();
-    state.product_variants = [...state.product_variants.filter((variant) => variant.product_id !== product.id),
-      ...variants.map((variant, position) => ({ ...variant, store_id: product.store_id, product_id: product.id, position, created_at: now, updated_at: now }) as ProductVariant)];
+    state.product_variants = [
+      ...state.product_variants.filter(
+        (variant) => variant.product_id !== product.id,
+      ),
+      ...variants.map(
+        (variant, position) =>
+          ({
+            ...variant,
+            store_id: product.store_id,
+            product_id: product.id,
+            position,
+            created_at: now,
+            updated_at: now,
+          }) as ProductVariant,
+      ),
+    ];
     return { data: product.revision, error: null };
   }
   throw new Error(`Unexpected RPC: ${name}`);
@@ -262,9 +917,31 @@ export const signIn = vi.fn();
 export const signOut = vi.fn();
 export const refreshSession = vi.fn();
 export const supabase = {
-  from: vi.fn((table: string) => new Query(table)), rpc,
-  storage: { from: vi.fn(() => ({ createSignedUrl: signUrl, createSignedUploadUrl: signedUpload, info: storageInfo, upload, download: storageDownload, exists: storageExists, list: storageList, remove: storageRemove, copy: storageCopy })) },
-  auth: { signUp, resetPasswordForEmail: resetPassword, setSession, updateUser, getUser, signInWithPassword: signIn, signOut, refreshSession },
+  from: vi.fn((table: string) => new Query(table)),
+  rpc,
+  storage: {
+    from: vi.fn(() => ({
+      createSignedUrl: signUrl,
+      createSignedUploadUrl: signedUpload,
+      info: storageInfo,
+      upload,
+      download: storageDownload,
+      exists: storageExists,
+      list: storageList,
+      remove: storageRemove,
+      copy: storageCopy,
+    })),
+  },
+  auth: {
+    signUp,
+    resetPasswordForEmail: resetPassword,
+    setSession,
+    updateUser,
+    getUser,
+    signInWithPassword: signIn,
+    signOut,
+    refreshSession,
+  },
 };
 export const sendEmail = vi.fn();
 export const constructEvent = vi.fn();
@@ -288,82 +965,385 @@ export const accountLinksCreate = vi.fn();
 export const parseEventNotification = vi.fn();
 export function v2Account(overrides: Row = {}): Row {
   const id = String(overrides.id ?? "acct_seller");
-  const provision = state.stripe_onboarding_accounts.find(p => p.account_id === id);
-  const storeId = provision?.store_id ?? state.payment_connections.find(c => c.external_account_id === id)?.store_id ?? STORE_ID;
-  return { id, object: "v2.core.account", livemode: false, closed: false, dashboard: "full", identity: { country: "gb" }, defaults: { responsibilities: { fees_collector: "stripe", losses_collector: "stripe", requirements_collector: "stripe" } }, configuration: { merchant: { capabilities: { card_payments: { status: "active" }, stripe_balance: { payouts: { status: "active" } } } } }, requirements: { entries: [] }, metadata: { app: "veilcode-store", store_id: storeId, owner_user_id: provision?.owner_user_id ?? OWNER_ID, provision_id: provision?.id }, ...overrides };
+  const provision = state.stripe_onboarding_accounts.find(
+    (p) => p.account_id === id,
+  );
+  const storeId =
+    provision?.store_id ??
+    state.payment_connections.find((c) => c.external_account_id === id)
+      ?.store_id ??
+    STORE_ID;
+  return {
+    id,
+    object: "v2.core.account",
+    livemode: false,
+    closed: false,
+    dashboard: "full",
+    identity: { country: "gb" },
+    defaults: {
+      responsibilities: {
+        fees_collector: "stripe",
+        losses_collector: "stripe",
+        requirements_collector: "stripe",
+      },
+    },
+    configuration: {
+      merchant: {
+        capabilities: {
+          card_payments: { status: "active" },
+          stripe_balance: { payouts: { status: "active" } },
+        },
+      },
+    },
+    requirements: { entries: [] },
+    metadata: {
+      app: "veilcode-store",
+      store_id: storeId,
+      owner_user_id: provision?.owner_user_id ?? OWNER_ID,
+      provision_id: provision?.id,
+    },
+    ...overrides,
+  };
 }
 export const accountsRetrieve = vi.fn();
 export const oauthToken = vi.fn();
 export const oauthDeauthorize = vi.fn();
 export const oauthAuthorizeUrl = vi.fn();
 export function resetFakes() {
+  state.storefronts = [];
+  state.storefront_preview_links = [];
   state.cart_downloads = [];
-  state.stripe_onboarding_accounts = []; state.v2Accounts.clear();
+  state.stripe_onboarding_accounts = [];
+  state.v2Accounts.clear();
   state.domain_purchases = [];
   state.store_domains = [];
-  state.orders = []; state.products = []; state.checkouts = [];
-  state.payment_connections = []; state.payment_oauth_attempts = []; state.product_payment_refs = [];
-  state.product_variants = []; state.shipping_rates = []; state.shipping_profiles = [];
-  state.research_products = []; state.integration_tokens = [];
-  state.mcp_clients = []; state.mcp_connections = []; state.mcp_secrets = []; state.mcp_activity = []; state.mcp_uploads = [];
-  state.short_links = []; state.short_link_clicks = []; state.discount_codes = []; state.subscribers = []; state.reviews = [];
-  couponsCreate.mockReset().mockImplementation(async (input: Row) => ({ id: `coupon_${randomUUID().slice(0, 8)}`, ...input }));
-  promotionCodesCreate.mockReset().mockImplementation(async (input: Row) => ({ id: `promo_${randomUUID().slice(0, 8)}`, active: true, ...input }));
-  promotionCodesUpdate.mockReset().mockImplementation(async (id: string, input: Row) => ({ id, ...input }));
-  shippingRatesRetrieve.mockReset().mockImplementation(async (id: string) => { const rate = state.stripeShippingRates.get(id); if (!rate) throw { code: "resource_missing" }; return { ...rate }; });
+  state.orders = [];
+  state.products = [];
+  state.checkouts = [];
+  state.payment_connections = [];
+  state.payment_oauth_attempts = [];
+  state.product_payment_refs = [];
+  state.product_variants = [];
+  state.shipping_rates = [];
+  state.shipping_profiles = [];
+  state.research_products = [];
+  state.integration_tokens = [];
+  state.mcp_clients = [];
+  state.mcp_connections = [];
+  state.mcp_secrets = [];
+  state.mcp_activity = [];
+  state.mcp_uploads = [];
+  state.short_links = [];
+  state.short_link_clicks = [];
+  state.discount_codes = [];
+  state.subscribers = [];
+  state.reviews = [];
+  couponsCreate
+    .mockReset()
+    .mockImplementation(async (input: Row) => ({
+      id: `coupon_${randomUUID().slice(0, 8)}`,
+      ...input,
+    }));
+  promotionCodesCreate
+    .mockReset()
+    .mockImplementation(async (input: Row) => ({
+      id: `promo_${randomUUID().slice(0, 8)}`,
+      active: true,
+      ...input,
+    }));
+  promotionCodesUpdate
+    .mockReset()
+    .mockImplementation(async (id: string, input: Row) => ({ id, ...input }));
+  shippingRatesRetrieve.mockReset().mockImplementation(async (id: string) => {
+    const rate = state.stripeShippingRates.get(id);
+    if (!rate) throw { code: "resource_missing" };
+    return { ...rate };
+  });
   state.stripeShippingRates.clear();
-  refundsCreate.mockReset().mockImplementation(async (input: Row) => ({ id: "re_test_1", amount: input.amount ?? 10795, payment_intent: input.payment_intent, status: "succeeded" }));
+  refundsCreate
+    .mockReset()
+    .mockImplementation(async (input: Row) => ({
+      id: "re_test_1",
+      amount: input.amount ?? 10795,
+      payment_intent: input.payment_intent,
+      status: "succeeded",
+    }));
   refundsRetrieve.mockReset();
-  state.stores = [{ id: STORE_ID, owner_user_id: OWNER_ID, name: "PodStore", site_revision: 0, site_draft: null, site_published: null, site_mode: null, tagline: "Good systems. Better work.", bio: "Practical studio tools.", support_email: "support@veilcode.studio", website_url: "https://veilcode.studio" }];
-  state.dbError = false; state.insertError = null; state.markSentError = false;
-  state.stripeProducts.clear(); state.stripePrices.clear(); state.sessions.clear();
-  sendEmail.mockReset().mockResolvedValue({ data: { id: "email_1" }, error: null });
-  signUrl.mockReset().mockResolvedValue({ data: { signedUrl: "https://example.supabase.co/private-file?signature=example" }, error: null });
-  upload.mockReset().mockResolvedValue({ data: { path: "uploaded" }, error: null });
-  storageDownload.mockReset().mockResolvedValue({ data: new Blob(["image"]), error: null });
+  state.stores = [
+    {
+      id: STORE_ID,
+      owner_user_id: OWNER_ID,
+      name: "PodStore",
+      site_revision: 0,
+      site_draft: null,
+      site_published: null,
+      site_mode: null,
+      tagline: "Good systems. Better work.",
+      bio: "Practical studio tools.",
+      support_email: "support@veilcode.studio",
+      website_url: "https://veilcode.studio",
+    },
+  ];
+  state.dbError = false;
+  state.insertError = null;
+  state.markSentError = false;
+  state.stripeProducts.clear();
+  state.stripePrices.clear();
+  state.sessions.clear();
+  sendEmail
+    .mockReset()
+    .mockResolvedValue({ data: { id: "email_1" }, error: null });
+  signUrl
+    .mockReset()
+    .mockResolvedValue({
+      data: {
+        signedUrl: "https://example.supabase.co/private-file?signature=example",
+      },
+      error: null,
+    });
+  upload
+    .mockReset()
+    .mockResolvedValue({ data: { path: "uploaded" }, error: null });
+  storageDownload
+    .mockReset()
+    .mockResolvedValue({ data: new Blob(["image"]), error: null });
   storageExists.mockReset().mockResolvedValue({ data: true, error: null });
-  signedUpload.mockReset().mockImplementation(async (path: string) => ({ data: { path, signedUrl: "https://example.supabase.co/storage/v1/object/upload/sign/example?token=fixture", token: "fixture" }, error: null }));
-  storageInfo.mockReset().mockResolvedValue({ data: { size: 5, contentType: "application/pdf" }, error: null });
+  signedUpload
+    .mockReset()
+    .mockImplementation(async (path: string) => ({
+      data: {
+        path,
+        signedUrl:
+          "https://example.supabase.co/storage/v1/object/upload/sign/example?token=fixture",
+        token: "fixture",
+      },
+      error: null,
+    }));
+  storageInfo
+    .mockReset()
+    .mockResolvedValue({
+      data: { size: 5, contentType: "application/pdf" },
+      error: null,
+    });
   storageList.mockReset().mockResolvedValue({ data: [], error: null });
   storageRemove.mockReset().mockResolvedValue({ data: [], error: null });
-  storageCopy.mockReset().mockImplementation(async (_from: string, to: string) => ({ data: { path: to }, error: null }));
-  constructEvent.mockReset().mockImplementation((body: string) => JSON.parse(body));
-  const scoped = (id: string, options?: { stripeAccount?: string }) => options?.stripeAccount ? `${options.stripeAccount}:${id}` : id;
-  productsRetrieve.mockReset().mockImplementation(async (id: string, _params?: unknown, options?: { stripeAccount?: string }) => { const product = state.stripeProducts.get(scoped(id, options)); if (!product) throw { code: "resource_missing" }; return { ...product }; });
-  productsCreate.mockReset().mockImplementation(async (input: Row, options?: { stripeAccount?: string }) => { const product = { livemode: false, ...input }; state.stripeProducts.set(scoped(input.id as string, options), product); return { ...product }; });
-  productsUpdate.mockReset().mockImplementation(async (id: string, input: Row, options?: { stripeAccount?: string }) => {
-    const product = { ...state.stripeProducts.get(scoped(id, options)), ...input };
-    state.stripeProducts.set(scoped(id, options), product);
-    return { ...product };
+  storageCopy
+    .mockReset()
+    .mockImplementation(async (_from: string, to: string) => ({
+      data: { path: to },
+      error: null,
+    }));
+  constructEvent
+    .mockReset()
+    .mockImplementation((body: string) => JSON.parse(body));
+  const scoped = (id: string, options?: { stripeAccount?: string }) =>
+    options?.stripeAccount ? `${options.stripeAccount}:${id}` : id;
+  productsRetrieve
+    .mockReset()
+    .mockImplementation(
+      async (
+        id: string,
+        _params?: unknown,
+        options?: { stripeAccount?: string },
+      ) => {
+        const product = state.stripeProducts.get(scoped(id, options));
+        if (!product) throw { code: "resource_missing" };
+        return { ...product };
+      },
+    );
+  productsCreate
+    .mockReset()
+    .mockImplementation(
+      async (input: Row, options?: { stripeAccount?: string }) => {
+        const product = { livemode: false, ...input };
+        state.stripeProducts.set(scoped(input.id as string, options), product);
+        return { ...product };
+      },
+    );
+  productsUpdate
+    .mockReset()
+    .mockImplementation(
+      async (id: string, input: Row, options?: { stripeAccount?: string }) => {
+        const product = {
+          ...state.stripeProducts.get(scoped(id, options)),
+          ...input,
+        };
+        state.stripeProducts.set(scoped(id, options), product);
+        return { ...product };
+      },
+    );
+  pricesRetrieve
+    .mockReset()
+    .mockImplementation(
+      async (
+        id: string,
+        _params?: unknown,
+        options?: { stripeAccount?: string },
+      ) => ({ ...state.stripePrices.get(scoped(id, options)) }),
+    );
+  pricesCreate
+    .mockReset()
+    .mockImplementation(
+      async (input: Row, options?: { stripeAccount?: string }) => {
+        const price = {
+          id: `price_${state.stripePrices.size}`,
+          active: true,
+          type: "one_time",
+          livemode: false,
+          ...input,
+        };
+        state.stripePrices.set(scoped(price.id, options), price);
+        return { ...price };
+      },
+    );
+  sessionsCreate
+    .mockReset()
+    .mockImplementation(
+      async (input: Row, options?: { idempotencyKey?: string }) => {
+        const existing = [...state.sessions.values()].find(
+          (session) =>
+            options?.idempotencyKey && session._key === options.idempotencyKey,
+        );
+        if (existing) return existing;
+        const session = {
+          id: `cs_test_${state.sessions.size}`,
+          url: "https://checkout.stripe.com/c/pay/test",
+          status: "open",
+          _key: options?.idempotencyKey,
+          ...input,
+        };
+        state.sessions.set(session.id, session);
+        return session;
+      },
+    );
+  sessionsListLineItems.mockReset().mockImplementation(async (id: string) => {
+    const session = state.sessions.get(id);
+    const lines = session?.line_items;
+    return {
+      has_more: false,
+      data: Array.isArray(lines)
+        ? lines.map((l: Row) => {
+            const price = l.price_data as Row;
+            return {
+              quantity: l.quantity,
+              currency: price.currency,
+              price: {
+                unit_amount: price.unit_amount,
+                product: price.product_data,
+              },
+            };
+          })
+        : [],
+    };
   });
-  pricesRetrieve.mockReset().mockImplementation(async (id: string, _params?: unknown, options?: { stripeAccount?: string }) => ({ ...state.stripePrices.get(scoped(id, options)) }));
-  pricesCreate.mockReset().mockImplementation(async (input: Row, options?: { stripeAccount?: string }) => { const price = { id: `price_${state.stripePrices.size}`, active: true, type: "one_time", livemode: false, ...input }; state.stripePrices.set(scoped(price.id, options), price); return { ...price }; });
-  sessionsCreate.mockReset().mockImplementation(async (input: Row, options?: { idempotencyKey?: string }) => {
-    const existing = [...state.sessions.values()].find((session) => options?.idempotencyKey && session._key === options.idempotencyKey);
-    if (existing) return existing;
-    const session = { id: `cs_test_${state.sessions.size}`, url: "https://checkout.stripe.com/c/pay/test", status: "open", _key: options?.idempotencyKey, ...input };
-    state.sessions.set(session.id, session); return session;
-  });
-  sessionsListLineItems.mockReset().mockImplementation(async(id:string)=>{const session=state.sessions.get(id);const lines=session?.line_items;return {has_more:false,data:Array.isArray(lines)?lines.map((l:Row)=>{const price=l.price_data as Row;return{quantity:l.quantity,currency:price.currency,price:{unit_amount:price.unit_amount,product:price.product_data}}}):[]}});
-  sessionsRetrieve.mockReset().mockImplementation(async (id: string) => ({ ...state.sessions.get(id) }));
-  accountsV2Create.mockReset().mockImplementation(async (input: Row, options: { idempotencyKey: string }) => {
-    let account = state.v2Accounts.get(options.idempotencyKey);
-    if (!account) { account = v2Account({ id: `acct_created${state.v2Accounts.size}`, ...input, defaults: { responsibilities: { fees_collector: "stripe", losses_collector: "stripe", requirements_collector: "stripe" } }, configuration: { merchant: { capabilities: { card_payments: { status: "active" }, stripe_balance: { payouts: { status: "active" } } } } } }); state.v2Accounts.set(options.idempotencyKey, account); }
-    return structuredClone(account);
-  });
-  accountsV2Retrieve.mockReset().mockImplementation(async (id: string) => structuredClone([...state.v2Accounts.values()].find(a => a.id === id) ?? v2Account({ id })));
-  accountLinksCreate.mockReset().mockImplementation(async (input: Row) => ({ ...input, livemode: false, url: "https://connect.stripe.com/setup/single-use-test" }));
-  parseEventNotification.mockReset().mockImplementation((body: string) => JSON.parse(body));
-  accountsRetrieve.mockReset().mockImplementation(async (id: string) => ({ id, type: "standard", country: "GB", charges_enabled: true, payouts_enabled: true, capabilities: { card_payments: "active" }, requirements: { currently_due: [] } }));
-  oauthToken.mockReset().mockResolvedValue({ stripe_user_id: "acct_seller", scope: "read_write", livemode: false });
-  oauthDeauthorize.mockReset().mockResolvedValue({ stripe_user_id: "acct_seller" });
-  oauthAuthorizeUrl.mockReset().mockImplementation((params: Record<string, string>) => `https://connect.stripe.com/oauth/authorize?${new URLSearchParams(params)}`);
-  signUp.mockReset().mockResolvedValue({ data: { user: null, session: null }, error: null });
+  sessionsRetrieve
+    .mockReset()
+    .mockImplementation(async (id: string) => ({ ...state.sessions.get(id) }));
+  accountsV2Create
+    .mockReset()
+    .mockImplementation(
+      async (input: Row, options: { idempotencyKey: string }) => {
+        let account = state.v2Accounts.get(options.idempotencyKey);
+        if (!account) {
+          account = v2Account({
+            id: `acct_created${state.v2Accounts.size}`,
+            ...input,
+            defaults: {
+              responsibilities: {
+                fees_collector: "stripe",
+                losses_collector: "stripe",
+                requirements_collector: "stripe",
+              },
+            },
+            configuration: {
+              merchant: {
+                capabilities: {
+                  card_payments: { status: "active" },
+                  stripe_balance: { payouts: { status: "active" } },
+                },
+              },
+            },
+          });
+          state.v2Accounts.set(options.idempotencyKey, account);
+        }
+        return structuredClone(account);
+      },
+    );
+  accountsV2Retrieve
+    .mockReset()
+    .mockImplementation(async (id: string) =>
+      structuredClone(
+        [...state.v2Accounts.values()].find((a) => a.id === id) ??
+          v2Account({ id }),
+      ),
+    );
+  accountLinksCreate
+    .mockReset()
+    .mockImplementation(async (input: Row) => ({
+      ...input,
+      livemode: false,
+      url: "https://connect.stripe.com/setup/single-use-test",
+    }));
+  parseEventNotification
+    .mockReset()
+    .mockImplementation((body: string) => JSON.parse(body));
+  accountsRetrieve
+    .mockReset()
+    .mockImplementation(async (id: string) => ({
+      id,
+      type: "standard",
+      country: "GB",
+      charges_enabled: true,
+      payouts_enabled: true,
+      capabilities: { card_payments: "active" },
+      requirements: { currently_due: [] },
+    }));
+  oauthToken
+    .mockReset()
+    .mockResolvedValue({
+      stripe_user_id: "acct_seller",
+      scope: "read_write",
+      livemode: false,
+    });
+  oauthDeauthorize
+    .mockReset()
+    .mockResolvedValue({ stripe_user_id: "acct_seller" });
+  oauthAuthorizeUrl
+    .mockReset()
+    .mockImplementation(
+      (params: Record<string, string>) =>
+        `https://connect.stripe.com/oauth/authorize?${new URLSearchParams(params)}`,
+    );
+  signUp
+    .mockReset()
+    .mockResolvedValue({ data: { user: null, session: null }, error: null });
   resetPassword.mockReset().mockResolvedValue({ data: {}, error: null });
-  setSession.mockReset().mockResolvedValue({ data: { user: null, session: null }, error: { message: "Invalid session" } });
+  setSession
+    .mockReset()
+    .mockResolvedValue({
+      data: { user: null, session: null },
+      error: { message: "Invalid session" },
+    });
   updateUser.mockReset().mockResolvedValue({ data: {}, error: null });
-  getUser.mockReset().mockResolvedValue({ data: { user: { id: OWNER_ID, email: "owner@example.com" } }, error: null });
-  signIn.mockReset().mockResolvedValue({ data: { user: { id: OWNER_ID }, session: { access_token: "owner-token", refresh_token: "owner-refresh", expires_in: 3600 } }, error: null });
+  getUser
+    .mockReset()
+    .mockResolvedValue({
+      data: { user: { id: OWNER_ID, email: "owner@example.com" } },
+      error: null,
+    });
+  signIn
+    .mockReset()
+    .mockResolvedValue({
+      data: {
+        user: { id: OWNER_ID },
+        session: {
+          access_token: "owner-token",
+          refresh_token: "owner-refresh",
+          expires_in: 3600,
+        },
+      },
+      error: null,
+    });
   refreshSession.mockReset();
   signOut.mockReset().mockResolvedValue({ error: null });
 }
@@ -372,39 +1352,161 @@ const PHYSICAL_ID = "glow-lamp";
 export const PHYSICAL_PREFIX = `${STORE_ID}/${PHYSICAL_ID}/`;
 export function seedPhysicalStore(overrides: Partial<CatalogProduct> = {}) {
   const product = seedProduct({
-    id: PHYSICAL_ID, slug: "glow", name: "Glow Lamp", kind: "physical", theme: "bold-dark", price_amount: null,
-    stripe_price_id: null, stripe_product_id: null, storage_path: null, download_filename: null, shipping_profile_id: "profile-1",
+    id: PHYSICAL_ID,
+    slug: "glow",
+    name: "Glow Lamp",
+    kind: "physical",
+    theme: "bold-dark",
+    price_amount: null,
+    stripe_price_id: null,
+    stripe_product_id: null,
+    storage_path: null,
+    download_filename: null,
+    shipping_profile_id: "profile-1",
     brand: { name: "Lumora Co.", supportEmail: "help@lumora.example" },
-    page: { version: 1, sections: [{ id: "hero", type: "hero", data: { headline: "Glow", media: [{ path: `${PHYSICAL_PREFIX}media/a.webp`, kind: "image", alt: "Lamp" }] } }] },
-    policies: { version: 1, sellerName: "Lumora Co. Ltd", sellerAddress: "", processingDays: { min: 1, max: 3 }, returnWindowDays: 30, returnShippingPaidBy: "customer", refundDays: 5, lostParcelDays: 14, responseTime: "", governingLaw: "the State of Delaware, USA", extra: {}, updatedAt: "2026-11-12" },
+    page: {
+      version: 1,
+      sections: [
+        {
+          id: "hero",
+          type: "hero",
+          data: {
+            headline: "Glow",
+            media: [
+              {
+                path: `${PHYSICAL_PREFIX}media/a.webp`,
+                kind: "image",
+                alt: "Lamp",
+              },
+            ],
+          },
+        },
+      ],
+    },
+    policies: {
+      version: 1,
+      sellerName: "Lumora Co. Ltd",
+      sellerAddress: "",
+      processingDays: { min: 1, max: 3 },
+      returnWindowDays: 30,
+      returnShippingPaidBy: "customer",
+      refundDays: 5,
+      lostParcelDays: 14,
+      responseTime: "",
+      governingLaw: "the State of Delaware, USA",
+      extra: {},
+      updatedAt: "2026-11-12",
+    },
     ...overrides,
   });
   const now = new Date().toISOString();
-  const variant = (id: string, position: number, color: string, price: number): ProductVariant => ({
-    id, store_id: STORE_ID, product_id: product.id, position, options: { Color: color }, sku: `GLW-${color}`,
-    price_amount: price, compare_at_amount: null, image_path: `${PHYSICAL_PREFIX}media/${color.toLowerCase()}.webp`, active: true,
-    supplier_url: "https://supplier.example/item/1", supplier_sku: `SUP-${color}`, created_at: now, updated_at: now,
+  const variant = (
+    id: string,
+    position: number,
+    color: string,
+    price: number,
+  ): ProductVariant => ({
+    id,
+    store_id: STORE_ID,
+    product_id: product.id,
+    position,
+    options: { Color: color },
+    sku: `GLW-${color}`,
+    price_amount: price,
+    compare_at_amount: null,
+    image_path: `${PHYSICAL_PREFIX}media/${color.toLowerCase()}.webp`,
+    active: true,
+    supplier_url: "https://supplier.example/item/1",
+    supplier_sku: `SUP-${color}`,
+    created_at: now,
+    updated_at: now,
   });
-  state.product_variants.push(variant("0b5e3c3e-6f4a-4f63-9a3c-1f0d3a1e2b01", 0, "Black", 4900), variant("0b5e3c3e-6f4a-4f63-9a3c-1f0d3a1e2b02", 1, "White", 5400));
-  const rate = (id: string, position: number, name: string, amount: number, min: number, max: number): ShippingRate => ({
-    id, store_id: STORE_ID, profile_id: "profile-1", market: "US", name, amount, currency: "usd", min_days: min, max_days: max, position, active: true, created_at: now,
+  state.product_variants.push(
+    variant("0b5e3c3e-6f4a-4f63-9a3c-1f0d3a1e2b01", 0, "Black", 4900),
+    variant("0b5e3c3e-6f4a-4f63-9a3c-1f0d3a1e2b02", 1, "White", 5400),
+  );
+  const rate = (
+    id: string,
+    position: number,
+    name: string,
+    amount: number,
+    min: number,
+    max: number,
+  ): ShippingRate => ({
+    id,
+    store_id: STORE_ID,
+    profile_id: "profile-1",
+    market: "US",
+    name,
+    amount,
+    currency: "usd",
+    min_days: min,
+    max_days: max,
+    position,
+    active: true,
+    created_at: now,
   });
-  state.shipping_rates.push(rate("rate-free", 0, "Free tracked shipping", 0, 7, 12), rate("rate-express", 1, "Express", 995, 4, 6));
-  return { product, variants: state.product_variants, rates: state.shipping_rates };
+  state.shipping_rates.push(
+    rate("rate-free", 0, "Free tracked shipping", 0, 7, 12),
+    rate("rate-express", 1, "Express", 995, 4, 6),
+  );
+  return {
+    product,
+    variants: state.product_variants,
+    rates: state.shipping_rates,
+  };
 }
 
 /** A paid physical order as the webhook records it. */
 export function seedPhysicalOrder(overrides: Partial<Order> = {}) {
   return seedOrder({
-    stripe_session_id: `cs_test_physical_${state.orders.length}`, product_id: "glow-lamp", kind: "physical",
-    download_token_hash: null, token_expires_at: null, email_status: "sent", amount_total: 10795, currency: "usd",
-    customer_name: "Ada Lovelace", fulfillment_status: "needs_ordering", supplier_order_ref: null,
-    tracking_number: null, tracking_carrier: null, tracking_url: null, ordered_at: null, shipped_at: null, delivered_at: null, tracking_email_sent_at: null,
-    shipping_address: { name: "Ada Lovelace", line1: "1 Main St", line2: null, city: "Austin", state: "TX", postal_code: "73301", country: "US", phone: "+15555550100" },
+    stripe_session_id: `cs_test_physical_${state.orders.length}`,
+    product_id: "glow-lamp",
+    kind: "physical",
+    download_token_hash: null,
+    token_expires_at: null,
+    email_status: "sent",
+    amount_total: 10795,
+    currency: "usd",
+    customer_name: "Ada Lovelace",
+    fulfillment_status: "needs_ordering",
+    supplier_order_ref: null,
+    tracking_number: null,
+    tracking_carrier: null,
+    tracking_url: null,
+    ordered_at: null,
+    shipped_at: null,
+    delivered_at: null,
+    tracking_email_sent_at: null,
+    shipping_address: {
+      name: "Ada Lovelace",
+      line1: "1 Main St",
+      line2: null,
+      city: "Austin",
+      state: "TX",
+      postal_code: "73301",
+      country: "US",
+      phone: "+15555550100",
+    },
     physical_snapshot: {
-      brand: { name: "Lumora Co.", supportEmail: "help@lumora.example" }, currency: "usd",
-      items: [{ productId: "glow-lamp", variantId: "v1", name: "Glow Lamp", variantLabel: "Black", sku: "GLW-Black", unitAmount: 4900, quantity: 2, imagePath: null, supplierUrl: "https://supplier.example/item/1", supplierSku: "SUP-Black" }],
-      shippingOptions: [], shipping: { name: "Express", amount: 995, minDays: 4, maxDays: 6 },
+      brand: { name: "Lumora Co.", supportEmail: "help@lumora.example" },
+      currency: "usd",
+      items: [
+        {
+          productId: "glow-lamp",
+          variantId: "v1",
+          name: "Glow Lamp",
+          variantLabel: "Black",
+          sku: "GLW-Black",
+          unitAmount: 4900,
+          quantity: 2,
+          imagePath: null,
+          supplierUrl: "https://supplier.example/item/1",
+          supplierSku: "SUP-Black",
+        },
+      ],
+      shippingOptions: [],
+      shipping: { name: "Express", amount: 995, minDays: 4, maxDays: 6 },
     },
     ...overrides,
   });

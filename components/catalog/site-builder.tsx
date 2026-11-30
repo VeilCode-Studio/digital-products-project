@@ -48,6 +48,7 @@ import {
 } from "@/lib/store-site";
 import type { loadSiteEditor } from "@/lib/store-sites";
 import { DeleteStoreButton } from "@/components/delete-store-button";
+import { PreviewStorefrontButton } from "./storefront-actions";
 
 const STEPS = [
   { id: "start", label: "Your direction", icon: Sparkles },
@@ -87,9 +88,12 @@ export function SiteBuilder({
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
     [published, setPublished] = useState(initial.published),
-    [savedName,setSavedName] = useState(initial.site.name);
+    [savedName, setSavedName] = useState(initial.site.name);
   const products = initial.products,
-    base = `/shops/${storeId}`;
+    base = initial.storefrontId
+      ? `/sites/${initial.storefrontId}`
+      : `/shops/${storeId}`;
+  const members = products.filter((p) => site.productIds.includes(p.id));
   useEffect(() => {
     const protect = (e: BeforeUnloadEvent) => {
       if (dirty) {
@@ -127,6 +131,7 @@ export function SiteBuilder({
           action: publish ? "publish" : "save",
           revision,
           site,
+          storefrontId: initial.storefrontId,
         }),
       });
       const result = await response.json();
@@ -166,9 +171,10 @@ export function SiteBuilder({
   const productPicker = (
     selected: string[],
     onChange: (ids: string[]) => void,
+    catalogOnly = true,
   ) => (
     <div className="builder-product-picker">
-      {products.map((p) => (
+      {(catalogOnly ? members : products).map((p) => (
         <label key={p.id}>
           <Checkbox
             checked={selected.includes(p.id)}
@@ -219,6 +225,12 @@ export function SiteBuilder({
             <Save size={15} />
             {pending ? "Saving…" : "Save draft"}
           </Button>
+          {initial.storefrontId && (
+            <PreviewStorefrontButton
+              storefrontId={initial.storefrontId}
+              disabled={dirty || pending || uploads > 0}
+            />
+          )}
           {published && (
             <Link
               href={liveUrl ?? base}
@@ -318,7 +330,11 @@ export function SiteBuilder({
                 <div className="builder-add-products">
                   <Button
                     variant="outline"
-                    onClick={() => editProduct("/admin/products/new")}
+                    onClick={() =>
+                      editProduct(
+                        `/admin/products/new?storefront=${initial.storefrontId}`,
+                      )
+                    }
                   >
                     <FileText size={25} />
                     <strong>A digital product</strong>
@@ -327,7 +343,11 @@ export function SiteBuilder({
                   </Button>
                   <Button
                     variant="outline"
-                    onClick={() => editProduct("/admin/products/new-store")}
+                    onClick={() =>
+                      editProduct(
+                        `/admin/products/new-store?storefront=${initial.storefrontId}`,
+                      )
+                    }
                   >
                     <Package size={25} />
                     <strong>A physical product</strong>
@@ -336,7 +356,7 @@ export function SiteBuilder({
                   </Button>
                 </div>
                 <div className="builder-inventory">
-                  {products.map((p) => (
+                  {members.map((p) => (
                     <Button
                       variant="ghost"
                       key={p.id}
@@ -366,6 +386,34 @@ export function SiteBuilder({
                     </Button>
                   ))}
                 </div>
+                <h3>Products sold in this storefront</h3>
+                <p className="builder-hint">
+                  Only these products appear in your shop and collections.
+                  Selected standalone products become catalog items when you
+                  save.
+                </p>
+                {productPicker(
+                  site.productIds,
+                  (productIds) =>
+                    change({
+                      productIds,
+                      featuredIds: site.featuredIds.filter((id) =>
+                        productIds.includes(id),
+                      ),
+                      heroProductId:
+                        site.heroProductId &&
+                        productIds.includes(site.heroProductId)
+                          ? site.heroProductId
+                          : null,
+                      collections: site.collections.map((c) => ({
+                        ...c,
+                        productIds: c.productIds.filter((id) =>
+                          productIds.includes(id),
+                        ),
+                      })),
+                    }),
+                  false,
+                )}
                 <h3>
                   {site.mode === "spotlight"
                     ? "Choose your hero product"
@@ -375,7 +423,7 @@ export function SiteBuilder({
                   <Choice
                     label="Hero product"
                     value={site.heroProductId ?? ""}
-                    items={products.map((p) => ({
+                    items={members.map((p) => ({
                       value: p.id,
                       label: p.name,
                     }))}
@@ -957,7 +1005,7 @@ export function SiteBuilder({
                       `${site.mode === "catalog" ? "Catalog" : "Spotlight"} store selected`,
                     ],
                     [
-                      products.some((p) => !p.draft),
+                      members.some((p) => !p.draft),
                       "At least one published product",
                     ],
                     [
@@ -997,12 +1045,25 @@ export function SiteBuilder({
                   Manage payments
                   <ArrowUpRight size={14} />
                 </Link>
-                {revision>0&&!pending&&<div className="builder-delete-area"><p>Start again with a new design. Products and orders are kept.</p><DeleteStoreButton name={savedName} revision={revision} storefront/></div>}
+                {revision > 0 && !pending && (
+                  <div className="builder-delete-area">
+                    <p>
+                      Remove this storefront and take its catalog offline. Past
+                      orders are kept.
+                    </p>
+                    <DeleteStoreButton
+                      name={savedName}
+                      revision={revision}
+                      storefront
+                      storefrontId={initial.storefrontId ?? undefined}
+                    />
+                  </div>
+                )}
                 <div className="builder-address">
                   <small>Your storefront address</small>
                   <code>{liveUrl ?? base}</code>
                   <Link
-                    href="/admin/domains?product=storefront"
+                    href={`/admin/domains?product=storefront:${initial.storefrontId}`}
                     className="text-link"
                   >
                     Use your own domain

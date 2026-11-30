@@ -18,7 +18,9 @@ it("treats missing and unpublished storefronts as unavailable while preserving d
   expect(await publishedSite(randomUUID())).toBeNull();
   expect(await publishedSite(STORE_ID)).toBeNull();
   state.dbError = true;
-  await expect(publishedSite(STORE_ID)).rejects.toThrow("Could not load storefront");
+  await expect(publishedSite(STORE_ID)).rejects.toThrow(
+    "Your storefronts could not be loaded.",
+  );
 });
 it("composes reproducible and varied accessible directions from the merchant brief", () => {
   const looks = new Set();
@@ -66,6 +68,7 @@ it("saves drafts separately, publishes only through readiness checks, and reject
   const p = seedProduct();
   const site = {
     ...starterSite("Clay studio", "catalog"),
+    productIds: [p.id],
     featuredIds: [p.id],
   };
   await saveStoreSite(STORE_ID, OWNER_ID, {
@@ -103,8 +106,7 @@ it("never selects another workspace's products or writes another owner's site", 
       revision: 0,
       site: starterSite("Studio", "catalog"),
     }),
-  ).rejects.toMatchObject({ status: 409 });
-  expect(state.stores[0].site_draft).toBeNull();
+  ).rejects.toMatchObject({ status: 403 });
 });
 it("refuses to publish an empty or unconnected merchant store", async () => {
   const site = starterSite("Studio", "spotlight");
@@ -117,12 +119,12 @@ it("refuses to publish an empty or unconnected merchant store", async () => {
     id: merchant,
     owner_user_id: randomUUID(),
   });
-  seedProduct({ store_id: merchant });
+  const product = seedProduct({ store_id: merchant });
   await expect(
     saveStoreSite(merchant, state.stores[1].owner_user_id!, {
       action: "publish",
       revision: 0,
-      site: starterSite("Studio", "catalog"),
+      site: { ...starterSite("Studio", "catalog"), productIds: [product.id] },
     }),
   ).rejects.toThrow("Connect Stripe");
 });

@@ -89,6 +89,7 @@ it("lets an assistant compose categories/pages/custom themes, saves draft separa
     ...doc.site,
     name: "Moss studio",
     look: generateSiteLook("Pottery", 17),
+    productIds: [p.id],
     featuredIds: [p.id],
     collections: [
       {
@@ -136,8 +137,8 @@ it("lets an assistant compose categories/pages/custom themes, saves draft separa
 });
 it("publishes only with explicit manage permission, confirmed name and server readiness; unpublishes without deleting products", async () => {
   const t = await token(["read", "build", "manage"]);
-  seedProduct();
-  const site = starterSite("Moss studio", "catalog");
+  const p = seedProduct();
+  const site = { ...starterSite("Moss studio", "catalog"), productIds: [p.id] };
   await saveStoreSite(STORE_ID, OWNER_ID, {
     revision: 0,
     action: "save",
@@ -175,7 +176,7 @@ it("publishes only with explicit manage permission, confirmed name and server re
 it("serves a static MCP Apps resource with isolated private preview data and never exposes downloads or credentials", async () => {
   const t = await token(["read", "build"]);
   const p = seedProduct({ status: "draft", name: "Private product" }),
-    site = starterSite("Private brand", "catalog");
+    site = { ...starterSite("Private brand", "catalog"), productIds: [p.id] };
   await saveStoreSite(STORE_ID, OWNER_ID, {
     action: "save",
     revision: 0,
@@ -290,8 +291,8 @@ it("requires current revision/name and ownership for deleting a store, while pur
   expect(await resolveDeliveryProduct(p.id, snapshot)).toEqual(snapshot);
 });
 it("deleting a storefront requires owner, exact name and current revision and preserves products", async () => {
-  seedProduct();
-  const site = starterSite("Moss studio", "catalog");
+  const p = seedProduct();
+  const site = { ...starterSite("Moss studio", "catalog"), productIds: [p.id] };
   await saveStoreSite(STORE_ID, OWNER_ID, {
     action: "save",
     revision: 0,
@@ -303,7 +304,7 @@ it("deleting a storefront requires owner, exact name and current revision and pr
       revision: 1,
       confirm_name: site.name,
     }),
-  ).rejects.toMatchObject({ status: 409 });
+  ).rejects.toMatchObject({ status: 403 });
   await expect(
     manageStoreSite(STORE_ID, OWNER_ID, {
       action: "delete",

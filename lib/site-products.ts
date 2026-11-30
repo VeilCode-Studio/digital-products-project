@@ -1,0 +1,80 @@
+import "server-only";
+import { listProducts } from "./catalog";
+import { getSupabase } from "./supabase";
+import { parseStorePage } from "./store-page";
+import { storefrontMediaBase, variantLabel } from "./storefront";
+import { type SiteProduct, type StoreSite } from "./store-site";
+
+export async function siteProducts(
+  storeId: string,
+  published = true,
+  base = `/shops/${storeId}`,
+  site?: StoreSite,
+): Promise<SiteProduct[]> {
+  const [products, variants] = await Promise.all([
+    listProducts(published, undefined, storeId, site?.id),
+    getSupabase()
+      .from("product_variants")
+      .select("*")
+      .eq("store_id", storeId)
+      .eq("active", true)
+      .order("position"),
+  ]);
+  if (variants.error) throw new Error("Could not load product options");
+  const mediaBase = storefrontMediaBase();
+  return products
+    .filter((p) => !site || site.productIds.includes(p.id))
+    .map((p) => {
+      const options = (variants.data ?? [])
+        .filter((v) => v.product_id === p.id)
+        .map((v) => ({
+          id: v.id,
+          label: variantLabel(v.options) || "Standard",
+          price: v.price_amount,
+          image: v.image_path?.startsWith(`${storeId}/${p.id}/`)
+            ? mediaBase + v.image_path
+            : null,
+        }));
+      let offers: import("./store-page").QuantityOffer[] = [];
+      let image = p.cover_path
+        ? `/api/products/${encodeURIComponent(p.id)}/cover/${p.revision}${p.status === "draft" ? "?preview=1" : ""}`
+        : null;
+      if (p.kind === "physical") {
+        try {
+          const hero = parseStorePage(p.page, storeId, p.id).sections.find(
+            (s) => s.type === "hero",
+          );
+          if (hero?.type === "hero") {
+            offers = hero.data.offers;
+            const media = hero.data.media.find((m) => m.kind === "image");
+            image = media
+              ? mediaBase + media.path
+              : (options[0]?.image ?? null);
+          }
+        } catch {
+          image = options[0]?.image ?? null;
+        }
+      }
+      return {
+        id: p.id,
+        storefrontId: p.storefront_id ?? null,
+        slug: p.slug,
+        href: `${base}/${p.kind === "physical" ? "s" : "p"}/${encodeURIComponent(p.slug)}`,
+        name: p.name,
+        description: p.description,
+        tagline: p.tagline,
+        kind: p.kind,
+        image,
+        price:
+          p.kind === "digital"
+            ? p.price_amount
+            : options.length
+              ? Math.min(...options.map((v) => v.price))
+              : null,
+        currency: p.currency,
+        draft: p.status !== "published",
+        offers,
+        variants: options,
+      };
+    });
+}

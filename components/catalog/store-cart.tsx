@@ -35,15 +35,17 @@ const money = (amount: number, currency: string) =>
   );
 export function StoreCartProvider({
   storeId,
+  storefrontId,
   products,
   children,
 }: {
   storeId: string;
+  storefrontId?: string;
   products: SiteProduct[];
   children: React.ReactNode;
 }) {
   const reservation = useRef<{ key: string; id: string } | null>(null);
-  const key = `veilcode-cart-v1-${storeId}`;
+  const key = `veilcode-cart-v1-${storeId}${storefrontId ? "-" + storefrontId : ""}`;
   const [items, setItems] = useState<CartSelection[]>([]),
     [ready, setReady] = useState(false),
     [opened, setOpened] = useState(false),
@@ -157,6 +159,7 @@ export function StoreCartProvider({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           storeId,
+          storefrontId,
           checkoutId: reservation.current.id,
           items,
         }),
@@ -193,8 +196,8 @@ export function StoreCartProvider({
         <DialogContent className="catalog-cart-dialog">
           <DialogTitle>Your bag</DialogTitle>
           <DialogDescription>
-            Review your selection. Prices, availability, shipping and discounts are confirmed at
-            checkout.
+            Review your selection. Prices, availability, shipping and discounts
+            are confirmed at checkout.
           </DialogDescription>
           {!items.length ? (
             <div className="catalog-empty">

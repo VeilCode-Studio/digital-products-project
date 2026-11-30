@@ -64,6 +64,7 @@ export async function startCartCheckout(
   storeId: unknown,
   checkoutId: unknown,
   rawItems: unknown,
+  storefrontId?: unknown,
 ) {
   if (
     typeof storeId !== "string" ||
@@ -72,18 +73,24 @@ export async function startCartCheckout(
     !STORE_UUID.test(checkoutId)
   )
     throw new HttpError(400, "Refresh your bag and try again.");
+  if (
+    storefrontId !== undefined &&
+    (typeof storefrontId !== "string" || !STORE_UUID.test(storefrontId))
+  )
+    throw new HttpError(400, "Choose a valid storefront.");
+  const site = await publishedSite(storeId, storefrontId as string | undefined);
+  if (!site) throw new HttpError(404, "This storefront is not available.");
   const items = parseCartItems(rawItems),
     requestHash = createHash("sha256")
-      .update(JSON.stringify(items))
+      .update(JSON.stringify({ storefrontId: site.id, items }))
       .digest("hex");
-  const site = await publishedSite(storeId);
-  if (!site) throw new HttpError(404, "This storefront is not available.");
   const context = await paymentContext(storeId),
     options = stripeOptions(context),
     stripe = getStripe();
   let checkout = await findCheckout(checkoutId, storeId);
   const same = (c: Checkout) =>
     c.cart_snapshot?.requestHash === requestHash &&
+    c.cart_snapshot?.storefrontId === site.id &&
     (c.payment_connection_id ?? null) === context.connectionId &&
     c.checkout_origin === new URL(getEnv().APP_URL).origin;
   if (checkout && !same(checkout))
@@ -109,6 +116,7 @@ export async function startCartCheckout(
       db = getSupabase();
     const snapshot: CartSnapshot = {
       version: 1,
+      storefrontId: site.id,
       requestHash,
       brand: site.name,
       supportEmail: store.support_email,
@@ -130,7 +138,12 @@ export async function startCartCheckout(
       processingMax = 0;
     for (const item of items) {
       const p = await getPublishedProductById(item.productId);
-      if (!p || p.store_id !== storeId)
+      if (
+        !p ||
+        p.store_id !== storeId ||
+        !site.productIds.includes(p.id) ||
+        p.storefront_id !== site.id
+      )
         throw new HttpError(
           409,
           "An item is no longer available from this store.",
@@ -322,7 +335,7 @@ export async function startCartCheckout(
   }
   const s = checkout.cart_snapshot!,
     shipping = s.physical?.shippingOptions[0],
-    base = await publicSiteUrl(storeId);
+    base = await publicSiteUrl(storeId, s.storefrontId);
   const session = await stripe.checkout.sessions.create(
     {
       mode: "payment",
@@ -369,6 +382,7 @@ export async function startCartCheckout(
       client_reference_id: checkout.id,
       metadata: {
         app: "veilcode-cart",
+        ...(s.storefrontId ? { storefront_id: s.storefrontId } : {}),
         store_id: storeId,
         checkout_id: checkout.id,
         product_id: checkout.product_id,

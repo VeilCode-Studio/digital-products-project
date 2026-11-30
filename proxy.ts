@@ -11,69 +11,259 @@ import { getEnv } from "@/lib/env";
 import { getSupabase } from "@/lib/supabase";
 import { STORE_ID } from "@/lib/store-config";
 
+async function storefrontOwnsPath(
+  storeId: string,
+  storefrontId: string,
+  path: string,
+) {
+  const product = /^\/(s|p)\/([a-z0-9-]+)(?:\/|$)/.exec(path);
+  if (!product) return true;
+  const { data, error } = await getSupabase()
+    .from("products")
+    .select("id")
+    .eq("store_id", storeId)
+    .eq("storefront_id", storefrontId)
+    .eq("slug", product[2])
+    .eq("kind", product[1] === "s" ? "physical" : "digital")
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (error) throw new Error("Could not verify storefront product");
+  return !!data;
+}
+
 /** Keeps the owner signed in: renews the hour-long session before it runs out. Pages still check access themselves. */
 export async function proxy(request: NextRequest) {
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.delete("x-veilcode-storefront-id");
+  const siteRoute = /^\/sites\/([0-9a-f-]{36})(\/.*)?$/.exec(
+    request.nextUrl.pathname,
+  );
+  const platformHost = new URL(getEnv().APP_URL).hostname;
+  const platformRequest = [
+    platformHost,
+    process.env.VERCEL_URL,
+    process.env.VERCEL_BRANCH_URL,
+    process.env.VERCEL_PROJECT_PRODUCTION_URL,
+  ].includes(request.nextUrl.hostname);
+  if (siteRoute && platformRequest) {
+    if (
+      !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+        siteRoute[1],
+      )
+    )
+      return new NextResponse("Storefront not found", { status: 404 });
+    const { data, error } = await getSupabase()
+      .from("storefronts")
+      .select("id,store_id,site_published,deleted_at")
+      .eq("id", siteRoute[1])
+      .maybeSingle();
+    if (error)
+      return new NextResponse("Storefront temporarily unavailable", {
+        status: 503,
+      });
+    const ownerProductPreview =
+      request.nextUrl.searchParams.get("preview") === "1" &&
+      /^\/(s|p)\/[a-z0-9-]+$/.test(siteRoute[2] ?? "");
+    const receipt = siteRoute[2] === "/order";
+    if (
+      !data ||
+      (!receipt &&
+        (!!data.deleted_at || (!data.site_published && !ownerProductPreview)))
+    )
+      return new NextResponse("Storefront not found", { status: 404 });
+    if (!(await storefrontOwnsPath(data.store_id, data.id, siteRoute[2] ?? "")))
+      return new NextResponse("Product not found", { status: 404 });
+    requestHeaders.set("x-veilcode-storefront-id", data.id);
+    const destination = request.nextUrl.clone();
+    destination.pathname = `/shops/${data.store_id}${siteRoute[2] ?? ""}`;
+    return NextResponse.rewrite(destination, {
+      request: { headers: requestHeaders },
+    });
+  }
+  const oldProduct =
+    /^\/(?:shops\/([0-9a-f-]{36})\/)?(s|p)\/([a-z0-9-]+)$/.exec(
+      request.nextUrl.pathname,
+    );
+  if (
+    platformRequest &&
+    oldProduct &&
+    !request.nextUrl.searchParams.has("preview")
+  ) {
+    const { data } = await getSupabase()
+      .from("products")
+      .select("id,storefront_id")
+      .eq("store_id", oldProduct[1] ?? STORE_ID)
+      .eq("slug", oldProduct[3])
+      .is("deleted_at", null)
+      .maybeSingle();
+    if (data?.storefront_id)
+      return NextResponse.redirect(
+        new URL(
+          `/sites/${data.storefront_id}/${oldProduct[2]}/${oldProduct[3]}`,
+          getEnv().APP_URL,
+        ),
+        307,
+      );
+  }
   if (domainsEnabled()) {
     const host = request.nextUrl.hostname;
     const platform = new URL(getEnv().APP_URL).hostname;
-    const deploymentHosts = [process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL];
+    const deploymentHosts = [
+      process.env.VERCEL_URL,
+      process.env.VERCEL_BRANCH_URL,
+      process.env.VERCEL_PROJECT_PRODUCTION_URL,
+    ];
     if (host !== platform && !deploymentHosts.includes(host)) {
       try {
-        const wholeStore=await siteDomain(host);
-        if(wholeStore){
-          const path=request.nextUrl.pathname,base=`/shops/${wholeStore.storeId}`;
-          if(path.startsWith("/admin"))return NextResponse.redirect(new URL(path,getEnv().APP_URL));
-          if(path===base||path.startsWith(base+"/")){const url=request.nextUrl.clone();url.pathname=path.slice(base.length)||"/";return NextResponse.redirect(url,308);}
-          const destination=siteDomainPath(path,wholeStore.storeId);if(!destination)return new NextResponse("Page not found",{status:404});
-          if(destination!==path){const url=request.nextUrl.clone();url.pathname=destination;return NextResponse.rewrite(url);}
-          return NextResponse.next();
+        const wholeStore = await siteDomain(host);
+        if (wholeStore) {
+          const path = request.nextUrl.pathname,
+            base = `/shops/${wholeStore.storeId}`;
+          if (
+            !(await storefrontOwnsPath(
+              wholeStore.storeId,
+              wholeStore.storefrontId,
+              path,
+            ))
+          )
+            return new NextResponse("Product not found", { status: 404 });
+          requestHeaders.set(
+            "x-veilcode-storefront-id",
+            wholeStore.storefrontId,
+          );
+          const sitePrefix = `/sites/${wholeStore.storefrontId}`;
+          if (path === sitePrefix || path.startsWith(sitePrefix + "/")) {
+            const url = request.nextUrl.clone();
+            url.pathname = path.slice(sitePrefix.length) || "/";
+            return NextResponse.redirect(url, 308);
+          }
+          if (path.startsWith("/admin"))
+            return NextResponse.redirect(new URL(path, getEnv().APP_URL));
+          if (path === base || path.startsWith(base + "/")) {
+            const url = request.nextUrl.clone();
+            url.pathname = path.slice(base.length) || "/";
+            return NextResponse.redirect(url, 308);
+          }
+          const destination = siteDomainPath(path, wholeStore.storeId);
+          if (!destination)
+            return new NextResponse("Page not found", { status: 404 });
+          if (destination !== path) {
+            const url = request.nextUrl.clone();
+            url.pathname = destination;
+            return NextResponse.rewrite(url, {
+              request: { headers: requestHeaders },
+            });
+          }
+          return NextResponse.next({ request: { headers: requestHeaders } });
         }
         const product = await domainProduct(host);
-        if (!product) return new NextResponse("Store not found", { status: 404 });
+        if (!product)
+          return new NextResponse("Store not found", { status: 404 });
         const path = request.nextUrl.pathname;
-        if (path.startsWith("/admin")) return NextResponse.redirect(new URL("/admin", getEnv().APP_URL));
+        if (path.startsWith("/admin"))
+          return NextResponse.redirect(new URL("/admin", getEnv().APP_URL));
         const base = storefrontPath(product);
         // Related products belong to their own platform/custom address.
-        if (/^\/(?:shops\/[0-9a-f-]{36}\/)?(p|s)\/[a-z0-9-]+(?:\/|$)/.test(path) && path !== base && !path.startsWith(`${base}/`)) {
-          const target = new URL(path + request.nextUrl.search, getEnv().APP_URL);
+        if (
+          /^\/(?:shops\/[0-9a-f-]{36}\/)?(p|s)\/[a-z0-9-]+(?:\/|$)/.test(
+            path,
+          ) &&
+          path !== base &&
+          !path.startsWith(`${base}/`)
+        ) {
+          const target = new URL(
+            path + request.nextUrl.search,
+            getEnv().APP_URL,
+          );
           return NextResponse.redirect(target);
         }
         const namespace = storePath(product.store_id);
-        if (namespace && ["/thank-you", "/privacy", "/terms", "/refunds", "/support", "/data-deletion"].some(suffix => path === namespace + suffix)) {
-          const url = request.nextUrl.clone(); url.pathname = path.slice(namespace.length);
+        if (
+          namespace &&
+          [
+            "/thank-you",
+            "/privacy",
+            "/terms",
+            "/refunds",
+            "/support",
+            "/data-deletion",
+          ].some((suffix) => path === namespace + suffix)
+        ) {
+          const url = request.nextUrl.clone();
+          url.pathname = path.slice(namespace.length);
           return NextResponse.redirect(url, 308);
         }
         const destination = domainPath(path, product);
-        if (!destination) return new NextResponse("Page not found", { status: 404 });
+        if (!destination)
+          return new NextResponse("Page not found", { status: 404 });
         // Remove the internal product prefix from links in the existing storefront components.
         if (path === base || path.startsWith(`${base}/`)) {
-          const url = request.nextUrl.clone(); url.pathname = path.slice(base.length) || "/";
+          const url = request.nextUrl.clone();
+          url.pathname = path.slice(base.length) || "/";
           return NextResponse.redirect(url, 308);
         }
         if (destination !== path) {
-          const url = request.nextUrl.clone(); url.pathname = destination;
+          const url = request.nextUrl.clone();
+          url.pathname = destination;
           return NextResponse.rewrite(url);
         }
         return NextResponse.next();
       } catch {
-        return new NextResponse("Store temporarily unavailable", { status: 503, headers: { "Cache-Control": "no-store" } });
+        return new NextResponse("Store temporarily unavailable", {
+          status: 503,
+          headers: { "Cache-Control": "no-store" },
+        });
       }
     }
     // Old platform product links resolve to the primary domain. Draft previews always stay here.
-    const match = /^\/(?:shops\/([0-9a-f-]{36})\/)?(s|p)\/([a-z0-9-]+)$/.exec(request.nextUrl.pathname);
-    if (match && !request.nextUrl.searchParams.has("preview") && !(match[1] && await publishedSite(match[1]))) {
-      const { data } = await getSupabase().from("products").select("*").eq("store_id", match[1] ?? STORE_ID).eq("slug", match[3]).eq("status", "published").maybeSingle();
+    const match = /^\/(?:shops\/([0-9a-f-]{36})\/)?(s|p)\/([a-z0-9-]+)$/.exec(
+      request.nextUrl.pathname,
+    );
+    if (
+      match &&
+      !request.nextUrl.searchParams.has("preview") &&
+      !(match[1] && (await publishedSite(match[1])))
+    ) {
+      const { data } = await getSupabase()
+        .from("products")
+        .select("*")
+        .eq("store_id", match[1] ?? STORE_ID)
+        .eq("slug", match[3])
+        .eq("status", "published")
+        .maybeSingle();
       if (data && (data.kind === "physical" ? "s" : "p") === match[2]) {
+        if (data.storefront_id)
+          return NextResponse.redirect(
+            new URL(
+              `/sites/${data.storefront_id}/${match[2]}/${match[3]}`,
+              getEnv().APP_URL,
+            ),
+            307,
+          );
         const target = new URL(await publicProductUrl(data));
-        if (target.hostname !== platform) { target.search = request.nextUrl.search; return NextResponse.redirect(target, 307); }
+        if (target.hostname !== platform) {
+          target.search = request.nextUrl.search;
+          return NextResponse.redirect(target, 307);
+        }
       }
     }
   }
-  return request.cookies.has("veilcode_owner_refresh") ? renewOwnerSession(request) : NextResponse.next();
+  const response = request.cookies.has("veilcode_owner_refresh")
+    ? await renewOwnerSession(request, requestHeaders)
+    : NextResponse.next({ request: { headers: requestHeaders } });
+  if (request.nextUrl.pathname.startsWith("/preview/storefront/")) {
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  }
+  return response;
 }
 
 export const config = {
-  matcher: [{
-    source: "/((?!_next/static|_next/image|brand/|favicon.ico|icon.svg|apple-icon.png).*)",
-  }],
+  matcher: [
+    {
+      source:
+        "/((?!_next/static|_next/image|brand/|favicon.ico|icon.svg|apple-icon.png).*)",
+    },
+  ],
 };

@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation";
 import { siteBaseForRequest } from "@/lib/site-domains";
-import { publishedSite, siteProducts } from "@/lib/store-sites";
+import {
+  requestedPublishedSite,
+  requestSiteProducts as siteProducts,
+} from "@/lib/storefront-request";
 import { SiteShop } from "@/components/catalog/site-view";
 import { STORE_UUID } from "@/lib/storefront-paths";
 export const dynamic = "force-dynamic";
@@ -10,7 +13,9 @@ export async function generateMetadata({
   params: Promise<{ storeId: string }>;
 }) {
   const { storeId } = await params;
-  const site = STORE_UUID.test(storeId) ? await publishedSite(storeId) : null;
+  const site = STORE_UUID.test(storeId)
+    ? await requestedPublishedSite(storeId)
+    : null;
   return {
     title: site ? `Shop — ${site.name}` : "Shop",
     description: site?.description,
@@ -23,7 +28,7 @@ export default async function Shop({
 }) {
   const { storeId } = await params;
   if (!STORE_UUID.test(storeId)) notFound();
-  const site = await publishedSite(storeId);
+  const site = await requestedPublishedSite(storeId);
   if (!site) notFound();
   return (
     <SiteShop

@@ -6,27 +6,64 @@ import { monaSans } from "@/app/studio-fonts";
 import { productPath, STORE_UUID } from "@/lib/storefront-paths";
 import "@/app/studio.css";
 import { siteBaseForRequest } from "@/lib/site-domains";
-import { publishedSite, siteProducts } from "@/lib/store-sites";
+import {
+  requestedPublishedSite,
+  requestSiteProducts as siteProducts,
+} from "@/lib/storefront-request";
 import { SiteHome } from "@/components/catalog/site-view";
 
 export const dynamic = "force-dynamic";
-export default async function Shop({ params }: { params: Promise<{ storeId: string }> }) {
+export default async function Shop({
+  params,
+}: {
+  params: Promise<{ storeId: string }>;
+}) {
   const { storeId } = await params;
   if (!STORE_UUID.test(storeId)) notFound();
   const store = await getStore(storeId).catch(() => null);
   if (!store) notFound();
-  const site = await publishedSite(storeId);
-  if (site) { const base=await siteBaseForRequest(storeId); return <SiteHome site={site} products={await siteProducts(storeId,true,base)} base={base} />; }
+  const site = await requestedPublishedSite(storeId);
+  if (site) {
+    const base = await siteBaseForRequest(storeId);
+    return (
+      <SiteHome
+        site={site}
+        products={await siteProducts(storeId, true, base)}
+        base={base}
+      />
+    );
+  }
   const products = await listProducts(true, undefined, storeId);
-  return <div className={`vc ${monaSans.variable}`}>
-    <SiteHeader store={store} nav={false} />
-    <main className="vc-wrap vc-legal" id="collection">
-      <h1 className="vc-heading">{store.name}</h1><p>{store.bio || store.tagline}</p>
-      <div className="vc-product-grid">
-        {products.map(product => product.kind === "digital" ? <ProductTile key={product.id} product={product} /> : <article key={product.id}><h2><Link href={productPath(product)}>{product.name}</Link></h2><p>{product.tagline}</p></article>)}
-        {!products.length && <p>New products are on their way. Check back soon.</p>}
-      </div>
-    </main>
-    <SiteFooter store={store} products={products.filter(p => p.kind === "digital")} support={store.support_email} base={`/shops/${storeId}/`} />
-  </div>;
+  return (
+    <div className={`vc ${monaSans.variable}`}>
+      <SiteHeader store={store} nav={false} />
+      <main className="vc-wrap vc-legal" id="collection">
+        <h1 className="vc-heading">{store.name}</h1>
+        <p>{store.bio || store.tagline}</p>
+        <div className="vc-product-grid">
+          {products.map((product) =>
+            product.kind === "digital" ? (
+              <ProductTile key={product.id} product={product} />
+            ) : (
+              <article key={product.id}>
+                <h2>
+                  <Link href={productPath(product)}>{product.name}</Link>
+                </h2>
+                <p>{product.tagline}</p>
+              </article>
+            ),
+          )}
+          {!products.length && (
+            <p>New products are on their way. Check back soon.</p>
+          )}
+        </div>
+      </main>
+      <SiteFooter
+        store={store}
+        products={products.filter((p) => p.kind === "digital")}
+        support={store.support_email}
+        base={`/shops/${storeId}/`}
+      />
+    </div>
+  );
 }

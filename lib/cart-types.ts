@@ -5,6 +5,7 @@ export type CartSelection = {
   quantity: number;
 };
 export type CartSnapshot = {
+  storefrontId?: string;
   version: 1;
   requestHash: string;
   brand: string;

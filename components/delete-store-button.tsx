@@ -19,11 +19,13 @@ export function DeleteStoreButton({
   name,
   revision,
   storefront = false,
+  storefrontId,
 }: {
   id?: string;
   name: string;
   revision: number;
   storefront?: boolean;
+  storefrontId?: string;
 }) {
   const [open, setOpen] = useState(false),
     [confirmation, setConfirmation] = useState(""),
@@ -61,13 +63,15 @@ export function DeleteStoreButton({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {storefront
-                ? "This removes your storefront design, homepage, categories and navigation. Your products and order history are kept."
+                ? "This takes the storefront and its catalog offline. Product records and past orders are retained; catalog items will not become standalone stores."
                 : "This removes the store from your products and takes its product page offline. Past orders and purchased downloads are kept."}{" "}
               This cannot be undone from the app.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <label className="store-delete-confirm">
-            <span>Type <strong>{name}</strong> to confirm</span>
+            <span>
+              Type <strong>{name}</strong> to confirm
+            </span>
             <Input
               aria-label="Store name to confirm deletion"
               autoComplete="off"
@@ -102,6 +106,7 @@ export function DeleteStoreButton({
                         id,
                         revision,
                         confirm_name: confirmation,
+                        storefrontId,
                       }),
                     },
                   );
@@ -109,7 +114,7 @@ export function DeleteStoreButton({
                   if (!r.ok)
                     throw Error(result.error || "Could not delete this store.");
                   setOpen(false);
-                  if (storefront) router.push("/admin");
+                  if (storefront) router.push("/admin/site");
                   router.refresh();
                 } catch (e) {
                   setError(

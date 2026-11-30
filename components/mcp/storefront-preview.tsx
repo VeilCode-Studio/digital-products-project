@@ -15,6 +15,7 @@ type Preview = {
   revision: number;
   version: "draft" | "published";
   storeId: string;
+  storefrontId?: string;
   editorUrl: string;
 };
 const app = new App(
@@ -55,7 +56,10 @@ function View({ data }: { data: Preview }) {
               try {
                 const r = await app.callServerTool({
                   name: "preview_storefront",
-                  arguments: { version: data.version },
+                  arguments: {
+                    version: data.version,
+                    storefront_id: data.storefrontId,
+                  },
                 });
                 receive(r);
               } catch {

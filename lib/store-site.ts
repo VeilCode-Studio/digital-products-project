@@ -49,6 +49,8 @@ export type SiteSection = {
   text: string;
 };
 export type StoreSite = {
+  id?: string;
+  productIds: string[];
   version: 1;
   mode: StoreMode;
   name: string;
@@ -65,6 +67,8 @@ export type StoreSite = {
   sections: SiteSection[];
 };
 export type SiteProduct = {
+  description?: string;
+  storefrontId?: string | null;
   id: string;
   slug: string;
   href: string;
@@ -85,6 +89,14 @@ export type SiteProduct = {
 };
 
 export class SiteError extends Error {}
+/** Membership applies to every surface; featured products are a homepage arrangement only. */
+export function productsForSite(site: StoreSite, products: SiteProduct[]) {
+  return products.filter(
+    (p) =>
+      site.productIds.includes(p.id) &&
+      (site.mode !== "spotlight" || p.id === site.heroProductId),
+  );
+}
 const fail = (message: string): never => {
   throw new SiteError(message);
 };
@@ -255,6 +267,16 @@ export function parseStoreSite(value: unknown): StoreSite {
   return {
     version: 1,
     mode: r.mode as StoreMode,
+    ...(typeof r.id === "string" ? { id: id(r.id) } : {}),
+    productIds: ids(
+      r.productIds ?? [
+        ...new Set([
+          ...ids(r.featuredIds),
+          ...collections.flatMap((c) => c.productIds),
+          ...(r.heroProductId ? [id(r.heroProductId)] : []),
+        ]),
+      ],
+    ),
     logoPath: media(r.logoPath),
     heroImagePath: media(r.heroImagePath),
     name: text(r.name, 80, "Store name", true),
@@ -351,6 +373,7 @@ export function starterSite(
     logoPath: null,
     heroImagePath: null,
     announcement: "",
+    productIds: [],
     heroProductId: null,
     featuredIds: [],
     look: generateSiteLook(name + brief, seed),

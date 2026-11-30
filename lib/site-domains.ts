@@ -1,10 +1,11 @@
-import "server-only";
+﻿import "server-only";
 import { headers } from "next/headers";
 import { getSupabase } from "./supabase";
-import { publishedSite } from "./store-sites";
+import { publishedSite, resolveStorefront } from "./storefronts";
 import { normalizeDomain } from "./domain-rules";
 import { getEnv } from "./env";
 import { HttpError } from "./http";
+import { requestedStorefrontId } from "./storefront-request";
 export async function siteDomain(host: string) {
   if (process.env.CUSTOM_DOMAINS_ENABLED !== "true") return null;
   const hostname = normalizeDomain(host);
@@ -19,30 +20,46 @@ export async function siteDomain(host: string) {
   if (error)
     throw new HttpError(503, "Store domains are temporarily unavailable.");
   if (!data) return null;
-  const site = await publishedSite(data.store_id);
-  return site ? { storeId: data.store_id, site } : null;
+  const record = await resolveStorefront(
+    data.store_id,
+    data.storefront_id ?? undefined,
+  );
+  if (!record) return null;
+  const site = await publishedSite(data.store_id, record.id);
+  return site
+    ? { storeId: data.store_id, storefrontId: record.id, site }
+    : null;
 }
-export async function primarySiteDomain(storeId: string) {
+export async function primarySiteDomain(
+  storeId: string,
+  storefrontId?: string,
+) {
   if (process.env.CUSTOM_DOMAINS_ENABLED !== "true") return null;
+  const row = await resolveStorefront(storeId, storefrontId);
+  if (!row) return null;
   const { data, error } = await getSupabase()
     .from("store_domains")
     .select("hostname")
     .eq("store_id", storeId)
-    .is("product_id", null)
+    .eq("storefront_id", row.id)
     .eq("status", "active")
     .maybeSingle();
-  if (error || !data?.hostname) return null;
-  return (await publishedSite(storeId)) ? data.hostname : null;
+  return !error && data?.hostname && row.site_published ? data.hostname : null;
 }
-export async function publicSiteUrl(storeId: string) {
-  const hostname = await primarySiteDomain(storeId);
-  return hostname
-    ? `https://${hostname}`
-    : new URL(`/shops/${storeId}`, getEnv().APP_URL).href;
+export async function publicSiteUrl(storeId: string, storefrontId?: string) {
+  const row = await resolveStorefront(storeId, storefrontId);
+  const host = row && (await primarySiteDomain(storeId, row.id));
+  return host
+    ? `https://${host}`
+    : new URL(row ? `/sites/${row.id}` : `/shops/${storeId}`, getEnv().APP_URL)
+        .href;
 }
 export async function siteBaseForRequest(storeId: string) {
+  const row = await resolveStorefront(storeId, await requestedStorefrontId());
   const host = (await headers()).get("host")?.split(":")[0];
-  return host && (await siteDomain(host))?.storeId === storeId
+  return row && host && (await siteDomain(host))?.storefrontId === row.id
     ? ""
-    : `/shops/${storeId}`;
+    : row
+      ? `/sites/${row.id}`
+      : `/shops/${storeId}`;
 }

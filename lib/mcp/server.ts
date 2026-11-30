@@ -1,9 +1,20 @@
+import { listStorefronts, resolveStorefront } from "../storefronts";
+import { getStore } from "../catalog";
+import {
+  createStorefrontPreview,
+  revokeStorefrontPreviews,
+} from "../storefront-previews";
 import "server-only";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { HttpError } from "../http";
 import { createStore } from "../manage-stores";
-import { createResearch, createStoreFromResearch, listResearch, updateResearch } from "../research";
+import {
+  createResearch,
+  createStoreFromResearch,
+  listResearch,
+  updateResearch,
+} from "../research";
 import { RESEARCH_KINDS, STAGES } from "../research.types";
 import { searchMetaAds } from "../meta-ads";
 import { cjDetail, searchCj } from "../cj";
@@ -11,13 +22,40 @@ import { getCatalogProduct } from "../catalog";
 import { THEMES } from "../store-themes";
 import type { McpScope } from "../database.types";
 import { logActivity } from "./activity";
-import { getOrder, listCatalogue, listOrders, ORDER_FILTERS, researchBoard, storeOverview } from "./insights";
+import {
+  getOrder,
+  listCatalogue,
+  listOrders,
+  ORDER_FILTERS,
+  researchBoard,
+  storeOverview,
+} from "./insights";
 import { addStoreMedia, editableStore, saveStoreDraft } from "./stores";
-import { attachDigitalFile, createDigitalDraft, describeDigital, updateDigitalDraft } from "./digital";
-import { appendUpload, decodeBase64, downloadFile, finishUpload, startUpload } from "./files";
+import {
+  attachDigitalFile,
+  createDigitalDraft,
+  describeDigital,
+  updateDigitalDraft,
+} from "./digital";
+import {
+  appendUpload,
+  decodeBase64,
+  downloadFile,
+  finishUpload,
+  startUpload,
+} from "./files";
 import { STORE_ID } from "../store-config";
 import type { Caller } from "./oauth";
-import { assistantStorefront, assistantSaveSite, assistantCreateSite, assistantManageSite, assistantSiteImage, assistantSitePreview, assistantPublishProduct, generateSiteLook } from "./storefronts";
+import {
+  assistantStorefront,
+  assistantSaveSite,
+  assistantCreateSite,
+  assistantManageSite,
+  assistantSiteImage,
+  assistantSitePreview,
+  assistantPublishProduct,
+  generateSiteLook,
+} from "./storefronts";
 import { deleteStoreProduct } from "../manage-stores";
 import { getEnv } from "../env";
 import widget from "./storefront-widget.generated.json";
@@ -33,279 +71,1068 @@ Use these tools to report on the store, research products, and build drafts:
 - Research: search_meta_ads (UK/EU only — for US ads use another Meta Ad Library source and save what you find), search_cj_products and get_cj_product_costs for supplier costs, then save_research_idea. Research done anywhere (web, TikTok, Amazon, other tools) belongs on the board too: save it with save_research_idea and keep it current with update_research_idea.
 - Building: create_store (optionally from a research idea), get_store, edit the document, save_store_draft. Add images with import_file (a link, an uploaded file, or pieces via start_file_upload/upload_file_part). Digital products: create_digital_product_draft, update_digital_product_draft, and import_file for the cover and the PDF/ZIP.
 
-Storefront Studio: get_storefront reads the Spotlight/Catalog design and its revision. create_storefront_draft starts a brand site; save_storefront_draft edits colors, fonts, layout, homepage, products, collections, pages and navigation. generate_storefront_look composes a custom look. Add logos/photos with import_storefront_image (or start_storefront_image_upload, upload_file_part, import_storefront_image for larger files). Call preview_storefront to show the design inside assistants supporting MCP Apps; other clients receive a text result.
+Storefront Studio supports MULTIPLE branded storefronts per workspace. Start with list_storefronts and pass storefront_id on reads, edits, previews and publishing; never overwrite another brand. Use create_storefront_product for catalog items; create_store is only for standalone product stores. site.productIds is the complete membership list; featuredIds is only homepage curation, never the shop catalog. Categories must select from productIds. create_storefront_preview_link returns an external, login-free draft URL. get_storefront reads the Spotlight/Catalog design and its revision. create_storefront_draft starts a brand site; save_storefront_draft edits colors, fonts, layout, homepage, products, collections, pages and navigation. generate_storefront_look composes a custom look. Add logos/photos with import_storefront_image (or start_storefront_image_upload, upload_file_part, import_storefront_image for larger files). Call preview_storefront to show the design inside assistants supporting MCP Apps; other clients receive a text result.
 
 Permissions: read inspects, research saves ideas, build changes drafts. Publishing and deletion tools exist ONLY with the owner's separate manage grant. Under manage, publish_product and publish_storefront run the same readiness checks as the admin. unpublish_storefront, delete_storefront and delete_product_store require the exact current name and revision. Deletion is destructive: explain what will be removed and only run it when the user requests that specific deletion. Never imply a saved draft is published. Refunds, financial transactions and account settings are unavailable. Amounts are in cents (USD unless stated). A healthy dropshipping margin is 30%+ before ad spend.`;
 
-type Result = { content: { type: "text"; text: string }[]; structuredContent?: Record<string, unknown>; _meta?:Record<string,unknown>; isError?: boolean };
-const ok = (data: object): Result => ({ content: [{ type: "text", text: JSON.stringify(data, null, 2) }], structuredContent: data as Record<string, unknown> });
-const failure = (message: string): Result => ({ content: [{ type: "text", text: message }], isError: true });
+type Result = {
+  content: { type: "text"; text: string }[];
+  structuredContent?: Record<string, unknown>;
+  _meta?: Record<string, unknown>;
+  isError?: boolean;
+};
+const ok = (data: object): Result => ({
+  content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
+  structuredContent: data as Record<string, unknown>,
+});
+const failure = (message: string): Result => ({
+  content: [{ type: "text", text: message }],
+  isError: true,
+});
 
-const read = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
-const lookup = { readOnlyHint: true, destructiveHint: false, openWorldHint: true } as const;
-const write = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
+const read = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  openWorldHint: false,
+} as const;
+const lookup = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  openWorldHint: true,
+} as const;
+const write = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  openWorldHint: false,
+} as const;
 
 const cents = z.number().int().min(0).max(10_000_000);
 const adSchema = z.object({
   url: z.string().describe("Link to the ad (Meta Ad Library, TikTok, etc.)"),
   page: z.string().optional().describe("Advertiser or page name"),
-  startedAt: z.string().optional().describe("Date the ad started running, YYYY-MM-DD"),
-  note: z.string().optional().describe("Why it matters: versions running, engagement, angle"),
+  startedAt: z
+    .string()
+    .optional()
+    .describe("Date the ad started running, YYYY-MM-DD"),
+  note: z
+    .string()
+    .optional()
+    .describe("Why it matters: versions running, engagement, angle"),
 });
 const supplierSchema = z.object({
-  name: z.string().describe("Product name at the supplier"), url: z.string().optional(), id: z.string().optional(),
-  source: z.enum(["cj", "manual"]).optional(), cost: cents.describe("Product cost in cents"),
-  shipping: cents.optional().describe("Shipping to the US in cents"), shippingName: z.string().optional(), days: z.string().optional().describe("Delivery time, e.g. 7-12 days"),
+  name: z.string().describe("Product name at the supplier"),
+  url: z.string().optional(),
+  id: z.string().optional(),
+  source: z.enum(["cj", "manual"]).optional(),
+  cost: cents.describe("Product cost in cents"),
+  shipping: cents.optional().describe("Shipping to the US in cents"),
+  shippingName: z.string().optional(),
+  days: z.string().optional().describe("Delivery time, e.g. 7-12 days"),
 });
-const fileSchema = z.object({ download_url: z.string(), file_id: z.string().optional() }).describe("A file the user attached (ChatGPT passes these automatically)");
+const fileSchema = z
+  .object({ download_url: z.string(), file_id: z.string().optional() })
+  .describe("A file the user attached (ChatGPT passes these automatically)");
 
 function summarise(args: Record<string, unknown>) {
-  const pick = ["query", "reference", "title", "name", "id", "product_id", "purpose", "stage"].map((key) => args[key]).find((value) => typeof value === "string");
+  const pick = [
+    "query",
+    "reference",
+    "title",
+    "name",
+    "id",
+    "product_id",
+    "purpose",
+    "stage",
+  ]
+    .map((key) => args[key])
+    .find((value) => typeof value === "string");
   return typeof pick === "string" ? pick : "";
 }
 
 export function buildMcpServer(caller: Caller) {
   const storeId = caller.connection.store_id;
-  const server = new McpServer({ name: "podstore", title: "PodStore", version: "1.0.0" }, { instructions: INSTRUCTIONS });
+  const server = new McpServer(
+    { name: "podstore", title: "PodStore", version: "1.0.0" },
+    { instructions: INSTRUCTIONS },
+  );
   const allowed = new Set<McpScope>(caller.scopes);
-  const previewUri='ui://veilcode/storefront-preview-v1.html';
-  if(allowed.has('read')) server.registerResource('storefront-preview',previewUri,{mimeType:'text/html;profile=mcp-app',description:'Private storefront preview inside a compatible assistant.'},async()=>({contents:[{uri:previewUri,mimeType:'text/html;profile=mcp-app',text:widget.html,_meta:{ui:{prefersBorder:true,csp:{resourceDomains:[new URL(getEnv().SUPABASE_URL).origin,new URL(getEnv().APP_URL).origin],connectDomains:[],frameDomains:[]}},'openai/widgetDescription':'Browse a private VeilCode storefront draft, its categories, pages and products. Checkout is disabled.'}}]}));
+  const previewUri = "ui://veilcode/storefront-preview-v1.html";
+  if (allowed.has("read"))
+    server.registerResource(
+      "storefront-preview",
+      previewUri,
+      {
+        mimeType: "text/html;profile=mcp-app",
+        description:
+          "Private storefront preview inside a compatible assistant.",
+      },
+      async () => ({
+        contents: [
+          {
+            uri: previewUri,
+            mimeType: "text/html;profile=mcp-app",
+            text: widget.html,
+            _meta: {
+              ui: {
+                prefersBorder: true,
+                csp: {
+                  resourceDomains: [
+                    new URL(getEnv().SUPABASE_URL).origin,
+                    new URL(getEnv().APP_URL).origin,
+                  ],
+                  connectDomains: [],
+                  frameDomains: [],
+                },
+              },
+              "openai/widgetDescription":
+                "Browse a private VeilCode storefront draft, its categories, pages and products. Checkout is disabled.",
+            },
+          },
+        ],
+      }),
+    );
 
-  function tool<S extends z.ZodRawShape>(scope: McpScope, name: string, config: { title: string; description: string; input: S; annotations: object; meta?: Record<string, unknown> },
-    run: (args: z.infer<z.ZodObject<S>>) => Promise<object>) {
+  function tool<S extends z.ZodRawShape>(
+    scope: McpScope,
+    name: string,
+    config: {
+      title: string;
+      description: string;
+      input: S;
+      annotations: object;
+      meta?: Record<string, unknown>;
+    },
+    run: (args: z.infer<z.ZodObject<S>>) => Promise<object>,
+  ) {
     if (!allowed.has(scope)) return;
-    server.registerTool(name, { title: config.title, description: config.description, inputSchema: config.input, annotations: config.annotations, ...(config.meta ? { _meta: config.meta } : {}) },
+    server.registerTool(
+      name,
+      {
+        title: config.title,
+        description: config.description,
+        inputSchema: config.input,
+        annotations: config.annotations,
+        ...(config.meta ? { _meta: config.meta } : {}),
+      },
       (async (args: z.infer<z.ZodObject<S>>) => {
         try {
-          if (storeId !== STORE_ID && ["search_meta_ads", "search_cj_products", "get_cj_product_costs"].includes(name)) throw new HttpError(503, "Supplier search is not configured for this workspace. Save research manually.");
+          if (
+            storeId !== STORE_ID &&
+            [
+              "search_meta_ads",
+              "search_cj_products",
+              "get_cj_product_costs",
+            ].includes(name)
+          )
+            throw new HttpError(
+              503,
+              "Supplier search is not configured for this workspace. Save research manually.",
+            );
           const data = await run(args);
-          await logActivity(caller.connection.id, name, summarise(args as Record<string, unknown>), true);
-          if(name==='preview_storefront') {
-            const preview=data as Awaited<ReturnType<typeof assistantSitePreview>>;
-            return {content:[{type:'text',text:`${preview.site.name}: ${preview.version} ${preview.site.mode} storefront, revision ${preview.revision}, ${preview.products.length} products. A visual preview is available in clients supporting MCP Apps. Checkout is disabled. Private image links last 10 minutes; refresh to renew.`}],structuredContent:{name:preview.site.name,mode:preview.site.mode,version:preview.version,revision:preview.revision,productCount:preview.products.length,editorUrl:preview.editorUrl},_meta:{storefrontPreview:preview}};
+          await logActivity(
+            caller.connection.id,
+            name,
+            summarise(args as Record<string, unknown>),
+            true,
+          );
+          if (name === "preview_storefront") {
+            const preview = data as Awaited<
+              ReturnType<typeof assistantSitePreview>
+            >;
+            return {
+              content: [
+                {
+                  type: "text",
+                  text: `${preview.site.name}: ${preview.version} ${preview.site.mode} storefront, revision ${preview.revision}, ${preview.products.length} products. A visual preview is available in clients supporting MCP Apps. Checkout is disabled. Private image links last 10 minutes; refresh to renew.`,
+                },
+              ],
+              structuredContent: {
+                name: preview.site.name,
+                mode: preview.site.mode,
+                version: preview.version,
+                revision: preview.revision,
+                productCount: preview.products.length,
+                editorUrl: preview.editorUrl,
+              },
+              _meta: { storefrontPreview: preview },
+            };
           }
           return ok(data);
         } catch (error) {
-          const message = error instanceof HttpError ? error.message : "Something went wrong on the studio's side. Try again in a moment.";
-          if (!(error instanceof HttpError)) console.error("MCP tool failed", name);
-          await logActivity(caller.connection.id, name, `${summarise(args as Record<string, unknown>)} — ${message}`, false);
+          const message =
+            error instanceof HttpError
+              ? error.message
+              : "Something went wrong on the studio's side. Try again in a moment.";
+          if (!(error instanceof HttpError))
+            console.error("MCP tool failed", name);
+          await logActivity(
+            caller.connection.id,
+            name,
+            `${summarise(args as Record<string, unknown>)} — ${message}`,
+            false,
+          );
           return failure(message);
         }
-      }) as never);
+      }) as never,
+    );
   }
 
   // ── Read ──────────────────────────────────────────────────────────────────────────────────
-  tool("read", "get_store_overview", {
-    title: "Store performance", annotations: read,
-    description: "Sales (gross, refunded, net per currency), orders in the last 7 days, what needs attention (orders to place with suppliers, waiting to ship, unsent download emails), best sellers, catalogue and research counts.",
-    input: { days: z.number().int().min(1).max(365).optional().describe("Period in days, default 30") },
-  }, ({ days }) => storeOverview(days ?? 30, storeId));
-
-  tool("read", "list_orders", {
-    title: "List orders", annotations: read,
-    description: "Recent orders without customer names, emails or addresses. Filter by status: needs_ordering (place with supplier), ordered (waiting to ship), shipped, delivered, cancelled, email_pending (digital download email not sent).",
-    input: {
-      status: z.enum(ORDER_FILTERS).optional(), kind: z.enum(["digital", "physical"]).optional(),
-      days: z.number().int().min(1).max(365).optional().describe("Default 30"), limit: z.number().int().min(1).max(50).optional().describe("Default 25"),
+  tool(
+    "read",
+    "get_store_overview",
+    {
+      title: "Store performance",
+      annotations: read,
+      description:
+        "Sales (gross, refunded, net per currency), orders in the last 7 days, what needs attention (orders to place with suppliers, waiting to ship, unsent download emails), best sellers, catalogue and research counts.",
+      input: {
+        days: z
+          .number()
+          .int()
+          .min(1)
+          .max(365)
+          .optional()
+          .describe("Period in days, default 30"),
+      },
     },
-  }, ({ status, kind, days, limit }) => listOrders({ filter: status ?? "all", kind, days: days ?? 30, limit: limit ?? 25 }, storeId));
+    ({ days }) => storeOverview(days ?? 30, storeId),
+  );
 
-  tool("read", "get_order", {
-    title: "Order details", annotations: read,
-    description: "One order in full, including the customer's name, email and shipping address, items, supplier and tracking. Use only when the owner asks about a specific order.",
-    input: { reference: z.string().describe("Order reference from the confirmation email (8 characters)") },
-  }, ({ reference }) => getOrder(reference, storeId));
+  tool(
+    "read",
+    "list_orders",
+    {
+      title: "List orders",
+      annotations: read,
+      description:
+        "Recent orders without customer names, emails or addresses. Filter by status: needs_ordering (place with supplier), ordered (waiting to ship), shipped, delivered, cancelled, email_pending (digital download email not sent).",
+      input: {
+        status: z.enum(ORDER_FILTERS).optional(),
+        kind: z.enum(["digital", "physical"]).optional(),
+        days: z
+          .number()
+          .int()
+          .min(1)
+          .max(365)
+          .optional()
+          .describe("Default 30"),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .optional()
+          .describe("Default 25"),
+      },
+    },
+    ({ status, kind, days, limit }) =>
+      listOrders(
+        { filter: status ?? "all", kind, days: days ?? 30, limit: limit ?? 25 },
+        storeId,
+      ),
+  );
 
-  tool("read", "list_products", {
-    title: "List products", annotations: read,
-    description: "Every digital product and physical store, with status (draft or published), price, and page URL.",
-    input: { kind: z.enum(["digital", "physical"]).optional() },
-  }, ({ kind }) => listCatalogue(kind, storeId));
+  tool(
+    "read",
+    "get_order",
+    {
+      title: "Order details",
+      annotations: read,
+      description:
+        "One order in full, including the customer's name, email and shipping address, items, supplier and tracking. Use only when the owner asks about a specific order.",
+      input: {
+        reference: z
+          .string()
+          .describe(
+            "Order reference from the confirmation email (8 characters)",
+          ),
+      },
+    },
+    ({ reference }) => getOrder(reference, storeId),
+  );
 
-  tool("read", "get_store", {
-    title: "Get a store", annotations: read,
-    description: "A physical product store as an editable document (page sections, variants, shipping, policies), its media, and a guide to every field. Edit it and send it back with save_store_draft.",
-    input: { product_id: z.string().describe("The store's product id, from list_products or create_store") },
-  }, ({ product_id }) => editableStore(product_id, storeId));
+  tool(
+    "read",
+    "list_products",
+    {
+      title: "List products",
+      annotations: read,
+      description:
+        "Every digital product and physical store, with status (draft or published), price, and page URL.",
+      input: { kind: z.enum(["digital", "physical"]).optional() },
+    },
+    ({ kind }) => listCatalogue(kind, storeId),
+  );
 
-  tool("read", "get_digital_product", {
-    title: "Get a digital product", annotations: read,
-    description: "A digital product's details: description, what's included, price, and whether it has a cover and download file.",
-    input: { product_id: z.string() },
-  }, async ({ product_id }) => {
-    const product = /^[0-9a-f-]{36}$|^lead-to-kickoff$/i.test(product_id) ? await getCatalogProduct(product_id, storeId) : null;
-    if (!product || product.kind !== "digital") throw new HttpError(404, "That digital product wasn't found.");
-    return describeDigital(product);
-  });
+  tool(
+    "read",
+    "get_store",
+    {
+      title: "Get a store",
+      annotations: read,
+      description:
+        "A physical product store as an editable document (page sections, variants, shipping, policies), its media, and a guide to every field. Edit it and send it back with save_store_draft.",
+      input: {
+        product_id: z
+          .string()
+          .describe(
+            "The store's product id, from list_products or create_store",
+          ),
+      },
+    },
+    ({ product_id }) => editableStore(product_id, storeId),
+  );
 
-  tool("read", "list_research_ideas", {
-    title: "Research board", annotations: read,
-    description: "Product ideas on the research board, with stage, ad evidence, supplier costs, price, profit per sale and any store made from them.",
-    input: { stage: z.enum(STAGES).optional() },
-  }, ({ stage }) => researchBoard(stage, storeId));
+  tool(
+    "read",
+    "get_digital_product",
+    {
+      title: "Get a digital product",
+      annotations: read,
+      description:
+        "A digital product's details: description, what's included, price, and whether it has a cover and download file.",
+      input: { product_id: z.string() },
+    },
+    async ({ product_id }) => {
+      const product = /^[0-9a-f-]{36}$|^lead-to-kickoff$/i.test(product_id)
+        ? await getCatalogProduct(product_id, storeId)
+        : null;
+      if (!product || product.kind !== "digital")
+        throw new HttpError(404, "That digital product wasn't found.");
+      return describeDigital(product);
+    },
+  );
 
-  tool("read", "get_research_idea", {
-    title: "Research idea", annotations: read,
-    description: "One research idea in full: notes, every saved ad, supplier details and numbers.",
-    input: { id: z.string() },
-  }, async ({ id }) => {
-    const idea = (await listResearch(storeId)).find((entry) => entry.id === id);
-    if (!idea) throw new HttpError(404, "That research idea wasn't found.");
-    return idea;
-  });
+  tool(
+    "read",
+    "list_research_ideas",
+    {
+      title: "Research board",
+      annotations: read,
+      description:
+        "Product ideas on the research board, with stage, ad evidence, supplier costs, price, profit per sale and any store made from them.",
+      input: { stage: z.enum(STAGES).optional() },
+    },
+    ({ stage }) => researchBoard(stage, storeId),
+  );
+
+  tool(
+    "read",
+    "get_research_idea",
+    {
+      title: "Research idea",
+      annotations: read,
+      description:
+        "One research idea in full: notes, every saved ad, supplier details and numbers.",
+      input: { id: z.string() },
+    },
+    async ({ id }) => {
+      const idea = (await listResearch(storeId)).find(
+        (entry) => entry.id === id,
+      );
+      if (!idea) throw new HttpError(404, "That research idea wasn't found.");
+      return idea;
+    },
+  );
 
   // ── Research ──────────────────────────────────────────────────────────────────────────────
-  tool("research", "search_meta_ads", {
-    title: "Search Meta ads (UK & EU)", annotations: lookup,
-    description: "Active Meta ads delivered in the UK and EU matching a phrase, ranked by days running and number of versions (signs an ad is profitable). Without min_days Meta returns mostly ads started in the last day or two; use min_days 30 to find proven ads. `pages` > 1 means several pages run the same text, usually one seller's network. Meta's API can't return US product ads.",
-    input: {
-      query: z.string().min(2).max(100),
-      min_days: z.union([z.literal(0), z.literal(7), z.literal(30), z.literal(60)]).optional().describe("Only ads that started at least this many days ago."),
-      media: z.enum(["ALL", "VIDEO", "IMAGE"]).optional(),
+  tool(
+    "research",
+    "search_meta_ads",
+    {
+      title: "Search Meta ads (UK & EU)",
+      annotations: lookup,
+      description:
+        "Active Meta ads delivered in the UK and EU matching a phrase, ranked by days running and number of versions (signs an ad is profitable). Without min_days Meta returns mostly ads started in the last day or two; use min_days 30 to find proven ads. `pages` > 1 means several pages run the same text, usually one seller's network. Meta's API can't return US product ads.",
+      input: {
+        query: z.string().min(2).max(100),
+        min_days: z
+          .union([z.literal(0), z.literal(7), z.literal(30), z.literal(60)])
+          .optional()
+          .describe("Only ads that started at least this many days ago."),
+        media: z.enum(["ALL", "VIDEO", "IMAGE"]).optional(),
+      },
     },
-  }, ({ query, min_days, media }) => searchMetaAds(query, { minDays: min_days, media }));
+    ({ query, min_days, media }) =>
+      searchMetaAds(query, { minDays: min_days, media }),
+  );
 
-  tool("research", "search_cj_products", {
-    title: "Search CJ Dropshipping", annotations: lookup,
-    description: "Products in CJ Dropshipping's catalogue: lowest price and how many stores list each (a rough demand signal).",
-    input: { query: z.string().min(2).max(100) },
-  }, async ({ query }) => ({ products: await searchCj(query) }));
-
-  tool("research", "get_cj_product_costs", {
-    title: "CJ costs and US shipping", annotations: lookup,
-    description: "A CJ product's cheapest variant cost and cheapest shipping to the US, in cents, ready to save as a research idea's supplier.",
-    input: { cj_product_id: z.string() },
-  }, async ({ cj_product_id }) => ({ supplier: await cjDetail(cj_product_id) }));
-
-  tool("research", "save_research_idea", {
-    title: "Save a research idea", annotations: write,
-    description: "Adds a product idea to the research board with the evidence found (ads, supplier, notes, target price). Use it for research done anywhere, so it's all in one place.",
-    input: {
-      title: z.string().min(1).max(120), kind: z.enum(RESEARCH_KINDS).optional().describe("physical (default) or digital"),
-      notes: z.string().max(5000).optional(), image_url: z.string().optional(), target_price_cents: cents.optional(),
-      supplier: supplierSchema.optional(), ads: z.array(adSchema).max(20).optional(), stage: z.enum(STAGES).optional(),
+  tool(
+    "research",
+    "search_cj_products",
+    {
+      title: "Search CJ Dropshipping",
+      annotations: lookup,
+      description:
+        "Products in CJ Dropshipping's catalogue: lowest price and how many stores list each (a rough demand signal).",
+      input: { query: z.string().min(2).max(100) },
     },
-  }, async ({ target_price_cents, ads, ...rest }) => ({
-    idea: await createResearch({ ...rest, ...(target_price_cents !== undefined ? { target_price: target_price_cents } : {}), ...(ads ? { ads: ads.map((ad) => ({ ...ad, source: "manual" })) } : {}) }, storeId),
-  }));
+    async ({ query }) => ({ products: await searchCj(query) }),
+  );
 
-  tool("research", "update_research_idea", {
-    title: "Update a research idea", annotations: write,
-    description: "Changes an idea's stage, notes, numbers, supplier or ads. Fields you leave out stay as they are; ads and supplier replace the saved ones.",
-    input: {
-      id: z.string(), title: z.string().min(1).max(120).optional(), kind: z.enum(RESEARCH_KINDS).optional(), stage: z.enum(STAGES).optional(),
-      notes: z.string().max(5000).optional(), image_url: z.string().nullable().optional(), target_price_cents: cents.nullable().optional(),
-      supplier: supplierSchema.nullable().optional(), ads: z.array(adSchema).max(20).optional(),
+  tool(
+    "research",
+    "get_cj_product_costs",
+    {
+      title: "CJ costs and US shipping",
+      annotations: lookup,
+      description:
+        "A CJ product's cheapest variant cost and cheapest shipping to the US, in cents, ready to save as a research idea's supplier.",
+      input: { cj_product_id: z.string() },
     },
-  }, async ({ target_price_cents, ads, ...rest }) => ({
-    idea: await updateResearch({ ...rest, ...(target_price_cents !== undefined ? { target_price: target_price_cents } : {}), ...(ads ? { ads: ads.map((ad) => ({ ...ad, source: "manual" })) } : {}) }, storeId),
-  }));
+    async ({ cj_product_id }) => ({ supplier: await cjDetail(cj_product_id) }),
+  );
+
+  tool(
+    "research",
+    "save_research_idea",
+    {
+      title: "Save a research idea",
+      annotations: write,
+      description:
+        "Adds a product idea to the research board with the evidence found (ads, supplier, notes, target price). Use it for research done anywhere, so it's all in one place.",
+      input: {
+        title: z.string().min(1).max(120),
+        kind: z
+          .enum(RESEARCH_KINDS)
+          .optional()
+          .describe("physical (default) or digital"),
+        notes: z.string().max(5000).optional(),
+        image_url: z.string().optional(),
+        target_price_cents: cents.optional(),
+        supplier: supplierSchema.optional(),
+        ads: z.array(adSchema).max(20).optional(),
+        stage: z.enum(STAGES).optional(),
+      },
+    },
+    async ({ target_price_cents, ads, ...rest }) => ({
+      idea: await createResearch(
+        {
+          ...rest,
+          ...(target_price_cents !== undefined
+            ? { target_price: target_price_cents }
+            : {}),
+          ...(ads
+            ? { ads: ads.map((ad) => ({ ...ad, source: "manual" })) }
+            : {}),
+        },
+        storeId,
+      ),
+    }),
+  );
+
+  tool(
+    "research",
+    "update_research_idea",
+    {
+      title: "Update a research idea",
+      annotations: write,
+      description:
+        "Changes an idea's stage, notes, numbers, supplier or ads. Fields you leave out stay as they are; ads and supplier replace the saved ones.",
+      input: {
+        id: z.string(),
+        title: z.string().min(1).max(120).optional(),
+        kind: z.enum(RESEARCH_KINDS).optional(),
+        stage: z.enum(STAGES).optional(),
+        notes: z.string().max(5000).optional(),
+        image_url: z.string().nullable().optional(),
+        target_price_cents: cents.nullable().optional(),
+        supplier: supplierSchema.nullable().optional(),
+        ads: z.array(adSchema).max(20).optional(),
+      },
+    },
+    async ({ target_price_cents, ads, ...rest }) => ({
+      idea: await updateResearch(
+        {
+          ...rest,
+          ...(target_price_cents !== undefined
+            ? { target_price: target_price_cents }
+            : {}),
+          ...(ads
+            ? { ads: ads.map((ad) => ({ ...ad, source: "manual" })) }
+            : {}),
+        },
+        storeId,
+      ),
+    }),
+  );
 
   // ── Build (drafts only) ───────────────────────────────────────────────────────────────────
-  tool("build", "create_store", {
-    title: "Create a draft store", annotations: write,
-    description: "Creates a draft single-product store for a physical product, from a research idea (named after it, and linked) or from scratch. Then use get_store and save_store_draft to build the page.",
-    input: {
-      slug: z.string().describe("Store URL: lowercase letters, numbers, hyphens (/s/<slug>)"),
-      research_idea_id: z.string().optional(), name: z.string().max(120).optional().describe("Needed when not creating from a research idea"),
-      theme: z.enum(THEMES).optional(),look:z.record(z.string(),z.unknown()).optional().describe('Optional custom colors/fonts look from generate_storefront_look; not limited to presets.'),
+  tool(
+    "build",
+    "create_store",
+    {
+      title: "Create a draft store",
+      annotations: write,
+      description:
+        "Creates a STANDALONE single-product store. For an item belonging to a brand storefront use create_storefront_product instead. Then use get_store and save_store_draft to build the page.",
+      input: {
+        slug: z
+          .string()
+          .describe(
+            "Store URL: lowercase letters, numbers, hyphens (/s/<slug>)",
+          ),
+        research_idea_id: z.string().optional(),
+        name: z
+          .string()
+          .max(120)
+          .optional()
+          .describe("Needed when not creating from a research idea"),
+        theme: z.enum(THEMES).optional(),
+        look: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe(
+            "Optional custom colors/fonts look from generate_storefront_look; not limited to presets.",
+          ),
+      },
     },
-  }, async ({ slug, research_idea_id, name, theme, look }) => {
-    const { productId } = research_idea_id
-      ? await createStoreFromResearch({ id: research_idea_id, slug, theme, look }, storeId)
-      : await createStore({ name, slug, theme, look }, storeId).then(({ id }) => ({ productId: id }));
-    return { productId, next: "Call get_store with this productId, fill in the page, variants, shipping and policies, then save_store_draft." };
-  });
-
-  tool("build", "save_store_draft", {
-    title: "Save a draft store", annotations: write,
-    description: "Saves a store document (from get_store, edited) as a draft. Send the whole document with the revision you received. Only draft stores can be changed.",
-    input: { document: z.record(z.string(), z.unknown()).describe("The full document from get_store, edited") },
-  }, ({ document }) => saveStoreDraft(document, storeId));
-
-  tool("build", "create_digital_product_draft", {
-    title: "Create a digital product draft", annotations: write,
-    description: "Creates a draft digital product (guide, template, toolkit). Add the cover image and the PDF/ZIP afterwards with import_file. Optionally links the research idea it came from.",
-    input: {
-      name: z.string().min(1).max(120), slug: z.string().describe("URL: lowercase letters, numbers, hyphens (/p/<slug>)"),
-      tagline: z.string().max(200).optional(), description: z.string().max(10000).optional(), includes: z.array(z.string().max(200)).max(12).optional(),
-      price_cents: z.number().int().min(50), currency: z.string().optional().describe("usd (default), gbp, eur, cad, aud"),
-      research_idea_id: z.string().optional(),
+    async ({ slug, research_idea_id, name, theme, look }) => {
+      const { productId } = research_idea_id
+        ? await createStoreFromResearch(
+            { id: research_idea_id, slug, theme, look },
+            storeId,
+          )
+        : await createStore({ name, slug, theme, look }, storeId).then(
+            ({ id }) => ({ productId: id }),
+          );
+      return {
+        productId,
+        next: "Call get_store with this productId, fill in the page, variants, shipping and policies, then save_store_draft.",
+      };
     },
-  }, ({ price_cents, research_idea_id, ...fields }) => createDigitalDraft({ ...fields, price: price_cents }, research_idea_id, storeId));
+  );
 
-  tool("build", "update_digital_product_draft", {
-    title: "Update a digital product draft", annotations: write,
-    description: "Changes a draft digital product's text, price or included items. Fields you leave out stay as they are.",
-    input: {
-      product_id: z.string(), name: z.string().min(1).max(120).optional(), slug: z.string().optional(), tagline: z.string().max(200).optional(),
-      description: z.string().max(10000).optional(), includes: z.array(z.string().max(200)).max(12).optional(),
-      price_cents: z.number().int().min(50).optional(), currency: z.string().optional(),
+  tool(
+    "build",
+    "save_store_draft",
+    {
+      title: "Save a draft store",
+      annotations: write,
+      description:
+        "Saves a store document (from get_store, edited) as a draft. Send the whole document with the revision you received. Only draft stores can be changed.",
+      input: {
+        document: z
+          .record(z.string(), z.unknown())
+          .describe("The full document from get_store, edited"),
+      },
     },
-  }, ({ product_id, price_cents, ...fields }) => updateDigitalDraft(product_id, { ...fields, ...(price_cents !== undefined ? { price: price_cents } : {}) }, storeId));
+    ({ document }) => saveStoreDraft(document, storeId),
+  );
 
-  tool("build", "import_file", {
-    title: "Add an image or file", annotations: write,
-    description: "Adds a file to a draft: store_media (images/videos for a store's page and variants), cover (a digital product's cover image), or download (its PDF/ZIP). Give one source: a public https url, an upload_id from start_file_upload, or an attached file.",
-    input: {
-      product_id: z.string(), purpose: z.enum(["store_media", "cover", "download"]),
-      url: z.string().optional(), upload_id: z.string().optional(), file: fileSchema.optional(),
-      base64: z.string().max(1_400_000).optional().describe("Small files (≤1 MB) inline as base64; use start_file_upload for larger ones"),
+  tool(
+    "build",
+    "create_digital_product_draft",
+    {
+      title: "Create a digital product draft",
+      annotations: write,
+      description:
+        "Creates a draft digital product (guide, template, toolkit). Add the cover image and the PDF/ZIP afterwards with import_file. Optionally links the research idea it came from.",
+      input: {
+        name: z.string().min(1).max(120),
+        slug: z
+          .string()
+          .describe("URL: lowercase letters, numbers, hyphens (/p/<slug>)"),
+        tagline: z.string().max(200).optional(),
+        description: z.string().max(10000).optional(),
+        includes: z.array(z.string().max(200)).max(12).optional(),
+        price_cents: z.number().int().min(50),
+        currency: z
+          .string()
+          .optional()
+          .describe("usd (default), gbp, eur, cad, aud"),
+        research_idea_id: z.string().optional(),
+      },
     },
-    meta: { "openai/fileParams": ["file"] },
-  }, async ({ product_id, purpose, url, upload_id, file, base64 }) => {
-    const sources = [url, upload_id, file?.download_url, base64].filter(Boolean);
-    if (sources.length !== 1) throw new HttpError(400, "Give exactly one source: url, upload_id, file or base64.");
-    let bytes: Uint8Array; let name = "file";
-    if (upload_id) {
-      const upload = await finishUpload(caller.connection.id, upload_id);
-      if (upload.productId !== product_id) throw new HttpError(400, "That upload was started for a different product.");
-      bytes = upload.bytes; name = upload.filename;
-    } else if (base64) {
-      bytes = decodeBase64(base64);
-      if (bytes.length > 1024 * 1024) throw new HttpError(400, "Inline files can be up to 1 MB. Use start_file_upload for larger ones.");
-    } else {
-      const downloaded = await downloadFile((url ?? file!.download_url)!);
-      bytes = downloaded.bytes; name = downloaded.name;
-    }
-    return purpose === "store_media" ? addStoreMedia(product_id, bytes, storeId) : attachDigitalFile(product_id, purpose, bytes, name, storeId);
-  });
+    ({ price_cents, research_idea_id, ...fields }) =>
+      createDigitalDraft(
+        { ...fields, price: price_cents },
+        research_idea_id,
+        storeId,
+      ),
+  );
 
-  tool("build", "start_file_upload", {
-    title: "Start a file upload", annotations: write,
-    description: "For sending a file's bytes in pieces when there's no public link: start here, send base64 pieces in order with upload_file_part, then call import_file with the upload_id.",
-    input: { product_id: z.string(), filename: z.string().max(255), size_bytes: z.number().int().min(1).max(25 * 1024 * 1024) },
-  }, async ({ product_id, filename, size_bytes }) => {
-    const product = await getCatalogProduct(product_id, storeId);
-    if (!product) throw new HttpError(404, "That product wasn't found.");
-    return startUpload(caller.connection.id, product.id, filename, size_bytes);
-  });
+  tool(
+    "build",
+    "update_digital_product_draft",
+    {
+      title: "Update a digital product draft",
+      annotations: write,
+      description:
+        "Changes a draft digital product's text, price or included items. Fields you leave out stay as they are.",
+      input: {
+        product_id: z.string(),
+        name: z.string().min(1).max(120).optional(),
+        slug: z.string().optional(),
+        tagline: z.string().max(200).optional(),
+        description: z.string().max(10000).optional(),
+        includes: z.array(z.string().max(200)).max(12).optional(),
+        price_cents: z.number().int().min(50).optional(),
+        currency: z.string().optional(),
+      },
+    },
+    ({ product_id, price_cents, ...fields }) =>
+      updateDigitalDraft(
+        product_id,
+        {
+          ...fields,
+          ...(price_cents !== undefined ? { price: price_cents } : {}),
+        },
+        storeId,
+      ),
+  );
 
-  tool("build", "upload_file_part", {
-    title: "Send part of a file", annotations: write,
-    description: "Sends the next base64 piece of an upload (index 0, 1, 2…). Each piece's length must be a multiple of 4 characters, up to 1,000,000.",
-    input: { upload_id: z.string(), index: z.number().int().min(0), data: z.string() },
-  }, ({ upload_id, index, data }) => appendUpload(caller.connection.id, upload_id, index, data));
+  tool(
+    "build",
+    "import_file",
+    {
+      title: "Add an image or file",
+      annotations: write,
+      description:
+        "Adds a file to a draft: store_media (images/videos for a store's page and variants), cover (a digital product's cover image), or download (its PDF/ZIP). Give one source: a public https url, an upload_id from start_file_upload, or an attached file.",
+      input: {
+        product_id: z.string(),
+        purpose: z.enum(["store_media", "cover", "download"]),
+        url: z.string().optional(),
+        upload_id: z.string().optional(),
+        file: fileSchema.optional(),
+        base64: z
+          .string()
+          .max(1_400_000)
+          .optional()
+          .describe(
+            "Small files (≤1 MB) inline as base64; use start_file_upload for larger ones",
+          ),
+      },
+      meta: { "openai/fileParams": ["file"] },
+    },
+    async ({ product_id, purpose, url, upload_id, file, base64 }) => {
+      const sources = [url, upload_id, file?.download_url, base64].filter(
+        Boolean,
+      );
+      if (sources.length !== 1)
+        throw new HttpError(
+          400,
+          "Give exactly one source: url, upload_id, file or base64.",
+        );
+      let bytes: Uint8Array;
+      let name = "file";
+      if (upload_id) {
+        const upload = await finishUpload(caller.connection.id, upload_id);
+        if (upload.productId !== product_id)
+          throw new HttpError(
+            400,
+            "That upload was started for a different product.",
+          );
+        bytes = upload.bytes;
+        name = upload.filename;
+      } else if (base64) {
+        bytes = decodeBase64(base64);
+        if (bytes.length > 1024 * 1024)
+          throw new HttpError(
+            400,
+            "Inline files can be up to 1 MB. Use start_file_upload for larger ones.",
+          );
+      } else {
+        const downloaded = await downloadFile((url ?? file!.download_url)!);
+        bytes = downloaded.bytes;
+        name = downloaded.name;
+      }
+      return purpose === "store_media"
+        ? addStoreMedia(product_id, bytes, storeId)
+        : attachDigitalFile(product_id, purpose, bytes, name, storeId);
+    },
+  );
 
-  tool('read','get_storefront',{title:'Read your storefront',annotations:read,description:'The full Spotlight/Catalog design document, revision, products, publishing state and a guide to custom looks, collections, navigation and pages.',input:{}},()=>assistantStorefront(storeId));
-  tool('read','generate_storefront_look',{title:'Compose a custom look',annotations:read,description:'Generate an accessible starting look from a brand brief and seed. Does not save or publish. Customize the returned look in save_storefront_draft or create_store.',input:{brief:z.string().max(2000),seed:z.number().int().min(0).max(2147483647).default(0)}},async({brief,seed})=>({look:generateSiteLook(brief,seed)}));
-  tool('read','preview_storefront',{title:'Preview your storefront in chat',annotations:read,description:'Show the saved storefront inside compatible MCP Apps assistants. Includes private draft products and ten-minute image links, no checkout. Other clients get a text summary. Save edits first. Refresh to renew images.',input:{version:z.enum(['draft','published']).default('draft')},meta:{ui:{resourceUri:previewUri,visibility:['model','app']},'openai/outputTemplate':previewUri,'openai/toolInvocation/invoking':'Preparing your storefront…','openai/toolInvocation/invoked':'Storefront ready to explore'}},({version})=>assistantSitePreview(storeId,version));
-  tool('build','create_storefront_draft',{title:'Create a brand storefront draft',annotations:write,description:'Create a Spotlight or Catalog draft with a custom look from a brand brief. First read get_storefront and supply its current revision. Saves only a draft; existing live design stays unchanged.',input:{name:z.string().min(1).max(80),mode:z.enum(['spotlight','catalog']),brief:z.string().max(2000).default(''),revision:z.number().int().min(0),seed:z.number().int().min(0).max(2147483647).default(0)}},args=>assistantCreateSite(storeId,args));
-  tool('build','save_storefront_draft',{title:'Save storefront design',annotations:write,description:'Save the complete site from get_storefront, including own colors/fonts/layout, homepage, categories, product selections, pages and navigation. Provide its exact revision. A separate draft is saved even when the store is live; this never publishes.',input:{revision:z.number().int().min(0),site:z.record(z.string(),z.unknown())}},({revision,site})=>assistantSaveSite(storeId,revision,site));
-  tool('build','start_storefront_image_upload',{title:'Start a storefront image upload',annotations:write,description:'Start sending a logo or homepage image in chunks (up to 4 MB). Send upload_file_part then import_storefront_image with this upload ID. No product is required.',input:{filename:z.string().max(200),size_bytes:z.number().int().min(1).max(4*1024*1024)}},({filename,size_bytes})=>startUpload(caller.connection.id,null,filename,size_bytes));
-  tool('build','import_storefront_image',{title:'Add a storefront logo or photo',annotations:write,description:'Upload a PNG, JPG, WebP or AVIF for logoPath or heroImagePath. Give exactly one source: public HTTPS URL, file, upload_id from start_storefront_image_upload, or base64 (up to 1 MB inline). Maximum image 4 MB. Returns an owned path; save it in the site draft.',input:{url:z.string().optional(),file:fileSchema.optional(),upload_id:z.string().optional(),base64:z.string().max(1400000).optional()},meta:{'openai/fileParams':['file']}},async({url,file,upload_id,base64})=>{
-    if([url,file?.download_url,upload_id,base64].filter(Boolean).length!==1)throw new HttpError(400,'Give exactly one image source.');
-    let bytes:Uint8Array;
-    if(upload_id){const upload=await finishUpload(caller.connection.id,upload_id);if(upload.productId!==null)throw new HttpError(400,'Use an upload started for storefront imagery.');bytes=upload.bytes;}
-    else if(base64){bytes=decodeBase64(base64);if(bytes.length>1024*1024)throw new HttpError(400,'Use chunk upload for images larger than 1 MB.');}
-    else bytes=(await downloadFile(url??file!.download_url,4*1024*1024)).bytes;
-    return assistantSiteImage(storeId,bytes);
-  });
-  const confirmed={revision:z.number().int().min(0),confirm_name:z.string().min(1).max(120)};
-  tool('manage','publish_product',{title:'Publish a ready product',annotations:write,description:'Publish an owned physical or digital product after the user requests publication. Requires the exact name and revision. Runs the admin file, shipping, policies and merchant Stripe checks; does not charge a customer.',input:{...confirmed,product_id:z.string()}},({product_id,revision,confirm_name})=>assistantPublishProduct(storeId,product_id,revision,confirm_name));
-  tool('manage','publish_storefront',{title:'Publish storefront design',annotations:write,description:'Publish the saved storefront draft after the user requests going live. Requires its exact revision/name and published products plus a ready merchant Stripe account. Changes the public site.',input:confirmed},({revision,confirm_name})=>assistantManageSite(storeId,'publish',revision,confirm_name));
-  tool('manage','unpublish_storefront',{title:'Take storefront offline',annotations:{...write,destructiveHint:true},description:'Remove the published brand storefront after the user requests this. Keeps its draft, products, product pages and order history. Requires its exact revision/name.',input:confirmed},({revision,confirm_name})=>assistantManageSite(storeId,'unpublish',revision,confirm_name));
-  tool('manage','delete_storefront',{title:'Delete storefront design',annotations:{...write,destructiveHint:true},description:'Delete saved and published storefront design, homepage, categories and navigation after the user requests deletion of this exact storefront. Keeps products and orders. Cannot be undone in the app. Requires its exact revision/name.',input:confirmed},({revision,confirm_name})=>assistantManageSite(storeId,'delete',revision,confirm_name));
-  tool('manage','delete_product_store',{title:'Delete a product store',annotations:{...write,destructiveHint:true},description:'Remove one physical product store and take its page offline, only after the user requests deletion of this exact store. Retains past orders and files. Cannot be undone in the app. Requires exact revision/name from get_store.',input:{...confirmed,product_id:z.string()}},({product_id,revision,confirm_name})=>deleteStoreProduct({id:product_id,revision,confirm_name},storeId));
+  tool(
+    "build",
+    "start_file_upload",
+    {
+      title: "Start a file upload",
+      annotations: write,
+      description:
+        "For sending a file's bytes in pieces when there's no public link: start here, send base64 pieces in order with upload_file_part, then call import_file with the upload_id.",
+      input: {
+        product_id: z.string(),
+        filename: z.string().max(255),
+        size_bytes: z
+          .number()
+          .int()
+          .min(1)
+          .max(25 * 1024 * 1024),
+      },
+    },
+    async ({ product_id, filename, size_bytes }) => {
+      const product = await getCatalogProduct(product_id, storeId);
+      if (!product) throw new HttpError(404, "That product wasn't found.");
+      return startUpload(
+        caller.connection.id,
+        product.id,
+        filename,
+        size_bytes,
+      );
+    },
+  );
+
+  tool(
+    "build",
+    "upload_file_part",
+    {
+      title: "Send part of a file",
+      annotations: write,
+      description:
+        "Sends the next base64 piece of an upload (index 0, 1, 2…). Each piece's length must be a multiple of 4 characters, up to 1,000,000.",
+      input: {
+        upload_id: z.string(),
+        index: z.number().int().min(0),
+        data: z.string(),
+      },
+    },
+    ({ upload_id, index, data }) =>
+      appendUpload(caller.connection.id, upload_id, index, data),
+  );
+
+  const siteIdInput = { storefront_id: z.string().uuid().optional() };
+  tool(
+    "read",
+    "list_storefronts",
+    {
+      title: "List branded storefronts",
+      description:
+        "Every active brand storefront in this workspace, its catalog count and publishing state. Choose its id for other storefront tools.",
+      annotations: read,
+      input: {},
+    },
+    async () => ({
+      storefronts: (await listStorefronts(storeId)).map((f) => ({
+        id: f.id,
+        name: f.site_draft?.name ?? f.site_published?.name,
+        published: !!f.site_published,
+        productCount:
+          (f.site_draft ?? f.site_published)?.productIds.length ?? 0,
+        editorUrl: `/admin/site/${f.id}`,
+        publicUrl: f.site_published
+          ? `${getEnv().APP_URL}/sites/${f.id}`
+          : null,
+      })),
+    }),
+  );
+  tool(
+    "read",
+    "get_storefront",
+    {
+      title: "Read your storefront",
+      annotations: read,
+      description:
+        "The full Spotlight/Catalog design document, revision, products, publishing state and a guide to custom looks, collections, navigation and pages.",
+      input: siteIdInput,
+    },
+    ({ storefront_id }) => assistantStorefront(storeId, storefront_id),
+  );
+  tool(
+    "read",
+    "generate_storefront_look",
+    {
+      title: "Compose a custom look",
+      annotations: read,
+      description:
+        "Generate an accessible starting look from a brand brief and seed. Does not save or publish. Customize the returned look in save_storefront_draft or create_store.",
+      input: {
+        brief: z.string().max(2000),
+        seed: z.number().int().min(0).max(2147483647).default(0),
+      },
+    },
+    async ({ brief, seed }) => ({ look: generateSiteLook(brief, seed) }),
+  );
+  tool(
+    "read",
+    "preview_storefront",
+    {
+      title: "Preview your storefront in chat",
+      annotations: read,
+      description:
+        "Show the saved storefront inside compatible MCP Apps assistants. Includes private draft products and ten-minute image links, no checkout. Other clients get a text summary. Save edits first. Refresh to renew images.",
+      input: {
+        ...siteIdInput,
+        version: z.enum(["draft", "published"]).default("draft"),
+      },
+      meta: {
+        ui: { resourceUri: previewUri, visibility: ["model", "app"] },
+        "openai/outputTemplate": previewUri,
+        "openai/toolInvocation/invoking": "Preparing your storefront…",
+        "openai/toolInvocation/invoked": "Storefront ready to explore",
+      },
+    },
+    ({ version, storefront_id }) =>
+      assistantSitePreview(storeId, version, storefront_id),
+  );
+  tool(
+    "build",
+    "create_storefront_draft",
+    {
+      title: "Create a brand storefront draft",
+      annotations: write,
+      description:
+        "Create a Spotlight or Catalog draft with a custom look from a brand brief. Creates a NEW distinct storefront; never replaces an existing brand. Returns its id and an external draft-preview URL. For edits use save_storefront_draft with storefront_id.",
+      input: {
+        name: z.string().min(1).max(80),
+        mode: z.enum(["spotlight", "catalog"]),
+        brief: z.string().max(2000).default(""),
+        revision: z.number().int().min(0).default(0),
+        seed: z.number().int().min(0).max(2147483647).default(0),
+      },
+    },
+    (args) => assistantCreateSite(storeId, args),
+  );
+  tool(
+    "build",
+    "save_storefront_draft",
+    {
+      title: "Save storefront design",
+      annotations: write,
+      description:
+        "Save the complete site from get_storefront, including own colors/fonts/layout, homepage, categories, product selections, pages and navigation. Provide its exact revision. A separate draft is saved even when the store is live; this never publishes.",
+      input: {
+        ...siteIdInput,
+        revision: z.number().int().min(0),
+        site: z.record(z.string(), z.unknown()),
+      },
+    },
+    ({ revision, site, storefront_id }) =>
+      assistantSaveSite(storeId, revision, site, storefront_id),
+  );
+  tool(
+    "build",
+    "start_storefront_image_upload",
+    {
+      title: "Start a storefront image upload",
+      annotations: write,
+      description:
+        "Start sending a logo or homepage image in chunks (up to 4 MB). Send upload_file_part then import_storefront_image with this upload ID. No product is required.",
+      input: {
+        filename: z.string().max(200),
+        size_bytes: z
+          .number()
+          .int()
+          .min(1)
+          .max(4 * 1024 * 1024),
+      },
+    },
+    ({ filename, size_bytes }) =>
+      startUpload(caller.connection.id, null, filename, size_bytes),
+  );
+  tool(
+    "build",
+    "import_storefront_image",
+    {
+      title: "Add a storefront logo or photo",
+      annotations: write,
+      description:
+        "Upload a PNG, JPG, WebP or AVIF for logoPath or heroImagePath. Give exactly one source: public HTTPS URL, file, upload_id from start_storefront_image_upload, or base64 (up to 1 MB inline). Maximum image 4 MB. Returns an owned path; save it in the site draft.",
+      input: {
+        url: z.string().optional(),
+        file: fileSchema.optional(),
+        upload_id: z.string().optional(),
+        base64: z.string().max(1400000).optional(),
+      },
+      meta: { "openai/fileParams": ["file"] },
+    },
+    async ({ url, file, upload_id, base64 }) => {
+      if (
+        [url, file?.download_url, upload_id, base64].filter(Boolean).length !==
+        1
+      )
+        throw new HttpError(400, "Give exactly one image source.");
+      let bytes: Uint8Array;
+      if (upload_id) {
+        const upload = await finishUpload(caller.connection.id, upload_id);
+        if (upload.productId !== null)
+          throw new HttpError(
+            400,
+            "Use an upload started for storefront imagery.",
+          );
+        bytes = upload.bytes;
+      } else if (base64) {
+        bytes = decodeBase64(base64);
+        if (bytes.length > 1024 * 1024)
+          throw new HttpError(
+            400,
+            "Use chunk upload for images larger than 1 MB.",
+          );
+      } else
+        bytes = (await downloadFile(url ?? file!.download_url, 4 * 1024 * 1024))
+          .bytes;
+      return assistantSiteImage(storeId, bytes);
+    },
+  );
+  const confirmed = {
+    ...siteIdInput,
+    revision: z.number().int().min(0),
+    confirm_name: z.string().min(1).max(120),
+  };
+  tool(
+    "manage",
+    "publish_product",
+    {
+      title: "Publish a ready product",
+      annotations: write,
+      description:
+        "Publish an owned physical or digital product after the user requests publication. Requires the exact name and revision. Runs the admin file, shipping, policies and merchant Stripe checks; does not charge a customer.",
+      input: { ...confirmed, product_id: z.string() },
+    },
+    ({ product_id, revision, confirm_name }) =>
+      assistantPublishProduct(storeId, product_id, revision, confirm_name),
+  );
+  tool(
+    "manage",
+    "publish_storefront",
+    {
+      title: "Publish storefront design",
+      annotations: write,
+      description:
+        "Publish the saved storefront draft after the user requests going live. Requires its exact revision/name and published products plus a ready merchant Stripe account. Changes the public site.",
+      input: confirmed,
+    },
+    ({ revision, confirm_name, storefront_id }) =>
+      assistantManageSite(
+        storeId,
+        "publish",
+        revision,
+        confirm_name,
+        storefront_id,
+      ),
+  );
+  tool(
+    "manage",
+    "unpublish_storefront",
+    {
+      title: "Take storefront offline",
+      annotations: { ...write, destructiveHint: true },
+      description:
+        "Remove the published brand storefront after the user requests this. Keeps its draft, products, product pages and order history. Requires its exact revision/name.",
+      input: confirmed,
+    },
+    ({ revision, confirm_name, storefront_id }) =>
+      assistantManageSite(
+        storeId,
+        "unpublish",
+        revision,
+        confirm_name,
+        storefront_id,
+      ),
+  );
+  tool(
+    "manage",
+    "delete_storefront",
+    {
+      title: "Delete storefront design",
+      annotations: { ...write, destructiveHint: true },
+      description:
+        "Delete saved and published storefront design, homepage, categories and navigation after the user requests deletion of this exact storefront. Keeps products and orders. Cannot be undone in the app. Requires its exact revision/name.",
+      input: confirmed,
+    },
+    ({ revision, confirm_name, storefront_id }) =>
+      assistantManageSite(
+        storeId,
+        "delete",
+        revision,
+        confirm_name,
+        storefront_id,
+      ),
+  );
+  tool(
+    "manage",
+    "delete_product_store",
+    {
+      title: "Delete a product store",
+      annotations: { ...write, destructiveHint: true },
+      description:
+        "Remove one physical product store and take its page offline, only after the user requests deletion of this exact store. Retains past orders and files. Cannot be undone in the app. Requires exact revision/name from get_store.",
+      input: { ...confirmed, product_id: z.string() },
+    },
+    ({ product_id, revision, confirm_name }) =>
+      deleteStoreProduct({ id: product_id, revision, confirm_name }, storeId),
+  );
+  tool(
+    "build",
+    "create_storefront_product",
+    {
+      title: "Add a product to a storefront",
+      description:
+        "Create a catalog item inside one owned branded storefront, not a standalone store. Automatically adds its id to that storefront draft productIds. Use get_store/save_store_draft to complete physical variants/media/shipping; digital products use update_digital_product_draft/import_file. Storefront products use their parent storefront look.",
+      annotations: write,
+      input: {
+        storefront_id: z.string().uuid(),
+        kind: z.enum(["physical", "digital"]),
+        name: z.string().min(1).max(120),
+        slug: z.string(),
+        tagline: z.string().max(200).optional(),
+        description: z.string().max(10000).optional(),
+        price_cents: z.number().int().min(50).optional(),
+        currency: z.string().optional(),
+      },
+    },
+    async ({
+      storefront_id,
+      kind,
+      name,
+      slug,
+      tagline,
+      description,
+      price_cents,
+      currency,
+    }) =>
+      kind === "physical"
+        ? createStore({ name, slug, storefrontId: storefront_id }, storeId)
+        : createDigitalDraft(
+            {
+              name,
+              slug,
+              tagline,
+              description,
+              price: price_cents,
+              currency,
+              storefrontId: storefront_id,
+            },
+            undefined,
+            storeId,
+          ),
+  );
+  tool(
+    "build",
+    "create_storefront_preview_link",
+    {
+      title: "Create external storefront preview",
+      description:
+        "Create a shareable draft-preview URL that opens outside the admin, without login. Includes only this storefront catalog. Anyone with the link can view the draft for seven days; checkout is disabled. Links can be revoked. Requires storefront_id when multiple stores exist.",
+      annotations: write,
+      input: siteIdInput,
+    },
+    async ({ storefront_id }) => {
+      const row = await resolveStorefront(storeId, storefront_id, true),
+        owner = (await getStore(storeId)).owner_user_id;
+      if (!row || !owner)
+        throw new HttpError(404, "Save a storefront draft first.");
+      return createStorefrontPreview(storeId, owner, row.id);
+    },
+  );
+  tool(
+    "build",
+    "revoke_storefront_preview_links",
+    {
+      title: "Revoke shared storefront previews",
+      description:
+        "Revoke all external draft-preview links for one storefront. No live site, products or orders are changed.",
+      annotations: write,
+      input: siteIdInput,
+    },
+    async ({ storefront_id }) => {
+      const row = await resolveStorefront(storeId, storefront_id, true),
+        owner = (await getStore(storeId)).owner_user_id;
+      if (!row || !owner) throw new HttpError(404, "Storefront not found.");
+      return revokeStorefrontPreviews(storeId, owner, row.id);
+    },
+  );
   return server;
 }

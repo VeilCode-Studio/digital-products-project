@@ -8,16 +8,48 @@ import { listResearch } from "@/lib/research";
 import "../../../store-editor.css";
 
 export const dynamic = "force-dynamic";
-export default async function NewStorePage() {
+export default async function NewStorePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ storefront?: string }>;
+}) {
   const owner = await ownerPage();
   const { storeId } = await workspaceForUser(owner.id);
+  const { storefront } = await searchParams;
+  const { assertStorefrontProductTarget } = await import("@/lib/storefronts");
+  const storefrontId =
+    (await assertStorefrontProductTarget(storeId, storefront)) ?? undefined;
   const research = await listResearch(storeId);
   // Physical ideas that are still in play and don't have a store yet.
-  const ideas = research.filter((idea) => idea.kind !== "digital" && !idea.store_product_id && idea.stage !== "rejected")
+  const ideas = research
+    .filter(
+      (idea) =>
+        idea.kind !== "digital" &&
+        !idea.store_product_id &&
+        idea.stage !== "rejected",
+    )
     .map((idea) => ({ id: idea.id, title: idea.title, stage: idea.stage }));
-  return <><NavSection href="/admin/stores" />
-    <Link href="/admin/stores" className="back-link"><ArrowLeft size={15} /> All physical products</Link>
-    <div className="admin-page-heading"><div><span className="eyebrow">YOUR NEXT GOOD PRODUCT</span><h1>New physical product</h1><p>Add your product, its options and delivery details. Your storefront brings it all together.</p></div></div>
-    <NewStoreForm ideas={ideas} />
-  </>;
+  return (
+    <>
+      <NavSection href={storefrontId ? "/admin/site" : "/admin/stores"} />
+      <Link
+        href={storefrontId ? `/admin/site/${storefrontId}` : "/admin/stores"}
+        className="back-link"
+      >
+        <ArrowLeft size={15} />{" "}
+        {storefrontId ? "Back to storefront" : "All physical products"}
+      </Link>
+      <div className="admin-page-heading">
+        <div>
+          <span className="eyebrow">YOUR NEXT GOOD PRODUCT</span>
+          <h1>New physical product</h1>
+          <p>
+            Add your product, its options and delivery details. Your storefront
+            brings it all together.
+          </p>
+        </div>
+      </div>
+      <NewStoreForm ideas={ideas} storefrontId={storefrontId} />
+    </>
+  );
 }

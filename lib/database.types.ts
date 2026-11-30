@@ -1,33 +1,103 @@
-import type { CatalogProduct, Checkout, Store, DeliveryProduct, PhysicalSnapshot, ProductVariant, ShippingAddress, ShippingRate, ShippingProfile } from "./catalog.types";
-import type { PaymentConnection, PaymentOAuthAttempt, ProductPaymentRef } from "./payment.types";
+import type {
+  CatalogProduct,
+  Checkout,
+  Store,
+  DeliveryProduct,
+  PhysicalSnapshot,
+  ProductVariant,
+  ShippingAddress,
+  ShippingRate,
+  ShippingProfile,
+} from "./catalog.types";
+import type {
+  PaymentConnection,
+  PaymentOAuthAttempt,
+  ProductPaymentRef,
+} from "./payment.types";
 import type { RateInput, VariantInput } from "./store-input";
 import type { ResearchProduct } from "./research.types";
 import type { StoreDomain } from "./domain-types";
 import type { DomainPurchase } from "./domain-purchase.types";
 // Mirrors the migrations. Keep these types with the schema.
 export type McpScope = "read" | "research" | "build" | "manage";
-export type McpClient = { client_id: string; name: string; redirect_uris: string[]; secret_hash: string | null; jwks_uri: string | null; created_at: string };
+export type McpClient = {
+  client_id: string;
+  name: string;
+  redirect_uris: string[];
+  secret_hash: string | null;
+  jwks_uri: string | null;
+  created_at: string;
+};
 export type McpConnection = {
-  id: string; store_id: string; kind: "oauth" | "token"; name: string; client_id: string | null; scopes: McpScope[];
-  created_at: string; last_used_at: string | null; revoked_at: string | null;
+  id: string;
+  store_id: string;
+  kind: "oauth" | "token";
+  name: string;
+  client_id: string | null;
+  scopes: McpScope[];
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
 };
 export type McpSecret = {
-  hash: string; kind: "code" | "access" | "refresh" | "personal"; connection_id: string;
-  details: Record<string, unknown>; expires_at: string | null; used_at: string | null; created_at: string;
+  hash: string;
+  kind: "code" | "access" | "refresh" | "personal";
+  connection_id: string;
+  details: Record<string, unknown>;
+  expires_at: string | null;
+  used_at: string | null;
+  created_at: string;
 };
-export type McpActivity = { id: number; connection_id: string; tool: string; summary: string; ok: boolean; created_at: string };
-export type McpUpload = { id: string; connection_id: string; product_id: string | null; filename: string; size: number; parts: string[]; received: number; created_at: string };
+export type McpActivity = {
+  id: number;
+  connection_id: string;
+  tool: string;
+  summary: string;
+  ok: boolean;
+  created_at: string;
+};
+export type McpUpload = {
+  id: string;
+  connection_id: string;
+  product_id: string | null;
+  filename: string;
+  size: number;
+  parts: string[];
+  received: number;
+  created_at: string;
+};
 import type { DiscountCode } from "./discount-codes";
 import type { Subscriber } from "./subscribers";
 import type { Review as ReviewRow } from "./reviews";
 
 // supabase/migrations/20261119000000_short_links.sql
 export type ShortLink = {
-  id: string; store_id: string; slug: string; product_id: string | null; source: "tiktok" | "instagram" | "youtube" | "facebook" | "other"; label: string | null;
-  active: boolean; clicks: number; last_clicked_at: string | null; created_at: string; updated_at: string;
+  id: string;
+  store_id: string;
+  slug: string;
+  product_id: string | null;
+  source: "tiktok" | "instagram" | "youtube" | "facebook" | "other";
+  label: string | null;
+  active: boolean;
+  clicks: number;
+  last_clicked_at: string | null;
+  created_at: string;
+  updated_at: string;
 };
-export type ShortLinkClick = { id: number; link_id: string; created_at: string; country: string | null; device: "mobile" | "tablet" | "desktop" | null; in_app: "tiktok" | "instagram" | "facebook" | null };
-export type IntegrationToken = { provider: "cj"; access_token: string; expires_at: string; updated_at: string };
+export type ShortLinkClick = {
+  id: number;
+  link_id: string;
+  created_at: string;
+  country: string | null;
+  device: "mobile" | "tablet" | "desktop" | null;
+  in_app: "tiktok" | "instagram" | "facebook" | null;
+};
+export type IntegrationToken = {
+  provider: "cj";
+  access_token: string;
+  expires_at: string;
+  updated_at: string;
+};
 export type Order = {
   cart_snapshot?: import("./cart-types").CartSnapshot | null;
   id: string;
@@ -80,70 +150,392 @@ export type Order = {
   refunded_amount?: number | null;
 };
 export type DelayNotice = { sentAt: string; shipBy: string; reason: string };
-export type FulfillmentStatus = "needs_ordering" | "ordered" | "shipped" | "delivered" | "cancelled";
+export type FulfillmentStatus =
+  | "needs_ordering"
+  | "ordered"
+  | "shipped"
+  | "delivered"
+  | "cancelled";
 
-export type StripeOnboardingAccount = { id: string; store_id: string; owner_user_id: string; livemode: boolean; country: string; display_name: string; contact_email: string; account_id: string | null; created_at: string };
-export type CartDownload = { id: string; order_id: string; store_id: string; product_id: string; product_snapshot: DeliveryProduct; token_hash: string; expires_at: string; download_count: number };
+export type StripeOnboardingAccount = {
+  id: string;
+  store_id: string;
+  owner_user_id: string;
+  livemode: boolean;
+  country: string;
+  display_name: string;
+  contact_email: string;
+  account_id: string | null;
+  created_at: string;
+};
+export type CartDownload = {
+  id: string;
+  order_id: string;
+  store_id: string;
+  product_id: string;
+  product_snapshot: DeliveryProduct;
+  token_hash: string;
+  expires_at: string;
+  download_count: number;
+};
 export type Database = {
   public: {
     Tables: {
-      domain_purchases: { Row: DomainPurchase; Insert: Pick<DomainPurchase, "id" | "store_id" | "owner_user_id" | "product_id" | "hostname" | "origin" | "livemode" | "amount" | "renewal_amount" | "years" | "request_hash" | "contact"> & Partial<DomainPurchase>; Update: Partial<DomainPurchase>; Relationships: [] };
-      store_domains: { Row: StoreDomain; Insert: Pick<StoreDomain, "id" | "store_id" | "product_id" | "hostname"> & Partial<StoreDomain>; Update: Partial<StoreDomain>; Relationships: [] };
-      cart_downloads: { Row: CartDownload; Insert: Omit<CartDownload, "id" | "download_count"> & Partial<CartDownload>; Update: Partial<CartDownload>; Relationships: [] };
-      stripe_onboarding_accounts: { Row: StripeOnboardingAccount; Insert: Partial<StripeOnboardingAccount> & Pick<StripeOnboardingAccount, "store_id" | "owner_user_id" | "livemode" | "country" | "display_name" | "contact_email">; Update: Partial<StripeOnboardingAccount>; Relationships: [] };
-      payment_connections: { Row: PaymentConnection; Insert: Partial<PaymentConnection> & Pick<PaymentConnection, "store_id" | "provider" | "external_account_id" | "livemode" | "status">; Update: Partial<PaymentConnection>; Relationships: [] };
-      payment_oauth_attempts: { Row: PaymentOAuthAttempt; Insert: PaymentOAuthAttempt; Update: Partial<PaymentOAuthAttempt>; Relationships: [] };
-      product_payment_refs: { Row: ProductPaymentRef; Insert: ProductPaymentRef; Update: Partial<ProductPaymentRef>; Relationships: [] };
+      storefronts: {
+        Row: import("./storefront-record.types").StorefrontRecord;
+        Insert: Partial<import("./storefront-record.types").StorefrontRecord> &
+          Pick<
+            import("./storefront-record.types").StorefrontRecord,
+            "id" | "store_id"
+          >;
+        Update: Partial<import("./storefront-record.types").StorefrontRecord>;
+        Relationships: [];
+      };
+      storefront_preview_links: {
+        Row: import("./storefront-record.types").StorefrontPreviewLink;
+        Insert: Pick<
+          import("./storefront-record.types").StorefrontPreviewLink,
+          "store_id" | "storefront_id" | "token_hash" | "expires_at"
+        > &
+          Partial<import("./storefront-record.types").StorefrontPreviewLink>;
+        Update: Partial<
+          import("./storefront-record.types").StorefrontPreviewLink
+        >;
+        Relationships: [];
+      };
+      domain_purchases: {
+        Row: DomainPurchase;
+        Insert: Pick<
+          DomainPurchase,
+          | "id"
+          | "store_id"
+          | "owner_user_id"
+          | "product_id"
+          | "hostname"
+          | "origin"
+          | "livemode"
+          | "amount"
+          | "renewal_amount"
+          | "years"
+          | "request_hash"
+          | "contact"
+        > &
+          Partial<DomainPurchase>;
+        Update: Partial<DomainPurchase>;
+        Relationships: [];
+      };
+      store_domains: {
+        Row: StoreDomain;
+        Insert: Pick<
+          StoreDomain,
+          "id" | "store_id" | "product_id" | "hostname"
+        > &
+          Partial<StoreDomain>;
+        Update: Partial<StoreDomain>;
+        Relationships: [];
+      };
+      cart_downloads: {
+        Row: CartDownload;
+        Insert: Omit<CartDownload, "id" | "download_count"> &
+          Partial<CartDownload>;
+        Update: Partial<CartDownload>;
+        Relationships: [];
+      };
+      stripe_onboarding_accounts: {
+        Row: StripeOnboardingAccount;
+        Insert: Partial<StripeOnboardingAccount> &
+          Pick<
+            StripeOnboardingAccount,
+            | "store_id"
+            | "owner_user_id"
+            | "livemode"
+            | "country"
+            | "display_name"
+            | "contact_email"
+          >;
+        Update: Partial<StripeOnboardingAccount>;
+        Relationships: [];
+      };
+      payment_connections: {
+        Row: PaymentConnection;
+        Insert: Partial<PaymentConnection> &
+          Pick<
+            PaymentConnection,
+            | "store_id"
+            | "provider"
+            | "external_account_id"
+            | "livemode"
+            | "status"
+          >;
+        Update: Partial<PaymentConnection>;
+        Relationships: [];
+      };
+      payment_oauth_attempts: {
+        Row: PaymentOAuthAttempt;
+        Insert: PaymentOAuthAttempt;
+        Update: Partial<PaymentOAuthAttempt>;
+        Relationships: [];
+      };
+      product_payment_refs: {
+        Row: ProductPaymentRef;
+        Insert: ProductPaymentRef;
+        Update: Partial<ProductPaymentRef>;
+        Relationships: [];
+      };
       research_products: {
         Row: ResearchProduct & { store_id: string };
-        Insert: Pick<ResearchProduct, "title"> & Partial<ResearchProduct> & { store_id: string };
+        Insert: Pick<ResearchProduct, "title"> &
+          Partial<ResearchProduct> & { store_id: string };
         Update: Partial<ResearchProduct>;
         Relationships: [];
       };
-      mcp_clients: { Row: McpClient; Insert: Omit<McpClient, "created_at" | "secret_hash" | "jwks_uri"> & { secret_hash?: string | null; jwks_uri?: string | null }; Update: Partial<McpClient>; Relationships: [] };
-      mcp_connections: { Row: McpConnection; Insert: Pick<McpConnection, "store_id" | "kind" | "name" | "scopes"> & Partial<McpConnection>; Update: Partial<McpConnection>; Relationships: [] };
-      mcp_secrets: { Row: McpSecret; Insert: Pick<McpSecret, "hash" | "kind" | "connection_id"> & Partial<McpSecret>; Update: Partial<McpSecret>; Relationships: [] };
-      mcp_activity: { Row: McpActivity; Insert: Pick<McpActivity, "connection_id" | "tool" | "summary" | "ok">; Update: Partial<McpActivity>; Relationships: [] };
-      mcp_uploads: { Row: McpUpload; Insert: Pick<McpUpload, "connection_id" | "product_id" | "filename" | "size"> & Partial<McpUpload>; Update: Partial<McpUpload>; Relationships: [] };
-      integration_tokens: { Row: IntegrationToken; Insert: Omit<IntegrationToken, "updated_at"> & { updated_at?: string }; Update: Partial<IntegrationToken>; Relationships: [] };
-      short_links: { Row: ShortLink; Insert: Pick<ShortLink, "store_id" | "slug"> & Partial<ShortLink>; Update: Partial<ShortLink>; Relationships: [] };
-      reviews: { Row: ReviewRow; Insert: Pick<ReviewRow, "store_id" | "order_id" | "product_id" | "rating" | "display_name"> & Partial<ReviewRow>; Update: Partial<ReviewRow>; Relationships: [] };
-      subscribers: { Row: Subscriber; Insert: Pick<Subscriber, "store_id" | "email" | "unsubscribe_token"> & Partial<Subscriber>; Update: Partial<Subscriber>; Relationships: [] };
-      discount_codes: { Row: DiscountCode; Insert: Omit<DiscountCode, "id" | "active" | "created_at" | "updated_at"> & Partial<DiscountCode>; Update: Partial<DiscountCode>; Relationships: [] };
-      short_link_clicks: { Row: ShortLinkClick; Insert: Pick<ShortLinkClick, "link_id"> & Partial<ShortLinkClick>; Update: Partial<ShortLinkClick>; Relationships: [] };
-      stores: { Row: Store; Insert: Store; Update: Partial<Store>; Relationships: [] };
-      shipping_rates: { Row: ShippingRate; Insert: ShippingRate; Update: Partial<ShippingRate>; Relationships: [] };
-      shipping_profiles: { Row: ShippingProfile; Insert: ShippingProfile; Update: Partial<ShippingProfile>; Relationships: [] };
-      product_variants: { Row: ProductVariant; Insert: Pick<ProductVariant, "id" | "store_id" | "product_id" | "price_amount"> & Partial<ProductVariant>; Update: Partial<ProductVariant>; Relationships: [] };
-      products: { Row: CatalogProduct; Insert: Pick<CatalogProduct, "id" | "store_id" | "slug" | "name"> & Partial<CatalogProduct>; Update: Partial<CatalogProduct>; Relationships: [] };
-      checkouts: { Row: Checkout; Insert: Omit<Checkout, "created_at"> & { created_at?: string }; Update: Partial<Checkout>; Relationships: [] };
+      mcp_clients: {
+        Row: McpClient;
+        Insert: Omit<McpClient, "created_at" | "secret_hash" | "jwks_uri"> & {
+          secret_hash?: string | null;
+          jwks_uri?: string | null;
+        };
+        Update: Partial<McpClient>;
+        Relationships: [];
+      };
+      mcp_connections: {
+        Row: McpConnection;
+        Insert: Pick<McpConnection, "store_id" | "kind" | "name" | "scopes"> &
+          Partial<McpConnection>;
+        Update: Partial<McpConnection>;
+        Relationships: [];
+      };
+      mcp_secrets: {
+        Row: McpSecret;
+        Insert: Pick<McpSecret, "hash" | "kind" | "connection_id"> &
+          Partial<McpSecret>;
+        Update: Partial<McpSecret>;
+        Relationships: [];
+      };
+      mcp_activity: {
+        Row: McpActivity;
+        Insert: Pick<McpActivity, "connection_id" | "tool" | "summary" | "ok">;
+        Update: Partial<McpActivity>;
+        Relationships: [];
+      };
+      mcp_uploads: {
+        Row: McpUpload;
+        Insert: Pick<
+          McpUpload,
+          "connection_id" | "product_id" | "filename" | "size"
+        > &
+          Partial<McpUpload>;
+        Update: Partial<McpUpload>;
+        Relationships: [];
+      };
+      integration_tokens: {
+        Row: IntegrationToken;
+        Insert: Omit<IntegrationToken, "updated_at"> & { updated_at?: string };
+        Update: Partial<IntegrationToken>;
+        Relationships: [];
+      };
+      short_links: {
+        Row: ShortLink;
+        Insert: Pick<ShortLink, "store_id" | "slug"> & Partial<ShortLink>;
+        Update: Partial<ShortLink>;
+        Relationships: [];
+      };
+      reviews: {
+        Row: ReviewRow;
+        Insert: Pick<
+          ReviewRow,
+          "store_id" | "order_id" | "product_id" | "rating" | "display_name"
+        > &
+          Partial<ReviewRow>;
+        Update: Partial<ReviewRow>;
+        Relationships: [];
+      };
+      subscribers: {
+        Row: Subscriber;
+        Insert: Pick<Subscriber, "store_id" | "email" | "unsubscribe_token"> &
+          Partial<Subscriber>;
+        Update: Partial<Subscriber>;
+        Relationships: [];
+      };
+      discount_codes: {
+        Row: DiscountCode;
+        Insert: Omit<
+          DiscountCode,
+          "id" | "active" | "created_at" | "updated_at"
+        > &
+          Partial<DiscountCode>;
+        Update: Partial<DiscountCode>;
+        Relationships: [];
+      };
+      short_link_clicks: {
+        Row: ShortLinkClick;
+        Insert: Pick<ShortLinkClick, "link_id"> & Partial<ShortLinkClick>;
+        Update: Partial<ShortLinkClick>;
+        Relationships: [];
+      };
+      stores: {
+        Row: Store;
+        Insert: Store;
+        Update: Partial<Store>;
+        Relationships: [];
+      };
+      shipping_rates: {
+        Row: ShippingRate;
+        Insert: ShippingRate;
+        Update: Partial<ShippingRate>;
+        Relationships: [];
+      };
+      shipping_profiles: {
+        Row: ShippingProfile;
+        Insert: ShippingProfile;
+        Update: Partial<ShippingProfile>;
+        Relationships: [];
+      };
+      product_variants: {
+        Row: ProductVariant;
+        Insert: Pick<
+          ProductVariant,
+          "id" | "store_id" | "product_id" | "price_amount"
+        > &
+          Partial<ProductVariant>;
+        Update: Partial<ProductVariant>;
+        Relationships: [];
+      };
+      products: {
+        Row: CatalogProduct;
+        Insert: Pick<CatalogProduct, "id" | "store_id" | "slug" | "name"> &
+          Partial<CatalogProduct>;
+        Update: Partial<CatalogProduct>;
+        Relationships: [];
+      };
+      checkouts: {
+        Row: Checkout;
+        Insert: Omit<Checkout, "created_at"> & { created_at?: string };
+        Update: Partial<Checkout>;
+        Relationships: [];
+      };
       orders: {
         Row: Order;
-        Insert: Pick<Order, "stripe_session_id" | "product_id" | "email" | "download_token_hash" | "token_expires_at"> & Partial<Order>;
+        Insert: Pick<
+          Order,
+          | "stripe_session_id"
+          | "product_id"
+          | "email"
+          | "download_token_hash"
+          | "token_expires_at"
+        > &
+          Partial<Order>;
         Update: Partial<Order>;
         Relationships: [];
       };
     };
     Views: Record<string, never>;
     Functions: {
-      delete_store_product: { Args: { p_store_id: string; p_product_id: string; p_revision: number; p_confirm_name: string }; Returns: boolean };
-      consume_cart_download: { Args: { p_hash: string }; Returns: CartDownload[] };
-      reserve_stripe_onboarding_account: { Args: { p_store_id: string; p_owner_id: string; p_livemode: boolean; p_country: string; p_name: string; p_email: string }; Returns: StripeOnboardingAccount[] };
-      activate_v2_payment_connection: { Args: { p_store_id: string; p_owner_id: string; p_account_id: string; p_livemode: boolean; p_charges_enabled: boolean; p_payouts_enabled: boolean; p_country: string; p_requirements: string[]; p_attempt_hash: string }; Returns: string };
-      disconnect_stripe_connection: { Args: { p_store_id: string; p_owner_id: string; p_livemode: boolean }; Returns: boolean };
-      provision_workspace: { Args: { p_user_id: string; p_name: string; p_email: string }; Returns: string };
-      consume_workspace_download: { Args: { p_token_hash: string }; Returns: { product_id: string; product_snapshot: DeliveryProduct | null; store_id: string }[] };
-      consume_workspace_gift_download: { Args: { p_token_hash: string; p_max: number }; Returns: { gift_product_id: string | null; store_id: string }[] };
-      claim_domain_registration: { Args: { p_id: string }; Returns: DomainPurchase[] };
-      consume_gift_download: { Args: { p_token_hash: string; p_max: number }; Returns: { gift_product_id: string | null }[] };
-      record_short_link_click: { Args: { p_link_id: string; p_country: string | null; p_device: string | null; p_in_app: string | null }; Returns: undefined };
+      save_storefront: {
+        Args: {
+          p_store_id: string;
+          p_owner_id: string;
+          p_id: string;
+          p_revision: number;
+          p_site: import("./store-site").StoreSite;
+          p_publish: boolean;
+        };
+        Returns: number;
+      };
+      delete_store_product: {
+        Args: {
+          p_store_id: string;
+          p_product_id: string;
+          p_revision: number;
+          p_confirm_name: string;
+        };
+        Returns: boolean;
+      };
+      consume_cart_download: {
+        Args: { p_hash: string };
+        Returns: CartDownload[];
+      };
+      reserve_stripe_onboarding_account: {
+        Args: {
+          p_store_id: string;
+          p_owner_id: string;
+          p_livemode: boolean;
+          p_country: string;
+          p_name: string;
+          p_email: string;
+        };
+        Returns: StripeOnboardingAccount[];
+      };
+      activate_v2_payment_connection: {
+        Args: {
+          p_store_id: string;
+          p_owner_id: string;
+          p_account_id: string;
+          p_livemode: boolean;
+          p_charges_enabled: boolean;
+          p_payouts_enabled: boolean;
+          p_country: string;
+          p_requirements: string[];
+          p_attempt_hash: string;
+        };
+        Returns: string;
+      };
+      disconnect_stripe_connection: {
+        Args: { p_store_id: string; p_owner_id: string; p_livemode: boolean };
+        Returns: boolean;
+      };
+      provision_workspace: {
+        Args: { p_user_id: string; p_name: string; p_email: string };
+        Returns: string;
+      };
+      consume_workspace_download: {
+        Args: { p_token_hash: string };
+        Returns: {
+          product_id: string;
+          product_snapshot: DeliveryProduct | null;
+          store_id: string;
+        }[];
+      };
+      consume_workspace_gift_download: {
+        Args: { p_token_hash: string; p_max: number };
+        Returns: { gift_product_id: string | null; store_id: string }[];
+      };
+      claim_domain_registration: {
+        Args: { p_id: string };
+        Returns: DomainPurchase[];
+      };
+      consume_gift_download: {
+        Args: { p_token_hash: string; p_max: number };
+        Returns: { gift_product_id: string | null }[];
+      };
+      record_short_link_click: {
+        Args: {
+          p_link_id: string;
+          p_country: string | null;
+          p_device: string | null;
+          p_in_app: string | null;
+        };
+        Returns: undefined;
+      };
       activate_payment_connection: {
-        Args: { p_store_id: string; p_owner_id: string; p_account_id: string; p_livemode: boolean; p_charges_enabled: boolean; p_payouts_enabled: boolean; p_country: string; p_requirements: string[] };
+        Args: {
+          p_store_id: string;
+          p_owner_id: string;
+          p_account_id: string;
+          p_livemode: boolean;
+          p_charges_enabled: boolean;
+          p_payouts_enabled: boolean;
+          p_country: string;
+          p_requirements: string[];
+        };
         Returns: string;
       };
       consume_download: {
         Args: { p_token_hash: string };
-        Returns: { product_id: string; product_snapshot: DeliveryProduct | null }[];
+        Returns: {
+          product_id: string;
+          product_snapshot: DeliveryProduct | null;
+        }[];
       };
       claim_delivery: {
         Args: { p_session_id: string; p_lock_id: string; p_force?: boolean };
@@ -151,11 +543,22 @@ export type Database = {
       };
       // supabase/migrations/20261113090000_store_editor.sql
       save_shipping_profile: {
-        Args: { p_store_id: string; p_profile_id: string; p_name: string; p_rates: RateInput[] };
+        Args: {
+          p_store_id: string;
+          p_profile_id: string;
+          p_name: string;
+          p_rates: RateInput[];
+        };
         Returns: string;
       };
       save_physical_store: {
-        Args: { p_store_id: string; p_product_id: string; p_revision: number; p_product: Record<string, unknown>; p_variants: VariantInput[] };
+        Args: {
+          p_store_id: string;
+          p_product_id: string;
+          p_revision: number;
+          p_product: Record<string, unknown>;
+          p_variants: VariantInput[];
+        };
         Returns: number;
       };
     };

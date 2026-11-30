@@ -8,21 +8,52 @@ import { STORE_UUID } from "./storefront-paths";
 import { parseStorePage, type StorePage } from "./store-page";
 import { parseBrand, THEMES, type ThemeId } from "./store-themes";
 import { parseStorePolicies, type StorePolicies } from "./store-policies";
-import type { CatalogProduct, ProductVariant, ShippingRate } from "./catalog.types";
+import type {
+  CatalogProduct,
+  ProductVariant,
+  ShippingRate,
+} from "./catalog.types";
 
 // Everything a /s/<slug> page needs, reduced to what is safe to send to a browser.
 // Supplier links, supplier SKUs and internal ids never leave the server.
 
 export type PublicVariant = {
-  id: string; options: Record<string, string>; label: string;
-  price: number; compareAt: number | null; image: string | null;
+  id: string;
+  options: Record<string, string>;
+  label: string;
+  price: number;
+  compareAt: number | null;
+  image: string | null;
 };
 export type PublicOption = { name: string; values: string[] };
-export type PublicShipping = { name: string; amount: number; minDays: number; maxDays: number };
+export type PublicShipping = {
+  name: string;
+  amount: number;
+  minDays: number;
+  maxDays: number;
+};
 export type Storefront = {
-  product: { id: string; store_id?: string; slug: string; name: string; tagline: string; description: string; currency: string; draft: boolean };
+  product: {
+    id: string;
+    store_id?: string;
+    storefront_id?: string | null;
+    slug: string;
+    name: string;
+    tagline: string;
+    description: string;
+    currency: string;
+    draft: boolean;
+  };
   theme: ThemeId;
-  brand: { name: string; logo: string | null; accent: string | null; supportEmail: string | null; tiktokPixelId: string | null; metaPixelId: string | null; look?: import("./store-site").SiteLook | null };
+  brand: {
+    name: string;
+    logo: string | null;
+    accent: string | null;
+    supportEmail: string | null;
+    tiktokPixelId: string | null;
+    metaPixelId: string | null;
+    look?: import("./store-site").SiteLook | null;
+  };
   page: StorePage;
   variants: PublicVariant[];
   options: PublicOption[];
@@ -41,12 +72,24 @@ function optionRank(name: string) {
   return 2;
 }
 
-export function variantLabel(options: Record<string, string>, order?: string[]) {
-  const names = order ?? Object.keys(options).sort((a, b) => optionRank(a) - optionRank(b) || a.localeCompare(b));
-  return names.map((name) => options[name]).filter(Boolean).join(" / ");
+export function variantLabel(
+  options: Record<string, string>,
+  order?: string[],
+) {
+  const names =
+    order ??
+    Object.keys(options).sort(
+      (a, b) => optionRank(a) - optionRank(b) || a.localeCompare(b),
+    );
+  return names
+    .map((name) => options[name])
+    .filter(Boolean)
+    .join(" / ");
 }
 
-export function publicOptions(variants: Pick<ProductVariant, "options">[]): PublicOption[] {
+export function publicOptions(
+  variants: Pick<ProductVariant, "options">[],
+): PublicOption[] {
   const values = new Map<string, string[]>();
   for (const variant of variants) {
     for (const [name, value] of Object.entries(variant.options ?? {})) {
@@ -63,7 +106,11 @@ export function publicOptions(variants: Pick<ProductVariant, "options">[]): Publ
 
 /** A published physical store as the studio homepage lists it. */
 export type StoreCard = {
-  slug: string; name: string; tagline: string; brand: string; currency: string;
+  slug: string;
+  name: string;
+  tagline: string;
+  brand: string;
+  currency: string;
   image: { url: string; alt: string } | null;
   /** Lowest active variant price, in minor units. */
   fromPrice: number;
@@ -75,30 +122,55 @@ export type StoreCard = {
  */
 export async function listStoreCards(): Promise<StoreCard[]> {
   const db = getSupabase();
-  const { data, error } = await db.from("products").select("*")
-    .eq("store_id", STORE_ID).eq("kind", "physical").eq("status", "published")
-    .order("sort_order").order("created_at", { ascending: false });
+  const { data, error } = await db
+    .from("products")
+    .select("*")
+    .eq("store_id", STORE_ID)
+    .is("storefront_id", null)
+    .eq("kind", "physical")
+    .eq("status", "published")
+    .order("sort_order")
+    .order("created_at", { ascending: false });
   if (error) throw new Error("Could not load stores");
   const products = (data ?? []) as CatalogProduct[];
   if (!products.length) return [];
-  const { data: variants, error: variantError } = await db.from("product_variants").select("product_id, price_amount")
-    .eq("store_id", STORE_ID).eq("active", true);
+  const { data: variants, error: variantError } = await db
+    .from("product_variants")
+    .select("product_id, price_amount")
+    .eq("store_id", STORE_ID)
+    .eq("active", true);
   if (variantError) throw new Error("Could not load stores");
   const mediaBase = storefrontMediaBase();
   return products.flatMap((product): StoreCard[] => {
-    const prices = ((variants ?? []) as Pick<ProductVariant, "product_id" | "price_amount">[])
-      .filter((variant) => variant.product_id === product.id).map((variant) => variant.price_amount);
+    const prices = (
+      (variants ?? []) as Pick<ProductVariant, "product_id" | "price_amount">[]
+    )
+      .filter((variant) => variant.product_id === product.id)
+      .map((variant) => variant.price_amount);
     if (!prices.length) return [];
     try {
       const page = parseStorePage(product.page, product.store_id, product.id);
       const brand = parseBrand(product.brand, product.store_id, product.id);
-      const hero = page.sections.find((section) => section.type === "hero" && section.enabled);
-      const image = hero?.type === "hero" ? hero.data.media.find((item) => item.kind === "image") : undefined;
-      return [{
-        slug: product.slug, name: product.name, tagline: product.tagline, brand: brand.name || product.name,
-        currency: product.currency, fromPrice: Math.min(...prices),
-        image: image ? { url: mediaBase + image.path, alt: image.alt || product.name } : null,
-      }];
+      const hero = page.sections.find(
+        (section) => section.type === "hero" && section.enabled,
+      );
+      const image =
+        hero?.type === "hero"
+          ? hero.data.media.find((item) => item.kind === "image")
+          : undefined;
+      return [
+        {
+          slug: product.slug,
+          name: product.name,
+          tagline: product.tagline,
+          brand: brand.name || product.name,
+          currency: product.currency,
+          fromPrice: Math.min(...prices),
+          image: image
+            ? { url: mediaBase + image.path, alt: image.alt || product.name }
+            : null,
+        },
+      ];
     } catch {
       return [];
     }
@@ -117,23 +189,55 @@ const PREVIEW_DRAFT_MS = 86_400_000;
  * and an unreadable page or brand is treated as not found rather than rendered half-validated. With
  * `unsaved`, the owner sees the editor's latest unsaved draft (validated again here) instead.
  */
-export async function getStorefront(slug: string, { preview = false, unsaved = false } = {}, storeId = STORE_ID): Promise<Storefront | null> {
+export async function getStorefront(
+  slug: string,
+  { preview = false, unsaved = false } = {},
+  storeId = STORE_ID,
+): Promise<Storefront | null> {
   if (!/^[a-z0-9-]{1,80}$/.test(slug) || !STORE_UUID.test(storeId)) return null;
   const db = getSupabase();
-  const { data: saved, error } = await db.from("products").select("*")
-    .eq("store_id", storeId).eq("slug", slug).eq("kind", "physical").maybeSingle<CatalogProduct>();
+  const { data: saved, error } = await db
+    .from("products")
+    .select("*")
+    .eq("store_id", storeId)
+    .eq("slug", slug)
+    .eq("kind", "physical")
+    .maybeSingle<CatalogProduct>();
   if (error) throw new Error("Could not load store");
   if (!saved) return null;
   const user = preview ? await ownerUser() : null;
   const owner = user && (await workspaceForUser(user.id)).storeId === storeId;
   const draft = saved.status !== "published" || (unsaved && !!owner);
   if (saved.status !== "published" && !owner) return null;
-  const pending = unsaved && owner && saved.preview_draft && saved.preview_updated_at && Date.now() - Date.parse(saved.preview_updated_at) < PREVIEW_DRAFT_MS
-    ? saved.preview_draft : null;
+  if (saved.deleted_at) return null;
+  if (!owner && saved.storefront_id) {
+    const { productChannelAvailable } = await import("./catalog");
+    if (!(await productChannelAvailable(saved))) return null;
+  }
+  const pending =
+    unsaved &&
+    owner &&
+    saved.preview_draft &&
+    saved.preview_updated_at &&
+    Date.now() - Date.parse(saved.preview_updated_at) < PREVIEW_DRAFT_MS
+      ? saved.preview_draft
+      : null;
   const product: CatalogProduct = pending
-    ? { ...saved, name: pending.name, tagline: pending.tagline, theme: pending.theme, brand: pending.brand, page: pending.page }
+    ? {
+        ...saved,
+        name: pending.name,
+        tagline: pending.tagline,
+        theme: pending.theme,
+        brand: pending.brand,
+        page: pending.page,
+      }
     : saved;
-  if (!product.page || !product.theme || !(THEMES as readonly string[]).includes(product.theme)) return null;
+  if (
+    !product.page ||
+    !product.theme ||
+    !(THEMES as readonly string[]).includes(product.theme)
+  )
+    return null;
 
   let page: StorePage;
   let brand;
@@ -141,43 +245,103 @@ export async function getStorefront(slug: string, { preview = false, unsaved = f
     page = parseStorePage(product.page, product.store_id, product.id);
     brand = parseBrand(product.brand, product.store_id, product.id);
   } catch (cause) {
-    console.error("Store page failed validation", { productId: product.id, cause: cause instanceof Error ? cause.message : cause });
+    console.error("Store page failed validation", {
+      productId: product.id,
+      cause: cause instanceof Error ? cause.message : cause,
+    });
     return null;
   }
 
   const [variantsResult, ratesResult] = await Promise.all([
-    db.from("product_variants").select("*").eq("store_id", storeId).eq("product_id", product.id).eq("active", true).order("position"),
+    db
+      .from("product_variants")
+      .select("*")
+      .eq("store_id", storeId)
+      .eq("product_id", product.id)
+      .eq("active", true)
+      .order("position"),
     product.shipping_profile_id
-      ? db.from("shipping_rates").select("*").eq("store_id", storeId).eq("profile_id", product.shipping_profile_id)
-        .eq("market", "US").eq("active", true).order("position")
+      ? db
+          .from("shipping_rates")
+          .select("*")
+          .eq("store_id", storeId)
+          .eq("profile_id", product.shipping_profile_id)
+          .eq("market", "US")
+          .eq("active", true)
+          .order("position")
       : Promise.resolve({ data: [] as ShippingRate[], error: null }),
   ]);
-  if (variantsResult.error || ratesResult.error) throw new Error("Could not load store");
+  if (variantsResult.error || ratesResult.error)
+    throw new Error("Could not load store");
   const rows = pending
-    ? pending.variants.map((variant, position) => ({ ...variant, store_id: storeId, product_id: product.id, position, sku: null, active: true, supplier_url: null, supplier_sku: null, created_at: "", updated_at: "" }))
-    : (variantsResult.data ?? []) as ProductVariant[];
+    ? pending.variants.map((variant, position) => ({
+        ...variant,
+        store_id: storeId,
+        product_id: product.id,
+        position,
+        sku: null,
+        active: true,
+        supplier_url: null,
+        supplier_sku: null,
+        created_at: "",
+        updated_at: "",
+      }))
+    : ((variantsResult.data ?? []) as ProductVariant[]);
   const mediaBase = storefrontMediaBase();
   const options = publicOptions(rows);
   let policies: StorePolicies | null = null;
-  try { policies = parseStorePolicies(product.policies); } catch { policies = null; }
+  try {
+    policies = parseStorePolicies(product.policies);
+  } catch {
+    policies = null;
+  }
   const order = options.map((option) => option.name);
 
   return {
     product: {
-      id: product.id, store_id: product.store_id, slug: product.slug, name: product.name, tagline: product.tagline,
-      description: product.description, currency: product.currency, draft,
+      id: product.id,
+      store_id: product.store_id,
+      storefront_id: product.storefront_id,
+      slug: product.slug,
+      name: product.name,
+      tagline: product.tagline,
+      description: product.description,
+      currency: product.currency,
+      draft,
     },
     theme: product.theme as ThemeId,
-    brand: { name: brand.name || product.name, logo: brand.logoPath, accent: brand.accent, supportEmail: brand.supportEmail, tiktokPixelId: brand.tiktokPixelId, metaPixelId: brand.metaPixelId, ...(brand.look?{look:brand.look}:{}) },
+    brand: {
+      name: brand.name || product.name,
+      logo: brand.logoPath,
+      accent: brand.accent,
+      supportEmail: brand.supportEmail,
+      tiktokPixelId: brand.tiktokPixelId,
+      metaPixelId: brand.metaPixelId,
+      ...(brand.look ? { look: brand.look } : {}),
+    },
     page,
     variants: rows.map((row) => ({
-      id: row.id, options: row.options ?? {}, label: variantLabel(row.options ?? {}, order),
-      price: row.price_amount, compareAt: row.compare_at_amount,
-      image: row.image_path && row.image_path.startsWith(`${product.store_id}/${product.id}/`) && /^[A-Za-z0-9/_.-]+$/.test(row.image_path) && !row.image_path.includes("..") ? row.image_path : null,
+      id: row.id,
+      options: row.options ?? {},
+      label: variantLabel(row.options ?? {}, order),
+      price: row.price_amount,
+      compareAt: row.compare_at_amount,
+      image:
+        row.image_path &&
+        row.image_path.startsWith(`${product.store_id}/${product.id}/`) &&
+        /^[A-Za-z0-9/_.-]+$/.test(row.image_path) &&
+        !row.image_path.includes("..")
+          ? row.image_path
+          : null,
     })),
     options,
     policies,
-    shipping: ((ratesResult.data ?? []) as ShippingRate[]).map((rate) => ({ name: rate.name, amount: rate.amount, minDays: rate.min_days, maxDays: rate.max_days })),
+    shipping: ((ratesResult.data ?? []) as ShippingRate[]).map((rate) => ({
+      name: rate.name,
+      amount: rate.amount,
+      minDays: rate.min_days,
+      maxDays: rate.max_days,
+    })),
     mediaBase,
   };
 }

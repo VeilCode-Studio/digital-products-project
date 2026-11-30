@@ -4,6 +4,7 @@ import {
   resetFakes,
   state,
   seedProduct,
+  seedStorefront,
   seedPhysicalStore,
   sessionsCreate,
   sessionsRetrieve,
@@ -13,16 +14,32 @@ import {
 } from "./fakes";
 import { STORE_ID } from "../lib/store-config";
 import { starterSite } from "../lib/store-site";
-import { startCartCheckout, parseCartItems } from "../lib/cart-checkout";
+import {
+  startCartCheckout as checkout,
+  parseCartItems,
+} from "../lib/cart-checkout";
 import { fulfillCart } from "../lib/cart-fulfillment";
 import { GET as download } from "../app/api/cart/download/route";
 import { POST as connectedWebhook } from "../app/api/stripe-connect-webhook/route";
 import type Stripe from "stripe";
 beforeEach(() => {
   resetFakes();
-  state.stores[0].site_published = starterSite("Studio", "catalog");
+
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
+async function startCartCheckout(storeId: string, id: string, items: unknown) {
+  if (!state.storefronts.some((f) => f.store_id === storeId))
+    seedStorefront(
+      {
+        ...starterSite("Studio", "catalog"),
+        productIds: state.products
+          .filter((p) => p.store_id === storeId)
+          .map((p) => p.id),
+      },
+      storeId,
+    );
+  return checkout(storeId, id, items);
+}
 const selection = (
   productId: string,
   quantity = 1,
@@ -44,6 +61,7 @@ function paid() {
     },
     metadata: {
       app: "veilcode-cart",
+      storefront_id: c.cart_snapshot?.storefrontId,
       checkout_id: c.id,
       product_id: c.product_id,
       store_id: c.store_id,
@@ -280,17 +298,56 @@ it("never fulfills unpaid, modified-total or wrong-account events", async () => 
   expect(sendEmail).not.toHaveBeenCalled();
 });
 
-it("rejects modified paid line items and retries safely after Stripe verification outages", async()=>{
- const product=seedProduct();await startCartCheckout(STORE_ID,randomUUID(),[selection(product.id)]);const session=paid();
- sessionsListLineItems.mockResolvedValueOnce({has_more:false,data:[{quantity:1,currency:"usd",price:{unit_amount:1,product:{metadata:{store_id:STORE_ID,product_id:product.id,variant_id:""}}}}]});
- await fulfillCart(session,null);expect(state.orders).toHaveLength(0);
- sessionsRetrieve.mockRejectedValueOnce(new Error("Stripe unavailable"));await expect(fulfillCart(session,null)).rejects.toThrow("Stripe unavailable");expect(state.orders).toHaveLength(0);
- await fulfillCart(session,null);expect(state.orders[0].email_status).toBe("sent");
+it("rejects modified paid line items and retries safely after Stripe verification outages", async () => {
+  const product = seedProduct();
+  await startCartCheckout(STORE_ID, randomUUID(), [selection(product.id)]);
+  const session = paid();
+  sessionsListLineItems.mockResolvedValueOnce({
+    has_more: false,
+    data: [
+      {
+        quantity: 1,
+        currency: "usd",
+        price: {
+          unit_amount: 1,
+          product: {
+            metadata: {
+              store_id: STORE_ID,
+              product_id: product.id,
+              variant_id: "",
+            },
+          },
+        },
+      },
+    ],
+  });
+  await fulfillCart(session, null);
+  expect(state.orders).toHaveLength(0);
+  sessionsRetrieve.mockRejectedValueOnce(new Error("Stripe unavailable"));
+  await expect(fulfillCart(session, null)).rejects.toThrow(
+    "Stripe unavailable",
+  );
+  expect(state.orders).toHaveLength(0);
+  await fulfillCart(session, null);
+  expect(state.orders[0].email_status).toBe("sent");
 });
-it("revokes cart downloads after full refund and isolates expiry and independent counters", async()=>{
- const product=seedProduct();await startCartCheckout(STORE_ID,randomUUID(),[selection(product.id)]);await fulfillCart(paid(),null);
- const row=state.cart_downloads[0];row.expires_at=new Date(Date.now()-1000).toISOString();
- const result=await (await import("./fakes")).rpc("consume_cart_download",{p_hash:row.token_hash});expect(result.data).toEqual([]);
- row.expires_at=new Date(Date.now()+100000).toISOString();state.orders[0].refunded_amount=state.orders[0].amount_total;
- expect((await (await import("./fakes")).rpc("consume_cart_download",{p_hash:row.token_hash})).data).toEqual([]);
+it("revokes cart downloads after full refund and isolates expiry and independent counters", async () => {
+  const product = seedProduct();
+  await startCartCheckout(STORE_ID, randomUUID(), [selection(product.id)]);
+  await fulfillCart(paid(), null);
+  const row = state.cart_downloads[0];
+  row.expires_at = new Date(Date.now() - 1000).toISOString();
+  const result = await (
+    await import("./fakes")
+  ).rpc("consume_cart_download", { p_hash: row.token_hash });
+  expect(result.data).toEqual([]);
+  row.expires_at = new Date(Date.now() + 100000).toISOString();
+  state.orders[0].refunded_amount = state.orders[0].amount_total;
+  expect(
+    (
+      await (
+        await import("./fakes")
+      ).rpc("consume_cart_download", { p_hash: row.token_hash })
+    ).data,
+  ).toEqual([]);
 });

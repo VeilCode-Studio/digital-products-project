@@ -14,30 +14,93 @@ import { getDownloadAvailability } from "@/lib/product-files";
 import "../../../store-editor.css";
 
 export const dynamic = "force-dynamic";
-export default async function EditProduct({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string }> }) {
+export default async function EditProduct({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ saved?: string }>;
+}) {
   const owner = await ownerPage();
   const { storeId } = await workspaceForUser(owner.id);
   const product = await getCatalogProduct((await params).id, storeId);
   if (!product) notFound();
   if (product.kind === "physical") {
     const data = await loadStoreEditor(product.id, storeId);
-    return <><NavSection href="/admin/stores" /><StoreEditor key={`${product.id}-${data.product.revision}`} data={data} /></>;
+    return (
+      <>
+        <NavSection
+          href={product.storefront_id ? "/admin/site" : "/admin/stores"}
+        />
+        <StoreEditor
+          key={`${product.id}-${data.product.revision}`}
+          data={data}
+        />
+      </>
+    );
   }
-  const [downloadStatus, related] = await Promise.all([getDownloadAvailability(product.storage_path), relatedChoices(product.id, storeId)]);
-  if (product.id === "lead-to-kickoff" && !product.templates_url) product.templates_url = process.env.L2K_TEMPLATES_URL ?? null;
+  const [downloadStatus, related] = await Promise.all([
+    getDownloadAvailability(product.storage_path),
+    relatedChoices(product.id, storeId),
+  ]);
+  if (product.id === "lead-to-kickoff" && !product.templates_url)
+    product.templates_url = process.env.L2K_TEMPLATES_URL ?? null;
   const published = product.status === "published";
-  return <><NavSection href="/admin/products" />
-    <Link href="/admin/products" className="back-link"><ArrowLeft size={15} /> All digital products</Link>
-    <div className="admin-page-heading">
-      <div><span className="eyebrow">THE DETAILS MAKE THE DIFFERENCE</span><h1>Edit product</h1><p>Make it useful. Make it yours.</p></div>
-      <div className="admin-heading-actions">
-        <Link className="button secondary" href={`/admin/domains?product=${encodeURIComponent(product.id)}`}>Domains</Link>
-        {(await searchParams).saved && <span className="save-success" role="status"><Check size={16} /> Product saved</span>}
-        <a className="button secondary" href={productPageHref(product)} target="_blank" rel="noopener noreferrer" title={published ? undefined : "Only you can see a draft's page"}>
-          {published ? "View page" : "Preview page"} <ArrowUpRight size={16} aria-hidden="true" />
-        </a>
+  return (
+    <>
+      <NavSection
+        href={product.storefront_id ? "/admin/site" : "/admin/products"}
+      />
+      <Link
+        href={
+          product.storefront_id
+            ? `/admin/site/${product.storefront_id}`
+            : "/admin/products"
+        }
+        className="back-link"
+      >
+        <ArrowLeft size={15} />
+        {product.storefront_id
+          ? "Back to storefront catalog"
+          : "All digital products"}
+      </Link>
+      <div className="admin-page-heading">
+        <div>
+          <span className="eyebrow">THE DETAILS MAKE THE DIFFERENCE</span>
+          <h1>Edit product</h1>
+          <p>Make it useful. Make it yours.</p>
+        </div>
+        <div className="admin-heading-actions">
+          <Link
+            className="button secondary"
+            href={`/admin/domains?product=${encodeURIComponent(product.id)}`}
+          >
+            Domains
+          </Link>
+          {(await searchParams).saved && (
+            <span className="save-success" role="status">
+              <Check size={16} /> Product saved
+            </span>
+          )}
+          <a
+            className="button secondary"
+            href={productPageHref(product)}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={published ? undefined : "Only you can see a draft's page"}
+          >
+            {published ? "View page" : "Preview page"}{" "}
+            <ArrowUpRight size={16} aria-hidden="true" />
+          </a>
+        </div>
       </div>
-    </div>
-    <ProductEditor key={`${product.id}-${product.revision}`} product={product} id={product.id} related={related} downloadStatus={downloadStatus} />
-  </>;
+      <ProductEditor
+        key={`${product.id}-${product.revision}`}
+        product={product}
+        id={product.id}
+        related={related}
+        downloadStatus={downloadStatus}
+      />
+    </>
+  );
 }

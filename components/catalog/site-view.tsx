@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useState, createContext, useContext } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -27,9 +27,11 @@ import {
   siteMediaSrc,
   type StoreSite,
   type SiteProduct,
+  productsForSite,
 } from "@/lib/store-site";
 import { SiteCartButton, useStoreCart } from "./store-cart";
 
+const BrowsePreview = createContext(false);
 const money = (price: number, currency: string) =>
   new Intl.NumberFormat("en", { style: "currency", currency }).format(
     price / 100,
@@ -39,84 +41,93 @@ export function SiteFrame({
   base,
   children,
   preview = false,
+  mediaUrls = {},
+  browsePreview = false,
 }: {
   site: StoreSite;
   base: string;
   children: React.ReactNode;
   preview?: boolean;
+  mediaUrls?: Record<string, string>;
+  browsePreview?: boolean;
 }) {
   const [menu, setMenu] = useState(false);
   return (
-    <div
-      className={`catalog-site ${preview ? "is-preview" : ""}`}
-      data-layout={site.look.layout}
-      style={siteVariables(site.look) as React.CSSProperties}
-    >
-      {site.announcement && (
-        <div className="catalog-announcement">{site.announcement}</div>
-      )}
-      <header className="catalog-header">
-        <Link href={base || "/"} className="catalog-brand">
-          {site.logoPath ? (
-            <Image
-              src={siteMediaSrc(site.logoPath)}
-              alt={site.name}
-              width={180}
-              height={60}
-              unoptimized={preview}
-            />
-          ) : (
-            site.name
-          )}
-        </Link>
-        <nav aria-label="Store navigation" data-open={menu}>
-          {site.navigation.map((n, i) => (
-            <Link
-              key={i}
-              href={siteLink(n.target, site, base)}
-              onClick={() => setMenu(false)}
+    <BrowsePreview.Provider value={browsePreview}>
+      <div
+        className={`catalog-site ${preview ? "is-preview" : ""} ${browsePreview ? "is-browse-preview" : ""}`}
+        data-layout={site.look.layout}
+        style={siteVariables(site.look) as React.CSSProperties}
+      >
+        {site.announcement && (
+          <div className="catalog-announcement">{site.announcement}</div>
+        )}
+        <header className="catalog-header">
+          <Link href={base || "/"} className="catalog-brand">
+            {site.logoPath ? (
+              <Image
+                src={
+                  mediaUrls[siteMediaSrc(site.logoPath)] ??
+                  siteMediaSrc(site.logoPath)
+                }
+                alt={site.name}
+                width={180}
+                height={60}
+                unoptimized={preview}
+              />
+            ) : (
+              site.name
+            )}
+          </Link>
+          <nav aria-label="Store navigation" data-open={menu}>
+            {site.navigation.map((n, i) => (
+              <Link
+                key={i}
+                href={siteLink(n.target, site, base)}
+                onClick={() => setMenu(false)}
+              >
+                {n.label}
+              </Link>
+            ))}
+          </nav>
+          <div>
+            <SiteCartButton />
+            <Button
+              variant="ghost"
+              size="icon"
+              className="catalog-mobile-menu"
+              aria-expanded={menu}
+              aria-label={menu ? "Close navigation" : "Open navigation"}
+              onClick={() => setMenu(!menu)}
             >
-              {n.label}
-            </Link>
-          ))}
-        </nav>
-        <div>
-          <SiteCartButton />
-          <Button
-            variant="ghost"
-            size="icon"
-            className="catalog-mobile-menu"
-            aria-expanded={menu}
-            aria-label={menu ? "Close navigation" : "Open navigation"}
-            onClick={() => setMenu(!menu)}
-          >
-            {menu ? <X size={20} /> : <Menu size={20} />}
-          </Button>
-        </div>
-      </header>
-      <div className="catalog-content">{children}</div>
-      <footer className="catalog-footer">
-        <div>
-          <strong>{site.name}</strong>
-          <p>{site.description}</p>
-        </div>
-        <nav aria-label="Footer">
-          {site.pages.map((p) => (
-            <Link key={p.id} href={`${base}/pages/${p.slug}`}>
-              {p.title}
-            </Link>
-          ))}
-          <Link href={`${base}/support`}>Contact</Link>
-          <Link href={`${base}/privacy`}>Privacy</Link>
-          <Link href={`${base}/terms`}>Terms</Link>
-          <Link href={`${base}/refunds`}>Returns & refunds</Link>
-        </nav>
-        <small>
-          © {new Date().getFullYear()} {site.name}
-          <span>Secure payments by Stripe</span>
-        </small>
-      </footer>
-    </div>
+              {menu ? <X size={20} /> : <Menu size={20} />}
+            </Button>
+          </div>
+        </header>
+        <div className="catalog-content">{children}</div>
+        <footer className="catalog-footer">
+          <div>
+            <strong>{site.name}</strong>
+            <p>{site.description}</p>
+          </div>
+          <nav aria-label="Footer">
+            {site.pages.map((p) => (
+              <Link key={p.id} href={`${base}/pages/${p.slug}`}>
+                {p.title}
+              </Link>
+            ))}
+            <Link href={`${base}/support`}>Contact</Link>
+            <Link href={`${base}/privacy`}>Privacy</Link>
+            <Link href={`${base}/terms`}>Terms</Link>
+            <Link href={`${base}/refunds`}>Returns & refunds</Link>
+          </nav>
+          <small>
+            © {new Date().getFullYear()} {site.name}
+            <span>Secure payments by Stripe</span>
+          </small>
+        </footer>
+      </div>
+    </BrowsePreview.Provider>
   );
 }
 export function ProductCard({
@@ -126,7 +137,8 @@ export function ProductCard({
   product: SiteProduct;
   preview?: boolean;
 }) {
-  const cart = useStoreCart();
+  const cart = useStoreCart(),
+    browsePreview = useContext(BrowsePreview);
   const [variant, setVariant] = useState(product.variants[0]?.id ?? "");
   const selected = product.variants.find((v) => v.id === variant);
   const image = selected?.image || product.image;
@@ -135,7 +147,7 @@ export function ProductCard({
       <Link
         href={product.href}
         className="catalog-product-image"
-        tabIndex={preview ? -1 : undefined}
+        tabIndex={preview && !browsePreview ? -1 : undefined}
       >
         {image ? (
           <Image
@@ -207,15 +219,18 @@ export function ProductCard({
 }
 export function SiteHome({
   site,
-  products,
+  products: suppliedProducts,
   base,
   preview = false,
+  mediaUrls = {},
 }: {
   site: StoreSite;
   products: SiteProduct[];
   base: string;
   preview?: boolean;
+  mediaUrls?: Record<string, string>;
 }) {
+  const products = productsForSite(site, suppliedProducts);
   const hero =
     products.find((p) => p.id === site.heroProductId) ??
     products.find((p) => p.image) ??
@@ -268,7 +283,8 @@ export function SiteHome({
                   <Image
                     src={
                       site.heroImagePath
-                        ? siteMediaSrc(site.heroImagePath)
+                        ? (mediaUrls[siteMediaSrc(site.heroImagePath)] ??
+                          siteMediaSrc(site.heroImagePath))
                         : hero!.image!
                     }
                     alt={hero?.name ?? site.name}
@@ -333,7 +349,10 @@ export function SiteHome({
                             products.filter((p) => c.productIds.includes(p.id))
                               .length
                           }{" "}
-                          {products.filter((p) => c.productIds.includes(p.id)).length === 1 ? "product" : "products"}
+                          {products.filter((p) => c.productIds.includes(p.id))
+                            .length === 1
+                            ? "product"
+                            : "products"}
                         </span>
                       </Link>
                     );
@@ -389,7 +408,7 @@ export function SiteHome({
 }
 export function SiteShop({
   site,
-  products,
+  products: suppliedProducts,
   collection,
   preview = false,
 }: {
@@ -398,6 +417,7 @@ export function SiteShop({
   collection?: string;
   preview?: boolean;
 }) {
+  const products = productsForSite(site, suppliedProducts);
   const [query, setQuery] = useState(""),
     [sort, setSort] = useState("featured"),
     [limit, setLimit] = useState(24);
@@ -447,7 +467,9 @@ export function SiteShop({
             aria-label="Search products"
           />
         </label>
-        <span aria-live="polite">{list.length} {list.length === 1 ? "product" : "products"}</span>
+        <span aria-live="polite">
+          {list.length} {list.length === 1 ? "product" : "products"}
+        </span>
         <Select
           items={items}
           value={sort}

@@ -62,20 +62,18 @@ export async function deliverCartOrder(
         "Restore this order’s file before resending.",
       );
       const token = issueToken();
-      const saved = await db
-        .from("cart_downloads")
-        .upsert(
-          {
-            order_id: order.id,
-            store_id: order.store_id,
-            product_id: line.productId,
-            product_snapshot: line.digital,
-            token_hash: token.hash,
-            expires_at: token.expiresAt,
-            ...(force ? { download_count: 0 } : {}),
-          },
-          { onConflict: "order_id,product_id" },
-        );
+      const saved = await db.from("cart_downloads").upsert(
+        {
+          order_id: order.id,
+          store_id: order.store_id,
+          product_id: line.productId,
+          product_snapshot: line.digital,
+          token_hash: token.hash,
+          expires_at: token.expiresAt,
+          ...(force ? { download_count: 0 } : {}),
+        },
+        { onConflict: "order_id,product_id" },
+      );
       if (saved.error) throw Error("Could not save download access");
       links.push({
         name: line.name,
@@ -172,8 +170,13 @@ export async function fulfillCart(
     checkout.checkout_origin !== new URL(getEnv().APP_URL).origin
   )
     return;
-  const prior=await findOrder(session.id);
-  if(prior?.store_id===storeId&&(prior.payment_connection_id??null)===(connection?.id??null)&&prior.email_status==="sent")return;
+  const prior = await findOrder(session.id);
+  if (
+    prior?.store_id === storeId &&
+    (prior.payment_connection_id ?? null) === (connection?.id ?? null) &&
+    prior.email_status === "sent"
+  )
+    return;
   const options = connection
     ? { stripeAccount: connection.external_account_id }
     : {};
@@ -186,7 +189,8 @@ export async function fulfillCart(
     session.payment_status !== "paid" ||
     !session.customer_details?.email ||
     !validCheckoutSession(session, checkout) ||
-    session.metadata?.app !== "veilcode-cart"
+    session.metadata?.app !== "veilcode-cart" ||
+    (cart.storefrontId && session.metadata?.storefront_id !== cart.storefrontId)
   )
     return;
   const paidItems = await getStripe().checkout.sessions.listLineItems(

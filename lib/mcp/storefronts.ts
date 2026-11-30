@@ -3,7 +3,6 @@ import { getStore, getCatalogProduct, listProducts } from "../catalog";
 import { loadSiteEditor, saveStoreSite, manageStoreSite } from "../store-sites";
 import {
   generateSiteLook,
-  starterSite,
   siteMediaSrc,
   parseStoreSite,
   type StoreMode,
@@ -15,16 +14,30 @@ import { saveSiteImage } from "../site-media";
 import { editableStore } from "./stores";
 import { saveStore } from "../manage-stores";
 import { publishDigitalProduct } from "./digital";
+import {
+  createStorefront,
+  resolveStorefront,
+  getStorefrontRecord,
+} from "../storefronts";
+import { publicSiteUrl } from "../site-domains";
+import { createStorefrontPreview } from "../storefront-previews";
 
-export const STOREFRONT_GUIDE = `A workspace has one brand storefront, separate from its individual product pages. document={revision,site}. Keep revision from get_storefront; changes in another tab return a conflict. site.version=1; mode=spotlight (one hero product) or catalog (many). Set name, description, announcement, logoPath and heroImagePath (owned uploads or null). heroProductId is required for Spotlight. featuredIds and collections[].productIds use IDs from this workspace only. collections=[{id,slug,name,description,productIds}]; pages=[{id,slug,title,body}] (plain text). navigation=[{label,target}] where target is home, shop, collection:<id>, or page:<id>. sections=[{id,type,enabled,title,text}] with hero, collections, products or story; reorder the array to rearrange the homepage. look={background,surface,text,muted,accent (#rrggbb),font (inter|space|fraunces|bricolage|manrope|jakarta),bodyFont (inter|manrope|jakarta),radius (0..40),layout (editorial|gallery|boutique|studio),columns (2|3|4),imageRatio (square|portrait|landscape)}. Text and muted colors need 4.5:1 contrast on background AND surface. Use generate_storefront_look for an accessible starting direction, then customize it. import_storefront_image returns paths for logoPath/heroImagePath. Save drafts with save_storefront_draft; call preview_storefront to show the design inside compatible assistants. Publishing/deletion require the separate manage permission and exact revision/name confirmation. Never invent product facts or reviews. Product publishing requires real files/delivery details and the merchant's ready Stripe account. No tool can charge a customer, buy a domain, refund money or change account credentials.`;
+export const STOREFRONT_GUIDE = `A workspace can have multiple independent brand storefronts. Select storefront_id from list_storefronts; the document site.id also identifies it. site.productIds is the full catalog membership, not featuredIds. Featured IDs and collection IDs must be subsets. Use create_storefront_product to add an item to this catalog; never create a standalone store for each catalog item. create_storefront_preview_link provides a seven-day external draft URL without admin login. document={revision,site}. Keep revision from get_storefront; changes in another tab return a conflict. site.version=1; mode=spotlight (one hero product) or catalog (many). Set name, description, announcement, logoPath and heroImagePath (owned uploads or null). heroProductId is required for Spotlight. featuredIds and collections[].productIds use IDs from this workspace only. collections=[{id,slug,name,description,productIds}]; pages=[{id,slug,title,body}] (plain text). navigation=[{label,target}] where target is home, shop, collection:<id>, or page:<id>. sections=[{id,type,enabled,title,text}] with hero, collections, products or story; reorder the array to rearrange the homepage. look={background,surface,text,muted,accent (#rrggbb),font (inter|space|fraunces|bricolage|manrope|jakarta),bodyFont (inter|manrope|jakarta),radius (0..40),layout (editorial|gallery|boutique|studio),columns (2|3|4),imageRatio (square|portrait|landscape)}. Text and muted colors need 4.5:1 contrast on background AND surface. Use generate_storefront_look for an accessible starting direction, then customize it. import_storefront_image returns paths for logoPath/heroImagePath. Save drafts with save_storefront_draft; call preview_storefront to show the design inside compatible assistants. Publishing/deletion require the separate manage permission and exact revision/name confirmation. Never invent product facts or reviews. Product publishing requires real files/delivery details and the merchant's ready Stripe account. No tool can charge a customer, buy a domain, refund money or change account credentials.`;
 
-export async function assistantStorefront(storeId: string) {
-  const data = await loadSiteEditor(storeId);
+export async function assistantStorefront(
+  storeId: string,
+  storefrontId?: string,
+) {
+  const data = await loadSiteEditor(storeId, storefrontId);
   return {
     document: { revision: data.revision, site: data.site },
+    storefrontId: data.storefrontId,
     products: data.products,
     published: data.published,
-    editorUrl: `${getEnv().APP_URL}/admin/site`,
+    editorUrl: `${getEnv().APP_URL}/admin/site${data.storefrontId ? "/" + data.storefrontId : ""}`,
+    publicUrl: data.storefrontId
+      ? await publicSiteUrl(storeId, data.storefrontId)
+      : null,
     guide: STOREFRONT_GUIDE,
   };
 }
@@ -38,11 +51,13 @@ export async function assistantSaveSite(
   storeId: string,
   revision: number,
   site: Record<string, unknown>,
+  storefrontId?: string,
 ) {
   return saveStoreSite(storeId, await ownerId(storeId), {
     action: "save",
     revision,
     site,
+    storefrontId,
   });
 }
 export async function assistantCreateSite(
@@ -55,15 +70,18 @@ export async function assistantCreateSite(
     seed: number;
   },
 ) {
-  const site = starterSite(input.name, input.mode, input.brief, input.seed);
-  const result = await assistantSaveSite(
+  const result = await createStorefront(storeId, await ownerId(storeId), input);
+  const site = result.site;
+  const preview = await createStorefrontPreview(
     storeId,
-    input.revision,
-    site as unknown as Record<string, unknown>,
+    await ownerId(storeId),
+    result.id,
   );
   return {
     ...result,
     site,
+    previewUrl: preview.url,
+    previewExpiresAt: preview.expiresAt,
     next: "Add your products, collections and pages with save_storefront_draft. Call preview_storefront to inspect it inside the assistant.",
   };
 }
@@ -72,9 +90,10 @@ export async function assistantManageSite(
   action: "publish" | "unpublish" | "delete",
   revision: number,
   confirm_name: string,
+  storefrontId?: string,
 ) {
-  const store = await getStore(storeId),
-    config = store.site_draft ?? store.site_published;
+  const row = await resolveStorefront(storeId, storefrontId, true),
+    config = row?.site_draft ?? row?.site_published;
   if (!config) throw new HttpError(404, "Save a storefront draft first.");
   if (config.name !== confirm_name)
     throw new HttpError(400, "Confirm the exact storefront name.");
@@ -83,11 +102,13 @@ export async function assistantManageSite(
         action,
         revision,
         site: config,
+        storefrontId: row?.id,
       })
     : manageStoreSite(storeId, await ownerId(storeId), {
         action,
         revision,
         confirm_name,
+        storefrontId: row?.id,
       });
 }
 export async function assistantPublishProduct(
@@ -117,12 +138,15 @@ export async function assistantSiteImage(storeId: string, bytes: Uint8Array) {
 export async function assistantSitePreview(
   storeId: string,
   version: "draft" | "published" = "draft",
+  storefrontId?: string,
 ) {
-  const data = await loadSiteEditor(storeId),
-    store = await getStore(storeId);
+  const data = await loadSiteEditor(storeId, storefrontId),
+    store = data.storefrontId
+      ? await getStorefrontRecord(storeId, data.storefrontId)
+      : null;
   const site =
     version === "published"
-      ? store.site_published
+      ? store?.site_published
         ? parseStoreSite(store.site_published)
         : null
       : data.site;
@@ -138,7 +162,11 @@ export async function assistantSitePreview(
   }
   const products = await Promise.all(
     data.products
-      .filter((p) => version !== "published" || !p.draft)
+      .filter(
+        (p) =>
+          site.productIds.includes(p.id) &&
+          (version !== "published" || !p.draft),
+      )
       .map(async (p) => {
         const row = rows.find((r) => r.id === p.id);
         return {
@@ -160,7 +188,8 @@ export async function assistantSitePreview(
     revision: data.revision,
     version,
     storeId,
-    editorUrl: `${getEnv().APP_URL}/admin/site`,
+    storefrontId: data.storefrontId,
+    editorUrl: `${getEnv().APP_URL}/admin/site/${data.storefrontId}`,
     imageExpiresInSeconds: 600,
     checkoutEnabled: false,
   };
