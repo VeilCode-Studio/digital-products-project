@@ -34,6 +34,13 @@ it("creates, edits, and duplicates physical drafts inside their workspace", asyn
   expect(state.products.find(p => p.id === copy.id)).toMatchObject({ store_id: otherStore, slug: "glow-copy", status: "draft" });
   expect(original.revision).toBe(1);
 });
+it("requires a selling plan for the platform owner's physical publishing while preserving draft saves", async () => {
+  state.billing_config.find(c=>!c.livemode)!.enabled=true;
+  const product=seedPhysicalStore().product;
+  await expect(saveStore(draft(product.id,{revision:product.revision,status:"published"}),STORE_ID)).rejects.toMatchObject({status:402});
+  await expect(saveStore(draft(product.id,{revision:product.revision}),STORE_ID)).resolves.toBeDefined();
+  expect(product.status).toBe("draft");
+});
 it("refuses foreign editor, save, preview, copy, and media operations before storage or writes", async () => {
   const product = seedPhysicalStore().product;
   const raw = { id: product.id, productId: product.id, path: `${STORE_ID}/${product.id}/media/a.webp` };

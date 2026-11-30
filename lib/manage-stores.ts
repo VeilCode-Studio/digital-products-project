@@ -533,6 +533,7 @@ export async function saveStore(
         : null;
   if (!status) throw new HttpError(400, "Choose draft or published.");
   const publishing = status === "published";
+  if (publishing) await (await import("./billing-access")).requireSellingAccess(storeId);
 
   const name = requiredText(raw.name, 120, "Product name");
   const slug = storeSlug(raw.slug);

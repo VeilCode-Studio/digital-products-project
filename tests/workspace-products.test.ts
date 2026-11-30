@@ -40,6 +40,15 @@ it("creates and edits independent drafts without touching the platform's Stripe 
   expect((await getCatalogProduct(original.id))?.name).toBe(original.name);
   expect(productsCreate).not.toHaveBeenCalled(); expect(productsUpdate).not.toHaveBeenCalled(); expect(pricesCreate).not.toHaveBeenCalled();
 });
+it("keeps platform-owner digital drafts editable on Build while blocking their publication", async () => {
+  state.billing_config.find(c=>!c.livemode)!.enabled=true;
+  const created=await saveProduct(form(),STORE_ID);
+  const saved=await saveProduct(form({id:created.id,revision:"1",name:"Free draft edit"}),STORE_ID);
+  expect(saved.name).toBe("Free draft edit");
+  expect(productsCreate).not.toHaveBeenCalled();expect(pricesCreate).not.toHaveBeenCalled();
+  const id=randomUUID();seedProduct({id,status:"draft",storage_path:`${STORE_ID}/${id}/downloads/guide.pdf`});
+  await expect(saveProduct(form({id,revision:"1",status:"published"}),STORE_ID)).rejects.toMatchObject({status:402});
+});
 it("refuses foreign product saves at both an existing revision and revision zero", async () => {
   const original = seedProduct();
   const snapshot = structuredClone(original);

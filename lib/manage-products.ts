@@ -11,6 +11,7 @@ import type { CatalogProduct } from "./catalog.types";
 import { stripeProductDetails } from "./stripe-product-details";
 import { assertDownloadAvailable } from "./product-files";
 import { paymentContext } from "./payment-connections";
+import { billingConfig } from "./billing-access";
 import { syncConnectedProduct } from "./connected-stripe-products";
 import {
   inspectProductFile,
@@ -258,7 +259,7 @@ export async function saveProduct(form: FormData, storeId = STORE_ID) {
   let payment = {};
   try {
     // Independent merchants can prepare drafts before connecting payments. Publishing still requires their own account.
-    if (storeId === STORE_ID || input.status === "published") {
+    if (input.status === "published" || (storeId === STORE_ID && !(await billingConfig()).enabled)) {
       const context = await paymentContext(storeId);
       const updated = {
         ...product,

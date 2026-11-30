@@ -378,6 +378,14 @@ export async function refreshBilling(storeId: string) {
         .update({ state: "expired" })
         .eq("id", a.id);
       if (r.error) throw Error("Checkout expiry could not be recorded");
+      const released = await getSupabase()
+        .from("billing_founders")
+        .update({ reserved_until: new Date().toISOString() })
+        .eq("store_id", storeId)
+        .eq("livemode", billingMode())
+        .is("paid_at", null);
+      if (released.error)
+        throw Error("Founding reservation could not be released");
     }
   }
   if (row.subscription_id) await syncSubscription(row, row.subscription_id);
