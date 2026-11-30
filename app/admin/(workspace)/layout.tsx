@@ -9,7 +9,7 @@ import { platformFeatures } from "@/lib/platform-features";
 import {billingConfig,workspaceBilling} from '@/lib/billing-access';
 import {hasSellingAccess} from '@/lib/billing-plans';
 import Link from 'next/link';
-import '../../billing.css';
+import '../billing.css';
 
 /**
  * Every signed-in workspace page shares this frame, so moving between pages only swaps the content
