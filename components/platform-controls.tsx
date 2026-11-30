@@ -212,7 +212,10 @@ export function PlatformControls({ initial }: { initial: Data }) {
           if (!open && !pending) setSelection(null);
         }}
       >
-        <AlertDialogContent className="platform-feature-dialog">
+        <AlertDialogContent
+          positioning="viewport"
+          className="platform-feature-dialog"
+        >
           <AlertDialogHeader>
             <AlertDialogTitle>
               {selection?.enabled ? "Enable" : "Pause"} {selected?.title}?

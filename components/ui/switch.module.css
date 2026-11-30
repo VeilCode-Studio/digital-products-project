@@ -1,0 +1,23 @@
+.thumb {
+  pointer-events: none;
+  position: absolute;
+  display: block;
+  top: var(--switch-inset, 1px);
+  left: var(--switch-inset, 1px);
+  width: var(--switch-thumb-size, 16px);
+  height: var(--switch-thumb-size, 16px);
+  border-radius: 50%;
+  background: var(--background, white);
+  transition: left 160ms ease;
+}
+.thumb[data-checked] {
+  left: calc(100% - var(--switch-thumb-size, 16px) - var(--switch-inset, 1px));
+}
+.small {
+  --switch-thumb-size: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .thumb {
+    transition: none;
+  }
+}

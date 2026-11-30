@@ -144,6 +144,8 @@
   color: #b67733;
 }
 .platform-feature-top [data-slot="switch"] {
+  --switch-thumb-size: 22px;
+  --switch-inset: 3px;
   position: relative;
   display: inline-flex;
   flex: none;
@@ -171,22 +173,8 @@
   background: #3458f5;
 }
 .platform-feature-top [data-slot="switch-thumb"] {
-  position: absolute;
-  top: 3px;
-  left: 3px;
-  width: 22px;
-  height: 22px;
   background: white;
-  border-radius: 50%;
   box-shadow: 0 1px 3px #18274a35;
-  /* Tailwind uses the individual translate property; do not combine it
-     with the screen's explicit thumb travel. */
-  translate: none;
-  transform: translateX(0);
-  transition: transform 160ms ease;
-}
-.platform-feature-top [data-slot="switch-thumb"][data-checked] {
-  transform: translateX(20px);
 }
 .platform-feature-status {
   display: flex;
@@ -317,12 +305,6 @@
   font-size: 12px;
 }
 .platform-feature-dialog {
-  position: fixed;
-  top: 50%;
-  left: 50%;
-  translate: none;
-  transform: translate(-50%, -50%);
-  z-index: 1200;
   display: flex;
   flex-direction: column;
   gap: 18px;

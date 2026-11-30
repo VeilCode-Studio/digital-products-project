@@ -1,0 +1,19 @@
+.viewport {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.backdrop {
+  z-index: 1199;
+}
+.popup {
+  position: relative;
+  min-height: 0;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
