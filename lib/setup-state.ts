@@ -7,6 +7,7 @@ export type SetupStepId =
   | "product"
   | "shipping"
   | "payments"
+  | "billing"
   | "launch";
 export type SetupStep = {
   id: SetupStepId;

@@ -68,6 +68,7 @@ export async function startCartCheckout(
 ) {
   const { requireFeature } = await import("./platform-features");
   await requireFeature("storefronts");
+  await (await import('./billing-access')).requireGrowAccess(String(storeId));
   if (
     typeof storeId !== "string" ||
     !STORE_UUID.test(storeId) ||

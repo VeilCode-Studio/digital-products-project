@@ -47,6 +47,11 @@ const featureDefaults = () =>
     ),
   );
 export const state = {
+  billing_config: [false,true].map(livemode=>({livemode,enabled:false,prices:{},portal_configuration:null,grow_portal_configuration:null,founder_coupon:null,automatic_tax:false})) as Row[],
+  workspace_billing: [] as Row[],
+  billing_checkouts: [] as Row[],
+  billing_founders: [] as Row[],
+  billing_events: [] as Row[],
   platform_features: featureDefaults(),
   platform_feature_audit: [] as PlatformFeatureAudit[],
   storefronts: [] as StorefrontRecord[],
@@ -209,6 +214,7 @@ function rows(table: string): Row[] {
   if (
     ![
       "platform_features",
+      "billing_config","workspace_billing","billing_checkouts","billing_founders","billing_events",
       "platform_feature_audit",
       "storefronts",
       "storefront_preview_links",
@@ -569,6 +575,24 @@ export const storageRemove = vi.fn();
 export const storageCopy = vi.fn();
 export const rpc = vi.fn(async (name: string, args: Row) => {
   if (state.dbError) return { data: null, error: { code: "08000" } };
+  if(name==='workspace_billing_usage')return{data:{products:state.products.filter(p=>p.store_id===args.p_store_id).length,researchIdeas:0,storedBytes:0},error:null};
+  if(name==='reserve_billing_checkout'){
+    if(!state.stores.some(s=>s.id===args.p_store_id&&s.owner_user_id===args.p_owner_id))return{data:null,error:{code:'42501'}};
+    let row=state.workspace_billing.find(r=>r.store_id===args.p_store_id&&r.livemode===args.p_livemode);
+    if(!row){row={store_id:args.p_store_id,livemode:args.p_livemode,customer_id:null,subscription_id:null,plan:'build',status:'none',trial_used:false,trial_end:null,paid_through:null,risk_hold:false,created_at:new Date().toISOString()};state.workspace_billing.push(row)}
+    if(['active','trialing','incomplete','past_due','paused','unpaid'].includes(String(row.status)))return{data:null,error:{code:'PT409',message:'Manage your existing subscription first.'}};
+    let attempt=state.billing_checkouts.find(a=>a.store_id===args.p_store_id&&a.livemode===args.p_livemode);
+    if(attempt&&['open','pending'].includes(String(attempt.state)))return{data:[structuredClone(attempt)],error:null};
+    const config=state.billing_config.find(c=>c.livemode===args.p_livemode)!;
+    attempt={store_id:args.p_store_id,livemode:args.p_livemode,id:randomUUID(),owner_id:args.p_owner_id,plan:args.p_plan,interval:args.p_interval,price_id:(config.prices as Row)[String(args.p_plan)+'_'+String(args.p_interval)],coupon_id:args.p_interval==='month'&&args.p_plan==='launch'?config.founder_coupon:null,trial_days:row.trial_used?0:14,stripe_session_id:null,state:'pending',created_at:new Date().toISOString()};
+    state.billing_checkouts=state.billing_checkouts.filter(a=>a.store_id!==args.p_store_id||a.livemode!==args.p_livemode);state.billing_checkouts.push(attempt);return{data:[structuredClone(attempt)],error:null};
+  }
+  if(name==='sync_workspace_billing'){
+    const row=state.workspace_billing.find(r=>r.store_id===args.p_store_id&&r.livemode===args.p_livemode);
+    if(!row)return{data:false,error:null};
+    if(row.last_observed_at&&String(row.last_observed_at)>String(args.p_observed_at))return{data:false,error:null};
+    Object.assign(row,{subscription_id:args.p_subscription_id,plan:args.p_plan,status:args.p_status,interval:args.p_interval,trial_used:row.trial_used||!!args.p_trial_end,trial_end:args.p_trial_end,paid_through:args.p_paid_through??row.paid_through,cancel_at_period_end:args.p_cancel,last_observed_at:args.p_observed_at});return{data:true,error:null};
+  }
   if (name === "set_platform_feature") {
     const row = state.platform_features.find(
       (r) => r.environment === args.p_environment && r.key === args.p_key,
@@ -1003,6 +1027,11 @@ export const couponsCreate = vi.fn();
 export const promotionCodesCreate = vi.fn();
 export const promotionCodesUpdate = vi.fn();
 export const sessionsRetrieve = vi.fn();
+export const billingCustomersCreate=vi.fn();
+export const billingSubscriptionsRetrieve=vi.fn();
+export const billingPortalCreate=vi.fn();
+export const billingChargesRetrieve=vi.fn();
+export const billingSessionsExpire=vi.fn();
 export const sessionsListLineItems = vi.fn();
 export const shippingRatesRetrieve = vi.fn();
 export const refundsCreate = vi.fn();
@@ -1058,6 +1087,11 @@ export const oauthToken = vi.fn();
 export const oauthDeauthorize = vi.fn();
 export const oauthAuthorizeUrl = vi.fn();
 export function resetFakes() {
+  billingCustomersCreate.mockReset().mockResolvedValue({id:'cus_workspace'});
+  billingSubscriptionsRetrieve.mockReset();billingPortalCreate.mockReset().mockResolvedValue({url:'https://billing.stripe.com/p/session_qa'});
+  billingChargesRetrieve.mockReset();billingSessionsExpire.mockReset().mockResolvedValue({status:'expired'});
+  state.billing_config=[false,true].map(livemode=>({livemode,enabled:false,prices:{},portal_configuration:null,grow_portal_configuration:null,founder_coupon:null,automatic_tax:false}));
+  state.workspace_billing=[];state.billing_checkouts=[];state.billing_founders=[];state.billing_events=[];
   state.platform_features = featureDefaults();
   state.platform_feature_audit = [];
   state.storefronts = [];

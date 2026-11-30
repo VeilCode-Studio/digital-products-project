@@ -6,6 +6,10 @@ import { workspaceForUser } from "@/lib/workspace";
 import { AdminShell } from "@/components/admin-shell";
 import { isPlatformAdmin } from "@/lib/platform-admin";
 import { platformFeatures } from "@/lib/platform-features";
+import {billingConfig,workspaceBilling} from '@/lib/billing-access';
+import {hasSellingAccess} from '@/lib/billing-plans';
+import Link from 'next/link';
+import '../../billing.css';
 
 /**
  * Every signed-in workspace page shares this frame, so moving between pages only swaps the content
@@ -20,6 +24,7 @@ export default async function WorkspaceLayout({
   const { storeId } = await workspaceForUser(owner.id);
   const store = await getStore(storeId);
   const { flags } = await platformFeatures();
+  const billing = (await billingConfig()).enabled ? await workspaceBilling(storeId) : undefined;
   return (
     <AdminShell
       owner={owner}
@@ -32,6 +37,7 @@ export default async function WorkspaceLayout({
           : storePath(storeId) || "/"
       }
     >
+      {billing!==undefined&&!hasSellingAccess(billing)&&<div className="workspace-billing-notice"><span>Your products are saved. Activate your selling plan when you are ready to publish and accept new sales.</span><Link href="/admin/billing">Plans & billing ↗</Link></div>}
       {children}
     </AdminShell>
   );

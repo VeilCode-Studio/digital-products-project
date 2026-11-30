@@ -181,6 +181,11 @@ export type CartDownload = {
 export type Database = {
   public: {
     Tables: {
+      billing_config: { Row: import('./billing-plans').BillingConfig; Insert: import('./billing-plans').BillingConfig; Update: Partial<import('./billing-plans').BillingConfig>; Relationships: [] };
+      workspace_billing: { Row: import('./billing-plans').WorkspaceBilling; Insert: Partial<import('./billing-plans').WorkspaceBilling> & {store_id:string;livemode:boolean}; Update: Partial<import('./billing-plans').WorkspaceBilling>; Relationships: [] };
+      billing_checkouts: { Row: import('./billing-plans').BillingAttempt; Insert: import('./billing-plans').BillingAttempt; Update: Partial<import('./billing-plans').BillingAttempt>; Relationships: [] };
+      billing_founders: { Row: {store_id:string;livemode:boolean;reserved_until:string;paid_at:string|null}; Insert: {store_id:string;livemode:boolean;reserved_until:string;paid_at?:string|null}; Update: {reserved_until?:string;paid_at?:string}; Relationships: [] };
+      billing_events: { Row: {event_id:string;livemode:boolean;store_id:string;kind:string;object_id:string;created_at:string}; Insert: {event_id:string;livemode:boolean;store_id:string;kind:string;object_id:string}; Update: never; Relationships: [] };
       platform_features: {
         Row: import("./platform-feature-definitions").PlatformFeatureRow;
         Insert: import("./platform-feature-definitions").PlatformFeatureRow;
@@ -445,6 +450,9 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      workspace_billing_usage: {Args:{p_store_id:string};Returns:{products:number;researchIdeas:number;storedBytes:number}};
+      reserve_billing_checkout: {Args:{p_store_id:string;p_owner_id:string;p_livemode:boolean;p_plan:string;p_interval:string};Returns:import('./billing-plans').BillingAttempt[]};
+      sync_workspace_billing: {Args:{p_store_id:string;p_livemode:boolean;p_subscription_id:string;p_plan:string;p_status:string;p_interval:string;p_trial_end:string|null;p_paid_through:string|null;p_cancel:boolean;p_observed_at:string};Returns:boolean};
       set_platform_feature: {
         Args: {
           p_environment: string;

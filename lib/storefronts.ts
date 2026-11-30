@@ -217,6 +217,7 @@ export async function saveStoreSite(
       "Choose available products from this storefront or your standalone catalog only.",
     );
   const publish = body.action === "publish";
+  if(publish)await (await import('./billing-access')).requireGrowAccess(storeId);
   if (publish) {
     if (!selected.some((p) => p.status === "published"))
       throw new HttpError(

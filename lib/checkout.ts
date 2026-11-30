@@ -28,6 +28,7 @@ export async function bindCheckoutSession(id: string, sessionId: string, storeId
 export async function startCheckout(productId: string, checkoutId: string, linkSlug: string | null = null) {
   const product = await getPublishedProductById(productId);
   if (!product || product.kind !== "digital") throw new HttpError(404, "This product is not available.");
+  if(product.storefront_id)await (await import('./billing-access')).requireGrowAccess(product.store_id);
   const storeId = product.store_id;
   const stripe = getStripe();
   const context = await paymentContext(storeId);

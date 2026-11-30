@@ -17,6 +17,7 @@ import { adoptRecoveredSession, recordExpiredSession } from "./abandoned";
 import { DOMAIN_TEST_APP } from "./domain-checkout";
 import { DOMAIN_PURCHASE_APP } from "./domain-purchase-journal";
 import { handleDomainPurchaseEvent } from "./domain-purchase-fulfillment";
+import {handleBillingEvent} from './billing';
 
 export async function handleStripeWebhook(req: Request, connected = false) {
   const env = getEnv();
@@ -34,6 +35,7 @@ export async function handleStripeWebhook(req: Request, connected = false) {
   }
   if ((connected && !event.account) || (!connected && event.account) ||
       (typeof event.livemode === "boolean" && event.livemode !== stripeLivemode())) return Response.json({ received: true });
+  if(!connected){try{if(await handleBillingEvent(event))return Response.json({received:true,billing:true});}catch{return Response.json({error:'Subscription processing needs another attempt.'},{status:500});}}
   // Domain sandbox sessions are acknowledged by the signed webhook, but never fulfil merchandise,
   // send download emails, or register real domains. The owner result view reads Stripe's payment state.
   if (event.data.object.object === "checkout.session" && event.data.object.metadata?.app === DOMAIN_TEST_APP) {

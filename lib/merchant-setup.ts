@@ -1,4 +1,6 @@
 import { featureEnabled } from "./platform-features";
+import {billingConfig,workspaceBilling} from './billing-access';
+import {hasSellingAccess} from './billing-plans';
 import "server-only";
 import { getStore, listProducts } from "./catalog";
 import type { CatalogProduct, Store } from "./catalog.types";
@@ -128,6 +130,7 @@ export async function merchantSetup(
       detail: "Your look, collections and navigation",
       done: !!store.site_published,
     });
+  if((await billingConfig()).enabled)steps.splice(steps.findIndex(s=>s.id==='launch'),0,{id:'billing',title:'Your selling plan',detail:'Start your 14-day trial when you are ready',done:hasSellingAccess(await workspaceBilling(storeId))});
   const ready = steps.every((s) => s.done);
   return {
     storefrontsEnabled: storefronts,

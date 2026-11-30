@@ -1,0 +1,315 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowUpRight,
+  Check,
+  CreditCard,
+  Layers,
+  Package,
+  RefreshCw,
+  Sparkles,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  PLANS,
+  type BillingInterval,
+  type PaidPlan,
+} from "@/lib/billing-plans";
+import type { billingData } from "@/lib/billing";
+type Data = Awaited<ReturnType<typeof billingData>>;
+const features = {
+  build: [
+    "Create digital and physical product drafts",
+    "Design your own look",
+    "Private previews",
+  ],
+  launch: [
+    "Publish digital and physical product pages",
+    "Receive sales in your Stripe account",
+    "Custom looks and domain connection",
+    "Orders, analytics and discounts",
+    "Connect your own AI assistants",
+  ],
+  grow: [
+    "Everything in Launch",
+    "Branded storefronts",
+    "Collections and navigation",
+    "Multiple storefronts in one workspace",
+  ],
+};
+export function PlanCards({
+  growAvailable,
+  publicPage = false,
+  enabled = true,
+  busy = false,
+  trialUsed = false,
+  onChoose,
+}: {
+  growAvailable: boolean;
+  publicPage?: boolean;
+  enabled?: boolean;
+  busy?: boolean;
+  trialUsed?: boolean;
+  onChoose?: (plan: PaidPlan, interval: BillingInterval) => void;
+}) {
+  const [interval, setInterval] = useState<BillingInterval>("month");
+  return (
+    <>
+      <div
+        className="billing-interval"
+        role="group"
+        aria-label="Billing frequency"
+      >
+        {(["month", "year"] as const).map((i) => (
+          <Button
+            key={i}
+            type="button"
+            variant={interval === i ? "default" : "outline"}
+            aria-pressed={interval === i}
+            onClick={() => setInterval(i)}
+          >
+            {i === "month" ? "Monthly" : "Yearly · 2 months free"}
+          </Button>
+        ))}
+      </div>
+      <div className={`billing-plans ${growAvailable ? "has-grow" : ""}`}>
+        {(
+          ["build", "launch", ...(growAvailable ? ["grow"] : [])] as (
+            | "build"
+            | PaidPlan
+          )[]
+        ).map((plan) => (
+          <Card
+            key={plan}
+            className={`billing-plan ${plan === "launch" ? "is-featured" : ""}`}
+          >
+            <span className="billing-plan-icon">
+              {plan === "build" ? (
+                <Layers />
+              ) : plan === "launch" ? (
+                <Sparkles />
+              ) : (
+                <Package />
+              )}
+            </span>
+            <div className="billing-plan-heading">
+              <h2>{PLANS[plan].name}</h2>
+              {plan === "launch" && <span>Made for your first sale</span>}
+            </div>
+            <p>{PLANS[plan].description}</p>
+            <div className="billing-price">
+              <strong>${PLANS[plan][interval] / 100}</strong>
+              <span>/{interval === "year" ? "year" : "month"}</span>
+            </div>
+            <small>
+              {plan === "build"
+                ? "No card required. No live checkout."
+                : `Billed ${interval === "year" ? "yearly" : "monthly"} in USD. ${!trialUsed ? "14-day trial available." : ""}`}
+            </small>
+            <ul>
+              {features[plan].map((f) => (
+                <li key={f}>
+                  <Check size={15} />
+                  {f}
+                </li>
+              ))}
+            </ul>
+            {publicPage ? (
+              <Button
+                render={<Link href="/auth/signup" />}
+                variant={plan === "launch" ? "default" : "outline"}
+              >
+                {" "}
+                {plan === "build" ? "Build for free" : "Get started"}{" "}
+                <ArrowUpRight size={15} />
+              </Button>
+            ) : plan === "build" ? (
+              <Button
+                render={<Link href="/admin/products/new-store" />}
+                variant="outline"
+              >
+                Keep building
+              </Button>
+            ) : (
+              <Button
+                disabled={!enabled || busy}
+                onClick={() => onChoose?.(plan, interval)}
+              >
+                {busy
+                  ? "Opening Stripe…"
+                  : trialUsed
+                    ? `Choose ${PLANS[plan].name}`
+                    : "Start selling trial"}
+                <ArrowUpRight size={15} />
+              </Button>
+            )}
+          </Card>
+        ))}
+      </div>
+    </>
+  );
+}
+export function BillingPanel({ data }: { data: Data }) {
+  const router = useRouter(),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState("");
+  async function act(action: string, extra: object = {}) {
+    setBusy(true);
+    setError("");
+    try {
+      const r = await fetch("/api/admin/billing", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action, ...extra }),
+        }),
+        d = await r.json();
+      if (!r.ok) throw Error(d.error ?? "Billing could not be updated.");
+      if (d.url) window.location.assign(d.url);
+      else router.refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Please try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  const date = (s: string | null) =>
+    s
+      ? new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(
+          new Date(s),
+        )
+      : "";
+  return (
+    <div className="billing-page">
+      <header className="billing-hero">
+        <div>
+          <span className="eyebrow">ROOM TO GROW</span>
+          <h1>Your next chapter starts here.</h1>
+          <p>
+            Build at your pace. Start your selling trial when your first product
+            and payment setup are ready.
+          </p>
+        </div>
+        <span className="billing-hero-icon">
+          <CreditCard size={52} />
+        </span>
+      </header>
+      <Card className="billing-current">
+        <div>
+          <span className="eyebrow">YOUR WORKSPACE</span>
+          <h2>
+            {PLANS[data.plan].name}
+            <span>
+              {data.status === "none"
+                ? "Free draft access"
+                : data.status.replaceAll("_", " ")}
+            </span>
+          </h2>
+          <p>
+            {data.riskHold
+              ? "Selling is paused while a billing payment is reviewed. Contact support."
+              : data.trialEnd && data.status === "trialing"
+                ? `Your selling trial ends ${date(data.trialEnd)}.`
+                : data.cancelAtPeriodEnd
+                  ? `Your plan ends ${date(data.paidThrough)}. Drafts and existing order delivery remain available.`
+                  : data.selling
+                    ? "Your workspace can accept new sales."
+                    : "Your drafts are safe. Activate a plan to publish and accept new sales."}
+          </p>
+        </div>
+        <div className="billing-current-actions">
+          <Button
+            variant="outline"
+            disabled={busy}
+            onClick={() => act("refresh")}
+          >
+            <RefreshCw size={15} />
+            Refresh status
+          </Button>
+          {data.canManage && (
+            <Button disabled={busy} onClick={() => act("portal")}>
+              Manage subscription
+              <ArrowUpRight size={15} />
+            </Button>
+          )}
+        </div>
+      </Card>
+      {error && (
+        <p role="alert" className="form-error">
+          {error}
+        </p>
+      )}
+      {!data.enabled && (
+        <p className="billing-note">
+          Subscriptions are being prepared. You can continue working on your
+          drafts.
+        </p>
+      )}
+      {data.pendingCheckout && (
+        <div className="billing-note">
+          You have an unfinished subscription checkout. Continue with the same
+          plan, or{" "}
+          <Button
+            variant="link"
+            disabled={busy}
+            onClick={() => act("cancel-checkout")}
+          >
+            cancel that checkout
+          </Button>{" "}
+          before choosing another.
+        </div>
+      )}
+      {data.canSubscribe && (
+        <PlanCards
+          growAvailable={data.growAvailable}
+          enabled={data.enabled}
+          busy={busy}
+          trialUsed={data.trialUsed}
+          onChoose={(plan, interval) => act("checkout", { plan, interval })}
+        />
+      )}
+      {data.foundingOffer && data.canSubscribe && (
+        <aside className="billing-founder">
+          <Sparkles size={20} />
+          <div>
+            <strong>A little thank-you for starting early.</strong>
+            <p>
+              The first 50 founding subscriptions can receive Launch for
+              $15/month for the first year, then $19/month. Monthly plans only;
+              availability and the final amount are confirmed in Stripe
+              Checkout. The trial is included in that first year.
+            </p>
+          </div>
+        </aside>
+      )}
+      {data.usage && (
+        <div className="billing-usage">
+          <div>
+            <strong>{data.usage.products}</strong>
+            <span>Product drafts & listings</span>
+          </div>
+          <div>
+            <strong>
+              {Math.round(data.usage.storedBytes / 1024 / 1024)} MB
+            </strong>
+            <span>Managed product storage</span>
+          </div>
+          <div>
+            <strong>{data.usage.researchIdeas}</strong>
+            <span>Saved research ideas</span>
+          </div>
+        </div>
+      )}
+      <p className="billing-fine-print">
+        0% platform transaction fee. Stripe processing fees apply separately.
+        Domain registration and renewal are separate purchases. Your AI
+        assistant subscription is separate. No automatic usage overage charges.
+        Applicable taxes are shown at checkout. Subscriptions renew
+        automatically until cancelled.{" "}
+        <Link href="/subscription-terms">Subscription terms</Link>.
+      </p>
+    </div>
+  );
+}

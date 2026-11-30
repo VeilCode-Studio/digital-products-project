@@ -5,6 +5,7 @@ import { AccountForm } from "@/components/account-form";
 import { onboardingEnabled } from "@/lib/onboarding-mode";
 import { KeyRound } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import Link from 'next/link';
 import "../account.css";
 export const dynamic = "force-dynamic";
 export const metadata = {
@@ -69,6 +70,7 @@ export default async function AccountPage({
               mode === "signup" ? await featureEnabled("storefronts") : true
             }
           />
+          {mode==='signup'&&<p className="field-help">Build drafts for free. <Link href="/pricing">See plans and pricing ↗</Link></p>}
         </Card>
       </div>
     </main>

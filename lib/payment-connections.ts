@@ -60,6 +60,8 @@ export async function refreshConnection(connection: PaymentConnection) {
   return data;
 }
 export async function paymentContext(storeId = STORE_ID): Promise<StripePaymentContext> {
+  const {requireSellingAccess}=await import('./billing-access');
+  await requireSellingAccess(storeId);
   const connection = await currentStripeConnection(storeId);
   if (!connection) {
     if (storeId !== STORE_ID) throw new HttpError(503, "Connect Stripe before accepting payments.");

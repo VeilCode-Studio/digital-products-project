@@ -5,6 +5,10 @@ vi.mock("stripe", async () => {
   const fakes = await import("./fakes");
   return {
     default: class {
+      customers={create:fakes.billingCustomersCreate};
+      subscriptions={retrieve:fakes.billingSubscriptionsRetrieve};
+      billingPortal={sessions:{create:fakes.billingPortalCreate}};
+      charges={retrieve:fakes.billingChargesRetrieve};
       v2 = {
         core: {
           accounts: {
@@ -27,6 +31,7 @@ vi.mock("stripe", async () => {
           create: fakes.sessionsCreate,
           retrieve: fakes.sessionsRetrieve,
           listLineItems: fakes.sessionsListLineItems,
+          expire:fakes.billingSessionsExpire,
         },
       };
       shippingRates = { retrieve: fakes.shippingRatesRetrieve };
