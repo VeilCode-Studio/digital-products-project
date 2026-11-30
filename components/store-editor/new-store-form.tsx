@@ -21,9 +21,11 @@ export type StoreIdea = { id: string; title: string; stage: string };
 export function NewStoreForm({
   ideas = [],
   storefrontId,
+  storefrontsEnabled,
 }: {
   ideas?: StoreIdea[];
   storefrontId?: string;
+  storefrontsEnabled: boolean;
 }) {
   const [ideaId, setIdeaId] = useState("");
   const router = useRouter();
@@ -199,16 +201,18 @@ export function NewStoreForm({
           ) : (
             <ThemePicker value={theme} onChange={setTheme} />
           )}
-          <Link className="storefront-create-link" href="/admin/site">
-            <span>
-              <strong>Create your storefront</strong>
-              <small>
-                Bring your products together with your own homepage, categories
-                and navigation.
-              </small>
-            </span>
-            <ArrowRight size={20} />
-          </Link>
+          {storefrontsEnabled && (
+            <Link className="storefront-create-link" href="/admin/site">
+              <span>
+                <strong>Create your storefront</strong>
+                <small>
+                  Bring your products together with your own homepage,
+                  categories and navigation.
+                </small>
+              </span>
+              <ArrowRight size={20} />
+            </Link>
+          )}
         </section>
       )}
       {error && (

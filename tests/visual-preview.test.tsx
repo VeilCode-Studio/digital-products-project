@@ -29,6 +29,26 @@ import { CatalogList } from "../components/catalog-list";
 import { AssistantCluster } from "../components/connections/assistant-cluster";
 import { ConnectionsView } from "../components/connections/connections-view";
 import { SettingsForm } from "../components/settings-form";
+import NewStorePage from "../app/admin/(workspace)/products/new-store/page";
+import { clearFeatureCache } from "../lib/platform-features";
+
+it("hides storefront creation prompts while paused and restores their design when enabled", async () => {
+  resetFakes();
+  for (const row of state.platform_features) if (row.key === "storefronts") row.enabled = false;
+  clearFeatureCache();
+  const renderPage = async () => renderToStaticMarkup(await NewStorePage({ searchParams: Promise.resolve({}) }));
+  const paused = await renderPage();
+  expect(paused).not.toContain('href="/admin/site"');
+  expect(paused).not.toContain("Create your storefront");
+  expect(paused).toContain("Design my own look");
+  expect(paused).toContain("Create store");
+  for (const row of state.platform_features) if (row.key === "storefronts") row.enabled = true;
+  clearFeatureCache();
+  const enabled = await renderPage();
+  expect(enabled).toContain('class="storefront-create-link" href="/admin/site"');
+  expect(enabled).toContain("Create your storefront");
+  expect(enabled).toContain("Bring your products together with your own homepage");
+});
 
 it("keeps catalog actions and private-file boundaries while displaying uploaded artwork", () => {
   resetFakes();
