@@ -333,7 +333,7 @@ export function SiteHome({
                             products.filter((p) => c.productIds.includes(p.id))
                               .length
                           }{" "}
-                          products
+                          {products.filter((p) => c.productIds.includes(p.id)).length === 1 ? "product" : "products"}
                         </span>
                       </Link>
                     );
@@ -447,7 +447,7 @@ export function SiteShop({
             aria-label="Search products"
           />
         </label>
-        <span aria-live="polite">{list.length} products</span>
+        <span aria-live="polite">{list.length} {list.length === 1 ? "product" : "products"}</span>
         <Select
           items={items}
           value={sort}
