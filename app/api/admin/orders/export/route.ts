@@ -1,4 +1,4 @@
-import { requireWorkspace } from "@/lib/workspace";
+import { requireRecoveryWorkspace } from "@/lib/workspace";
 import { recentOrders } from "@/lib/dashboard";
 import { apiError } from "@/lib/http";
 import { csvCell } from "@/lib/csv";
@@ -6,7 +6,7 @@ import { csvCell } from "@/lib/csv";
 export const runtime = "nodejs";
 export async function GET() {
   try {
-    const { storeId } = await requireWorkspace();
+    const { storeId } = await requireRecoveryWorkspace();
     const orders = await recentOrders(5000, storeId);
     const rows = [["Session", "Email", "Product", "Amount (minor units)", "Currency", "Email status", "Fulfilment", "Purchased at"],
       ...orders.map((order) => [order.stripe_session_id, order.email,

@@ -160,6 +160,7 @@ it("requires Grow for branded catalog selling and removes Grow offers when globa
   expect(html).toContain("$19");
 });
 it("starts the trial only after readiness and creates a platform subscription without connected-account options", async () => {
+  state.stores[0].workspace_trial_started_at=new Date().toISOString();
   ready.value = false;
   await expect(
     startSubscription(STORE_ID, OWNER_ID, "launch", "month"),
@@ -187,7 +188,7 @@ it("starts the trial only after readiness and creates a platform subscription wi
     expect.objectContaining({
       mode: "subscription",
       customer: "cus_workspace",
-      subscription_data: expect.objectContaining({ trial_period_days: 14 }),
+      subscription_data: expect.objectContaining({ trial_end: expect.any(Number) }),
       discounts: [{ coupon: "coupon_founder" }],
     }),
     expect.objectContaining({

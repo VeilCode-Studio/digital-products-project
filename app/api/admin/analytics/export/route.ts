@@ -1,4 +1,4 @@
-import { requireWorkspace } from "@/lib/workspace";
+import { requireRecoveryWorkspace } from "@/lib/workspace";
 import { apiError } from "@/lib/http";
 import { csvCell } from "@/lib/csv";
 import { parseFilters } from "@/lib/analytics";
@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 /** The analytics report as a spreadsheet: the trend, then the top products, for the same filters. */
 export async function GET(req: Request) {
   try {
-    const { storeId } = await requireWorkspace();
+    const { storeId } = await requireRecoveryWorkspace();
     const filters = parseFilters(Object.fromEntries(new URL(req.url).searchParams));
     const data = await loadAnalytics(filters, storeId);
     const major = (amount: number) => (amount / 100).toFixed(2);

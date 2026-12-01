@@ -3,11 +3,11 @@ export type BillingInterval = "month" | "year";
 export const BILLING_APP = "veilcode-workspace-billing";
 export const PLANS = {
   build: {
-    name: "Build",
+    name: "Trial workspace",
     month: 0,
     year: 0,
     description:
-      "Find your direction. Build and preview your products for free.",
+      "A 14-day trial. A subscription is required to continue afterwards.",
   },
   launch: {
     name: "Launch",

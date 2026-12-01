@@ -21,8 +21,7 @@ export default function SubscriptionTerms() {
         </p>
         <h2>Your plan and payments</h2>
         <p>
-          Build provides draft creation and private previews without a
-          subscription. Launch costs US$19 per month or US$190 per year. Grow,
+          There is no free plan. Each workspace receives one 14-day trial from creation. Launch costs US$19 per month or US$190 per year. Grow,
           when available, costs US$39 per month or US$390 per year. The amount,
           currency, billing interval, discount and any applicable tax are shown
           before you confirm in Stripe Checkout. Your chosen subscription renews
@@ -30,9 +29,7 @@ export default function SubscriptionTerms() {
         </p>
         <h2>Your selling trial</h2>
         <p>
-          An eligible workspace can start one 14-day selling trial after its
-          first product and Stripe payment setup are ready. Building drafts does
-          not start the trial. Stripe Checkout collects your payment details and
+          Your trial begins when your workspace is created. Choosing a subscription does not restart the clock. Stripe may round a short remaining trial up to whole days. Checkout shows the exact date and amount of your first payment; it does not start another 14-day trial. Stripe Checkout collects your payment details and
           shows the date and amount of the first charge. Cancel before the trial
           ends to avoid that charge. Creating another checkout does not reset an
           existing or completed trial.
@@ -60,7 +57,7 @@ export default function SubscriptionTerms() {
         <p>
           A free workspace, expired trial, cancelled subscription, failed
           subscription payment or payment-risk hold can prevent publishing and
-          new customer checkouts. Your drafts remain available for editing.
+          new customer checkouts. Your login, saved work, billing, exports and existing paid-order handling remain available; creation, editing and publishing require an active subscription after the trial.
           Existing paid-order delivery, downloads, refunds and fulfilment
           continue. Payment sessions created before a change may still finish,
           and those paid orders continue to be handled. Globally paused or

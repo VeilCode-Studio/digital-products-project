@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: { absolute: "Plans for your next chapter | VeilCode Studio" },
   description:
-    "Build for free. Launch digital and physical products from $19 per month, with 0% platform transaction fees.",
+    "Launch digital and physical products from $19 per month after a 14-day trial, with 0% platform transaction fees.",
 };
 export default async function Pricing() {
   const { flags } = await platformFeatures();
@@ -28,8 +28,7 @@ export default async function Pricing() {
           Make room for more.
         </h1>
         <p>
-          Build something beautiful for free. When your product and payments are
-          ready, start a 14-day selling trial.
+          Try the platform for 14 days. Choose a subscription to continue creating and selling afterwards. No free plan.
         </p>
       </section>
       <PlanCards publicPage growAvailable={flags.storefronts} />

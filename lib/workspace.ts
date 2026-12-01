@@ -32,7 +32,8 @@ export async function provisionWorkspace(user: User, name: unknown) {
 }
 
 /** All management paths select the store through verified database ownership. */
-export const requireWorkspace = cache(async function requireWorkspace() {
+export const requireRecoveryWorkspace = cache(async function requireRecoveryWorkspace() {
   const user = await requireOwner();
   return { user, ...await workspaceForUser(user.id) };
 });
+export const requireWorkspace=cache(async function requireWorkspace(){const result=await requireRecoveryWorkspace();await (await import('./workspace-access')).requireWorkspaceAccess(result.storeId);return result;});

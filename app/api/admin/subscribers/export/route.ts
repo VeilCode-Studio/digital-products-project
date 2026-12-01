@@ -1,4 +1,4 @@
-import { requireWorkspace } from "@/lib/workspace";
+import { requireRecoveryWorkspace } from "@/lib/workspace";
 import { apiError } from "@/lib/http";
 import { csvCell } from "@/lib/csv";
 import { listSubscribers } from "@/lib/subscribers";
@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 /** The list as a spreadsheet, with each person's consent, ready for an email tool. */
 export async function GET() {
   try {
-    const { storeId } = await requireWorkspace();
+    const { storeId } = await requireRecoveryWorkspace();
     const { subscribers } = await listSubscribers(storeId);
     const rows: (string | number | null)[][] = [
       ["Email", "Marketing emails", "Consented at", "Consent wording", "Unsubscribed at", "Joined", "Source"],

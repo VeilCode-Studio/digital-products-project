@@ -1,4 +1,4 @@
-import { requireWorkspace } from "@/lib/workspace";
+import { requireRecoveryWorkspace } from "@/lib/workspace";
 import { apiError, sameOrigin, jsonObject, HttpError } from "@/lib/http";
 import {
   startSubscription,
@@ -11,7 +11,7 @@ export const maxDuration = 60;
 export async function POST(req: Request) {
   try {
     sameOrigin(req);
-    const { storeId, ownerId } = await requireWorkspace(),
+    const { storeId, ownerId } = await requireRecoveryWorkspace(),
       body = await jsonObject(req, 1000);
     if (body.action === "checkout")
       return Response.json(

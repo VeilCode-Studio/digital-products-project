@@ -40,13 +40,19 @@ export async function billingData(storeId: string) {
   ]);
   if (attempt.error)
     throw new HttpError(503, "Subscription checkout could not be loaded.");
+  const access = await (
+    await import("./workspace-access")
+  ).workspaceAccess(storeId);
   return {
     enabled: config.enabled,
     plan: row?.plan ?? "build",
     status: row?.status ?? "none",
     selling: hasSellingAccess(row),
-    trialUsed: row?.trial_used ?? false,
-    trialEnd: row?.trial_end ?? null,
+    trialUsed:
+      !!row?.trial_used ||
+      !access.trialEnd ||
+      Date.parse(access.trialEnd) <= Date.now(),
+    trialEnd: row?.trial_end ?? access.trialEnd,
     paidThrough: row?.paid_through ?? null,
     cancelAtPeriodEnd: row?.cancel_at_period_end ?? false,
     riskHold: row?.risk_hold ?? false,
@@ -84,9 +90,13 @@ export async function startSubscription(
       "Subscriptions are not available yet. You can keep building drafts.",
     );
   const setup = await merchantSetup(storeId, undefined, true);
+  const access = await (
+    await import("./workspace-access")
+  ).workspaceAccess(storeId);
   if (setup.store.owner_user_id !== ownerId)
     throw new HttpError(403, "Workspace access denied.");
   if (
+    access.allowed &&
     !setup.steps
       .filter((s) =>
         ["profile", "product", "shipping", "payments"].includes(s.id),
@@ -178,7 +188,23 @@ export async function startSubscription(
       metadata,
       subscription_data: {
         metadata,
-        ...(attempt.trial_days ? { trial_period_days: 14 } : {}),
+        ...(attempt.trial_days &&
+        access.trialEnd &&
+        Date.parse(access.trialEnd) > Date.parse(attempt.created_at)
+          ? Date.parse(access.trialEnd) - Date.parse(attempt.created_at) >
+            48 * 3600000
+            ? { trial_end: Math.floor(Date.parse(access.trialEnd) / 1000) }
+            : {
+                trial_period_days: Math.max(
+                  1,
+                  Math.ceil(
+                    (Date.parse(access.trialEnd) -
+                      Date.parse(attempt.created_at)) /
+                      86400000,
+                  ),
+                ),
+              }
+          : {}),
       },
       ...(attempt.coupon_id
         ? { discounts: [{ coupon: attempt.coupon_id }] }

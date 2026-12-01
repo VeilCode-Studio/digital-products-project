@@ -1,4 +1,4 @@
-import { requireWorkspace } from "@/lib/workspace";
+import { requireRecoveryWorkspace } from "@/lib/workspace";
 import { sameOrigin, apiError, HttpError, jsonObject } from "@/lib/http";
 import { findOrder } from "@/lib/orders";
 import { deliverOrder, DeliveryBusyError } from "@/lib/delivery";
@@ -8,7 +8,7 @@ export const maxDuration = 60;
 export async function POST(req: Request) {
   try {
     sameOrigin(req);
-    const { storeId } = await requireWorkspace();
+    const { storeId } = await requireRecoveryWorkspace();
     const body = await jsonObject(req);
     if (typeof body.sessionId !== "string" || !/^cs_[A-Za-z0-9_]{1,250}$/.test(body.sessionId) ||
         (body.email && (typeof body.email !== "string" || body.email.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(body.email)))) throw new HttpError(400, "Enter a valid order and email.");

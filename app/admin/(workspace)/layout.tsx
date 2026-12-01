@@ -8,6 +8,8 @@ import { isPlatformAdmin } from "@/lib/platform-admin";
 import { platformFeatures } from "@/lib/platform-features";
 import {billingConfig,workspaceBilling} from '@/lib/billing-access';
 import {hasSellingAccess} from '@/lib/billing-plans';
+import {workspaceAccess} from "@/lib/workspace-access";
+import {WorkspaceAccessBoundary} from "@/components/workspace-access-boundary";
 import Link from 'next/link';
 import '../billing.css';
 
@@ -38,7 +40,7 @@ export default async function WorkspaceLayout({
       }
     >
       {billing!==undefined&&!hasSellingAccess(billing)&&<div className="workspace-billing-notice"><span>Your products are saved. Activate your selling plan when you are ready to publish and accept new sales.</span><Link href="/admin/billing">Plans & billing ↗</Link></div>}
-      {children}
+      <WorkspaceAccessBoundary allowed={(await workspaceAccess(storeId)).allowed}>{children}</WorkspaceAccessBoundary>
     </AdminShell>
   );
 }

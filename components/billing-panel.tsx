@@ -77,7 +77,7 @@ export function PlanCards({
       </div>
       <div className={`billing-plans ${growAvailable ? "has-grow" : ""}`}>
         {(
-          ["build", "launch", ...(growAvailable ? ["grow"] : [])] as (
+          ["launch", ...(growAvailable ? ["grow"] : [])] as (
             | "build"
             | PaidPlan
           )[]
@@ -106,7 +106,7 @@ export function PlanCards({
             </div>
             <small>
               {plan === "build"
-                ? "No card required. No live checkout."
+                ? "14-day trial. Subscription required afterwards."
                 : `Billed ${interval === "year" ? "yearly" : "monthly"} in USD. ${!trialUsed ? "14-day trial available." : ""}`}
             </small>
             <ul>
@@ -188,8 +188,7 @@ export function BillingPanel({ data }: { data: Data }) {
           <span className="eyebrow">ROOM TO GROW</span>
           <h1>Your next chapter starts here.</h1>
           <p>
-            Build at your pace. Start your selling trial when your first product
-            and payment setup are ready.
+            Your 14-day trial begins when your workspace is created. Choose a plan to continue after it ends.
           </p>
         </div>
         <span className="billing-hero-icon">
@@ -200,10 +199,10 @@ export function BillingPanel({ data }: { data: Data }) {
         <div>
           <span className="eyebrow">YOUR WORKSPACE</span>
           <h2>
-            {PLANS[data.plan].name}
+            {data.plan === "build" ? "Trial workspace" : PLANS[data.plan].name}
             <span>
               {data.status === "none"
-                ? "Free draft access"
+                ? "No active subscription"
                 : data.status.replaceAll("_", " ")}
             </span>
           </h2>
@@ -216,7 +215,7 @@ export function BillingPanel({ data }: { data: Data }) {
                   ? `Your plan ends ${date(data.paidThrough)}. Drafts and existing order delivery remain available.`
                   : data.selling
                     ? "Your workspace can accept new sales."
-                    : "Your drafts are safe. Activate a plan to publish and accept new sales."}
+                    : "Your work is saved. Choose a plan to continue after your trial."}
           </p>
         </div>
         <div className="billing-current-actions">
@@ -305,7 +304,7 @@ export function BillingPanel({ data }: { data: Data }) {
       <p className="billing-fine-print">
         0% platform transaction fee. Stripe processing fees apply separately.
         Domain registration and renewal are separate purchases. Your AI
-        assistant subscription is separate. No automatic usage overage charges.
+        assistant subscription is separate. No automatic usage overage charges. No free plan.
         Applicable taxes are shown at checkout. Subscriptions renew
         automatically until cancelled.{" "}
         <Link href="/subscription-terms">Subscription terms</Link>.

@@ -1,4 +1,4 @@
-import { requireWorkspace } from "@/lib/workspace";
+import { requireRecoveryWorkspace } from "@/lib/workspace";
 import { STORE_ID } from "@/lib/store-config";
 import { sameOrigin, apiError, HttpError, jsonObject } from "@/lib/http";
 import { placeCjOrder, planCjOrder, syncCjOrders } from "@/lib/cj-orders";
@@ -17,7 +17,7 @@ const orderId = (value: unknown) => {
 export async function POST(req: Request) {
   try {
     sameOrigin(req);
-    const { storeId } = await requireWorkspace();
+    const { storeId } = await requireRecoveryWorkspace();
     if (storeId !== STORE_ID) throw new HttpError(503, "CJ fulfilment is not configured for this workspace. Use manual fulfilment.");
     const body = await jsonObject(req);
     let result: unknown;

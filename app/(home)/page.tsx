@@ -1,13 +1,19 @@
+import { readdirSync } from "node:fs";
+import { join } from "node:path";
+import { MerchantIntro } from "@/components/site/merchant-intro";
+import { platformFeatures } from "@/lib/platform-features";
+import "../admin-ui.css";
+import "../admin/billing.css";
+import "../merchant-home.css";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, ListChecks, Mail, PencilLine, Plus, Repeat, ShieldCheck, Sparkles, Wallet, Zap } from "lucide-react";
+import { ArrowRight, ArrowUpRight, ListChecks, PencilLine, Plus, Repeat, Sparkles } from "lucide-react";
 import { getStore, listProducts } from "@/lib/catalog";
 import { listStoreCards, type StoreCard } from "@/lib/storefront";
 import { homePhotos } from "@/lib/home-photos";
 import type { CatalogProduct, Store } from "@/lib/catalog.types";
 import { formatMoney } from "@/lib/store-config";
-import { HeroStage } from "@/components/site/hero-stage";
 import { PageEffects } from "@/components/site/page-effects";
 import { Monogram } from "@/components/site/monogram";
 import { ProductTile, SiteFooter, SiteHeader, SUPPORT_FALLBACK, coverSrc } from "@/components/site/chrome";
@@ -20,10 +26,10 @@ import "../studio.css";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: { absolute: "PodStore | Made to be used" },
-  description: "Ready-to-run business systems and carefully chosen products from PodStore, an independent studio.",
+  title: { absolute: "VeilCode Studio | Your products. Your own thing." },
+  description: "Create digital and physical product pages, customize your look and connect Stripe. Try VeilCode Studio for 14 days.",
   alternates: { canonical: "/" },
-  openGraph: { title: "PodStore | Made to be used", description: "Ready-to-run business systems and carefully chosen products from PodStore, an independent studio.", url: "/" },
+  openGraph: { title: "PodStore | Made to be used", description: "Create digital and physical product pages, customize your look and connect Stripe. Try VeilCode Studio for 14 days.", url: "/" },
 };
 
 const ROOT_ID = "vc-home";
@@ -42,7 +48,7 @@ export default async function Home() {
       currentGift().catch(() => null),
     ]);
   } catch {
-    return <Unavailable />;
+    store={id:"",owner_user_id:null,name:"VeilCode Studio",tagline:"Your products. Your own thing.",bio:"",support_email:SUPPORT_FALLBACK,website_url:null}; products=[]; goods=[]; gift=null;
   }
   const covers = products.filter((product) => product.cover_path);
   const photos = homePhotos();
@@ -53,40 +59,11 @@ export default async function Home() {
     <div id={ROOT_ID} className={`vc ${monaSans.variable}`}>
       <PageEffects rootId={ROOT_ID} />
       <span className="vc-sentinel" data-top-sentinel aria-hidden="true" />
-      <SiteHeader />
+
       <JsonLd data={organizationLd()} />
 
       <main>
-        <section className="vc-hero vc-wrap" aria-labelledby="vc-hero-title">
-          <div className="vc-hero-copy">
-            <p className="vc-eyebrow">Independent product studio</p>
-            <h1 id="vc-hero-title" className="vc-display"><span>Made to</span> <span>be used.</span></h1>
-            <p className="vc-lede">Ready-to-run business systems and carefully chosen products from an independent studio. Clear, practical and beautifully made.</p>
-            <div className="vc-actions">
-              <a className="vc-button" href="#collection">Shop the collection <ArrowRight size={18} aria-hidden="true" /></a>
-              <a className="vc-text-link" href="#why">Why PodStore</a>
-            </div>
-          </div>
-          <HeroStage>
-            {covers.length ? covers.slice(0, 2).map((product, index) => (
-              <div key={product.id} className={`vc-shot vc-shot-${index ? "b" : "a"}`} data-single={covers.length === 1 || undefined}>
-                <div className="vc-shot-depth">
-                  <Image src={coverSrc(product)} alt={`${product.name} cover`} width={1600} height={1600}
-                    sizes="(max-width: 900px) 70vw, 34vw" loading={index ? "lazy" : "eager"} fetchPriority={index ? "auto" : "high"} />
-                </div>
-              </div>
-            )) : <Monogram className="vc-stage-mark" />}
-          </HeroStage>
-        </section>
-
-        <section className="vc-proof vc-wrap" aria-label="Buying from the studio" data-reveal>
-          <ul>
-            <li><span className="vc-proof-icon"><Zap size={19} aria-hidden="true" /></span><div><strong>Instant delivery</strong><span>Your download link arrives by email right after payment.</span></div></li>
-            <li><span className="vc-proof-icon"><Wallet size={19} aria-hidden="true" /></span><div><strong>One-time price</strong><span>Pay once. No subscription and no account to create.</span></div></li>
-            <li><span className="vc-proof-icon"><ShieldCheck size={19} aria-hidden="true" /></span><div><strong>Secure checkout</strong><span>Payments are processed by Stripe.</span></div></li>
-            <li><span className="vc-proof-icon"><Mail size={19} aria-hidden="true" /></span><div><strong>Real support</strong><span>Questions go straight to the studio.</span></div></li>
-          </ul>
-        </section>
+        <MerchantIntro clips={readdirSync(join(process.cwd(), "public", "videos")).filter(f=>f.endsWith(".mp4")).sort().map(f=>`/videos/${encodeURIComponent(f)}`)} growAvailable={(await platformFeatures().catch(()=>({flags:{storefronts:false}}))).flags.storefronts}/>
 
         <section id="collection" className="vc-section vc-wrap" aria-labelledby="vc-collection-title">
           <div className="vc-section-head" data-reveal>

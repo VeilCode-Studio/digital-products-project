@@ -236,6 +236,7 @@ export function buildMcpServer(
       (async (args: z.infer<z.ZodObject<S>>) => {
         try {
           await requireFeature("assistants");
+          await (await import('../workspace-access')).requireWorkspaceAccess(storeId);
           const feature = featureForTool(name);
           if (feature) await requireFeature(feature);
           const target =

@@ -1,4 +1,4 @@
-import { requireWorkspace } from "@/lib/workspace";
+import { requireRecoveryWorkspace } from "@/lib/workspace";
 import { sameOrigin, apiError, HttpError, jsonObject } from "@/lib/http";
 import { applyFulfillment, FULFILLMENT_STATUSES, parseFulfillmentAction } from "@/lib/fulfillment";
 import type { FulfillmentStatus } from "@/lib/database.types";
@@ -11,7 +11,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export async function POST(req: Request) {
   try {
     sameOrigin(req);
-    const { storeId } = await requireWorkspace();
+    const { storeId } = await requireRecoveryWorkspace();
     const body = await jsonObject(req);
     if (typeof body.orderId !== "string" || !UUID.test(body.orderId) ||
         !FULFILLMENT_STATUSES.includes(body.expected as FulfillmentStatus)) throw new HttpError(400, "Invalid order.");

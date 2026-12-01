@@ -31,7 +31,7 @@ export async function workspaceBilling(storeId: string) {
 }
 export async function requireSellingAccess(storeId: string) {
   if (!(await billingConfig()).enabled) return;
-  if (!hasSellingAccess(await workspaceBilling(storeId)))
+  if (!(await (await import('./workspace-access')).workspaceAccess(storeId)).allowed)
     throw new HttpError(
       402,
       "Selling is paused. The store owner can activate or manage their plan in Billing.",
@@ -40,6 +40,8 @@ export async function requireSellingAccess(storeId: string) {
 export async function requireGrowAccess(storeId: string) {
   if (!(await billingConfig()).enabled) return;
   const row = await workspaceBilling(storeId);
+  const trial=await (await import('./workspace-access')).workspaceAccess(storeId);
+  if((!row || row.status==='none')&&trial.allowed)return;
   if (!hasSellingAccess(row) || row?.plan !== "grow")
     throw new HttpError(
       402,
