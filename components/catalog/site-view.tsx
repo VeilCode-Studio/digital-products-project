@@ -7,6 +7,8 @@ import {
   ArrowRight,
   ShoppingBag,
   Search,
+  Check,
+  Quote,
   Menu,
   Package,
   Download,
@@ -72,12 +74,14 @@ export function SiteFrame({
       <div
         className={`catalog-site ${preview ? "is-preview" : ""} ${browsePreview ? "is-browse-preview" : ""}`}
         data-layout={site.look.layout}
+        data-header={site.look.header ?? "bar"}
+        data-hero={site.look.hero ?? "split"}
         style={siteVariables(site.look) as React.CSSProperties}
       >
         {site.announcement && (
-          <div className="catalog-announcement">{site.announcement}</div>
+          <div className="catalog-announcement" data-edit="home">{site.announcement}</div>
         )}
-        <header className="catalog-header">
+        <header className="catalog-header" data-edit="look">
           <div className="catalog-header-inner">
             <button
               type="button"
@@ -127,7 +131,7 @@ export function SiteFrame({
           </nav>
         </Drawer>
         <div className="catalog-content">{children}</div>
-        <footer className="catalog-footer">
+        <footer className="catalog-footer" data-edit="basics">
           <div className="catalog-footer-inner">
             <div className="catalog-footer-brand">
               <strong>{site.name}</strong>
@@ -312,7 +316,11 @@ export function SiteHome({
         .filter((s) => s.enabled)
         .map((section) =>
           section.type === "hero" ? (
-            <section className="catalog-hero" key={section.id}>
+            <section
+              className={`catalog-hero ${site.heroImagePath || hero?.image ? "has-photo" : ""}`}
+              key={section.id}
+              data-edit={`section:${section.id}`}
+            >
               <div className="catalog-hero-copy">
                 <span className="catalog-eyebrow">{site.name}</span>
                 <h1>{section.title}</h1>
@@ -364,7 +372,7 @@ export function SiteHome({
             </section>
           ) : section.type === "collections" ? (
             site.collections.length > 0 && (
-              <section className="catalog-section" key={section.id}>
+              <section className="catalog-section" key={section.id} data-edit={`section:${section.id}`}>
                 <div className="catalog-section-title">
                   <div>
                     <h2>{section.title}</h2>
@@ -404,7 +412,7 @@ export function SiteHome({
               </section>
             )
           ) : section.type === "products" ? (
-            <section className="catalog-section" key={section.id} id="products">
+            <section className="catalog-section" key={section.id} id="products" data-edit={`section:${section.id}`}>
               <div className="catalog-section-title">
                 <div>
                   <h2>{section.title}</h2>
@@ -432,8 +440,55 @@ export function SiteHome({
                 </div>
               )}
             </section>
-          ) : !section.text.trim() ? null : (
-            <section className="catalog-story catalog-section" key={section.id}>
+          ) : section.type === "values" ? (
+            <section className="catalog-values" key={section.id} data-edit={`section:${section.id}`}>
+              {section.title && <h2>{section.title}</h2>}
+              <ul>
+                {section.text
+                  .split("\n")
+                  .map((line) => line.trim())
+                  .filter(Boolean)
+                  .slice(0, 6)
+                  .map((line, i) => (
+                    <li key={i}>
+                      <Check size={18} aria-hidden="true" />
+                      {line}
+                    </li>
+                  ))}
+              </ul>
+            </section>
+          ) : section.type === "banner" ? (
+            <section className="catalog-banner" key={section.id} data-edit={`section:${section.id}`}>
+              <div>
+                <h2>{section.title}</h2>
+                {section.text && <p>{section.text}</p>}
+              </div>
+              <Link
+                className="catalog-button"
+                href={site.mode === "spotlight" && hero ? hero.href : `${base}/shop`}
+              >
+                Shop now
+                <ArrowRight size={18} />
+              </Link>
+            </section>
+          ) : section.type === "quote" ? (
+            !section.title.trim() ? null : (
+              <figure className="catalog-quote" key={section.id} data-edit={`section:${section.id}`}>
+                <Quote size={34} aria-hidden="true" />
+                <blockquote>{section.title}</blockquote>
+                {section.text && <figcaption>{section.text}</figcaption>}
+              </figure>
+            )
+          ) : !section.text.trim() ? (
+            preview ? (
+              <section className="catalog-story catalog-section is-empty" key={section.id} data-edit={`section:${section.id}`}>
+                <span className="catalog-eyebrow">Our story</span>
+                <h2>{section.title}</h2>
+                <p>Click here to write a few lines about who you are. This block stays hidden until you do.</p>
+              </section>
+            ) : null
+          ) : (
+            <section className="catalog-story catalog-section" key={section.id} data-edit={`section:${section.id}`}>
               <span className="catalog-eyebrow">Our story</span>
               <h2>{section.title}</h2>
               <p>{section.text}</p>

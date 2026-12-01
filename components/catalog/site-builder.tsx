@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -12,6 +12,8 @@ import {
   FileText,
   FolderOpen,
   LayoutTemplate,
+  LayoutGrid,
+  Lightbulb,
   Monitor,
   Package,
   Paintbrush,
@@ -37,12 +39,15 @@ import {
 import { SiteImagePicker } from "./site-image-picker";
 import { StoreModeChoice } from "./store-mode-choice";
 import { SiteFrame, SiteHome, SiteShop } from "./site-view";
+import { TemplateGallery } from "./template-gallery";
+import { applyTemplate, findTemplate, siteQuality } from "@/lib/site-templates";
 import {
   generateSiteLook,
   updateSiteDraft,
   SITE_FONTS,
   SITE_LAYOUTS,
   siteSlug,
+  type SiteSection,
   type SiteLook,
   type StoreSite,
 } from "@/lib/store-site";
@@ -51,11 +56,12 @@ import { DeleteStoreButton } from "@/components/delete-store-button";
 import { PreviewStorefrontButton } from "./storefront-actions";
 
 const STEPS = [
-  { id: "start", label: "Your direction", icon: Sparkles },
+  { id: "design", label: "Choose a design", icon: LayoutGrid },
+  { id: "basics", label: "Name & logo", icon: Sparkles },
   { id: "products", label: "Products", icon: ShoppingBag },
   { id: "collections", label: "Collections", icon: FolderOpen },
   { id: "pages", label: "Pages & navigation", icon: FileText },
-  { id: "look", label: "Your look", icon: Paintbrush },
+  { id: "look", label: "Fine-tune the look", icon: Paintbrush },
   { id: "home", label: "Homepage", icon: LayoutTemplate },
   { id: "publish", label: "Ready to share", icon: Rocket },
 ];
@@ -68,6 +74,20 @@ const fonts: Record<string, string> = {
   jakarta: "Friendly — Jakarta",
 };
 const uid = () => crypto.randomUUID();
+/** Plain-language names and help for each homepage block. */
+const BLOCKS: Record<
+  SiteSection["type"],
+  { name: string; help: string; title: string; text: string; rows?: number; removable?: boolean; example?: [string, string] }
+> = {
+  hero: { name: "Welcome banner", help: "The first thing visitors see: a short headline, one line about you and your best photo.", title: "Headline", text: "Short line under the headline" },
+  collections: { name: "Collections", help: "Picture tiles that open each collection. Shows once you have collections.", title: "Heading", text: "Supporting words (optional)" },
+  products: { name: "Products", help: "Your featured products. If you haven't chosen any, your newest products appear.", title: "Heading", text: "Supporting words (optional)" },
+  story: { name: "Your story", help: "A few warm lines about who you are. Hidden until you write something.", title: "Heading", text: "Your story", rows: 4, removable: true, example: ["Our story", ""] },
+  values: { name: "Promises", help: "Short reasons to buy from you, like “Free shipping” or “Handmade”. One per line, up to six.", title: "Heading (optional)", text: "Promises, one per line", rows: 4, removable: true, example: ["Why shop with us", "Free shipping\nEasy returns\nSecure checkout"] },
+  banner: { name: "Colour banner", help: "A bold block in your accent colour with a Shop now button. Great for offers and launches.", title: "Headline", text: "Supporting words", removable: true, example: ["New arrivals are here", "Be the first to try our latest products."] },
+  quote: { name: "Customer quote", help: "Real words from a real customer build trust. Only use quotes you have been given.", title: "The quote", text: "Who said it", rows: 3, removable: true, example: ["", "A happy customer"] },
+};
+const GENERIC_COLLECTIONS = ["New arrivals", "Best sellers", "Gifts", "Sale"];
 export function SiteBuilder({
   initial,
   storeId,
@@ -80,7 +100,8 @@ export function SiteBuilder({
   const router = useRouter();
   const [site, setSite] = useState(initial.site),
     [revision, setRevision] = useState(initial.revision),
-    [step, setStep] = useState("start"),
+    [step, setStep] = useState(initial.site.template ? "basics" : "design"),
+    [focusSection, setFocusSection] = useState(""),
     [phone, setPhone] = useState(false),
     [pending, setPending] = useState(false),
     [uploads, setUploads] = useState(0),
@@ -94,6 +115,51 @@ export function SiteBuilder({
       ? `/sites/${initial.storefrontId}`
       : `/shops/${storeId}`;
   const members = products.filter((p) => site.productIds.includes(p.id));
+  const template = findTemplate(site.template);
+  const checks = siteQuality(site, products);
+  const doneChecks = checks.filter((c) => c.done).length;
+  const nextCheck = checks.find((c) => !c.done);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!focusSection) return;
+    const card = document.getElementById(`builder-section-${focusSection}`);
+    card?.scrollIntoView({ behavior: "smooth", block: "center" });
+    card?.classList.add("is-flash");
+    const t = setTimeout(() => {
+      card?.classList.remove("is-flash");
+      setFocusSection("");
+    }, 1600);
+    return () => clearTimeout(t);
+  }, [focusSection, step]);
+  function go(next: string) {
+    setStep(next);
+    setError("");
+    if (window.matchMedia("(max-width: 1000px)").matches)
+      panelRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+  /** Clicking the preview opens the matching editor, so people can edit what they see. */
+  function editFromPreview(event: React.MouseEvent) {
+    const target = (event.target as HTMLElement).closest<HTMLElement>("[data-edit]");
+    event.preventDefault();
+    if (!target?.dataset.edit) return;
+    event.stopPropagation();
+    const where = target.dataset.edit;
+    if (where.startsWith("section:")) {
+      setStep("home");
+      setFocusSection(where.slice(8));
+    } else go(where);
+  }
+  const tip = (text?: string) =>
+    text && (
+      <p className="builder-tip">
+        <Lightbulb size={16} aria-hidden="true" />
+        <span>
+          <strong>{template?.name} tip</strong> {text}
+        </span>
+      </p>
+    );
+  const section = (id: string, update: Partial<SiteSection>) =>
+    change({ sections: site.sections.map((x) => (x.id === id ? { ...x, ...update } : x)) });
   useEffect(() => {
     const protect = (e: BeforeUnloadEvent) => {
       if (dirty) {
@@ -252,10 +318,7 @@ export function SiteBuilder({
                 key={id}
                 variant="ghost"
                 className={step === id ? "is-active" : ""}
-                onClick={() => {
-                  setStep(id);
-                  setError("");
-                }}
+                onClick={() => go(id)}
                 aria-current={step === id ? "step" : undefined}
               >
                 <Icon size={16} />
@@ -264,10 +327,60 @@ export function SiteBuilder({
               </Button>
             ))}
           </nav>
-          <div className="builder-panel">
-            {step === "start" && (
+          <div className="builder-panel" ref={panelRef}>
+            <details className="builder-guide">
+              <summary>
+                <span
+                  className="builder-guide-ring"
+                  style={{ "--done": `${Math.round((doneChecks / checks.length) * 100)}%` } as React.CSSProperties}
+                  aria-hidden="true"
+                />
+                <span>
+                  <strong>
+                    {doneChecks === checks.length ? "Your store looks ready" : "Your store checklist"}
+                  </strong>
+                  <small>
+                    {doneChecks} of {checks.length} done
+                    {nextCheck ? ` · Next: ${nextCheck.label}` : ""}
+                  </small>
+                </span>
+              </summary>
+              <ol>
+                {checks.map((c) => (
+                  <li key={c.id} className={c.done ? "is-done" : ""}>
+                    <button type="button" onClick={() => go(c.step)}>
+                      <span className="builder-guide-tick">{c.done && <Check size={12} />}</span>
+                      <span>
+                        <strong>{c.label}</strong>
+                        {!c.done && <small>{c.hint}</small>}
+                      </span>
+                      {!c.done && <ChevronRight size={15} />}
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            </details>
+            {step === "design" && (
               <>
-                <span className="builder-kicker">01 / The big picture</span>
+                <span className="builder-kicker">01 / Start with a design</span>
+                <h2>Pick a look you love.</h2>
+                <p>
+                  Each design is made for a kind of shop and ready to use. Pick
+                  one, then make it yours. You can switch at any time.
+                </p>
+                <TemplateGallery
+                  current={site.template}
+                  hasProducts={members.length > 0 || site.collections.length > 0}
+                  onApply={(t) => {
+                    change(applyTemplate(site, t));
+                    setMessage(`${t.name} is on. Check the preview, then continue to add your name and logo.`);
+                  }}
+                />
+              </>
+            )}
+            {step === "basics" && (
+              <>
+                <span className="builder-kicker">02 / The basics</span>
                 <h2>What are we building?</h2>
                 <p>
                   Start focused or make room for a collection. You can change
@@ -301,32 +414,24 @@ export function SiteBuilder({
                     onChange={(e) => change({ description: e.target.value })}
                   />
                 </label>
-                <Button
-                  className="button primary"
-                  onClick={() => {
-                    look(generateSiteLook(site.name + site.description));
-                    setStep("look");
-                  }}
-                >
-                  <Sparkles size={16} />
-                  Create my starting direction
-                </Button>
                 <p className="builder-hint">
-                  Your brief shapes a palette, typography and layout. Then
-                  refine every detail yourself.
+                  Your description appears under your homepage headline and in
+                  your footer. One or two sentences is perfect.
                 </p>
               </>
             )}
             {step === "products" && (
               <>
                 <span className="builder-kicker">
-                  02 / Something worth sharing
+                  03 / Something worth sharing
                 </span>
                 <h2>Fill your shelves.</h2>
                 <p>
                   Sell physical goods, digital downloads, or both. Each product
                   keeps its own photos, price and details.
                 </p>
+                {tip(template?.tips.photos)}
+                {tip(template?.tips.products)}
                 <div className="builder-add-products">
                   <Button
                     variant="outline"
@@ -443,12 +548,47 @@ export function SiteBuilder({
             )}
             {step === "collections" && (
               <>
-                <span className="builder-kicker">03 / Make discovery easy</span>
+                <span className="builder-kicker">04 / Make discovery easy</span>
                 <h2>Give everything a place.</h2>
                 <p>
                   Collections are your categories. A product can belong to more
                   than one.
                 </p>
+                {(() => {
+                  const ideas = (template?.collections ?? GENERIC_COLLECTIONS).filter(
+                    (name) => !site.collections.some((c) => c.slug === siteSlug(name)),
+                  );
+                  return (
+                    ideas.length > 0 &&
+                    site.collections.length < 30 && (
+                      <div className="builder-ideas">
+                        <small>
+                          {template ? `Popular with ${template.name} shops.` : "Popular with most shops."} Tap to add:
+                        </small>
+                        <div>
+                          {ideas.map((name) => (
+                            <Button
+                              key={name}
+                              variant="outline"
+                              size="sm"
+                              onClick={() =>
+                                change({
+                                  collections: [
+                                    ...site.collections,
+                                    { id: uid(), name, slug: siteSlug(name), description: "", productIds: [] },
+                                  ],
+                                })
+                              }
+                            >
+                              <Plus size={13} />
+                              {name}
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  );
+                })()}
                 {site.collections.map((c, index) => (
                   <div className="builder-edit-card" key={c.id}>
                     <div className="builder-edit-title">
@@ -568,13 +708,19 @@ export function SiteBuilder({
             {step === "pages" && (
               <>
                 <span className="builder-kicker">
-                  04 / Tell the whole story
+                  05 / Tell the whole story
                 </span>
                 <h2>More than a product grid.</h2>
                 <p>
                   Add an About page, FAQs or care instructions. Use the
                   navigation to guide your visitors.
                 </p>
+                <p className="builder-hint">
+                  Leave a blank line between paragraphs. Start a line with{" "}
+                  <code>## </code> for a heading or <code>- </code> for a bullet
+                  point. Replace any starter text with your own words.
+                </p>
+                {tip(template?.tips.words)}
                 {site.pages.map((p) => (
                   <div className="builder-edit-card" key={p.id}>
                     <div className="builder-edit-title">
@@ -740,7 +886,7 @@ export function SiteBuilder({
             )}
             {step === "look" && (
               <>
-                <span className="builder-kicker">05 / Your signature</span>
+                <span className="builder-kicker">06 / Your signature</span>
                 <h2>A look of your own.</h2>
                 <p>
                   Every color, type pairing and shape is yours to set. The
@@ -782,6 +928,35 @@ export function SiteBuilder({
                     </Button>
                   ))}
                 </div>
+                <Segmented
+                  label="Menu style"
+                  value={site.look.header ?? "bar"}
+                  items={[
+                    ["bar", "Full-width bar"],
+                    ["floating", "Floating pill"],
+                  ]}
+                  onChange={(header) => look({ header: header as SiteLook["header"] })}
+                />
+                <Segmented
+                  label="Homepage photo"
+                  value={site.look.hero ?? "split"}
+                  items={[
+                    ["split", "Beside the words"],
+                    ["framed", "Framed"],
+                    ["full", "Edge to edge"],
+                  ]}
+                  onChange={(hero) => look({ hero: hero as SiteLook["hero"] })}
+                />
+                <Segmented
+                  label="Heading letters"
+                  value={site.look.headingCase ?? "normal"}
+                  items={[
+                    ["normal", "As typed"],
+                    ["lower", "lowercase"],
+                    ["upper", "UPPERCASE"],
+                  ]}
+                  onChange={(headingCase) => look({ headingCase: headingCase as SiteLook["headingCase"] })}
+                />
                 <h3>Palette</h3>
                 <div className="builder-colors">
                   {(
@@ -820,6 +995,36 @@ export function SiteBuilder({
                     </label>
                   ))}
                 </div>
+                <label className="builder-check">
+                  <Checkbox
+                    checked={!!site.look.footer}
+                    onCheckedChange={(on) => look({ footer: on ? site.look.text : null })}
+                  />
+                  Give the footer its own colour
+                </label>
+                {site.look.footer && (
+                  <div className="builder-colors">
+                    <label>
+                      <Input
+                        type="color"
+                        aria-label="Footer color"
+                        value={site.look.footer}
+                        onChange={(e) => look({ footer: e.target.value })}
+                      />
+                      <span>Footer</span>
+                      <Input
+                        aria-label="Footer hex value"
+                        value={site.look.footer}
+                        maxLength={7}
+                        onChange={(e) => look({ footer: e.target.value })}
+                      />
+                    </label>
+                  </div>
+                )}
+                <p className="builder-hint">
+                  Text on your buttons and footer switches between black and
+                  white by itself, so it always stays readable.
+                </p>
                 <Choice
                   label="Heading style"
                   value={site.look.font}
@@ -873,13 +1078,15 @@ export function SiteBuilder({
             {step === "home" && (
               <>
                 <span className="builder-kicker">
-                  06 / A welcome worth remembering
+                  07 / A welcome worth remembering
                 </span>
                 <h2>Compose your homepage.</h2>
                 <p>
-                  Switch sections on, set their words and move them into the
-                  order that tells your story.
+                  Your homepage is a stack of blocks. Switch them on or off,
+                  write their words and move them into order. Click any part of
+                  the preview to jump straight to it.
                 </p>
+                {tip(template?.tips.words)}
                 <label>
                   Announcement
                   <Input
@@ -905,7 +1112,7 @@ export function SiteBuilder({
                   onChange={(heroProductId) => change({ heroProductId })}
                 />
                 {site.sections.map((s, index) => (
-                  <div className="builder-edit-card" key={s.id}>
+                  <div className="builder-edit-card" key={s.id} id={`builder-section-${s.id}`}>
                     <div className="builder-edit-title">
                       <label className="builder-check">
                         <Checkbox
@@ -920,15 +1127,23 @@ export function SiteBuilder({
                             })
                           }
                         />
-                        <strong>
-                          {s.type.charAt(0).toUpperCase() + s.type.slice(1)}
-                        </strong>
+                        <strong>{BLOCKS[s.type].name}</strong>
                       </label>
                       <span>
+                        {BLOCKS[s.type].removable && (
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            aria-label={`Remove the ${BLOCKS[s.type].name} block`}
+                            onClick={() => change({ sections: site.sections.filter((x) => x.id !== s.id) })}
+                          >
+                            <Trash2 size={14} />
+                          </Button>
+                        )}
                         <Button
                           size="icon"
                           variant="ghost"
-                          aria-label={`Move ${s.type} section up`}
+                          aria-label={`Move ${BLOCKS[s.type].name} up`}
                           disabled={!index}
                           onClick={() =>
                             change({ sections: move(site.sections, index, -1) })
@@ -939,7 +1154,7 @@ export function SiteBuilder({
                         <Button
                           size="icon"
                           variant="ghost"
-                          aria-label={`Move ${s.type} section down`}
+                          aria-label={`Move ${BLOCKS[s.type].name} down`}
                           disabled={index === site.sections.length - 1}
                           onClick={() =>
                             change({ sections: move(site.sections, index, 1) })
@@ -949,50 +1164,78 @@ export function SiteBuilder({
                         </Button>
                       </span>
                     </div>
+                    <p className="builder-block-help">{BLOCKS[s.type].help}</p>
                     {s.enabled && (
                       <>
                         <label>
-                          Heading
-                          <Input
-                            maxLength={160}
-                            value={s.title}
-                            onChange={(e) =>
-                              change({
-                                sections: site.sections.map((x) =>
-                                  x.id === s.id
-                                    ? { ...x, title: e.target.value }
-                                    : x,
-                                ),
-                              })
-                            }
-                          />
+                          {BLOCKS[s.type].title}
+                          {s.type === "quote" ? (
+                            <Textarea
+                              maxLength={160}
+                              rows={3}
+                              value={s.title}
+                              placeholder="Paste a customer's own words"
+                              onChange={(e) => section(s.id, { title: e.target.value })}
+                            />
+                          ) : (
+                            <Input
+                              maxLength={160}
+                              value={s.title}
+                              onChange={(e) => section(s.id, { title: e.target.value })}
+                            />
+                          )}
                         </label>
+                        {s.type === "hero" && s.title.length > 48 && (
+                          <p className="builder-warn">
+                            Short headlines look best. Try to keep it under 48 characters.
+                          </p>
+                        )}
                         <label>
-                          Supporting words
+                          {BLOCKS[s.type].text}
                           <Textarea
                             maxLength={1800}
-                            rows={3}
+                            rows={BLOCKS[s.type].rows ?? 2}
                             value={s.text}
-                            onChange={(e) =>
-                              change({
-                                sections: site.sections.map((x) =>
-                                  x.id === s.id
-                                    ? { ...x, text: e.target.value }
-                                    : x,
-                                ),
-                              })
-                            }
+                            placeholder={s.type === "values" ? "Free shipping\nEasy returns" : undefined}
+                            onChange={(e) => section(s.id, { text: e.target.value })}
                           />
                         </label>
                       </>
                     )}
                   </div>
                 ))}
+                {site.sections.length < 12 && (
+                  <div className="builder-add-blocks">
+                    <h3>Add a block</h3>
+                    <div>
+                      {(["values", "banner", "quote", "story"] as const)
+                        .filter((type) => type !== "story" || !site.sections.some((x) => x.type === "story"))
+                        .map((type) => (
+                          <Button
+                            key={type}
+                            variant="outline"
+                            onClick={() => {
+                              const id = `${type}-${uid().slice(0, 8)}`;
+                              const [title, text] = BLOCKS[type].example ?? ["", ""];
+                              change({ sections: [...site.sections, { id, type, enabled: true, title, text }] });
+                              setFocusSection(id);
+                            }}
+                          >
+                            <Plus size={15} />
+                            <span>
+                              <strong>{BLOCKS[type].name}</strong>
+                              <small>{BLOCKS[type].help}</small>
+                            </span>
+                          </Button>
+                        ))}
+                    </div>
+                  </div>
+                )}
               </>
             )}
             {step === "publish" && (
               <>
-                <span className="builder-kicker">07 / Ready for the world</span>
+                <span className="builder-kicker">08 / Ready for the world</span>
                 <h2>Your store, ready to share.</h2>
                 <p>
                   Save a private draft as often as you like. Publish when your
@@ -1120,7 +1363,7 @@ export function SiteBuilder({
           <div className="builder-preview-bar">
             <span>
               <i />
-              Live preview<small>Your changes appear here</small>
+              Live preview<small>Click anything to edit it</small>
             </span>
             <div>
               <Button
@@ -1143,7 +1386,10 @@ export function SiteBuilder({
               </Button>
             </div>
           </div>
-          <div className={`builder-preview-stage ${phone ? "is-phone" : ""}`}>
+          <div
+            className={`builder-preview-stage ${phone ? "is-phone" : ""}`}
+            onClickCapture={editFromPreview}
+          >
             <div className="builder-preview-browser">
               <i />
               <i />
@@ -1204,6 +1450,36 @@ export function SiteBuilder({
           <Monitor size={15} />
           See preview
         </Button>
+      </div>
+    </div>
+  );
+}
+function Segmented({
+  label,
+  value,
+  items,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  items: [string, string][];
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="builder-segmented" role="group" aria-label={label}>
+      <span>{label}</span>
+      <div>
+        {items.map(([v, text]) => (
+          <Button
+            key={v}
+            variant="outline"
+            aria-pressed={value === v}
+            className={value === v ? "is-selected" : ""}
+            onClick={() => onChange(v)}
+          >
+            {text}
+          </Button>
+        ))}
       </div>
     </div>
   );

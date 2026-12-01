@@ -27,7 +27,25 @@ export type SiteLook = {
   layout: (typeof SITE_LAYOUTS)[number];
   columns: 2 | 3 | 4;
   imageRatio: "square" | "portrait" | "landscape";
+  /** Optional finishing touches; older stores without them keep the original look. */
+  header?: (typeof SITE_HEADERS)[number];
+  hero?: (typeof SITE_HEROES)[number];
+  /** Footer background colour; null or absent uses the store's surface colour. */
+  footer?: string | null;
+  headingCase?: (typeof SITE_CASES)[number];
 };
+export const SITE_HEADERS = ["bar", "floating"] as const;
+export const SITE_HEROES = ["split", "full", "framed"] as const;
+export const SITE_CASES = ["normal", "lower", "upper"] as const;
+export const SECTION_TYPES = [
+  "hero",
+  "collections",
+  "products",
+  "story",
+  "values",
+  "banner",
+  "quote",
+] as const;
 export type SiteCollection = {
   id: string;
   slug: string;
@@ -43,7 +61,7 @@ export type SitePage = {
 };
 export type SiteSection = {
   id: string;
-  type: "hero" | "collections" | "products" | "story";
+  type: (typeof SECTION_TYPES)[number];
   enabled: boolean;
   title: string;
   text: string;
@@ -65,6 +83,8 @@ export type StoreSite = {
   pages: SitePage[];
   navigation: { label: string; target: string }[];
   sections: SiteSection[];
+  /** The design template this store started from, used for tailored tips. */
+  template?: string;
 };
 export type SiteProduct = {
   description?: string;
@@ -158,6 +178,10 @@ export function parseSiteLook(value: unknown): SiteLook {
     layout: r.layout,
     columns: r.columns,
     imageRatio: r.imageRatio,
+    ...(r.header !== undefined && { header: r.header }),
+    ...(r.hero !== undefined && { hero: r.hero }),
+    ...(r.footer != null && { footer: color("footer") }),
+    ...(r.headingCase !== undefined && { headingCase: r.headingCase }),
   };
   if (
     !SITE_FONTS.includes(r.font as never) ||
@@ -168,7 +192,10 @@ export function parseSiteLook(value: unknown): SiteLook {
     !["square", "portrait", "landscape"].includes(String(r.imageRatio)) ||
     !Number.isInteger(r.radius) ||
     Number(r.radius) < 0 ||
-    Number(r.radius) > 40
+    Number(r.radius) > 40 ||
+    (r.header !== undefined && !SITE_HEADERS.includes(r.header as never)) ||
+    (r.hero !== undefined && !SITE_HEROES.includes(r.hero as never)) ||
+    (r.headingCase !== undefined && !SITE_CASES.includes(r.headingCase as never))
   )
     fail("Choose valid type, layout and corner settings.");
   if (
@@ -240,9 +267,7 @@ export function parseStoreSite(value: unknown): StoreSite {
     list(r.sections, 12, "Homepage sections").map((entry) => {
       const s = object(entry);
       if (
-        !["hero", "collections", "products", "story"].includes(
-          String(s.type),
-        ) ||
+        !SECTION_TYPES.includes(s.type as never) ||
         typeof s.enabled !== "boolean"
       )
         fail("A homepage section is invalid.");
@@ -289,6 +314,9 @@ export function parseStoreSite(value: unknown): StoreSite {
     pages,
     navigation,
     sections,
+    ...(typeof r.template === "string" && /^[a-z][a-z-]{0,39}$/.test(r.template)
+      ? { template: r.template }
+      : {}),
   };
 }
 const PALETTES = [
@@ -430,6 +458,14 @@ export function siteVariables(look: SiteLook): Record<string, string> {
     "--site-font": `var(--font-${look.font})`,
     "--site-body": `var(--font-${look.bodyFont})`,
     "--site-columns": String(look.columns),
+    "--site-footer": look.footer ?? look.surface,
+    "--site-on-footer": look.footer ? onAccent(look.footer) : look.text,
+    "--site-case":
+      look.headingCase === "lower"
+        ? "lowercase"
+        : look.headingCase === "upper"
+          ? "uppercase"
+          : "none",
     "--site-ratio":
       look.imageRatio === "portrait"
         ? "4/5"
