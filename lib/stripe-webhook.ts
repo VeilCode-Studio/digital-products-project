@@ -15,6 +15,7 @@ import { getSupabase } from "./supabase";
 import { recordPhysicalOrder } from "./physical-orders";
 import { adoptRecoveredSession, recordExpiredSession } from "./abandoned";
 import { handleExpiredCart } from "./bag-reminders";
+import { fulfillGiftCardPurchase, GIFT_CARD_APP, recordGiftCardRedemption } from "./gift-cards";
 import { DOMAIN_TEST_APP } from "./domain-checkout";
 import { DOMAIN_PURCHASE_APP } from "./domain-purchase-journal";
 import { handleDomainPurchaseEvent } from "./domain-purchase-fulfillment";
@@ -88,7 +89,16 @@ export async function handleStripeWebhook(req: Request, connected = false) {
     return Response.json({ received: true });
   }
   try {
-    if (session.metadata?.app === "veilcode-cart") { await fulfillCart(session, connection); return Response.json({ received: true }); }
+    // A bought gift card: issue its code and email it (lib/gift-cards.ts). Nothing else to deliver.
+    if (session.metadata?.app === GIFT_CARD_APP) { await fulfillGiftCardPurchase(session, connection); return Response.json({ received: true }); }
+    // An order that spent a gift card: lower its balance and reissue the code for what's left. Each step
+    // is safe to repeat, so a failure is logged rather than holding up the order's delivery.
+    let giftCardFailed = false;
+    try { await recordGiftCardRedemption(session, connection); }
+    catch (error) { giftCardFailed = true; console.error("Gift card balance not updated; Stripe will retry", { sessionId: session.id, error: error instanceof Error ? error.message.slice(0, 200) : "" }); }
+    // Delivery below is idempotent, so asking Stripe to retry only finishes the gift card update.
+    const done = () => giftCardFailed ? Response.json({ error: "Gift card balance needs another attempt" }, { status: 500 }) : Response.json({ received: true });
+    if (session.metadata?.app === "veilcode-cart") { await fulfillCart(session, connection); return done(); }
     let productId: string;
     let productSnapshot: DeliveryProduct | undefined;
     // Paid through a recovery link: a new session for the same reservation takes it over first. Stripe
@@ -106,33 +116,33 @@ export async function handleStripeWebhook(req: Request, connected = false) {
           (checkout.payment_connection_id ?? null) !== (connection?.id ?? null) ||
           (checkout.checkout_origin && checkout.checkout_origin !== new URL(env.APP_URL).origin)) {
         console.warn("Checkout does not match its reserved purchase", { sessionId: session.id });
-        return Response.json({ received: true });
+        return done();
       }
       if (checkout.kind === "physical") {
         // Physical goods are shipped, never downloaded: record the order for fulfilment instead.
         if (!checkout.physical_snapshot || session.metadata.kind !== "physical") {
           console.warn("Physical checkout does not match its reservation", { sessionId: session.id });
-          return Response.json({ received: true });
+          return done();
         }
         await bindCheckoutSession(checkout.id, session.id, connection?.store_id);
         await recordPhysicalOrder(session, checkout, email, connection);
-        return Response.json({ received: true });
+        return done();
       }
       if (!checkout.product_snapshot) {
         console.warn("Digital checkout has no product snapshot", { sessionId: session.id });
-        return Response.json({ received: true });
+        return done();
       }
       productId = checkout.product_id;
       productSnapshot = checkout.product_snapshot;
       await bindCheckoutSession(checkout.id, session.id, connection?.store_id);
     } else {
-      if (connected) return Response.json({ received: true });
+      if (connected) return done();
       // Optional compatibility for outstanding links created before this release.
       const linkId = typeof session.payment_link === "string" ? session.payment_link : session.payment_link?.id ?? null;
       const legacy = linkId ? findProductByPaymentLink(linkId) : undefined;
       if (!legacy) {
         console.warn("Checkout was not created by this store", { sessionId: session.id });
-        return Response.json({ received: true });
+        return done();
       }
       productId = legacy[0];
       const catalog = await getCatalogProduct(productId);
@@ -149,7 +159,7 @@ export async function handleStripeWebhook(req: Request, connected = false) {
     if (order.email_status !== "sent") {
       await deliverOrder({ order, initialToken: inserted ? token : undefined });
     }
-    return Response.json({ received: true });
+    return done();
   } catch {
     console.error("Checkout delivery failed; Stripe should retry", { sessionId: session.id });
     return Response.json({ error: "Delivery failed" }, { status: 500 });

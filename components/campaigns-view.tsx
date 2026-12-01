@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Mail, Pencil, Send, Trash2, Users } from "lucide-react";
+import { ImageOff, Mail, Pencil, Send, Trash2, Users } from "lucide-react";
+import { formatMoney } from "@/lib/store-config";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -23,16 +24,26 @@ async function call(body: Record<string, unknown>) {
 }
 const when = (value: string) =>
   new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
-const blank = { id: "", subject: "", body: "", buttonLabel: "", buttonUrl: "" };
+const blank = { id: "", subject: "", body: "", buttonLabel: "", buttonUrl: "", productIds: [] as string[] };
+export type PickableProduct = { id: string; name: string; price: number | null; currency: string; image: string | null };
+const SHOWCASE_MAX = 3;
 
 /** The Email campaigns page (/admin/campaigns): write an email, check it in your inbox, send it to your list. */
-export function CampaignsView({ campaigns, audience, ownerEmail }: { campaigns: EmailCampaign[]; audience: number; ownerEmail: string | null }) {
+export function CampaignsView({ campaigns, audience, ownerEmail, products = [] }: {
+  campaigns: EmailCampaign[]; audience: number; ownerEmail: string | null;
+  /** Live products the owner can showcase in an email. */
+  products?: PickableProduct[];
+}) {
   const router = useRouter();
   const [draft, setDraft] = useState(blank);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState<{ kind: "send" | "delete"; campaign: EmailCampaign } | null>(null);
   const set = (patch: Partial<typeof blank>) => setDraft((d) => ({ ...d, ...patch }));
+  const togglePick = (id: string) => setDraft((d) => ({
+    ...d,
+    productIds: d.productIds.includes(id) ? d.productIds.filter((x) => x !== id) : d.productIds.length < SHOWCASE_MAX ? [...d.productIds, id] : d.productIds,
+  }));
   const ready = draft.subject.trim() && draft.body.trim();
 
   /** Saves the draft and returns it, so test and send always use what's on screen. */
@@ -68,7 +79,7 @@ export function CampaignsView({ campaigns, audience, ownerEmail }: { campaigns: 
     router.refresh();
   });
   const edit = (c: EmailCampaign) => {
-    setDraft({ id: c.id, subject: c.subject, body: c.body, buttonLabel: c.button_label ?? "", buttonUrl: c.button_url ?? "" });
+    setDraft({ id: c.id, subject: c.subject, body: c.body, buttonLabel: c.button_label ?? "", buttonUrl: c.button_url ?? "", productIds: c.product_ids ?? [] });
     document.getElementById("campaign-editor")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
   const status = (c: EmailCampaign) => (c.status === "sent" ? `Sent ${c.sent_at ? when(c.sent_at) : ""}` : c.status === "sending" ? "Partly sent" : "Draft");
@@ -90,6 +101,31 @@ export function CampaignsView({ campaigns, audience, ownerEmail }: { campaigns: 
           <span className="sl-label">Email</span>
           <textarea className="campaign-body" value={draft.body} onChange={(e) => set({ body: e.target.value })} maxLength={10000} rows={10} placeholder={"Hi there,\n\nWe've just launched something we think you'll love…"} />
         </label>
+        {products.length > 0 && (
+          <div className="sl-field sl-wide">
+            <span className="sl-label" id="campaign-products-label">Showcase products <span className="optional">up to {SHOWCASE_MAX}</span></span>
+            <div className="campaign-products" role="group" aria-labelledby="campaign-products-label">
+              {products.map((p) => {
+                const at = draft.productIds.indexOf(p.id);
+                const full = at < 0 && draft.productIds.length >= SHOWCASE_MAX;
+                return (
+                  <button key={p.id} type="button" className="campaign-product" aria-pressed={at >= 0} disabled={full} onClick={() => togglePick(p.id)}>
+                    <span className="campaign-product-thumb">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- small admin thumbnail from the store's own media */}
+                      {p.image ? <img src={p.image} alt="" /> : <ImageOff size={18} aria-hidden="true" />}
+                    </span>
+                    <span className="campaign-product-copy">
+                      <strong>{p.name}</strong>
+                      <small>{p.price != null ? formatMoney(p.price, p.currency) : "No price yet"}</small>
+                    </span>
+                    {at >= 0 && <span className="campaign-product-order" aria-hidden="true">{at + 1}</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <small className="sl-hint">Each one appears in the email with its photo, price and a Shop now button, in the order you pick them.</small>
+          </div>
+        )}
         <label className="sl-field">
           <span className="sl-label">Button text <span className="optional">optional</span></span>
           <input value={draft.buttonLabel} onChange={(e) => set({ buttonLabel: e.target.value })} maxLength={40} placeholder="Shop now" />

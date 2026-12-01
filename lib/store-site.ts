@@ -1,3 +1,4 @@
+import { parseCountdownEnd } from "./countdown-time";
 import { contrastRatio, onAccent } from "./color-contrast";
 
 export type StoreMode = "spotlight" | "catalog";
@@ -88,6 +89,10 @@ export type StoreSite = {
   template?: string;
   /** The order bump: one product offered in the bag, with a short line on why it goes well. */
   bagOffer?: { productId: string; headline: string } | null;
+  /** A sale countdown in a bar above the header. It disappears by itself once the time is up. */
+  countdown?: { label: string; endsAt: string } | null;
+  /** Gift cards sold on this storefront (lib/gift-cards.ts): amounts in the smallest currency unit. */
+  giftCards?: { enabled: boolean; amounts: number[]; currency: string } | null;
 };
 export type SiteProduct = {
   description?: string;
@@ -254,6 +259,7 @@ export function parseStoreSite(value: unknown): StoreSite {
   const targets = [
     "home",
     "shop",
+    "gift-card",
     ...collections.map((c) => `collection:${c.id}`),
     ...pages.map((p) => `page:${p.id}`),
   ];
@@ -319,6 +325,26 @@ export function parseStoreSite(value: unknown): StoreSite {
     sections,
     ...(typeof r.template === "string" && /^[a-z][a-z-]{0,39}$/.test(r.template)
       ? { template: r.template }
+      : {}),
+    ...(r.countdown && typeof r.countdown === "object"
+      ? (() => {
+          const c = object(r.countdown);
+          const endsAt = parseCountdownEnd(c.endsAt);
+          if (endsAt === undefined) fail("Choose a countdown end within the next year.");
+          return endsAt
+            ? { countdown: { label: text(c.label, 80, "Countdown message"), endsAt } }
+            : {};
+        })()
+      : {}),
+    ...(r.giftCards && typeof r.giftCards === "object"
+      ? (() => {
+          const g = object(r.giftCards);
+          const amounts = [...new Set(list(g.amounts, 6, "Gift card amounts").map((a) =>
+            Number.isInteger(a) && (a as number) >= 500 && (a as number) <= 100_000 ? (a as number) : fail("Gift card amounts must be between 5 and 1,000."),
+          ))].sort((a, b) => a - b);
+          const currency = g.currency === "gbp" ? "gbp" : "usd";
+          return { giftCards: { enabled: g.enabled === true && amounts.length > 0, amounts, currency } };
+        })()
       : {}),
     ...(r.bagOffer && typeof r.bagOffer === "object"
       ? (() => {
@@ -490,6 +516,7 @@ export function siteVariables(look: SiteLook): Record<string, string> {
 }
 export function siteLink(target: string, site: StoreSite, base: string) {
   if (target === "home") return base || "/";
+  if (target === "gift-card") return `${base}/gift-card`;
   if (target === "shop")
     return site.mode === "spotlight"
       ? `${base || "/"}#products`

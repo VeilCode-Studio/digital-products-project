@@ -35,6 +35,7 @@ import {
   useStoreCart,
 } from "./store-cart";
 import { NewsletterForm } from "./product-extras";
+import { Countdown } from "@/components/countdown";
 
 // Everything a shopper sees on a storefront. Styled only by catalog-site.css and the store's own look
 // (colours, fonts, corners), so it renders the same on the live site, in previews and in the builder.
@@ -82,6 +83,13 @@ export function SiteFrame({
       >
         {site.announcement && (
           <div className="catalog-announcement" data-edit="home">{site.announcement}</div>
+        )}
+        {site.countdown && (
+          <div data-edit="home">
+            <Countdown endsAt={site.countdown.endsAt} hideWhenEnded className="catalog-countdown">
+              <span>{site.countdown.label || "Sale ends in"}</span>
+            </Countdown>
+          </div>
         )}
         <header className="catalog-header" data-edit="look">
           <div className="catalog-header-inner">
@@ -149,6 +157,7 @@ export function SiteFrame({
                   {c.name}
                 </Link>
               ))}
+              {site.giftCards?.enabled && <Link href={`${base}/gift-card`}>Gift cards</Link>}
             </nav>
             {site.pages.length > 0 && (
               <nav aria-label="About">

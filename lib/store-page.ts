@@ -2,6 +2,7 @@
 // The page is stored as JSON on the product. It is ALWAYS parsed with parseStorePage before
 // saving or rendering: unknown fields are dropped, every string is length-limited plain text
 // (rendered as text, never HTML), and media must live in this product's storefront folder.
+import { parseCountdownEnd } from "./countdown-time";
 
 export const STORE_PAGE_VERSION = 1;
 
@@ -30,7 +31,8 @@ export type QuantityOffer = { quantity: number; percentOff: number; label: strin
 export const MAX_OFFER_QUANTITY = 10;
 
 type SectionData = {
-  announcement: { text: string };
+  /** endsAt (ISO) adds a live countdown to the bar, which drops away once the time is up. */
+  announcement: { text: string; endsAt?: string | null };
   hero: { headline: string; subheadline: string; media: Media[]; highlights: string[]; badges: string[]; offers: QuantityOffer[] };
   showcase: { eyebrow: string; headline: string; text: string; media: Media | null; layout: "split" | "centered"; tone: Tone; watermark: string; buttonLabel: string };
   benefits: { title: string; layout: "grid" | "spotlight"; media: Media | null; items: { icon: IconName; title: string; text: string }[] };
@@ -119,7 +121,11 @@ function media(value: unknown, path: string, prefix: string, kinds: Media["kind"
 
 function parseData(type: SectionType, raw: Record<string, unknown>, path: string, prefix: string): SectionData[SectionType] {
   switch (type) {
-    case "announcement": return { text: text(raw.text, `${path}.text`, 120, true) };
+    case "announcement": {
+      const endsAt = parseCountdownEnd(raw.endsAt);
+      if (endsAt === undefined) fail(`${path}.endsAt`, "must be a date within the next year");
+      return { text: text(raw.text, `${path}.text`, 120, true), endsAt };
+    }
     case "hero": return {
       headline: text(raw.headline, `${path}.headline`, 120), subheadline: text(raw.subheadline, `${path}.subheadline`, 300),
       media: list(raw.media, `${path}.media`, 12, (entry, p) => media(entry, p, prefix)),

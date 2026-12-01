@@ -4,7 +4,7 @@ import { toast } from "sonner";
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2, X } from "lucide-react";
 import { SECTION_LABELS, type IconName, type Media, type Section, type SectionType, type StorePage } from "@/lib/store-page";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { IconPicker, NumberField, RatingField, Segmented, StringList, Switch, TextArea, TextField } from "./fields";
+import { DateTimeField, IconPicker, NumberField, RatingField, Segmented, StringList, Switch, TextArea, TextField } from "./fields";
 import { MediaField, MediaListField } from "./media";
 import { newSectionData, SECTION_SPECS, SINGLE_SECTIONS, type FieldSpec } from "./section-specs";
 
@@ -79,6 +79,7 @@ export function SpecFields({ fields, value, onChange }: { fields: FieldSpec[]; v
     {fields.map((spec) => {
       switch (spec.kind) {
         case "text": return <TextField key={spec.key} label={spec.label} help={spec.help} required={spec.required} max={spec.max} placeholder={spec.placeholder} value={str(value[spec.key])} onChange={(next) => set(spec.key, next)} />;
+        case "datetime": return <DateTimeField key={spec.key} label={spec.label} help={spec.help} value={str(value[spec.key])} onChange={(next) => set(spec.key, next || null)} />;
         case "textarea": return <TextArea key={spec.key} label={spec.label} help={spec.help} required={spec.required} max={spec.max} rows={spec.rows} placeholder={spec.placeholder} value={str(value[spec.key])} onChange={(next) => set(spec.key, next)} />;
         case "choice": return <Segmented key={spec.key} label={spec.label} help={spec.help} options={spec.options} value={str(value[spec.key]) || spec.options[0].value} onChange={(next) => set(spec.key, next)} />;
         case "icon": return <IconPicker key={spec.key} label={spec.label} optional={spec.optional} value={(value[spec.key] as IconName | null) ?? (spec.optional ? null : "check")} onChange={(next) => set(spec.key, next)} />;

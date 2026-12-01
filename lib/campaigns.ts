@@ -7,6 +7,8 @@ import { getDeployment, getEnv } from "./env";
 import { emailAllowed } from "./deployment-rules";
 import { HttpError } from "./http";
 import { unsubscribeUrl, validEmail } from "./subscribers";
+import { siteProducts } from "./site-products";
+import { publicProductUrl } from "./domains";
 import type { EmailCampaign } from "./database.types";
 
 // Email campaigns (/admin/campaigns): the owner writes one email and sends it to every subscriber who
@@ -16,6 +18,10 @@ import type { EmailCampaign } from "./database.types";
 
 export type { EmailCampaign };
 export const SUBJECT_MAX = 150;
+/** How many products one email can showcase. */
+export const SHOWCASE_MAX = 3;
+/** A product as shown in an email: everything absolute, since it is read in an inbox. */
+export type ShowcaseProduct = { id: string; name: string; tagline: string; price: number | null; currency: string; image: string | null; url: string };
 export const BODY_MAX = 10_000;
 /** Resend accepts up to 100 emails per batch call. */
 const BATCH = 100;
@@ -45,7 +51,27 @@ export function parseCampaign(body: Record<string, unknown>) {
     try { url = new URL(buttonUrl); } catch { throw new HttpError(400, "The button link isn't a valid web address."); }
     if (url.protocol !== "https:" || buttonUrl.length > 500) throw new HttpError(400, "The button link must start with https://.");
   }
-  return { subject, body: text, button_label: buttonLabel || null, button_url: buttonUrl || null };
+  const ids = Array.isArray(body.productIds) ? body.productIds : [];
+  if (ids.length > SHOWCASE_MAX) throw new HttpError(400, `Showcase up to ${SHOWCASE_MAX} products in one email.`);
+  const productIds = [...new Set(ids.map((id) => (typeof id === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : null)))];
+  if (productIds.includes(null)) throw new HttpError(400, "Choose products from your store.");
+  return { subject, body: text, button_label: buttonLabel || null, button_url: buttonUrl || null, product_ids: productIds as string[] };
+}
+
+const money = (amount: number, currency: string) =>
+  new Intl.NumberFormat("en", { style: "currency", currency }).format(amount / 100);
+
+/** The live products an email showcases, in the order the owner picked them. Drafts are left out. */
+export async function showcaseProducts(ids: string[], storeId: string): Promise<ShowcaseProduct[]> {
+  if (!ids.length) return [];
+  const app = getEnv().APP_URL;
+  const all = await siteProducts(storeId, true);
+  const picked = ids.flatMap((id) => all.filter((p) => p.id === id && !p.draft));
+  return Promise.all(picked.map(async (p) => ({
+    id: p.id, name: p.name, tagline: p.tagline, price: p.price, currency: p.currency,
+    image: p.image ? new URL(p.image, app).toString() : null,
+    url: await publicProductUrl({ id: p.id, slug: p.slug, kind: p.kind, store_id: storeId, storefront_id: p.storefrontId ?? null }),
+  })));
 }
 
 /** The email itself: paragraphs from blank lines, an optional button, and the unsubscribe footer. */
@@ -53,14 +79,22 @@ export function buildCampaignEmail(
   campaign: Pick<EmailCampaign, "subject" | "body" | "button_label" | "button_url">,
   storeName: string,
   unsubscribe: string,
+  products: ShowcaseProduct[] = [],
 ) {
   const paragraphs = campaign.body.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  // Tables, not flexbox: email apps (Outlook especially) only lay out tables reliably.
+  const showcase = products.map((p) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;border:1px solid #e5e5e5;border-radius:12px;border-collapse:separate">
+<tr>${p.image ? `<td width="140" style="padding:12px;vertical-align:top"><a href="${escape(p.url)}"><img src="${escape(p.image)}" alt="${escape(p.name)}" width="116" style="display:block;width:116px;height:auto;border-radius:8px;border:0"></a></td>` : ""}
+<td style="padding:14px 16px;vertical-align:top"><p style="margin:0;font-size:16px;font-weight:700">${escape(p.name)}</p>${p.tagline ? `<p style="margin:4px 0 0;font-size:14px;color:#525252">${escape(p.tagline)}</p>` : ""}${p.price != null ? `<p style="margin:8px 0 0;font-size:15px;font-weight:700">${escape(money(p.price, p.currency))}</p>` : ""}
+<p style="margin:12px 0 0"><a style="display:inline-block;background:#171717;color:#fff;padding:9px 16px;border-radius:999px;text-decoration:none;font-size:14px;font-weight:600" href="${escape(p.url)}">Shop now</a></p></td></tr></table>`).join("\n");
   const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#171717;max-width:560px">
 ${paragraphs.map((p) => `<p>${escape(p).replace(/\n/g, "<br>")}</p>`).join("\n")}
+${showcase}
 ${campaign.button_label && campaign.button_url ? `<p><a style="display:inline-block;background:#171717;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600" href="${escape(campaign.button_url)}">${escape(campaign.button_label)}</a></p>` : ""}
 <p style="font-size:12px;color:#737373;margin-top:32px">You're getting this because you asked to hear from ${escape(storeName)} about new products and offers. <a style="color:#737373" href="${escape(unsubscribe)}">Unsubscribe</a></p>
 </div>`;
-  const text = `${paragraphs.join("\n\n")}${campaign.button_label && campaign.button_url ? `\n\n${campaign.button_label}: ${campaign.button_url}` : ""}
+  const productText = products.map((p) => `\n\n${p.name}${p.price != null ? ` (${money(p.price, p.currency)})` : ""}${p.tagline ? `\n${p.tagline}` : ""}\nShop now: ${p.url}`).join("");
+  const text = `${paragraphs.join("\n\n")}${productText}${campaign.button_label && campaign.button_url ? `\n\n${campaign.button_label}: ${campaign.button_url}` : ""}
 
 You're getting this because you asked to hear from ${storeName} about new products and offers. Unsubscribe: ${unsubscribe}`;
   return { subject: campaign.subject, html, text };
@@ -137,7 +171,7 @@ export async function sendTestCampaign(id: unknown, to: unknown, storeId: string
   const { resend, deployment } = mailer();
   if (!deployment.production && !emailAllowed(to, deployment.emailAllowlist)) throw new HttpError(403, "Test emails outside production only go to addresses on the email allowlist.");
   const store = await getStore(storeId);
-  const message = buildCampaignEmail(campaign, store.name, unsubscribeUrl("test"));
+  const message = buildCampaignEmail(campaign, store.name, unsubscribeUrl("test"), await showcaseProducts(campaign.product_ids ?? [], storeId));
   const { error } = await resend.emails.send({
     from: `${senderName(store.name)} <orders@mail.veilcode.studio>`, replyTo: store.support_email || "support@veilcode.studio", to: to.trim(),
     ...message, subject: tag(`[Test] ${message.subject}`, deployment),
@@ -165,14 +199,14 @@ export async function sendCampaign(id: unknown, storeId: string) {
   const waiting = eligible.filter((p) => !done.has(p.id));
   if (!waiting.length && !done.size) throw new HttpError(409, "Nobody can receive this yet. Subscribers appear here once they confirm they want your emails.");
   await db.from("email_campaigns").update({ status: "sending", recipients: eligible.length, updated_at: new Date().toISOString() }).eq("id", campaign.id).eq("store_id", storeId);
-  const store = await getStore(storeId);
+  const [store, products] = await Promise.all([getStore(storeId), showcaseProducts(campaign.product_ids ?? [], storeId)]);
   const from = `${senderName(store.name)} <orders@mail.veilcode.studio>`;
   const app = getEnv().APP_URL;
   let sentNow = 0;
   for (let start = 0; start < Math.min(waiting.length, PER_REQUEST); start += BATCH) {
     const group = waiting.slice(start, Math.min(start + BATCH, PER_REQUEST));
     const { error } = await resend.batch.send(group.map((person) => {
-      const message = buildCampaignEmail(campaign, store.name, unsubscribeUrl(person.unsubscribe_token));
+      const message = buildCampaignEmail(campaign, store.name, unsubscribeUrl(person.unsubscribe_token), products);
       const oneClick = new URL("/api/unsubscribe", app);
       oneClick.searchParams.set("token", person.unsubscribe_token);
       return {

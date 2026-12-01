@@ -66,6 +66,12 @@
 /* Draft ribbon, announcement and header */
 .st-draft { margin: 0; padding: 8px 16px; background: #1f2937; color: #fff; font-size: 13px; text-align: center; }
 .st-announcement { margin: 0; padding: 10px 16px; background: var(--st-accent); color: var(--st-on-accent); font-size: 13px; font-weight: 600; letter-spacing: 0.02em; text-align: center; }
+/* the announcement bar's optional countdown (components/countdown.tsx) */
+.st-countdown { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 12px; }
+.st-countdown .countdown-clock { display: inline-flex; align-items: baseline; gap: 2px; font-variant-numeric: tabular-nums; }
+.st-countdown .countdown-clock b { min-width: 1.6em; padding: 2px 4px; border-radius: 5px; background: rgb(0 0 0 / 0.16); font-weight: 700; text-align: center; }
+.st-countdown .countdown-clock small { margin-right: 5px; font-size: 11px; font-weight: 500; opacity: 0.85; }
+.st-countdown .countdown-clock small:last-child { margin-right: 0; }
 .st-header {
   position: sticky; top: 0; z-index: 40;
   background: color-mix(in srgb, var(--st-bg) 86%, transparent);

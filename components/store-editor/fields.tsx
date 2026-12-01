@@ -1,4 +1,5 @@
 "use client";
+import { fromLocalInput, toLocalInput } from "@/lib/countdown-time";
 import { useId } from "react";
 import { Plus, X } from "lucide-react";
 import { ICONS, type IconName } from "@/lib/store-page";
@@ -24,6 +25,20 @@ export function TextField({ label, help, required, optional, value, onChange, ma
   return <div className="se-field">
     <Label label={label} required={required} optional={optional} count={value.length} max={max} htmlFor={id} />
     {prefix ? <div className="input-prefix"><span>{prefix}</span>{input}</div> : input}
+    {help && <span className="field-help" id={`${id}-help`}>{help}</span>}
+  </div>;
+}
+
+/** A date and time in the owner's own time zone, saved as ISO (lib/countdown-time.ts). */
+export function DateTimeField({ label, help, value, onChange }: Common & { value: string; onChange: (value: string) => void }) {
+  const id = useId();
+  return <div className="se-field">
+    <Label label={label} optional htmlFor={id} />
+    <div className="se-inline">
+      <input id={id} type="datetime-local" value={toLocalInput(value)} aria-describedby={help ? `${id}-help` : undefined}
+        onChange={(event) => onChange(fromLocalInput(event.target.value))} />
+      {value && <button type="button" className="se-text-button" onClick={() => onChange("")}>Clear</button>}
+    </div>
     {help && <span className="field-help" id={`${id}-help`}>{help}</span>}
   </div>;
 }

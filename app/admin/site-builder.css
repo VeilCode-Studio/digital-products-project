@@ -2061,3 +2061,21 @@ a.template-place-row:hover {
     transform: none;
   }
 }
+
+/* gift card amounts in the Products step */
+.builder-gift-amounts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.builder-gift-amounts > button {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+.builder-gift-amounts > button.is-selected {
+  background: #1f2a44;
+  border-color: #1f2a44;
+  color: #fff;
+}

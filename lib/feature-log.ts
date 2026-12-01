@@ -14,6 +14,12 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Gift cards", area: "Sell", added: "2026-12-02", href: "/admin/gift-cards",
+    summary: "Shoppers buy gift cards on your storefront and the recipient gets the code by email. Issue cards yourself, and the balance carries over until it's spent." },
+  { name: "Countdown timers", area: "Sell", added: "2026-12-02", href: "/admin/site",
+    summary: "A live sale countdown above your storefront header, or in a product page's announcement bar, that disappears by itself when the time is up." },
+  { name: "Products in campaign emails", area: "Grow", added: "2026-12-02", href: "/admin/campaigns",
+    summary: "Showcase up to three products in a campaign email, each with its photo, price and a Shop now button." },
   { name: "Email campaigns", area: "Grow", added: "2026-12-02", href: "/admin/campaigns",
     summary: "Write one email and send it to every subscriber who agreed to hear from you, with a test send first and unsubscribe links built in." },
   { name: "Order bump in the bag", area: "Sell", added: "2026-12-02", href: "/admin/site",

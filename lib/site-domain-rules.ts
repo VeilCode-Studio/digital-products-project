@@ -5,6 +5,7 @@ export function siteDomainPath(path: string, storeId: string): string | null {
   if (path === base || path.startsWith(`${base}/`)) return path;
   if (
     path === "/shop" ||
+    path === "/gift-card" ||
     path === "/order" ||
     /^\/(collections|pages)\/[a-z0-9]+(?:-[a-z0-9]+)*$/.test(path) ||
     /^\/(p|s)\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\/(?:thank-you|cancel|policies\/(?:privacy|terms|shipping|returns|contact)))?$/.test(
@@ -22,6 +23,7 @@ export function siteDomainPath(path: string, storeId: string): string | null {
       "/api/cart/status",
       "/api/newsletter",
       "/api/via",
+      "/api/gift-cards/checkout",
       "/api/cart/download",
       "/api/site-media",
       "/api/checkout",

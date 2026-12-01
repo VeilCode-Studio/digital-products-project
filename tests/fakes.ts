@@ -86,6 +86,8 @@ export const state = {
   email_campaigns: [] as Row[],
   email_campaign_sends: [] as Row[],
   affiliates: [] as Row[],
+  gift_cards: [] as Row[],
+  gift_card_redemptions: [] as Row[],
   dbError: false,
   insertError: null as DbError,
   markSentError: false,
@@ -248,6 +250,8 @@ function rows(table: string): Row[] {
       "email_campaigns",
       "email_campaign_sends",
       "affiliates",
+      "gift_cards",
+      "gift_card_redemptions",
     ].includes(table)
   )
     throw new Error(`Unexpected table: ${table}`);
@@ -405,6 +409,7 @@ class Query implements PromiseLike<Result> {
               row.slug === this.values.slug) ||
             (this.table === "short_links" && row.slug === this.values.slug) ||
             (this.table === "affiliates" && row.code === this.values.code) ||
+            (this.table === "gift_card_redemptions" && row.stripe_session_id === this.values.stripe_session_id) ||
             (this.table === "discount_codes" &&
               row.store_id === this.values.store_id &&
               row.code === this.values.code) ||
@@ -527,6 +532,8 @@ class Query implements PromiseLike<Result> {
                                     sent_at: null,
                                     updated_at: new Date().toISOString(),
                                   }
+                              : this.table === "gift_cards" || this.table === "gift_card_redemptions"
+                                ? { id: randomUUID(), updated_at: new Date().toISOString() }
                               : this.table === "affiliates"
                                 ? {
                                     id: randomUUID(),
@@ -1183,6 +1190,8 @@ export function resetFakes() {
   state.email_campaigns = [];
   state.email_campaign_sends = [];
   state.affiliates = [];
+  state.gift_cards = [];
+  state.gift_card_redemptions = [];
   sendBatch.mockReset().mockResolvedValue({ data: { data: [] }, error: null });
   couponsCreate.mockReset().mockImplementation(async (input: Row) => ({
     id: `coupon_${randomUUID().slice(0, 8)}`,

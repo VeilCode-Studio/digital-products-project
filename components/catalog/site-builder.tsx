@@ -40,6 +40,7 @@ import { SiteImagePicker } from "./site-image-picker";
 import { StoreModeChoice } from "./store-mode-choice";
 import { SiteFrame, SiteHome, SiteShop } from "./site-view";
 import { StoreCartProvider } from "./store-cart";
+import { fromLocalInput, toLocalInput } from "@/lib/countdown-time";
 import { TemplateGallery } from "./template-gallery";
 import { applyTemplate, findTemplate, siteQuality } from "@/lib/site-templates";
 import {
@@ -90,6 +91,8 @@ const BLOCKS: Record<
   newsletter: { name: "Newsletter sign-up", help: "Lets visitors join your email list. They get an email to confirm first, and new subscribers show up under Subscribers.", title: "Heading", text: "Why join (optional)", removable: true, example: ["Join our newsletter", "Be the first to hear about new products and offers."] },
   quote: { name: "Customer quote", help: "Real words from a real customer build trust. Only use quotes you have been given.", title: "The quote", text: "Who said it", rows: 3, removable: true, example: ["", "A happy customer"] },
 };
+/** Gift card amounts an owner can offer, in the smallest currency unit. */
+const GIFT_AMOUNTS = [1000, 2500, 5000, 10000, 20000];
 const GENERIC_COLLECTIONS = ["New arrivals", "Best sellers", "Gifts", "Sale"];
 export function SiteBuilder({
   initial,
@@ -596,6 +599,63 @@ export function SiteBuilder({
                   Shoppers see it at the bottom of their bag with a one-tap
                   Add button. A small, low-priced add-on works best.
                 </p>
+                <h3>Sell gift cards</h3>
+                <label className="builder-check">
+                  <input
+                    type="checkbox"
+                    checked={!!site.giftCards?.enabled}
+                    onChange={(e) =>
+                      change({
+                        giftCards: {
+                          enabled: e.target.checked,
+                          amounts: site.giftCards?.amounts?.length ? site.giftCards.amounts : [2500, 5000, 10000],
+                          currency: site.giftCards?.currency ?? (members[0]?.currency === "gbp" ? "gbp" : "usd"),
+                        },
+                      })
+                    }
+                  />
+                  Add a Gift cards page to this storefront
+                </label>
+                {site.giftCards?.enabled && (
+                  <>
+                    <div className="builder-gift-amounts" role="group" aria-label="Gift card amounts">
+                      {GIFT_AMOUNTS.map((amount) => {
+                        const on = site.giftCards!.amounts.includes(amount);
+                        return (
+                          <Button
+                            key={amount}
+                            type="button"
+                            variant="outline"
+                            aria-pressed={on}
+                            className={on ? "is-selected" : ""}
+                            onClick={() => {
+                              const amounts = on
+                                ? site.giftCards!.amounts.filter((a) => a !== amount)
+                                : [...site.giftCards!.amounts, amount].sort((a, b) => a - b);
+                              change({ giftCards: { ...site.giftCards!, amounts, enabled: amounts.length > 0 } });
+                            }}
+                          >
+                            {new Intl.NumberFormat("en", { style: "currency", currency: site.giftCards!.currency, maximumFractionDigits: 0 }).format(amount / 100)}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                    <Choice
+                      label="Currency"
+                      value={site.giftCards.currency}
+                      items={[
+                        { value: "usd", label: "US dollars" },
+                        { value: "gbp", label: "British pounds" },
+                      ]}
+                      onChange={(currency) => change({ giftCards: { ...site.giftCards!, currency: currency === "gbp" ? "gbp" : "usd" } })}
+                    />
+                  </>
+                )}
+                <p className="builder-hint">
+                  Shoppers buy a card on your Gift cards page and the code is
+                  emailed to the person they choose. Issue cards yourself on the
+                  Gift cards page in your dashboard.
+                </p>
               </>
             )}
             {step === "collections" && (
@@ -907,6 +967,7 @@ export function SiteBuilder({
                   items={[
                     { value: "home", label: "Home" },
                     { value: "shop", label: "Shop" },
+                    ...(site.giftCards?.enabled ? [{ value: "gift-card", label: "Gift cards" }] : []),
                     ...site.collections.map((c) => ({
                       value: `collection:${c.id}`,
                       label: c.name,
@@ -922,6 +983,8 @@ export function SiteBuilder({
                         ? "Home"
                         : target === "shop"
                           ? "Shop"
+                          : target === "gift-card"
+                            ? "Gift cards"
                           : (site.collections.find(
                               (c) => `collection:${c.id}` === target,
                             )?.name ??
@@ -1148,6 +1211,32 @@ export function SiteBuilder({
                     onChange={(e) => change({ announcement: e.target.value })}
                   />
                 </label>
+                <label>
+                  Sale countdown <span className="optional">optional</span>
+                  <Input
+                    type="datetime-local"
+                    value={toLocalInput(site.countdown?.endsAt)}
+                    onChange={(e) => {
+                      const endsAt = fromLocalInput(e.target.value);
+                      change({ countdown: endsAt ? { label: site.countdown?.label ?? "Sale ends in", endsAt } : null });
+                    }}
+                  />
+                </label>
+                {site.countdown && (
+                  <label>
+                    Countdown message
+                    <Input
+                      maxLength={80}
+                      value={site.countdown.label}
+                      placeholder="Sale ends in"
+                      onChange={(e) => change({ countdown: { ...site.countdown!, label: e.target.value } })}
+                    />
+                  </label>
+                )}
+                <p className="builder-hint">
+                  A bar above your header counts down to the time you pick, in your
+                  own time zone, then disappears by itself.
+                </p>
                 <SiteImagePicker
                   label="Homepage photograph"
                   onPendingChange={imageBusy}

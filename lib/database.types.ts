@@ -78,6 +78,8 @@ export type EmailCampaign = {
   body: string;
   button_label: string | null;
   button_url: string | null;
+  /** Products showcased in the email, in order (up to 3). */
+  product_ids: string[];
   status: "draft" | "sending" | "sent";
   recipients: number;
   sent_count: number;
@@ -396,6 +398,18 @@ export type Database = {
         Row: EmailCampaignSend;
         Insert: Pick<EmailCampaignSend, "campaign_id" | "subscriber_id"> & Partial<EmailCampaignSend>;
         Update: Partial<EmailCampaignSend>;
+        Relationships: [];
+      };
+      gift_cards: {
+        Row: import("./gift-cards").GiftCard;
+        Insert: Pick<import("./gift-cards").GiftCard, "store_id" | "initial_amount" | "balance" | "currency" | "status" | "source"> & Partial<import("./gift-cards").GiftCard>;
+        Update: Partial<import("./gift-cards").GiftCard>;
+        Relationships: [];
+      };
+      gift_card_redemptions: {
+        Row: { id: string; gift_card_id: string; stripe_session_id: string; amount: number; created_at: string };
+        Insert: { gift_card_id: string; stripe_session_id: string; amount: number; id?: string; created_at?: string };
+        Update: Partial<{ gift_card_id: string; stripe_session_id: string; amount: number }>;
         Relationships: [];
       };
       affiliates: {

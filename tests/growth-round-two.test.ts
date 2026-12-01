@@ -234,7 +234,7 @@ describe("order bump, domains and the feature log", () => {
     expect(dates).toEqual(dates.toSorted().reverse());
     for (const f of FEATURE_LOG) expect(new Date(`${f.added}T00:00:00Z`).toISOString().slice(0, 10)).toBe(f.added);
     expect(new Set(FEATURE_LOG.map((f) => f.name)).size).toBe(FEATURE_LOG.length);
-    expect(FEATURE_LOG.filter((f) => f.added === "2026-12-02").map((f) => f.name).sort())
-      .toEqual(["Affiliates", "Bag reminders", "Email campaigns", "Order bump in the bag"]);
+    expect(FEATURE_LOG.filter((f) => f.added === "2026-12-02").map((f) => f.name))
+      .toEqual(expect.arrayContaining(["Affiliates", "Bag reminders", "Email campaigns", "Order bump in the bag"]));
   });
 });

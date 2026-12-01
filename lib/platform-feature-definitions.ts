@@ -73,10 +73,10 @@ export const FEATURE_NAV: Partial<Record<string, PlatformFeatureKey>> = {
 /** A disabled module is rejected before its route imports or data work start. */
 export function featureForPath(path: string): PlatformFeatureKey | null {
   if (/^\/sites\/[0-9a-f-]{36}\/order$/.test(path)) return null; // Paid receipts must remain reachable.
-  if (/^\/shops\/[0-9a-f-]{36}\/(?:shop|collections|pages)(?:\/|$)/.test(path))
+  if (/^\/shops\/[0-9a-f-]{36}\/(?:shop|gift-card|collections|pages)(?:\/|$)/.test(path))
     return "storefronts";
   if (
-    /^\/admin\/site(?:\/|$)|^\/api\/admin\/site(?:\/|$)|^\/api\/site-media$|^\/sites(?:\/|$)|^\/preview\/storefront(?:\/|$)|^\/api\/cart\/checkout$/.test(
+    /^\/admin\/site(?:\/|$)|^\/api\/admin\/site(?:\/|$)|^\/api\/site-media$|^\/sites(?:\/|$)|^\/preview\/storefront(?:\/|$)|^\/api\/cart\/checkout$|^\/api\/gift-cards\/checkout$/.test(
       path,
     )
   )
