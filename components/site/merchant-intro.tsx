@@ -48,31 +48,15 @@ export function MerchantIntro({
   clips,
   growAvailable,
   assistants,
+  signedIn,
 }: {
   clips: string[];
   growAvailable: boolean;
   assistants: boolean;
+  signedIn: boolean;
 }) {
   return (
     <>
-      <header className="ph-nav">
-        <Link href="/" className="ph-brand">
-          <Image src="/brand/podstore-mark.svg" alt="" width={32} height={32} />
-          PodStore
-        </Link>
-        <nav aria-label="Platform">
-          <a href="#sell">What you can sell</a>
-          <a href="#tools">Tools</a>
-          <a href="#pricing">Pricing</a>
-        </nav>
-        <div className="ph-nav-actions">
-          <Link href="/admin/login">Sign in</Link>
-          <Link href="/auth/signup" className="ph-pill">
-            Start trial
-          </Link>
-        </div>
-      </header>
-
       <section className="ph-hero">
         <MerchantHero clips={clips} />
         <div className="ph-hero-copy">
@@ -86,10 +70,18 @@ export function MerchantIntro({
             and payments to your own Stripe account.
           </p>
           <div className="ph-actions">
-            <Link href="/auth/signup" className="ph-pill ph-pill-lg">
-              Start your 14-day trial
-            </Link>
-            <span>From $19/month afterwards.</span>
+            {signedIn ? (
+              <Link href="/admin" className="ph-pill ph-pill-lg">
+                Go to your dashboard
+              </Link>
+            ) : (
+              <>
+                <Link href="/auth/signup" className="ph-pill ph-pill-lg">
+                  Start your 14-day trial
+                </Link>
+                <span>From $19/month afterwards.</span>
+              </>
+            )}
           </div>
         </div>
       </section>
@@ -204,7 +196,7 @@ export function MerchantIntro({
           Try it for 14 days.
           <span> Then pick a plan.</span>
         </h2>
-        <PlanCards publicPage growAvailable={growAvailable} />
+        <PlanCards publicPage signedIn={signedIn} growAvailable={growAvailable} />
         <p className="ph-note">
           Prices in USD. No free plan. Subscriptions renew automatically until
           cancelled. 0% platform transaction fee; Stripe processing fees apply

@@ -1,5 +1,6 @@
 import { featureEnabled } from "@/lib/platform-features";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { ownerUser } from "@/lib/auth";
 import { Brand } from "@/components/store";
 import { AccountForm } from "@/components/account-form";
 import { onboardingEnabled } from "@/lib/onboarding-mode";
@@ -30,6 +31,8 @@ export default async function AccountPage({
     ((screen === "signup" || screen === "confirm") && !onboardingEnabled())
   )
     notFound();
+  // A signed-in owner already has a workspace, so account creation is not offered to them.
+  if (screen === "signup" && (await ownerUser())) redirect("/admin");
   const mode = screen as keyof typeof titles;
   return (
     <main className="account-page">

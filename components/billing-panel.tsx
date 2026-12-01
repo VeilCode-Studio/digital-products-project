@@ -43,6 +43,7 @@ const features = {
 export function PlanCards({
   growAvailable,
   publicPage = false,
+  signedIn = false,
   enabled = true,
   busy = false,
   trialUsed = false,
@@ -50,6 +51,7 @@ export function PlanCards({
 }: {
   growAvailable: boolean;
   publicPage?: boolean;
+  signedIn?: boolean;
   enabled?: boolean;
   busy?: boolean;
   trialUsed?: boolean;
@@ -117,7 +119,15 @@ export function PlanCards({
                 </li>
               ))}
             </ul>
-            {publicPage ? (
+            {publicPage && signedIn ? (
+              <Button
+                render={<Link href="/admin/billing" />}
+                nativeButton={false}
+                variant={plan === "launch" ? "default" : "outline"}
+              >
+                Choose in Billing <ArrowUpRight size={15} />
+              </Button>
+            ) : publicPage ? (
               <Button
                 render={<Link href="/auth/signup" />}
                 nativeButton={false}

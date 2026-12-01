@@ -27,7 +27,7 @@
   outline-offset: 4px;
 }
 #vc-home [id] {
-  scroll-margin-top: 24px;
+  scroll-margin-top: 92px;
 }
 #vc-home .ph-loading {
   display: grid;
@@ -38,13 +38,30 @@
 }
 
 /* header and hero */
+.ph-bar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  height: 76px;
+  margin-bottom: -76px;
+  background: #06080fd9;
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(14px);
+}
+/* Outside production a sticky environment banner sits above; the bar stops beneath it. */
+body:has(.environment-banner) .ph-bar {
+  top: 35px;
+}
+@media (max-width: 600px) {
+  body:has(.environment-banner) .ph-bar {
+    top: 70px;
+  }
+}
 #vc-home .ph-nav {
-  position: absolute;
-  z-index: 3;
-  inset-inline: 0;
+  height: 100%;
   max-width: 1320px;
-  margin: auto;
-  padding: 22px 24px;
+  margin: 0 auto;
+  padding: 0 24px;
   display: flex;
   align-items: center;
   gap: 36px;

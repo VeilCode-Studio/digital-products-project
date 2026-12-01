@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HERO_CLIPS } from "@/lib/hero-clips";
 import { MerchantIntro } from "@/components/site/merchant-intro";
+import { MerchantNav } from "@/components/site/merchant-nav";
+import { ownerUser } from "@/lib/auth";
 import { platformFeatures } from "@/lib/platform-features";
 import { listProducts } from "@/lib/catalog";
 import { ProductTile } from "@/components/site/chrome";
@@ -37,16 +39,19 @@ const FAQ = [
 const STEPS = ["Add your first product", "Make it look like yours", "Connect Stripe"];
 
 export default async function Home() {
-  const [products, features] = await Promise.all([
+  const [products, features, signedIn] = await Promise.all([
     listProducts(true, "digital").catch(() => []),
     platformFeatures().catch(() => ({
       flags: { storefronts: false, assistants: false },
     })),
+    ownerUser().then(Boolean, () => false),
   ]);
   return (
     <div id="vc-home" className={monaSans.variable}>
+      <MerchantNav signedIn={signedIn} />
       <main>
         <MerchantIntro
+          signedIn={signedIn}
           clips={HERO_CLIPS}
           growAvailable={features.flags.storefronts}
           assistants={features.flags.assistants}
@@ -87,8 +92,11 @@ export default async function Home() {
           <div className="ph-start">
             <div>
               <h2 className="ph-title">Open your store on PodStore.</h2>
-              <Link href="/auth/signup" className="ph-pill ph-pill-lg">
-                Start your 14-day trial
+              <Link
+                href={signedIn ? "/admin" : "/auth/signup"}
+                className="ph-pill ph-pill-lg"
+              >
+                {signedIn ? "Go to your dashboard" : "Start your 14-day trial"}
               </Link>
             </div>
             <ol>

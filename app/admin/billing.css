@@ -278,6 +278,11 @@
   padding: 35px 24px 60px;
 }
 .pricing-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  padding: 14px 0;
+  background: #fffffff2;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -380,3 +385,11 @@
 }
 
 .billing-plans:not(.has-grow){grid-template-columns:minmax(0,680px);justify-content:center}.billing-plans.has-grow{grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:700px){.billing-plans.has-grow{grid-template-columns:1fr}}
+body:has(.environment-banner) .pricing-header {
+  top: 35px;
+}
+@media (max-width: 600px) {
+  body:has(.environment-banner) .pricing-header {
+    top: 70px;
+  }
+}
