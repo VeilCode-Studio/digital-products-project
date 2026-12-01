@@ -48,9 +48,25 @@
 body:has(.environment-banner) .account-page { min-height: calc(100dvh - 35px); }
 @media (max-width: 600px) { body:has(.environment-banner) .account-page { min-height: calc(100dvh - 75px); } }
 
+/* Phones and narrow tablets use the whole screen: the studio panel takes whatever height the form
+   leaves, and the form sits at the bottom, within thumb reach, with larger controls. */
 @media (max-width: 850px) {
-  .account-page { grid-template-columns: minmax(0, 1fr); }
-  .account-art { display: none; }
-  .account-panel { max-width: 480px; padding: 16px 20px 20px; }
-  .account-card { margin-block: 0; padding-top: 20px; }
+  .account-page { display: flex; flex-direction: column; }
+  .account-art { order: -1; flex: 1 1 0; min-height: 32px; margin: 10px 10px 0; padding: 0; justify-content: center; overflow: hidden; border-radius: 20px; container-type: size; }
+  .account-art > span { display: none; }
+  .account-art > div { padding-inline: 24px; }
+  .account-art p { margin-bottom: 12px; font-size: clamp(28px, 9.5vw, 54px); }
+  .account-panel { flex: none; max-width: 520px; padding: 16px 20px max(18px, env(safe-area-inset-bottom)); }
+  .account-card { margin-block: 0; padding-top: 14px; }
+  .account-card .login-form input:not([type="hidden"]) { height: 50px; }
+  .account-card .login-form .button { height: 52px; min-height: 52px; font-size: 15px; }
+  .account-links { font-size: 13px; }
+  /* A tall form leaves less room: first a smaller headline alone, then a plain band of colour. */
+  @container (max-height: 170px) {
+    .account-art p { margin: 0; font-size: 24px; }
+    .account-art > div > span { display: none; }
+  }
+  @container (max-height: 80px) {
+    .account-art > div { display: none; }
+  }
 }
