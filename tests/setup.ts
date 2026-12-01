@@ -58,10 +58,11 @@ vi.mock("@supabase/supabase-js", async () => {
   return { createClient: vi.fn(() => supabase) };
 });
 vi.mock("resend", async () => {
-  const { sendEmail } = await import("./fakes");
+  const { sendEmail, sendBatch } = await import("./fakes");
   return {
     Resend: class {
       emails = { send: sendEmail };
+      batch = { send: sendBatch };
     },
   };
 });

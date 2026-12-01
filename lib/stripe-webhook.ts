@@ -14,6 +14,7 @@ import { findAccountConnection, refreshConnection, stripeLivemode } from "./paym
 import { getSupabase } from "./supabase";
 import { recordPhysicalOrder } from "./physical-orders";
 import { adoptRecoveredSession, recordExpiredSession } from "./abandoned";
+import { handleExpiredCart } from "./bag-reminders";
 import { DOMAIN_TEST_APP } from "./domain-checkout";
 import { DOMAIN_PURCHASE_APP } from "./domain-purchase-journal";
 import { handleDomainPurchaseEvent } from "./domain-purchase-fulfillment";
@@ -67,7 +68,11 @@ export async function handleStripeWebhook(req: Request, connected = false) {
   }
   if (event.type === "checkout.session.expired") {
     // An unpaid cart: keep Stripe's recovery link so the owner can follow up (lib/abandoned.ts).
-    try { await recordExpiredSession(event.data.object, connection?.store_id); } catch {
+    // A storefront bag also gets the one reminder its shopper asked for (lib/bag-reminders.ts).
+    try {
+      if (event.data.object.metadata?.app === "veilcode-cart") await handleExpiredCart(event.data.object, connection?.store_id);
+      else await recordExpiredSession(event.data.object, connection?.store_id);
+    } catch {
       return Response.json({ error: "Could not record the expired checkout" }, { status: 500 });
     }
     return Response.json({ received: true });

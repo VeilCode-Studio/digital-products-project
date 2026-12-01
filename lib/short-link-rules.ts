@@ -4,7 +4,7 @@ export type LinkSource = (typeof LINK_SOURCES)[number];
 export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** Top-level paths the app already uses, plus a few that could be confused for them. */
-const RESERVED = new Set(["admin", "api", "s", "p", "oauth", "privacy", "terms", "refunds", "thank-you", "download-error", "data-deletion",
+const RESERVED = new Set(["admin", "api", "via", "go", "s", "p", "oauth", "privacy", "terms", "refunds", "thank-you", "download-error", "data-deletion",
   "login", "logout", "account", "checkout", "cart", "shop", "store", "stores", "help", "support", "contact", "about", "static", "assets", "public", "brand", "home", "index", "robots", "sitemap", "favicon", "icon", "apple-icon"]);
 
 /** Lowercases, turns spaces and punctuation into single hyphens, and trims to 32 characters. */

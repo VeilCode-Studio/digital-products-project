@@ -559,6 +559,43 @@ export function SiteBuilder({
                     ? "Leave the selection empty to show your latest products automatically."
                     : "Your Spotlight homepage will focus on this product."}
                 </p>
+                <h3>Offer one more thing in the bag</h3>
+                <Choice
+                  label="Bag offer"
+                  value={site.bagOffer?.productId ?? ""}
+                  items={[
+                    { value: "", label: "No offer" },
+                    ...members
+                      .filter((p) => p.price != null)
+                      .map((p) => ({ value: p.id, label: p.name })),
+                  ]}
+                  onChange={(id) =>
+                    change({
+                      bagOffer: id
+                        ? { productId: id, headline: site.bagOffer?.headline ?? "" }
+                        : null,
+                    })
+                  }
+                />
+                {site.bagOffer && (
+                  <label>
+                    Why it goes well <span className="optional">optional</span>
+                    <Input
+                      value={site.bagOffer.headline}
+                      maxLength={80}
+                      placeholder="Pairs perfectly with everything in your bag"
+                      onChange={(e) =>
+                        change({
+                          bagOffer: { ...site.bagOffer!, headline: e.target.value },
+                        })
+                      }
+                    />
+                  </label>
+                )}
+                <p className="builder-hint">
+                  Shoppers see it at the bottom of their bag with a one-tap
+                  Add button. A small, low-priced add-on works best.
+                </p>
               </>
             )}
             {step === "collections" && (
@@ -1418,6 +1455,7 @@ export function SiteBuilder({
               storefrontId={initial.storefrontId ?? undefined}
               base={base}
               products={products}
+              offer={site.bagOffer}
               demo
             >
             <SiteFrame site={site} base={base} preview>

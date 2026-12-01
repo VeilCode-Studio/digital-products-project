@@ -1,0 +1,159 @@
+"use client";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Mail, Pencil, Send, Trash2, Users } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import type { EmailCampaign } from "@/lib/database.types";
+
+async function call(body: Record<string, unknown>) {
+  const response = await fetch("/api/admin/campaigns", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+  return data;
+}
+const when = (value: string) =>
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).format(new Date(value));
+const blank = { id: "", subject: "", body: "", buttonLabel: "", buttonUrl: "" };
+
+/** The Email campaigns page (/admin/campaigns): write an email, check it in your inbox, send it to your list. */
+export function CampaignsView({ campaigns, audience, ownerEmail }: { campaigns: EmailCampaign[]; audience: number; ownerEmail: string | null }) {
+  const router = useRouter();
+  const [draft, setDraft] = useState(blank);
+  const [pending, setPending] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [confirm, setConfirm] = useState<{ kind: "send" | "delete"; campaign: EmailCampaign } | null>(null);
+  const set = (patch: Partial<typeof blank>) => setDraft((d) => ({ ...d, ...patch }));
+  const ready = draft.subject.trim() && draft.body.trim();
+
+  /** Saves the draft and returns it, so test and send always use what's on screen. */
+  const save = async (quiet = false) => {
+    setError("");
+    const { campaign } = await call({ action: "save", ...draft, id: draft.id || undefined });
+    set({ id: campaign.id });
+    if (!quiet) toast.success("Draft saved");
+    router.refresh();
+    return campaign as EmailCampaign;
+  };
+  const run = async (name: string, task: () => Promise<void>) => {
+    setPending(name);
+    try { await task(); } catch (failure) { setError((failure as Error).message); toast.error((failure as Error).message); }
+    setPending(null);
+  };
+  const test = () => run("test", async () => {
+    const campaign = await save(true);
+    await call({ action: "test", id: campaign.id });
+    toast.success("Test sent", { description: ownerEmail ? `Check ${ownerEmail}.` : undefined });
+  });
+  const send = (campaign: EmailCampaign) => run(`send-${campaign.id}`, async () => {
+    const result = await call({ action: "send", id: campaign.id });
+    if (result.remaining) toast.success(`${result.sentNow} sent`, { description: `${result.remaining} still to go. Press Continue sending to reach them.` });
+    else toast.success("Campaign sent", { description: `${result.total} ${result.total === 1 ? "person has" : "people have"} it.` });
+    if (campaign.id === draft.id) setDraft(blank);
+    router.refresh();
+  });
+  const remove = (campaign: EmailCampaign) => run(`delete-${campaign.id}`, async () => {
+    await call({ action: "delete", id: campaign.id });
+    if (campaign.id === draft.id) setDraft(blank);
+    toast.success("Draft deleted");
+    router.refresh();
+  });
+  const edit = (c: EmailCampaign) => {
+    setDraft({ id: c.id, subject: c.subject, body: c.body, buttonLabel: c.button_label ?? "", buttonUrl: c.button_url ?? "" });
+    document.getElementById("campaign-editor")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+  const status = (c: EmailCampaign) => (c.status === "sent" ? `Sent ${c.sent_at ? when(c.sent_at) : ""}` : c.status === "sending" ? "Partly sent" : "Draft");
+
+  return <>
+    <div className="campaign-audience">
+      <span><Users size={18} aria-hidden="true" /></span>
+      <p><strong>{audience} {audience === 1 ? "subscriber" : "subscribers"}</strong> can receive your emails. Only people who confirmed they want to hear from you are included, and every email has an unsubscribe link.</p>
+    </div>
+
+    <section id="campaign-editor" className="workspace-panel form-panel sl-create" aria-labelledby="campaign-editor-title">
+      <div className="sl-create-head"><h2 id="campaign-editor-title">{draft.id ? "Edit draft" : "New email"}</h2><p>Plain and personal works best: a new product, a restock, a sale. Leave a blank line between paragraphs.</p></div>
+      <div className="sl-grid">
+        <label className="sl-field sl-wide">
+          <span className="sl-label">Subject</span>
+          <input value={draft.subject} onChange={(e) => set({ subject: e.target.value })} maxLength={150} placeholder="Our new serum is here" />
+        </label>
+        <label className="sl-field sl-wide">
+          <span className="sl-label">Email</span>
+          <textarea className="campaign-body" value={draft.body} onChange={(e) => set({ body: e.target.value })} maxLength={10000} rows={10} placeholder={"Hi there,\n\nWe've just launched something we think you'll love…"} />
+        </label>
+        <label className="sl-field">
+          <span className="sl-label">Button text <span className="optional">optional</span></span>
+          <input value={draft.buttonLabel} onChange={(e) => set({ buttonLabel: e.target.value })} maxLength={40} placeholder="Shop now" />
+        </label>
+        <label className="sl-field">
+          <span className="sl-label">Button link <span className="optional">optional</span></span>
+          <input type="url" value={draft.buttonUrl} onChange={(e) => set({ buttonUrl: e.target.value })} maxLength={500} placeholder="https://" />
+        </label>
+      </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <div className="campaign-actions">
+        <button type="button" className="button secondary" disabled={!ready || !!pending} onClick={() => run("save", async () => { await save(); })}>{pending === "save" ? "Saving…" : "Save draft"}</button>
+        <button type="button" className="button secondary" disabled={!ready || !!pending} onClick={test}><Mail size={15} />{pending === "test" ? "Sending test…" : "Send me a test"}</button>
+        <button type="button" className="button primary" disabled={!ready || !!pending || !audience} onClick={() => run("prepare", async () => { const campaign = await save(true); setConfirm({ kind: "send", campaign }); })}>
+          <Send size={15} />Send to {audience} {audience === 1 ? "subscriber" : "subscribers"}
+        </button>
+      </div>
+    </section>
+
+    <section className="workspace-panel">
+      <div className="panel-heading"><h2>Your emails <span className="count">{campaigns.length}</span></h2><span className="muted">Newest first</span></div>
+      {campaigns.length ? <div className="table-scroll"><table className="sl-table">
+        <thead><tr><th>Subject</th><th>Status</th><th>Reached</th><th><span className="sl-sr">Actions</span></th></tr></thead>
+        <tbody>{campaigns.map((c) => <tr key={c.id}>
+          <td><strong>{c.subject}</strong><small>Created {when(c.created_at)}</small></td>
+          <td><strong>{status(c)}</strong></td>
+          <td><strong>{c.sent_count}</strong><small>{c.status === "draft" ? "Not sent yet" : `of ${c.recipients}`}</small></td>
+          <td className="sl-actions">
+            {c.status === "draft" && <>
+              <button type="button" className="button secondary small" onClick={() => edit(c)}><Pencil size={14} />Edit</button>
+              <button type="button" className="button secondary small" disabled={!!pending} onClick={() => setConfirm({ kind: "delete", campaign: c })}><Trash2 size={14} />Delete</button>
+            </>}
+            {c.status === "sending" && <button type="button" className="button primary small" disabled={!!pending} onClick={() => send(c)}>{pending === `send-${c.id}` ? "Sending…" : "Continue sending"}</button>}
+          </td>
+        </tr>)}</tbody>
+      </table></div>
+        : <div className="empty-state"><Mail size={28} /><h3>Your first email starts here.</h3><p>Tell your subscribers about a launch, a restock or a sale.</p></div>}
+    </section>
+
+    <AlertDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)}>
+      <AlertDialogContent className="confirm-dialog">
+        <AlertDialogHeader>
+          <AlertDialogTitle>{confirm?.kind === "send" ? `Send to ${audience} ${audience === 1 ? "subscriber" : "subscribers"}?` : "Delete this draft?"}</AlertDialogTitle>
+          <AlertDialogDescription>
+            {confirm?.kind === "send"
+              ? `"${confirm.campaign.subject}" goes out now and can't be unsent. Send yourself a test first if you haven't.`
+              : `"${confirm?.campaign.subject}" will be removed. This can't be undone.`}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className="button secondary">Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            className={`button ${confirm?.kind === "delete" ? "danger" : "primary"}`}
+            onClick={() => {
+              if (!confirm) return;
+              if (confirm.kind === "send") void send(confirm.campaign);
+              else void remove(confirm.campaign);
+              setConfirm(null);
+            }}
+          >
+            {confirm?.kind === "send" ? "Send now" : "Delete draft"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  </>;
+}

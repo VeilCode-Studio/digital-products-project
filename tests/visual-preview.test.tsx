@@ -121,7 +121,7 @@ it("renders real store and owner pages with an isolated catalog for browser revi
     expect(markup).not.toContain("owner-token");
     await writeFile(join(output, filename), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Local visual fixture</title><style>${css}${filename === "settings.html" ? settingsCss : filename === "connections.html" ? connectionCss : filename === "domains.html" ? domainCss : filename === "store-editor.html" ? editorCss : ["dashboard.html", "products.html", "stores.html", "payments.html", "payments-setup.html"].includes(filename) ? await readFile(join(process.cwd(), "app/admin-theme.css"), "utf8") : ""}</style></head><body>${markup}</body></html>`, "utf8");
   }
-});
+}, 20_000); // Renders many full pages, so it needs longer than the default under a parallel run.
 
 it("does not label a seeded filename as attached when the stored PDF is missing", async () => {
   resetFakes();

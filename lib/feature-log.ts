@@ -1,0 +1,61 @@
+// What's new on the platform, newest first, shown under Platform controls (components/feature-log.tsx).
+// Add an entry here whenever a feature ships, with the date it was added (YYYY-MM-DD, UTC) and where
+// merchants find it. Entries before 2026-12-02 were reconstructed from the git history.
+
+export type FeatureLogEntry = {
+  name: string;
+  /** One plain sentence on what it does for a merchant. */
+  summary: string;
+  /** The date it was added, YYYY-MM-DD. */
+  added: string;
+  /** Where to find it in the dashboard, if it has a page. */
+  href?: string;
+  area: "Build" | "Sell" | "Grow" | "Setup" | "Platform";
+};
+
+export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Email campaigns", area: "Grow", added: "2026-12-02", href: "/admin/campaigns",
+    summary: "Write one email and send it to every subscriber who agreed to hear from you, with a test send first and unsubscribe links built in." },
+  { name: "Order bump in the bag", area: "Sell", added: "2026-12-02", href: "/admin/site",
+    summary: "Offer one extra product at the bottom of the storefront bag with a one-tap Add button. Set it in the studio's Products step." },
+  { name: "Bag reminders", area: "Sell", added: "2026-12-02", href: "/admin/orders",
+    summary: "Shoppers can leave their email in the bag; if they don't finish, they get one reminder with a link that refills their bag." },
+  { name: "Affiliates", area: "Grow", added: "2026-12-02", href: "/admin/affiliates",
+    summary: "Give creators their own link and commission, then see their visits, sales and what you owe them." },
+  { name: "Template library", area: "Build", added: "2026-12-01", href: "/admin/templates",
+    summary: "Browse storefront designs and single-product themes in one place and start a store from any of them." },
+  { name: "Working bag in draft previews", area: "Build", added: "2026-12-01", href: "/admin/site",
+    summary: "The studio and private preview links have a working bag and Add to bag buttons. Checkout stays off until you publish." },
+  { name: "Newsletter sign-up block", area: "Grow", added: "2026-12-01", href: "/admin/site",
+    summary: "A homepage block where visitors subscribe, with a confirmation email before they're added to your list." },
+  { name: "Storefront templates and guided builder", area: "Build", added: "2026-12-01", href: "/admin/site",
+    summary: "Ready-made designs for many kinds of shop and a step-by-step studio with a store checklist." },
+  { name: "Workspace plans and billing", area: "Setup", added: "2026-12-01", href: "/admin/billing",
+    summary: "Subscription plans with a free trial, and selling access that follows the plan." },
+  { name: "Platform controls", area: "Platform", added: "2026-11-30", href: "/admin/platform",
+    summary: "Switch platform features on or off for every workspace, with a recorded reason for each change." },
+  { name: "Multiple storefronts", area: "Build", added: "2026-11-30", href: "/admin/site",
+    summary: "Run several branded storefronts, each with its own catalog, design and private preview link." },
+  { name: "Visual storefront builder", area: "Build", added: "2026-11-30", href: "/admin/site",
+    summary: "Build a multi-product store visually and sell many products in one bag." },
+  { name: "Setup guide", area: "Setup", added: "2026-11-29", href: "/admin/setup",
+    summary: "A visual checklist that verifies each launch step, including Stripe, before you go live." },
+  { name: "Workspaces for every merchant", area: "Platform", added: "2026-11-28",
+    summary: "Sign up, get your own workspace, and keep products, orders and media private to it." },
+  { name: "Domains", area: "Setup", added: "2026-11-26", href: "/admin/domains",
+    summary: "Connect your own web address or buy one, with checked DNS and a reviewed purchase." },
+  { name: "CJ fulfilment", area: "Sell", added: "2026-11-25", href: "/admin/fulfillment",
+    summary: "Order from CJ in one click, follow orders to delivery, and get stock alerts." },
+  { name: "Margins", area: "Sell", added: "2026-11-19", href: "/admin/margins",
+    summary: "Supplier costs per variant, real costs from orders, and daily re-pricing checks." },
+  { name: "Thank-you add-ons", area: "Sell", added: "2026-11-19", href: "/admin/discounts",
+    summary: "A code for next time and products that pair with the order, right after payment." },
+  { name: "Reviews", area: "Grow", added: "2026-11-19", href: "/admin/reviews",
+    summary: "One review request per order, verified reviews you approve, and stars on Google." },
+  { name: "Email list", area: "Grow", added: "2026-11-19", href: "/admin/subscribers",
+    summary: "A free download in exchange for an email, opt-in marketing consent and one-click unsubscribe." },
+  { name: "Discount codes", area: "Grow", added: "2026-11-19", href: "/admin/discounts",
+    summary: "Codes like TIKTOK10 and the sales each one brings in." },
+  { name: "Google visibility", area: "Grow", added: "2026-11-19",
+    summary: "Sitemap, robots rules, product data and link previews so products show up well in search." },
+];

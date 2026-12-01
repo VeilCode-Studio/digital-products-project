@@ -83,6 +83,7 @@ export default async function SharedStorefrontPreview({
         storefrontId={grant.storefront_id ?? undefined}
         base={base}
         products={products}
+        offer={site.bagOffer}
         demo
       >
       <SiteFrame

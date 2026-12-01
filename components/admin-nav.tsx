@@ -23,6 +23,8 @@ import {
   Settings,
   Store,
   TicketPercent,
+  Send,
+  UsersRound,
   Truck,
   CreditCard,
 } from "lucide-react";
@@ -61,6 +63,8 @@ export const ADMIN_GROUPS = [
         Icon: TicketPercent,
       },
       { href: "/admin/subscribers", label: "Subscribers", Icon: Mail },
+      { href: "/admin/campaigns", label: "Email campaigns", Icon: Send },
+      { href: "/admin/affiliates", label: "Affiliates", Icon: UsersRound },
       { href: "/admin/reviews", label: "Reviews", Icon: MessageSquareQuote },
       { href: "/admin/links", label: "Short links", Icon: Link2 },
     ],

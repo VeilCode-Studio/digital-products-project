@@ -10,7 +10,7 @@ import {
 } from "react";
 import Image from "next/image";
 import { ShoppingBag, Minus, Plus, X, ArrowRight, Heart, Lock } from "lucide-react";
-import type { SiteProduct } from "@/lib/store-site";
+import type { SiteProduct, StoreSite } from "@/lib/store-site";
 import { discountedUnit, offerFor } from "@/lib/store-page";
 import type { CartSelection } from "@/lib/cart-types";
 
@@ -121,6 +121,7 @@ export function StoreCartProvider({
   base = "",
   products,
   demo = false,
+  offer = null,
   children,
 }: {
   storeId: string;
@@ -129,6 +130,8 @@ export function StoreCartProvider({
   products: SiteProduct[];
   /** Draft previews (studio, private preview links): a working bag that never opens checkout. */
   demo?: boolean;
+  /** The storefront's order bump (StoreSite.bagOffer), shown in the bag until it's added. */
+  offer?: StoreSite["bagOffer"];
   children: React.ReactNode;
 }) {
   const reservation = useRef<{ key: string; id: string } | null>(null);
@@ -141,7 +144,8 @@ export function StoreCartProvider({
     [opened, setOpened] = useState(false),
     [savedOpen, setSavedOpen] = useState(false),
     [pending, setPending] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [reminder, setReminder] = useState("");
   const clear = useCallback(() => {
     try {
       localStorage.removeItem(key);
@@ -156,6 +160,29 @@ export function StoreCartProvider({
     });
     return () => cancelAnimationFrame(frame);
   }, [key, savedKey]);
+  // A bag reminder email links back with ?bag=<checkout>: put those items back and open the bag.
+  useEffect(() => {
+    if (!ready || demo) return;
+    const url = new URL(window.location.href);
+    const bag = url.searchParams.get("bag");
+    if (!bag || !/^[0-9a-f-]{36}$/i.test(bag)) return;
+    url.searchParams.delete("bag");
+    history.replaceState(null, "", url.toString());
+    fetch(`/api/cart/restore?bag=${encodeURIComponent(bag)}&store=${encodeURIComponent(storeId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { items?: CartSelection[] } | null) => {
+        const restored = (data?.items ?? []).filter(validLine);
+        if (!restored.length) return;
+        setItems((current) => {
+          const next = [...current];
+          for (const line of restored)
+            if (!next.some((i) => i.productId === line.productId && i.variantId === line.variantId) && next.length < 20) next.push(line);
+          return next;
+        });
+        setOpened(true);
+      })
+      .catch(() => {});
+  }, [ready, demo, storeId]);
   useEffect(() => {
     if (!ready) return;
     try {
@@ -227,6 +254,9 @@ export function StoreCartProvider({
     0,
   );
   const count = items.reduce((n, i) => n + i.quantity, 0);
+  // The order bump: one live product the owner chose, until it's in the bag.
+  const bump = offer ? live(offer.productId) : undefined;
+  const showBump = !!bump && bump.price != null && !items.some((i) => i.productId === bump.id);
   async function checkout() {
     if (demo) return;
     setPending(true);
@@ -243,6 +273,7 @@ export function StoreCartProvider({
           storefrontId,
           checkoutId: reservation.current.id,
           items,
+          reminderEmail: reminder.trim() || undefined,
         }),
       });
       const result = await response.json();
@@ -325,6 +356,22 @@ export function StoreCartProvider({
                 <small className="catalog-cart-note">
                   Shipping, taxes and discount codes are calculated at checkout.
                 </small>
+                {!demo && (
+                  <label className="catalog-cart-reminder">
+                    <span>Email me this bag if I don&apos;t finish <small>(optional)</small></span>
+                    <input
+                      type="email"
+                      autoComplete="email"
+                      inputMode="email"
+                      placeholder="you@example.com"
+                      maxLength={254}
+                      value={reminder}
+                      onChange={(e) => setReminder(e.target.value)}
+                      disabled={pending}
+                    />
+                    <small>One reminder with a link back to these items, and nothing else.</small>
+                  </label>
+                )}
                 {demo && (
                   <p className="catalog-drawer-alert is-info" role="note">
                     This is a draft preview, so checkout is off. Shoppers can pay once your store is live.
@@ -359,6 +406,7 @@ export function StoreCartProvider({
               </button>
             </div>
           ) : (
+            <>
             <ul className="catalog-cart-lines">
               {resolved.map(({ item, index, product, variant, price }) => (
                 <li key={`${item.productId}-${item.variantId}`}>
@@ -416,6 +464,31 @@ export function StoreCartProvider({
                 </li>
               ))}
             </ul>
+            {showBump && bump && (
+              <aside className="catalog-bump" aria-label="Add to your order">
+                <span className="catalog-cart-thumb">
+                  {bump.image ? <Image src={bump.image} alt="" width={88} height={110} unoptimized={demo} /> : <ShoppingBag size={22} />}
+                </span>
+                <div>
+                  <small className="catalog-bump-kicker">Add to your order</small>
+                  <strong>{bump.name}</strong>
+                  {offer?.headline && <p>{offer.headline}</p>}
+                  <div className="catalog-bump-row">
+                    <span>{money(bump.variants[0]?.price ?? bump.price!, bump.currency)}</span>
+                    {bump.kind === "physical" && bump.variants.length > 1 ? (
+                      <a className="catalog-text-button is-strong" href={bump.href} data-live="">
+                        Choose options <ArrowRight size={14} />
+                      </a>
+                    ) : (
+                      <button type="button" className="catalog-bump-add" data-live="" onClick={() => add(bump)}>
+                        <Plus size={14} /> Add
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </aside>
+            )}
+            </>
           )}
         </Drawer>
         <Drawer

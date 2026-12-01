@@ -70,6 +70,39 @@ import type { DiscountCode } from "./discount-codes";
 import type { Subscriber } from "./subscribers";
 import type { Review as ReviewRow } from "./reviews";
 
+// supabase/migrations/20261202090000_growth_round_two.sql
+export type EmailCampaign = {
+  id: string;
+  store_id: string;
+  subject: string;
+  body: string;
+  button_label: string | null;
+  button_url: string | null;
+  status: "draft" | "sending" | "sent";
+  recipients: number;
+  sent_count: number;
+  sent_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+export type EmailCampaignSend = { campaign_id: string; subscriber_id: string; sent_at: string };
+export type Affiliate = {
+  id: string;
+  store_id: string;
+  code: string;
+  name: string;
+  email: string | null;
+  commission_percent: number;
+  product_id: string | null;
+  storefront_id: string | null;
+  active: boolean;
+  clicks: number;
+  last_clicked_at: string | null;
+  paid_out: number;
+  created_at: string;
+  updated_at: string;
+};
+
 // supabase/migrations/20261119000000_short_links.sql
 export type ShortLink = {
   id: string;
@@ -353,6 +386,24 @@ export type Database = {
         Update: Partial<IntegrationToken>;
         Relationships: [];
       };
+      email_campaigns: {
+        Row: EmailCampaign;
+        Insert: Pick<EmailCampaign, "store_id" | "subject" | "body"> & Partial<EmailCampaign>;
+        Update: Partial<EmailCampaign>;
+        Relationships: [];
+      };
+      email_campaign_sends: {
+        Row: EmailCampaignSend;
+        Insert: Pick<EmailCampaignSend, "campaign_id" | "subscriber_id"> & Partial<EmailCampaignSend>;
+        Update: Partial<EmailCampaignSend>;
+        Relationships: [];
+      };
+      affiliates: {
+        Row: Affiliate;
+        Insert: Pick<Affiliate, "store_id" | "code" | "name" | "commission_percent"> & Partial<Affiliate>;
+        Update: Partial<Affiliate>;
+        Relationships: [];
+      };
       short_links: {
         Row: ShortLink;
         Insert: Pick<ShortLink, "store_id" | "slug"> & Partial<ShortLink>;
@@ -450,6 +501,7 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      record_affiliate_click: { Args: { p_affiliate_id: string }; Returns: undefined };
       workspace_billing_usage: {Args:{p_store_id:string};Returns:{products:number;researchIdeas:number;storedBytes:number}};
       reserve_billing_checkout: {Args:{p_store_id:string;p_owner_id:string;p_livemode:boolean;p_plan:string;p_interval:string};Returns:import('./billing-plans').BillingAttempt[]};
       sync_workspace_billing: {Args:{p_store_id:string;p_livemode:boolean;p_subscription_id:string;p_plan:string;p_status:string;p_interval:string;p_trial_end:string|null;p_paid_through:string|null;p_cancel:boolean;p_observed_at:string};Returns:boolean};

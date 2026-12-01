@@ -429,3 +429,170 @@
     font-size: 31px !important;
   }
 }
+
+/* New features (components/feature-log.tsx): an expandable record of everything added, with dates */
+.platform-feature-log {
+  margin-top: 20px;
+  background: white;
+  border: 1px solid #e3e7ee;
+  border-radius: 23px;
+  overflow: hidden;
+}
+.platform-feature-log > summary {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 24px 30px;
+  cursor: pointer;
+  list-style: none;
+}
+.platform-feature-log > summary::-webkit-details-marker {
+  display: none;
+}
+.platform-feature-log > summary:hover {
+  background: #fafbfe;
+}
+.platform-feature-log-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: #eef2ff;
+  color: #2b59ff;
+}
+.platform-feature-log-title {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+  min-width: 0;
+}
+.platform-feature-log-title .eyebrow {
+  font-size: 9px;
+}
+.platform-feature-log-title strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+}
+.platform-feature-log-title .count {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #eef0f5;
+  color: #4a5670;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.platform-feature-log-title small {
+  color: #8390a4;
+  font-size: 12px;
+}
+.platform-feature-log-chevron {
+  flex: none;
+  color: #8390a4;
+  transition: transform 0.2s ease;
+}
+.platform-feature-log[open] .platform-feature-log-chevron {
+  transform: rotate(180deg);
+}
+.platform-feature-log-list {
+  margin: 0;
+  padding: 0 30px 14px;
+  list-style: none;
+}
+.platform-feature-log-list li {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 18px;
+  padding: 18px 0;
+  border-top: 1px solid #edf0f4;
+}
+.platform-feature-log-list time {
+  padding-top: 2px;
+  color: #8390a4;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.platform-feature-log-list strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.platform-feature-log-list p {
+  margin: 6px 0 0;
+  color: #6b7486;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.platform-feature-log-area {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f0f2f6;
+  color: #545c6e;
+  font-size: 10px;
+  font-weight: 600;
+}
+.platform-feature-log-area.is-grow {
+  background: #e9f7ee;
+  color: #2f7a57;
+}
+.platform-feature-log-area.is-sell {
+  background: #fff3e4;
+  color: #946238;
+}
+.platform-feature-log-area.is-build {
+  background: #eef2ff;
+  color: #3153d8;
+}
+.platform-feature-log-new {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #2b59ff;
+  color: white;
+  font-size: 10px;
+  font-weight: 600;
+}
+.platform-feature-log-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border: 1px solid #e3e7ee;
+  border-radius: 10px;
+  color: #3b4352;
+  font-size: 11px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.platform-feature-log-open:hover {
+  border-color: #2b59ff;
+  color: #2b59ff;
+}
+@media (max-width: 640px) {
+  .platform-feature-log > summary {
+    padding: 20px;
+  }
+  .platform-feature-log-list {
+    padding: 0 20px 10px;
+  }
+  .platform-feature-log-list li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+  .platform-feature-log-list time {
+    grid-column: 1 / -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .platform-feature-log-chevron {
+    transition: none;
+  }
+}

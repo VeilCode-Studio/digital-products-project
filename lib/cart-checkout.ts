@@ -65,6 +65,8 @@ export async function startCartCheckout(
   checkoutId: unknown,
   rawItems: unknown,
   storefrontId?: unknown,
+  /** Prefills Stripe's email field when the shopper gave one for a bag reminder. */
+  customerEmail?: string | null,
 ) {
   const { requireFeature } = await import("./platform-features");
   await requireFeature("storefronts");
@@ -382,6 +384,7 @@ export async function startCartCheckout(
           }
         : {}),
       allow_promotion_codes: true,
+      ...(customerEmail ? { customer_email: customerEmail } : {}),
       client_reference_id: checkout.id,
       metadata: {
         app: "veilcode-cart",

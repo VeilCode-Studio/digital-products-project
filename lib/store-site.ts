@@ -86,6 +86,8 @@ export type StoreSite = {
   sections: SiteSection[];
   /** The design template this store started from, used for tailored tips. */
   template?: string;
+  /** The order bump: one product offered in the bag, with a short line on why it goes well. */
+  bagOffer?: { productId: string; headline: string } | null;
 };
 export type SiteProduct = {
   description?: string;
@@ -317,6 +319,17 @@ export function parseStoreSite(value: unknown): StoreSite {
     sections,
     ...(typeof r.template === "string" && /^[a-z][a-z-]{0,39}$/.test(r.template)
       ? { template: r.template }
+      : {}),
+    ...(r.bagOffer && typeof r.bagOffer === "object"
+      ? (() => {
+          const o = object(r.bagOffer);
+          return {
+            bagOffer: {
+              productId: id(o.productId),
+              headline: text(o.headline, 80, "Bag offer line"),
+            },
+          };
+        })()
       : {}),
   };
 }

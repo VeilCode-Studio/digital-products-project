@@ -1,4 +1,5 @@
 import { startPhysicalCheckout, MAX_QUANTITY } from "@/lib/physical-checkout";
+import { tagCheckoutAffiliate } from "@/lib/affiliates";
 import { apiError, HttpError, jsonObject } from "@/lib/http";
 import { shopperOrigin } from "@/lib/domains";
 import { attributionFrom } from "@/lib/tiktok";
@@ -21,6 +22,7 @@ export async function POST(req: Request) {
     }
     await shopperOrigin(req, productId);
     const url = await startPhysicalCheckout({ productId, variantId, quantity, checkoutId, attribution: attributionFrom(req), linkSlug: linkFromCookie(req.headers.get("cookie")) });
+    await tagCheckoutAffiliate(checkoutId, req.headers.get("cookie"));
     return Response.json({ url }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return apiError(error); }
 }

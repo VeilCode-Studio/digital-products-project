@@ -63,6 +63,7 @@ export default async function ShopLayout({
         storefrontId={site.id}
         base={base}
         products={products}
+        offer={site.bagOffer}
       >
         <SiteFrame site={site} base={base}>
           {children}

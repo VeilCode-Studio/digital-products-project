@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { AffiliateCapture } from "@/components/affiliate-capture";
 import { deploymentLabel } from "@/lib/env";
 
 // Evaluated per deployment: Vercel builds each environment with its own variables.
@@ -21,6 +22,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return <html lang="en"><body>
+    <AffiliateCapture />
     {!production && <div className="environment-banner" role="note">
       <strong>{environment === "development" ? "Development" : environment === "preview" ? "Preview" : "Unconfigured"} environment</strong>
       <span>Test payments only. Not the live store; orders and emails here are not real.</span>

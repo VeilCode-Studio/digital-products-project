@@ -29,7 +29,7 @@ import type {
 import { starterSite, type StoreSite } from "../lib/store-site";
 
 type DbError = { code: string; message: string } | null;
-type Result = { data: unknown; error: DbError };
+type Result = { data: unknown; error: DbError; count?: number | null };
 type Row = Record<string, unknown>;
 export const OWNER_ID = "975ac870-5ab8-43a5-9d70-c051c42fc61f";
 const featureDefaults = () =>
@@ -83,6 +83,9 @@ export const state = {
   discount_codes: [] as Row[],
   subscribers: [] as Row[],
   reviews: [] as Row[],
+  email_campaigns: [] as Row[],
+  email_campaign_sends: [] as Row[],
+  affiliates: [] as Row[],
   dbError: false,
   insertError: null as DbError,
   markSentError: false,
@@ -242,6 +245,9 @@ function rows(table: string): Row[] {
       "discount_codes",
       "subscribers",
       "reviews",
+      "email_campaigns",
+      "email_campaign_sends",
+      "affiliates",
     ].includes(table)
   )
     throw new Error(`Unexpected table: ${table}`);
@@ -258,15 +264,20 @@ class Query implements PromiseLike<Result> {
   greater: [string, unknown][] = [];
   atLeast: [string, unknown][] = [];
   nulls: [string, unknown][] = [];
+  offset = 0;
+  counting = false;
+  headOnly = false;
+  ignoreDuplicates = false;
   constructor(public table: string) {}
   insert(values: Row) {
     this.operation = "insert";
     this.values = values;
     return this;
   }
-  upsert(values: Row) {
+  upsert(values: Row, options?: { ignoreDuplicates?: boolean }) {
     this.operation = "upsert";
     this.values = values;
+    this.ignoreDuplicates = !!options?.ignoreDuplicates;
     return this;
   }
   update(values: Row) {
@@ -278,7 +289,14 @@ class Query implements PromiseLike<Result> {
     this.operation = "delete";
     return this;
   }
-  select() {
+  select(_columns?: string, options?: { count?: string; head?: boolean }) {
+    this.counting = !!options?.count;
+    this.headOnly = !!options?.head;
+    return this;
+  }
+  range(from: number, to: number) {
+    this.offset = from;
+    this.rowLimit = to - from + 1;
     return this;
   }
   eq(key: string, value: unknown) {
@@ -327,6 +345,14 @@ class Query implements PromiseLike<Result> {
         error: { code: "08000", message: "Database unavailable" },
       };
     const tableRows = rows(this.table);
+    if (this.operation === "upsert" && this.table === "email_campaign_sends") {
+      for (const value of (Array.isArray(this.values) ? this.values : [this.values]) as Row[]) {
+        const existing = tableRows.find((row) => row.campaign_id === value.campaign_id && row.subscriber_id === value.subscriber_id);
+        if (existing) { if (!this.ignoreDuplicates) Object.assign(existing, value); }
+        else tableRows.push({ sent_at: new Date().toISOString(), ...value });
+      }
+      return { data: null, error: null };
+    }
     if (this.operation === "upsert") {
       const existing =
         this.table === "cart_downloads"
@@ -378,6 +404,7 @@ class Query implements PromiseLike<Result> {
               row.store_id === this.values.store_id &&
               row.slug === this.values.slug) ||
             (this.table === "short_links" && row.slug === this.values.slug) ||
+            (this.table === "affiliates" && row.code === this.values.code) ||
             (this.table === "discount_codes" &&
               row.store_id === this.values.store_id &&
               row.code === this.values.code) ||
@@ -489,6 +516,29 @@ class Query implements PromiseLike<Result> {
                                   label: null,
                                   updated_at: new Date().toISOString(),
                                 }
+                              : this.table === "email_campaigns"
+                                ? {
+                                    id: randomUUID(),
+                                    button_label: null,
+                                    button_url: null,
+                                    status: "draft",
+                                    recipients: 0,
+                                    sent_count: 0,
+                                    sent_at: null,
+                                    updated_at: new Date().toISOString(),
+                                  }
+                              : this.table === "affiliates"
+                                ? {
+                                    id: randomUUID(),
+                                    email: null,
+                                    product_id: null,
+                                    storefront_id: null,
+                                    active: true,
+                                    clicks: 0,
+                                    last_clicked_at: null,
+                                    paid_out: 0,
+                                    updated_at: new Date().toISOString(),
+                                  }
                               : this.table === "short_links"
                                 ? {
                                     id: randomUUID(),
@@ -552,9 +602,11 @@ class Query implements PromiseLike<Result> {
           if (comparison) return asc ? comparison : -comparison;
         }
         return 0;
-      })
-      .slice(0, this.rowLimit);
+      });
+    const total = matches.length;
+    matches = matches.slice(this.offset, this.offset + this.rowLimit);
     const copies = matches.map((row) => ({ ...row }));
+    if (this.counting) return { data: this.headOnly ? null : copies, error: null, count: total };
     return { data: single ? (copies[0] ?? null) : copies, error: null };
   }
   then<TResult1 = Result, TResult2 = never>(
@@ -575,6 +627,11 @@ export const storageRemove = vi.fn();
 export const storageCopy = vi.fn();
 export const rpc = vi.fn(async (name: string, args: Row) => {
   if (state.dbError) return { data: null, error: { code: "08000" } };
+  if (name === "record_affiliate_click") {
+    const row = state.affiliates.find((a) => a.id === args.p_affiliate_id && a.active);
+    if (row) { row.clicks = Number(row.clicks) + 1; row.last_clicked_at = new Date().toISOString(); }
+    return { data: null, error: null };
+  }
   if(name==='workspace_billing_usage')return{data:{products:state.products.filter(p=>p.store_id===args.p_store_id).length,researchIdeas:0,storedBytes:0},error:null};
   if(name==='reserve_billing_checkout'){
     if(!state.stores.some(s=>s.id===args.p_store_id&&s.owner_user_id===args.p_owner_id))return{data:null,error:{code:'42501'}};
@@ -1016,6 +1073,7 @@ export const supabase = {
   },
 };
 export const sendEmail = vi.fn();
+export const sendBatch = vi.fn();
 export const constructEvent = vi.fn();
 export const productsRetrieve = vi.fn();
 export const productsCreate = vi.fn();
@@ -1122,6 +1180,10 @@ export function resetFakes() {
   state.discount_codes = [];
   state.subscribers = [];
   state.reviews = [];
+  state.email_campaigns = [];
+  state.email_campaign_sends = [];
+  state.affiliates = [];
+  sendBatch.mockReset().mockResolvedValue({ data: { data: [] }, error: null });
   couponsCreate.mockReset().mockImplementation(async (input: Row) => ({
     id: `coupon_${randomUUID().slice(0, 8)}`,
     ...input,

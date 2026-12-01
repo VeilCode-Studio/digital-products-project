@@ -511,6 +511,94 @@ body:has(.environment-banner) .catalog-header {
   font-size: 12px;
   text-align: center;
 }
+/* the optional bag reminder (lib/bag-reminders.ts) */
+.catalog-cart-reminder {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.catalog-cart-reminder span small,
+.catalog-cart-reminder > small {
+  color: var(--site-muted, #777);
+  font-size: 12px;
+  font-weight: 400;
+}
+.catalog-cart-reminder input {
+  height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  border: 1px solid var(--site-line, #ddd);
+  border-radius: var(--site-control, 10px);
+  background: var(--site-bg, #fff);
+  color: var(--site-text, #1b1b1b);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 400;
+}
+.catalog-cart-reminder input:focus-visible {
+  outline: 2px solid var(--site-accent, #1b1b1b);
+  outline-offset: 1px;
+}
+/* the order bump (StoreSite.bagOffer) */
+.catalog-bump {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 14px;
+  margin: 18px 0 4px;
+  padding: 14px;
+  border: 1px dashed var(--site-line, #ddd);
+  border-radius: calc(min(var(--site-radius, 8px), 16px) * 0.8 + 4px);
+  background: var(--site-soft, #f6f6f6);
+}
+.catalog-bump .catalog-cart-thumb {
+  width: 72px;
+  height: 88px;
+}
+.catalog-bump strong {
+  display: block;
+  font-size: 14px;
+}
+.catalog-bump p {
+  margin: 4px 0 0;
+  color: var(--site-muted, #777);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.catalog-bump-kicker {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--site-accent, #1b1b1b);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.catalog-bump-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.catalog-bump-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--site-text, #1b1b1b);
+  border-radius: var(--site-control, 10px);
+  background: var(--site-text, #1b1b1b);
+  color: var(--site-bg, #fff);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
 
 /* hero */
 .catalog-hero {

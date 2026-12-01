@@ -524,3 +524,14 @@
 .admin-shell .mg-table small.mg-due { color: #93610a; font-weight: 600; }
 .admin-shell .mg-supplier { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ad-cobalt); }
 .admin-shell .mg-flag td:first-child { box-shadow: inset 3px 0 0 #f04438; }
+
+/* Email campaigns (components/campaigns-view.tsx) */
+.admin-shell .sl-field.sl-wide { grid-column: 1 / -1; }
+.admin-shell .sl-field > textarea.campaign-body { margin: 0; min-height: 220px; border-radius: 10px; font-size: 14px; line-height: 1.7; }
+.admin-shell .campaign-audience { display: flex; align-items: flex-start; gap: 14px; margin: 0 0 18px; padding: 16px 18px; border: 1px solid #dfe6fb; border-radius: 16px; background: var(--ad-wash); }
+.admin-shell .campaign-audience > span { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 12px; background: #fff; color: #2b59ff; }
+.admin-shell .campaign-audience p { margin: 0; color: #3b4352; font-size: 13px; line-height: 1.65; }
+.admin-shell .campaign-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.admin-shell .campaign-actions .button { display: inline-flex; align-items: center; gap: 8px; }
+.admin-shell .sl-actions .button.small { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 600px) { .admin-shell .campaign-actions .button { flex: 1 1 100%; justify-content: center; } }

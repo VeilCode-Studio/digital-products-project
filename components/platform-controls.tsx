@@ -29,6 +29,7 @@ import {
   type PlatformFeatureKey,
 } from "@/lib/platform-feature-definitions";
 import type { platformControlData } from "@/lib/platform-admin";
+import { FeatureLog } from "./feature-log";
 type Data = Awaited<ReturnType<typeof platformControlData>>;
 const icons = { store: Store, sparkles: Sparkles, radar: Radar, globe: Globe };
 export function PlatformControls({ initial }: { initial: Data }) {
@@ -201,6 +202,7 @@ export function PlatformControls({ initial }: { initial: Data }) {
           </div>
         )}
       </section>
+      <FeatureLog />
       <p className="platform-control-footnote">
         Pausing stops new feature work. The platform still uses minimal
         resources to reject requests and retain data. Public media caches and
