@@ -212,7 +212,7 @@ export async function startSubscription(
       billing_address_collection: "required",
       custom_text: {
         submit: {
-          message: `Subscriptions renew automatically until cancelled. Review the [VeilCode Studio subscription terms](${getEnv().APP_URL}/subscription-terms).`,
+          message: `Subscriptions renew automatically until cancelled. Review the [PodStore subscription terms](${getEnv().APP_URL}/subscription-terms).`,
         },
       },
       ...(config.automatic_tax

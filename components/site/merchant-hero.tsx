@@ -1,86 +1,69 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
+
+/** The full-bleed montage behind the homepage headline. Only clips that are on screen are played. */
 export function MerchantHero({ clips }: { clips: string[] }) {
   const root = useRef<HTMLDivElement>(null),
+    playingRef = useRef(false),
     [playing, setPlaying] = useState(false);
+
+  // A clip hidden by the narrow layout has no box, so it is never downloaded just to play unseen.
+  const run = useCallback((on: boolean) => {
+    for (const video of root.current?.querySelectorAll("video") ?? []) {
+      if (on && video.offsetParent) void video.play().catch(() => setPlaying(false));
+      else video.pause();
+    }
+  }, []);
+  const choose = useCallback(
+    (on: boolean) => {
+      playingRef.current = on;
+      setPlaying(on);
+      run(on);
+    },
+    [run],
+  );
+
   useEffect(() => {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)"),
-      videos = Array.from(root.current?.querySelectorAll("video") ?? []);
-    const apply = () => {
-      setPlaying(!reduced.matches);
-      for (const v of videos) {
-        if (reduced.matches) v.pause();
-        else void v.play().catch(() => setPlaying(false));
-      }
-    };
-    apply();
-    reduced.addEventListener("change", apply);
-    const visibility = () => {
-      for (const v of videos) {
-        if (document.hidden) {
-          v.dataset.resume = String(!v.paused);
-          v.pause();
-        } else if (!reduced.matches && v.dataset.resume === "true")
-          void v.play().catch(() => {});
-      }
-    };
-    document.addEventListener("visibilitychange", visibility);
+      narrow = matchMedia("(max-width: 800px)");
+    const preference = () => choose(!reduced.matches);
+    const resume = () => run(playingRef.current && !document.hidden);
+    preference();
+    reduced.addEventListener("change", preference);
+    narrow.addEventListener("change", resume);
+    document.addEventListener("visibilitychange", resume);
     return () => {
-      reduced.removeEventListener("change", apply);
-      document.removeEventListener("visibilitychange", visibility);
+      reduced.removeEventListener("change", preference);
+      narrow.removeEventListener("change", resume);
+      document.removeEventListener("visibilitychange", resume);
     };
-  }, []);
-  function toggle() {
-    for (const v of root.current?.querySelectorAll("video") ?? []) {
-      if (playing) v.pause();
-      else void v.play().catch(() => {});
-    }
-    setPlaying(!playing);
-  }
+  }, [choose, run]);
+
   return (
-    <div className="merchant-film" ref={root}>
-      <div className="merchant-film-reel">
+    <div className="ph-film" ref={root}>
+      <div className="ph-film-reel" aria-hidden="true">
         {clips.map((src, i) => (
-          <div className="merchant-film-panel" key={src}>
-            <video
-              poster={`/videos/hero-${i}.jpg`}
-              src={src}
-              muted
-              playsInline
-              loop
-              preload={i === 0 ? "auto" : "metadata"}
-              aria-label={
-                [
-                  "Making and packing a product",
-                  "Building a brand together",
-                  "Making space for independent work",
-                ][i]
-              }
-            />
-            <span>
-              {
-                [
-                  "Make it yours.",
-                  "Bring it together.",
-                  "Build your next chapter.",
-                ][i]
-              }
-            </span>
-          </div>
+          <video
+            key={src}
+            poster={`/videos/hero-${i}.jpg`}
+            src={src}
+            muted
+            playsInline
+            loop
+            preload={i === 0 ? "auto" : "none"}
+          />
         ))}
       </div>
-      <div className="merchant-film-footer">
-        <span>From an idea. To something of your own.</span>
-        <Button
-          variant="outline"
-          onClick={toggle}
-          aria-label={playing ? "Pause hero videos" : "Play hero videos"}
-        >
-          {playing ? <Pause size={16} /> : <Play size={16} />}
-        </Button>
-      </div>
+      <Button
+        variant="outline"
+        className="ph-film-toggle"
+        onClick={() => choose(!playing)}
+        aria-label={playing ? "Pause background videos" : "Play background videos"}
+      >
+        {playing ? <Pause size={15} /> : <Play size={15} />}
+      </Button>
     </div>
   );
 }

@@ -199,7 +199,7 @@ export function buildMcpServer(
                   },
                 },
                 "openai/widgetDescription":
-                  "Browse a private VeilCode storefront draft, its categories, pages and products. Checkout is disabled.",
+                  "Browse a private PodStore storefront draft, its categories, pages and products. Checkout is disabled.",
               },
             },
           ],

@@ -120,6 +120,7 @@ export function PlanCards({
             {publicPage ? (
               <Button
                 render={<Link href="/auth/signup" />}
+                nativeButton={false}
                 variant={plan === "launch" ? "default" : "outline"}
               >
                 {" "}
@@ -129,6 +130,7 @@ export function PlanCards({
             ) : plan === "build" ? (
               <Button
                 render={<Link href="/admin/products/new-store" />}
+                nativeButton={false}
                 variant="outline"
               >
                 Keep building

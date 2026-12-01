@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { HERO_CLIPS } from "@/lib/hero-clips";
-
 import Link from "next/link";
+import { HERO_CLIPS } from "@/lib/hero-clips";
 import { MerchantIntro } from "@/components/site/merchant-intro";
 import { platformFeatures } from "@/lib/platform-features";
 import { listProducts } from "@/lib/catalog";
@@ -11,83 +10,108 @@ import "../studio.css";
 import "../admin-ui.css";
 import "../admin/billing.css";
 import "../merchant-home.css";
+
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
-  title: { absolute: "VeilCode Studio | Your products. Your own thing." },
+  title: { absolute: "PodStore | Sell what you make" },
   description:
-    "Create digital and physical product pages, customize your look and connect Stripe. Try VeilCode Studio for 14 days.",
+    "Create digital and physical product pages, customize your look and connect Stripe. Try PodStore for 14 days.",
   alternates: { canonical: "/" },
 };
+
+const FAQ = [
+  [
+    "What happens after 14 days?",
+    "Choose a paid plan to continue creating, editing and selling. Your login, saved work, billing and existing paid-order handling stay available.",
+  ],
+  [
+    "Do I need my own Stripe account?",
+    "Yes. Connect Stripe and complete its account setup before accepting customer payments. Processing fees are charged separately.",
+  ],
+  [
+    "Is my AI assistant included?",
+    "You can connect supported assistants to your workspace. Your subscription to that assistant is separate.",
+  ],
+];
+
+const STEPS = ["Add your first product", "Make it look like yours", "Connect Stripe"];
+
 export default async function Home() {
   const [products, features] = await Promise.all([
     listProducts(true, "digital").catch(() => []),
-    platformFeatures().catch(() => ({ flags: { storefronts: false } })),
+    platformFeatures().catch(() => ({
+      flags: { storefronts: false, assistants: false },
+    })),
   ]);
-  const clips = HERO_CLIPS;
   return (
-    <div id="vc-home" className={"vc " + monaSans.variable}>
+    <div id="vc-home" className={monaSans.variable}>
       <main>
         <MerchantIntro
-          clips={clips}
+          clips={HERO_CLIPS}
           growAvailable={features.flags.storefronts}
+          assistants={features.flags.assistants}
         />
-        <section id="collection" className="merchant-platform">
-          <div className="merchant-section-heading">
-            <p className="merchant-kicker">FROM OUR OWN STUDIO</p>
-            <h2>See what we’re making.</h2>
-            <p>
-              Practical digital products from our own shop. Shop purchases are
-              separate from your platform subscription.
-            </p>
-            <Link href="/shop">Visit the studio shop →</Link>
-          </div>
-          <div className="vc-products">
-            {products.slice(0, 3).map((product) => (
-              <ProductTile key={product.id} product={product} />
+
+        <section className="ph-section ph-faq">
+          <h2 className="ph-title">Good to know.</h2>
+          <div>
+            {FAQ.map(([question, answer]) => (
+              <details key={question}>
+                <summary>{question}</summary>
+                <p>{answer}</p>
+              </details>
             ))}
           </div>
         </section>
-        <section id="questions" className="merchant-platform">
-          <div className="merchant-section-heading">
-            <h2>A few things to know.</h2>
+
+        {products.length > 0 && (
+          <section className="ph-section">
+            <h2 className="ph-title">
+              From our own shop.
+              <span> Bought separately from your subscription.</span>
+            </h2>
+            <div className="vc ph-shop">
+              <div className="vc-products">
+                {products.slice(0, 3).map((product) => (
+                  <ProductTile key={product.id} product={product} />
+                ))}
+              </div>
+            </div>
+            <Link href="/shop" className="ph-more">
+              Visit the shop →
+            </Link>
+          </section>
+        )}
+
+        <section className="ph-section">
+          <div className="ph-start">
+            <div>
+              <h2 className="ph-title">Open your store on PodStore.</h2>
+              <Link href="/auth/signup" className="ph-pill ph-pill-lg">
+                Start your 14-day trial
+              </Link>
+            </div>
+            <ol>
+              {STEPS.map((step, i) => (
+                <li key={step}>
+                  <span>{String(i + 1).padStart(2, "0")}</span>
+                  {step}
+                </li>
+              ))}
+            </ol>
           </div>
-          <dl className="merchant-faq">
-            <div>
-              <dt>What happens after 14 days?</dt>
-              <dd>
-                Choose a paid plan to continue creating, editing and selling.
-                Your login, saved work, billing and existing paid-order handling
-                stay available.
-              </dd>
-            </div>
-            <div>
-              <dt>Do I need my own Stripe account?</dt>
-              <dd>
-                Yes. Connect Stripe and complete its account setup before
-                accepting customer payments. Processing fees are charged
-                separately.
-              </dd>
-            </div>
-            <div>
-              <dt>Is my AI assistant included?</dt>
-              <dd>
-                You can connect supported assistants to your workspace. Your
-                subscription to that assistant is separate.
-              </dd>
-            </div>
-          </dl>
         </section>
       </main>
-      <footer className="merchant-footer">
-        <strong>VeilCode Studio</strong>
+      <footer className="ph-footer">
+        <strong>PodStore</strong>
         <nav aria-label="Footer">
           <Link href="/admin">Dashboard</Link>
-          <Link href="/shop">Studio shop</Link>
+          <Link href="/shop">Shop</Link>
           <Link href="/subscription-terms">Subscription terms</Link>
           <Link href="/privacy">Privacy</Link>
           <Link href="/support">Support</Link>
         </nav>
-        <span>© {new Date().getFullYear()} VeilCode Studio</span>
+        <span>© {new Date().getFullYear()} PodStore</span>
       </footer>
     </div>
   );

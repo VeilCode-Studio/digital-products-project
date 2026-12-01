@@ -2,20 +2,20 @@ import Link from "next/link";
 import "../admin-ui.css";
 import "../admin/billing.css";
 export const metadata = {
-  title: { absolute: "Workspace subscription terms | VeilCode Studio" },
+  title: { absolute: "Workspace subscription terms | PodStore" },
 };
 export default function SubscriptionTerms() {
   return (
     <main className="pricing-page">
       <header className="pricing-header">
-        <Link href="/pricing">VeilCode Studio</Link>
+        <Link href="/pricing">PodStore</Link>
         <Link href="/admin/billing">Your billing ↗</Link>
       </header>
       <article className="subscription-terms">
         <p className="eyebrow">UPDATED 1 DECEMBER 2026</p>
         <h1>Workspace subscription terms</h1>
         <p>
-          These terms describe paid access to the VeilCode Studio merchant
+          These terms describe paid access to the PodStore merchant
           application. Purchases from individual merchants and the studio’s
           digital-product shop have their own terms.
         </p>

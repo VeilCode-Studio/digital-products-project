@@ -5,7 +5,7 @@ import "../admin-ui.css";
 import "../admin/billing.css";
 export const dynamic = "force-dynamic";
 export const metadata = {
-  title: { absolute: "Plans for your next chapter | VeilCode Studio" },
+  title: { absolute: "Plans for your next chapter | PodStore" },
   description:
     "Launch digital and physical products from $19 per month after a 14-day trial, with 0% platform transaction fees.",
 };
@@ -16,7 +16,7 @@ export default async function Pricing() {
       <header className="pricing-header">
         <Link href="/">
           <img src="/brand/podstore-mark.svg" alt="" />
-          VeilCode Studio
+          PodStore
         </Link>
         <Link href="/admin/login">Sign in ↗</Link>
       </header>

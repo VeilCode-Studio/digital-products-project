@@ -19,7 +19,7 @@ type Preview = {
   editorUrl: string;
 };
 const app = new App(
-  { name: "VeilCode storefront preview", version: "1.0.0" },
+  { name: "PodStore storefront preview", version: "1.0.0" },
   {},
   { autoResize: true },
 );
