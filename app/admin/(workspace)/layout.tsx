@@ -39,7 +39,7 @@ export default async function WorkspaceLayout({
           : storePath(storeId) || "/"
       }
     >
-      {billing!==undefined&&!hasSellingAccess(billing)&&<div className="workspace-billing-notice"><span>Your products are saved. Activate your selling plan when you are ready to publish and accept new sales.</span><Link href="/admin/billing">Plans & billing ↗</Link></div>}
+      {billing!==undefined&&!hasSellingAccess(billing)&&<div className="workspace-billing-notice"><span>Your workspace has a 14-day trial. Choose a subscription to continue afterwards. Your login and saved work stay available.</span><Link href="/admin/billing">Plans & billing ↗</Link></div>}
       <WorkspaceAccessBoundary allowed={(await workspaceAccess(storeId)).allowed}>{children}</WorkspaceAccessBoundary>
     </AdminShell>
   );

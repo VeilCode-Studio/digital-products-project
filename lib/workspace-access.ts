@@ -20,7 +20,10 @@ export async function workspaceAccess(storeId: string) {
   return {
     allowed:
       !billing?.risk_hold &&
-      (hasSellingAccess(billing) || ((!billing || billing.status==='none') && !billing?.trial_used && end > Date.now())),
+      (hasSellingAccess(billing) ||
+        ((!billing || billing.status === "none") &&
+          !billing?.trial_used &&
+          end > Date.now())),
     trialEnd: Number.isFinite(end) ? new Date(end).toISOString() : null,
   };
 }

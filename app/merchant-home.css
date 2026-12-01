@@ -328,3 +328,56 @@
     transform: none !important;
   }
 }
+.merchant-footer {
+  max-width: 1440px;
+  margin: auto;
+  padding: 40px 5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+  border-top: 1px solid #e0e5ed;
+  font-size: 12px;
+  color: #697586;
+}
+.merchant-footer nav {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.merchant-footer a {
+  color: inherit;
+}
+.merchant-faq {
+  display: grid;
+  gap: 25px;
+}
+.merchant-faq > div {
+  display: grid;
+  grid-template-columns: 1fr 1.5fr;
+  gap: 25px;
+  padding: 25px 0;
+  border-top: 1px solid #e0e5ed;
+}
+.merchant-faq dt {
+  font-size: 20px;
+  font-weight: 550;
+}
+.merchant-faq dd {
+  margin: 0;
+  color: #6b7483;
+  font-size: 15px;
+  line-height: 1.8;
+}
+.merchant-nav > [data-slot="button"],
+.merchant-hero [data-slot="button"],
+.merchant-pricing .is-featured > [data-slot="button"] {
+  color: white;
+}
+@media (max-width: 700px) {
+  .merchant-faq > div {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}

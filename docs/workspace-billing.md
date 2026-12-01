@@ -1,15 +1,20 @@
 # Workspace subscriptions
 
-Build keeps drafts and private previews available. Launch is USD 19/month or
+There is no free plan. A workspace receives a single 14-day trial from creation;
+existing workspaces receive a transition trial when the trial migration runs.
+Expired workspaces keep login, billing, existing exports and paid-order handling.
+Admin mutations and assistant tools require an active trial or subscription.
+Launch is USD 19/month or
 190/year. Grow is USD 39/month or 390/year and is offered only while the global
 Storefronts feature is available. Branded storefront publishing and sales require
 Grow; other supported product sales require Launch or Grow. The platform charges
 no merchant transaction fee. Stripe processing fees, domains and external AI
 assistant subscriptions are separate.
 
-Eligible workspaces get one 14-day selling trial, explicitly activated in hosted
-Stripe Checkout after profile, first-product, shipping (if needed) and payment
-readiness. All existing workspaces use the same rules. No subscription or charge
+Checkout uses the remaining workspace trial rather than starting another 14 days.
+Stripe can round a short remainder up to whole days; the exact first charge is
+shown before confirmation. Product and payment readiness still apply to publishing
+and selling. All existing workspaces use the same rules. No subscription or charge
 is created automatically for an existing owner.
 
 ## Configuration
@@ -59,10 +64,12 @@ risk hold. An operator must investigate and resolve the underlying Stripe issue
 before explicitly clearing that hold; lifecycle events never clear it.
 
 New publishing and new application checkouts are checked server-side, including
-assistant publishing paths. Draft editing and existing paid-order fulfilment,
+assistant publishing paths. Existing paid-order fulfilment,
 downloads and refunds remain available. Previously created external payment
 links or Checkout Sessions can still complete; do not confuse blocking new
 application requests with revoking a payment link already held by a shopper.
+Draft creation and editing require a current trial or subscription too; stored data
+and existing paid orders are retained when workspace functionality is locked.
 
 ## Founding offer and usage
 

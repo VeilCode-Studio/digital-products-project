@@ -107,7 +107,7 @@ export function PlanCards({
             <small>
               {plan === "build"
                 ? "14-day trial. Subscription required afterwards."
-                : `Billed ${interval === "year" ? "yearly" : "monthly"} in USD. ${!trialUsed ? "14-day trial available." : ""}`}
+                : `Billed ${interval === "year" ? "yearly" : "monthly"} in USD. ${!trialUsed ? (publicPage ? "14-day trial available." : "Your remaining trial applies.") : ""}`}
             </small>
             <ul>
               {features[plan].map((f) => (
@@ -142,7 +142,7 @@ export function PlanCards({
                   ? "Opening Stripe…"
                   : trialUsed
                     ? `Choose ${PLANS[plan].name}`
-                    : "Start selling trial"}
+                    : `Choose ${PLANS[plan].name}`}
                 <ArrowUpRight size={15} />
               </Button>
             )}
