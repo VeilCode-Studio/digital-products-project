@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 
-/** The homepage bar. It stays in view while scrolling, and offers a signed-in owner only their dashboard. */
+/** The bar on the homepage and pricing page. It stays in view while scrolling, and offers a signed-in owner only their dashboard. */
 export function MerchantNav({ signedIn }: { signedIn: boolean }) {
   return (
     <header className="ph-bar">
@@ -11,9 +11,9 @@ export function MerchantNav({ signedIn }: { signedIn: boolean }) {
           PodStore
         </Link>
         <nav aria-label="Platform">
-          <a href="#sell">What you can sell</a>
-          <a href="#tools">Tools</a>
-          <a href="#pricing">Pricing</a>
+          <Link href="/#sell">What you can sell</Link>
+          <Link href="/#tools">Tools</Link>
+          <Link href="/#pricing">Pricing</Link>
         </nav>
         <div className="ph-nav-actions">
           {signedIn ? (
@@ -31,5 +31,21 @@ export function MerchantNav({ signedIn }: { signedIn: boolean }) {
         </div>
       </div>
     </header>
+  );
+}
+
+export function MerchantFooter() {
+  return (
+    <footer className="ph-footer">
+      <strong>PodStore</strong>
+      <nav aria-label="Footer">
+        <Link href="/admin">Dashboard</Link>
+        <Link href="/shop">Shop</Link>
+        <Link href="/subscription-terms">Subscription terms</Link>
+        <Link href="/privacy">Privacy</Link>
+        <Link href="/support">Support</Link>
+      </nav>
+      <span>© {new Date().getFullYear()} PodStore</span>
+    </footer>
   );
 }

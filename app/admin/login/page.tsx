@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { ownerUser } from "@/lib/auth";
-import { Brand } from "@/components/store";
+import { AuthShell } from "@/components/auth-shell";
 import { LoginForm } from "@/components/login-form";
 import Link from "next/link";
 import { onboardingEnabled } from "@/lib/onboarding-mode";
@@ -15,5 +15,17 @@ function safeNext(value: string | string[] | undefined) {
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const next = safeNext((await searchParams).next);
   if (await ownerUser()) redirect(next);
-  return <main className="login-page"><div className="login-panel"><Brand /><div className="login-heading"><span className="eyebrow">THE SPACE BEHIND YOUR STORE</span><h1>Welcome<br /> to your studio.</h1><p>Your products, your customers, your next good idea.</p></div><LoginForm next={next} /><p className="login-footnote"><Link href="/auth/recover">Forgot your password?</Link>{onboardingEnabled() && <> ? <Link href="/auth/signup">Create a workspace</Link></>}</p></div><aside className="login-art" aria-hidden="true"><span>PODSTORE / WORKSPACE</span><div><p>Make something<br />worth sharing.</p><span>We&apos;ll take care of the handoff.</span></div><span>GOOD SYSTEMS. BETTER WORK.</span></aside></main>;
+  return (
+    <AuthShell
+      eyebrow="The space behind your store"
+      title="Welcome to your studio."
+      intro="Your products, your customers, your next good idea."
+    >
+      <LoginForm next={next} />
+      <p className="account-links">
+        <Link href="/auth/recover">Forgot your password?</Link>
+        {onboardingEnabled() && <Link href="/auth/signup">Create a workspace</Link>}
+      </p>
+    </AuthShell>
+  );
 }

@@ -44,6 +44,20 @@ const TOOLS = [
   { Icon: TrendingUp, title: "Margins", body: "Record supplier costs and see what each sale leaves you." },
 ];
 
+export function ToolList() {
+  return (
+    <ul className="ph-tools">
+      {TOOLS.map(({ Icon, title, body }) => (
+        <li key={title}>
+          <Icon size={22} aria-hidden="true" />
+          <h3>{title}</h3>
+          <p>{body}</p>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function MerchantIntro({
   clips,
   growAvailable,
@@ -180,15 +194,7 @@ export function MerchantIntro({
           The work after the sale.
           <span> Already in your dashboard.</span>
         </h2>
-        <ul className="ph-tools">
-          {TOOLS.map(({ Icon, title, body }) => (
-            <li key={title}>
-              <Icon size={22} aria-hidden="true" />
-              <h3>{title}</h3>
-              <p>{body}</p>
-            </li>
-          ))}
-        </ul>
+        <ToolList />
       </section>
 
       <section id="pricing" className="ph-section ph-pricing">

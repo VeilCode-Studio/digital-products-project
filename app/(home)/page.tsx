@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { HERO_CLIPS } from "@/lib/hero-clips";
 import { MerchantIntro } from "@/components/site/merchant-intro";
-import { MerchantNav } from "@/components/site/merchant-nav";
+import { MerchantFooter, MerchantNav } from "@/components/site/merchant-nav";
+import { MerchantFaq } from "@/components/site/merchant-faq";
 import { ownerUser } from "@/lib/auth";
 import { platformFeatures } from "@/lib/platform-features";
 import { listProducts } from "@/lib/catalog";
@@ -20,21 +21,6 @@ export const metadata: Metadata = {
     "Create digital and physical product pages, customize your look and connect Stripe. Try PodStore for 14 days.",
   alternates: { canonical: "/" },
 };
-
-const FAQ = [
-  [
-    "What happens after 14 days?",
-    "Choose a paid plan to continue creating, editing and selling. Your login, saved work, billing and existing paid-order handling stay available.",
-  ],
-  [
-    "Do I need my own Stripe account?",
-    "Yes. Connect Stripe and complete its account setup before accepting customer payments. Processing fees are charged separately.",
-  ],
-  [
-    "Is my AI assistant included?",
-    "You can connect supported assistants to your workspace. Your subscription to that assistant is separate.",
-  ],
-];
 
 const STEPS = ["Add your first product", "Make it look like yours", "Connect Stripe"];
 
@@ -57,17 +43,7 @@ export default async function Home() {
           assistants={features.flags.assistants}
         />
 
-        <section className="ph-section ph-faq">
-          <h2 className="ph-title">Good to know.</h2>
-          <div>
-            {FAQ.map(([question, answer]) => (
-              <details key={question}>
-                <summary>{question}</summary>
-                <p>{answer}</p>
-              </details>
-            ))}
-          </div>
-        </section>
+        <MerchantFaq />
 
         {products.length > 0 && (
           <section className="ph-section">
@@ -110,17 +86,7 @@ export default async function Home() {
           </div>
         </section>
       </main>
-      <footer className="ph-footer">
-        <strong>PodStore</strong>
-        <nav aria-label="Footer">
-          <Link href="/admin">Dashboard</Link>
-          <Link href="/shop">Shop</Link>
-          <Link href="/subscription-terms">Subscription terms</Link>
-          <Link href="/privacy">Privacy</Link>
-          <Link href="/support">Support</Link>
-        </nav>
-        <span>© {new Date().getFullYear()} PodStore</span>
-      </footer>
+      <MerchantFooter />
     </div>
   );
 }

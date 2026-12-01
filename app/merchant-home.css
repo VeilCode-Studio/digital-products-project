@@ -555,6 +555,87 @@ body:has(.environment-banner) .ph-bar {
   color: var(--soft);
 }
 
+/* pricing page: the plans are the first thing on screen */
+#vc-home .ph-pricing-top {
+  max-width: 940px;
+  padding-top: 94px;
+  padding-bottom: 40px;
+  text-align: center;
+}
+#vc-home .ph-pricing-top > h1 {
+  font-size: clamp(32px, 4.4vw, 50px);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+.ph-pricing-top > h1 span {
+  color: var(--soft);
+}
+#vc-home .ph-pricing-top .ph-lead {
+  margin-top: 10px;
+  color: var(--soft);
+  font-size: 15px;
+}
+#vc-home .ph-pricing-top .billing-interval {
+  justify-content: center;
+  margin: 18px 0 16px;
+}
+#vc-home .ph-pricing-top .billing-plans {
+  justify-content: center;
+  text-align: left;
+}
+#vc-home .ph-pricing-top .billing-plan {
+  padding: 22px 28px;
+}
+#vc-home .ph-pricing-top .billing-plan-icon {
+  display: none;
+}
+#vc-home .ph-pricing-top .billing-plan > p {
+  min-height: 0;
+  margin-top: 8px;
+}
+#vc-home .ph-pricing-top .billing-price {
+  margin: 8px 0 2px;
+}
+/* The button comes before the feature list, so it is on screen without scrolling. */
+#vc-home .ph-pricing-top .billing-plan > [data-slot="button"] {
+  margin-top: 14px;
+}
+#vc-home .ph-pricing-top .billing-plan ul {
+  order: 1;
+  gap: 9px;
+  margin-top: 18px;
+  padding-block: 16px 0;
+}
+#vc-home .ph-pricing-top .ph-note {
+  margin-inline: auto;
+}
+/* With one plan on offer, its price and its features sit side by side. */
+@media (min-width: 760px) {
+  #vc-home .ph-pricing-top .billing-plans:not(.has-grow) {
+    grid-template-columns: minmax(0, 820px);
+  }
+  #vc-home .ph-pricing-top .billing-plans:not(.has-grow) .billing-plan {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 36px;
+    align-content: center;
+  }
+  #vc-home .ph-pricing-top .billing-plans:not(.has-grow) .billing-plan > * {
+    grid-column: 1;
+  }
+  #vc-home .ph-pricing-top .billing-plans:not(.has-grow) .billing-plan > ul {
+    grid-column: 2;
+    grid-row: 1 / span 6;
+    align-content: center;
+    margin: 0;
+    padding: 0 0 0 36px;
+    order: 0;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+  }
+}
+
 @media (max-width: 900px) {
   #vc-home .ph-nav nav {
     display: none;
