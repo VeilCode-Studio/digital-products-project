@@ -1,4 +1,4 @@
-#vc-home {
+#ph-home {
   --ink: #f4f6fb;
   --soft: #98a2b8;
   --base: #06080f;
@@ -12,24 +12,24 @@
   min-height: 100vh;
   overflow-x: clip;
 }
-:where(#vc-home) :where(h1, h2, h3, p, ul, ol, figure) {
+:where(#ph-home) :where(h1, h2, h3, p, ul, ol, figure) {
   margin: 0;
   padding: 0;
 }
-:where(#vc-home) :where(ul, ol) {
+:where(#ph-home) :where(ul, ol) {
   list-style: none;
 }
-#vc-home :is(h1, h2, h3) {
+#ph-home :is(h1, h2, h3) {
   color: var(--ink);
 }
-#vc-home :is(a, summary, button):focus-visible {
+#ph-home :is(a, summary, button):focus-visible {
   outline: 3px solid var(--sky);
   outline-offset: 4px;
 }
-#vc-home [id] {
+#ph-home [id] {
   scroll-margin-top: 92px;
 }
-#vc-home .ph-loading {
+#ph-home .ph-loading {
   display: grid;
   place-items: center;
   min-height: 100vh;
@@ -57,7 +57,7 @@ body:has(.environment-banner) .ph-bar {
     top: 70px;
   }
 }
-#vc-home .ph-nav {
+#ph-home .ph-nav {
   height: 100%;
   max-width: 1320px;
   margin: 0 auto;
@@ -66,13 +66,13 @@ body:has(.environment-banner) .ph-bar {
   align-items: center;
   gap: 36px;
 }
-#vc-home .ph-nav a:not(.ph-pill) {
+#ph-home .ph-nav a:not(.ph-pill) {
   color: #fff;
   text-decoration: none;
   font-size: 14px;
   font-weight: 500;
 }
-#vc-home .ph-nav a.ph-brand {
+#ph-home .ph-nav a.ph-brand {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -80,17 +80,17 @@ body:has(.environment-banner) .ph-bar {
   font-weight: 700;
   letter-spacing: -0.03em;
 }
-#vc-home .ph-nav nav {
+#ph-home .ph-nav nav {
   display: flex;
   gap: 28px;
 }
-#vc-home .ph-nav-actions {
+#ph-home .ph-nav-actions {
   display: flex;
   align-items: center;
   gap: 22px;
   margin-left: auto;
 }
-#vc-home .ph-pill {
+#ph-home .ph-pill {
   display: inline-block;
   padding: 11px 20px;
   border-radius: 99px;
@@ -102,10 +102,10 @@ body:has(.environment-banner) .ph-bar {
   text-decoration: none;
   transition: background-color 0.2s;
 }
-#vc-home .ph-pill:hover {
+#ph-home .ph-pill:hover {
   background: #dbe3ff;
 }
-#vc-home .ph-pill-lg {
+#ph-home .ph-pill-lg {
   padding: 16px 28px;
   font-size: 15px;
 }
@@ -140,7 +140,7 @@ body:has(.environment-banner) .ph-bar {
     linear-gradient(90deg, #06080fa6, transparent 65%);
   pointer-events: none;
 }
-#vc-home .ph-film-toggle {
+#ph-home .ph-film-toggle {
   position: absolute;
   z-index: 2;
   right: 24px;
@@ -161,14 +161,14 @@ body:has(.environment-banner) .ph-bar {
   margin: 0 auto;
   padding: 140px 24px 76px;
 }
-#vc-home .ph-hero h1 {
+#ph-home .ph-hero h1 {
   font-size: clamp(54px, 9vw, 128px);
   font-stretch: 112%;
   font-weight: 500;
   line-height: 0.95;
   letter-spacing: -0.055em;
 }
-#vc-home .ph-hero-copy > p {
+#ph-home .ph-hero-copy > p {
   max-width: 44ch;
   margin-top: 26px;
   font-size: 18px;
@@ -188,12 +188,12 @@ body:has(.environment-banner) .ph-bar {
 }
 
 /* sections */
-#vc-home .ph-section {
+#ph-home .ph-section {
   max-width: 1320px;
   margin: 0 auto;
   padding: 80px 24px;
 }
-#vc-home .ph-title {
+#ph-home .ph-title {
   max-width: 20ch;
   margin-bottom: 44px;
   font-size: clamp(32px, 4.4vw, 58px);
@@ -202,27 +202,27 @@ body:has(.environment-banner) .ph-bar {
   letter-spacing: -0.04em;
 }
 @supports (text-wrap: balance) {
-  #vc-home .ph-title {
+  #ph-home .ph-title {
     text-wrap: balance;
   }
 }
 .ph-title span {
   color: var(--soft);
 }
-#vc-home .ph-section li h3 {
+#ph-home .ph-section li h3 {
   margin-top: 20px;
   font-size: 19px;
   font-weight: 600;
   letter-spacing: -0.02em;
 }
-#vc-home .ph-section li > p {
+#ph-home .ph-section li > p {
   max-width: 40ch;
   margin-top: 8px;
   font-size: 14px;
   line-height: 1.65;
   color: var(--soft);
 }
-#vc-home .ph-more {
+#ph-home .ph-more {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -232,7 +232,7 @@ body:has(.environment-banner) .ph-bar {
   font-weight: 500;
   text-underline-offset: 4px;
 }
-#vc-home :is(.ph-sell, .ph-looks) {
+#ph-home :is(.ph-sell, .ph-looks) {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
@@ -264,10 +264,10 @@ body:has(.environment-banner) .ph-bar {
     radial-gradient(90% 130% at 100% 0%, #2b59ff59, transparent 65%),
     var(--panel);
 }
-#vc-home .ph-assistant .ph-title {
+#ph-home .ph-assistant .ph-title {
   margin-bottom: 20px;
 }
-#vc-home .ph-assistant > div > p {
+#ph-home .ph-assistant > div > p {
   max-width: 48ch;
   font-size: 16px;
   line-height: 1.75;
@@ -277,21 +277,21 @@ body:has(.environment-banner) .ph-bar {
   display: grid;
   gap: 14px;
 }
-#vc-home .ph-chat p {
+#ph-home .ph-chat p {
   color: var(--ink);
   padding: 18px 22px;
   border-radius: 20px;
   font-size: 15px;
   line-height: 1.55;
 }
-#vc-home .ph-chat .ph-chat-ask {
+#ph-home .ph-chat .ph-chat-ask {
   justify-self: end;
   max-width: 85%;
   background: var(--blue);
   color: #fff;
   border-bottom-right-radius: 6px;
 }
-#vc-home .ph-chat .ph-chat-reply {
+#ph-home .ph-chat .ph-chat-reply {
   display: flex;
   gap: 12px;
   max-width: 90%;
@@ -387,7 +387,7 @@ body:has(.environment-banner) .ph-bar {
   box-shadow: 0 24px 50px #00000073;
 }
 
-#vc-home .ph-tools {
+#ph-home .ph-tools {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   column-gap: 40px;
@@ -401,48 +401,48 @@ body:has(.environment-banner) .ph-bar {
 }
 
 /* pricing: the shared plan cards, on dark */
-#vc-home .ph-pricing {
+#ph-home .ph-pricing {
   text-align: center;
 }
-#vc-home .ph-pricing .ph-title {
+#ph-home .ph-pricing .ph-title {
   margin-inline: auto;
 }
-#vc-home .ph-pricing .billing-interval {
+#ph-home .ph-pricing .billing-interval {
   justify-content: center;
   margin: 0 0 22px;
 }
-#vc-home .ph-pricing .billing-plans {
+#ph-home .ph-pricing .billing-plans {
   justify-content: center;
   text-align: left;
 }
 .ph-plans-wait {
   min-height: 560px;
 }
-#vc-home .ph-pricing .billing-plan {
+#ph-home .ph-pricing .billing-plan {
   border: 1px solid var(--line);
   background: var(--panel);
   color: var(--ink);
 }
-#vc-home .ph-pricing .billing-plan.is-featured {
+#ph-home .ph-pricing .billing-plan.is-featured {
   border-color: var(--blue);
   background:
     linear-gradient(160deg, #2b59ff2e, transparent 60%),
     var(--panel);
 }
-#vc-home .ph-pricing .billing-plan :is(p, li, small, .billing-price > span) {
+#ph-home .ph-pricing .billing-plan :is(p, li, small, .billing-price > span) {
   color: #b3bcd1;
 }
-#vc-home .ph-pricing :is(.billing-plan-icon, .billing-plan-heading > span) {
+#ph-home .ph-pricing :is(.billing-plan-icon, .billing-plan-heading > span) {
   background: #ffffff12;
   color: var(--sky);
 }
-#vc-home .ph-pricing .billing-plan ul {
+#ph-home .ph-pricing .billing-plan ul {
   border-color: var(--line);
 }
-#vc-home .ph-pricing .billing-plan li svg {
+#ph-home .ph-pricing .billing-plan li svg {
   color: var(--sky);
 }
-#vc-home .ph-pricing [data-slot="button"] {
+#ph-home .ph-pricing [data-slot="button"] {
   min-height: 42px;
   border-radius: 10px;
   gap: 8px;
@@ -451,17 +451,17 @@ body:has(.environment-banner) .ph-bar {
   background: transparent;
   color: #fff;
 }
-#vc-home .ph-pricing .billing-interval [aria-pressed="true"] {
+#ph-home .ph-pricing .billing-interval [aria-pressed="true"] {
   border-color: #fff;
   background: #fff;
   color: #0a0d16;
 }
-#vc-home .ph-pricing .is-featured > [data-slot="button"] {
+#ph-home .ph-pricing .is-featured > [data-slot="button"] {
   border-color: var(--blue);
   background: var(--blue);
   color: #fff;
 }
-#vc-home .ph-note {
+#ph-home .ph-note {
   max-width: 78ch;
   margin: 24px auto 0;
   font-size: 12px;
@@ -498,19 +498,19 @@ body:has(.environment-banner) .ph-bar {
 .ph-faq details[open] summary::after {
   content: "−";
 }
-#vc-home .ph-faq details p {
+#ph-home .ph-faq details p {
   max-width: 65ch;
   padding-bottom: 28px;
   line-height: 1.75;
   color: var(--soft);
 }
 
-#vc-home .ph-shop {
+#ph-home .ph-shop {
   min-height: 0;
   padding: clamp(16px, 3vw, 36px);
   border-radius: 28px;
 }
-#vc-home .ph-shop h3 {
+#ph-home .ph-shop h3 {
   color: #10131c;
 }
 
@@ -561,18 +561,18 @@ body:has(.environment-banner) .ph-bar {
   flex-wrap: wrap;
   gap: 22px;
 }
-#vc-home .ph-footer a {
+#ph-home .ph-footer a {
   color: var(--soft);
 }
 
 /* pricing page: the plans are the first thing on screen */
-#vc-home .ph-pricing-top {
+#ph-home .ph-pricing-top {
   max-width: 940px;
   padding-top: 94px;
   padding-bottom: 40px;
   text-align: center;
 }
-#vc-home .ph-pricing-top > h1 {
+#ph-home .ph-pricing-top > h1 {
   font-size: clamp(32px, 4.4vw, 50px);
   font-weight: 500;
   line-height: 1.08;
@@ -581,60 +581,60 @@ body:has(.environment-banner) .ph-bar {
 .ph-pricing-top > h1 span {
   color: var(--soft);
 }
-#vc-home .ph-pricing-top .ph-lead {
+#ph-home .ph-pricing-top .ph-lead {
   margin-top: 10px;
   color: var(--soft);
   font-size: 15px;
 }
-#vc-home .ph-pricing-top .billing-interval {
+#ph-home .ph-pricing-top .billing-interval {
   justify-content: center;
   margin: 18px 0 16px;
 }
-#vc-home .ph-pricing-top .billing-plans {
+#ph-home .ph-pricing-top .billing-plans {
   justify-content: center;
   text-align: left;
 }
-#vc-home .ph-pricing-top .billing-plan {
+#ph-home .ph-pricing-top .billing-plan {
   padding: 22px 28px;
 }
-#vc-home .ph-pricing-top .billing-plan-icon {
+#ph-home .ph-pricing-top .billing-plan-icon {
   display: none;
 }
-#vc-home .ph-pricing-top .billing-plan > p {
+#ph-home .ph-pricing-top .billing-plan > p {
   min-height: 0;
   margin-top: 8px;
 }
-#vc-home .ph-pricing-top .billing-price {
+#ph-home .ph-pricing-top .billing-price {
   margin: 8px 0 2px;
 }
 /* The button comes before the feature list, so it is on screen without scrolling. */
-#vc-home .ph-pricing-top .billing-plan > [data-slot="button"] {
+#ph-home .ph-pricing-top .billing-plan > [data-slot="button"] {
   margin-top: 14px;
 }
-#vc-home .ph-pricing-top .billing-plan ul {
+#ph-home .ph-pricing-top .billing-plan ul {
   order: 1;
   gap: 9px;
   margin-top: 18px;
   padding-block: 16px 0;
 }
-#vc-home .ph-pricing-top .ph-note {
+#ph-home .ph-pricing-top .ph-note {
   margin-inline: auto;
 }
 /* With one plan on offer, its price and its features sit side by side. */
 @media (min-width: 760px) {
-  #vc-home .ph-pricing-top .billing-plans:not(.has-grow) {
+  #ph-home .ph-pricing-top .billing-plans:not(.has-grow) {
     grid-template-columns: minmax(0, 820px);
   }
-  #vc-home .ph-pricing-top .billing-plans:not(.has-grow) .billing-plan {
+  #ph-home .ph-pricing-top .billing-plans:not(.has-grow) .billing-plan {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     column-gap: 36px;
     align-content: center;
   }
-  #vc-home .ph-pricing-top .billing-plans:not(.has-grow) .billing-plan > * {
+  #ph-home .ph-pricing-top .billing-plans:not(.has-grow) .billing-plan > * {
     grid-column: 1;
   }
-  #vc-home .ph-pricing-top .billing-plans:not(.has-grow) .billing-plan > ul {
+  #ph-home .ph-pricing-top .billing-plans:not(.has-grow) .billing-plan > ul {
     grid-column: 2;
     grid-row: 1 / span 6;
     align-content: center;
@@ -647,20 +647,20 @@ body:has(.environment-banner) .ph-bar {
 }
 
 @media (max-width: 900px) {
-  #vc-home .ph-nav nav {
+  #ph-home .ph-nav nav {
     display: none;
   }
-  #vc-home :is(.ph-sell, .ph-looks, .ph-assistant, .ph-start) {
+  #ph-home :is(.ph-sell, .ph-looks, .ph-assistant, .ph-start) {
     grid-template-columns: minmax(0, 1fr);
   }
-  #vc-home :is(.ph-sell, .ph-looks) {
+  #ph-home :is(.ph-sell, .ph-looks) {
     gap: 40px;
   }
-  #vc-home .ph-tools {
+  #ph-home .ph-tools {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 20px;
   }
-  #vc-home .ph-section {
+  #ph-home .ph-section {
     padding-block: 52px;
   }
 }
@@ -673,13 +673,13 @@ body:has(.environment-banner) .ph-bar {
   }
 }
 @media (max-width: 520px) {
-  #vc-home .ph-tools {
+  #ph-home .ph-tools {
     grid-template-columns: minmax(0, 1fr);
   }
   .ph-sell-image {
     aspect-ratio: 1;
   }
-  #vc-home .ph-nav-actions {
+  #ph-home .ph-nav-actions {
     gap: 14px;
   }
   .ph-hero-copy {

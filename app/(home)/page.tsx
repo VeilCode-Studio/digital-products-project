@@ -23,7 +23,7 @@ const STEPS = ["Add your first product", "Make it look like yours", "Connect Str
 // Nothing here waits for data: the hero and copy are sent first, and each Suspense part follows.
 export default function Home() {
   return (
-    <div id="vc-home" className={monaSans.variable}>
+    <div id="ph-home" className={monaSans.variable}>
       <Suspense fallback={<MerchantNav />}>
         <NavSlot />
       </Suspense>

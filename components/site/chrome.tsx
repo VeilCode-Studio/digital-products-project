@@ -1,5 +1,6 @@
 import { productPath, storePath } from "@/lib/storefront-paths";
 import Image from "next/image";
+import { Wordmark } from "./wordmark";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import type { CatalogProduct, Store } from "@/lib/catalog.types";
@@ -72,7 +73,7 @@ export function SiteFooter({ store, products, support, base = "" }: { store: Sto
             </div>
           </nav>
         </div>
-        <p className="vc-wordmark" aria-hidden="true">{store.name}</p>
+        <Wordmark name={store.name} />
         <div className="vc-footer-base">
           <span>© {new Date().getFullYear()} {store.name || "PodStore"}</span>
           <span>Secure payments by Stripe</span>

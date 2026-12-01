@@ -270,9 +270,11 @@
 .vc-footer-nav h3 { font-size: 13px; font-weight: 600; color: var(--vc-muted); margin-bottom: 4px; }
 .vc .vc-footer-nav a { font-size: 15px; color: var(--vc-ink-soft); transition: color .2s ease; }
 .vc .vc-footer-nav a:hover { color: var(--vc-cobalt); }
+.vc-wordmark-box { container-type: inline-size; margin-top: 72px; }
 .vc .vc-wordmark {
-  margin: 72px 0 26px; font-size: clamp(64px, 19.4vw, 286px); line-height: .8; font-weight: 700; font-stretch: 125%;
-  letter-spacing: -.06em; color: #e6e9f0; text-align: center; white-space: nowrap;
+  /* the bottom padding keeps letters with tails clear of the rule below */
+  margin: 0 0 12px; padding-bottom: .2em; font-size: min(286px, calc(100cqi / (var(--letters) * .56))); line-height: .8;
+  font-weight: 700; font-stretch: 125%; letter-spacing: -.06em; color: #e6e9f0; text-align: center; white-space: nowrap;
 }
 .vc-footer-base { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 22px; border-top: 1px solid var(--vc-line); font-size: 13px; color: var(--vc-muted); }
 
@@ -374,7 +376,7 @@
   .vc-final-mark { width: 360px; height: 360px; right: -120px; bottom: -130px; }
   .vc-footer { padding-top: 48px; }
   .vc-footer-nav { gap: 32px; flex-wrap: wrap; }
-  .vc .vc-wordmark { margin-top: 56px; }
+  .vc-wordmark-box { margin-top: 56px; }
 }
 
 /* Product pages (app/p/[slug]) */

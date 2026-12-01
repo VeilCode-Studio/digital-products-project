@@ -22,7 +22,7 @@ export default async function Pricing() {
     ownerUser().then(Boolean, () => false),
   ]);
   return (
-    <div id="vc-home" className={monaSans.variable}>
+    <div id="ph-home" className={monaSans.variable}>
       <MerchantNav signedIn={signedIn} />
       <main>
         <section className="ph-section ph-pricing ph-pricing-top">
