@@ -593,7 +593,8 @@ export function applyTemplate(site: StoreSite, template: SiteTemplate): StoreSit
       id: `${block.type}-${i + 1}`,
       type: block.type,
       enabled: block.enabled ?? (block.type !== "collections" || site.mode === "catalog"),
-      title: fill(block.title, site.name),
+      // A sample quote is never published as if a customer said it: the owner pastes a real one.
+      title: block.type === "quote" ? "" : fill(block.title, site.name),
       text: block.type === "hero" ? site.description : fill(block.text, site.name),
     })),
     pages,

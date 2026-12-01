@@ -27,6 +27,7 @@ import {
 } from "@/components/site/chrome";
 import { JsonLd } from "@/components/site/json-ld";
 import { GiftSignup } from "@/components/site/gift-signup";
+import { ProductGoodToKnow, ProductSave } from "@/components/catalog/product-extras";
 import { currentGift } from "@/lib/subscribers";
 import { approvedReviews } from "@/lib/reviews";
 import { ProductReviews } from "@/components/site/product-reviews";
@@ -198,6 +199,7 @@ export default async function ProductPage(props: Params) {
               ) : (
                 <CheckoutButton productId={product.id} price={price} />
               )}
+              {!draft && <ProductSave id={product.id} name={product.name} />}
             </div>
             <ul className="vc-pd-assure">
               <li>
@@ -271,6 +273,7 @@ export default async function ProductPage(props: Params) {
               requests or problems with a purchase, email us from the address
               you used at checkout.
             </p>
+            <ProductGoodToKnow kind="digital" />
           </div>
         </div>
       </main>

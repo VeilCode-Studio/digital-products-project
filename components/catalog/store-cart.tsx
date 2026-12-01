@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -31,6 +32,9 @@ type Saved = {
 };
 const Context = createContext<Cart | null>(null);
 const SavedContext = createContext<Saved | null>(null);
+/** Which shop a page belongs to and its link prefix; null outside a storefront. */
+const ShopContext = createContext<{ storeId: string; base: string } | null>(null);
+export const useShop = () => useContext(ShopContext);
 export const useStoreCart = () => useContext(Context);
 export const useSavedItems = () => useContext(SavedContext);
 export const money = (amount: number, currency: string) =>
@@ -111,11 +115,13 @@ export function Drawer({
 export function StoreCartProvider({
   storeId,
   storefrontId,
+  base = "",
   products,
   children,
 }: {
   storeId: string;
   storefrontId?: string;
+  base?: string;
   products: SiteProduct[];
   children: React.ReactNode;
 }) {
@@ -245,11 +251,13 @@ export function StoreCartProvider({
   }
   const setQuantity = (index: number, quantity: number) =>
     setItems(items.map((x, i) => (i === index ? { ...x, quantity } : x)));
+  const shop = useMemo(() => ({ storeId, base }), [storeId, base]);
   const savedProducts = saved.flatMap((id) => {
     const product = live(id);
     return product ? [product] : [];
   });
   return (
+    <ShopContext.Provider value={shop}>
     <Context.Provider
       value={{
         items,
@@ -456,6 +464,7 @@ export function StoreCartProvider({
         </Drawer>
       </SavedContext.Provider>
     </Context.Provider>
+    </ShopContext.Provider>
   );
 }
 

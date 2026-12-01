@@ -11,6 +11,7 @@ import { discountedUnit, isAnimatedImage, MAX_OFFER_QUANTITY, offerFor, type Med
 import type { PublicOption, PublicShipping, PublicVariant } from "@/lib/storefront";
 import { StoreIcon, badgeIcon } from "./icons";
 import { StoreVideo } from "./store-video";
+import { ProductGoodToKnow, ProductSave } from "../catalog/product-extras";
 
 type Props = {
   productId: string; name: string; headline: string; subheadline: string; tagline: string;
@@ -283,6 +284,7 @@ export function ProductHero(props: Props) {
               <button type="button" onClick={() => setQuantity((value) => Math.min(MAX_OFFER_QUANTITY, value + 1))} disabled={quantity >= MAX_OFFER_QUANTITY} aria-label="Increase quantity"><Plus size={16} /></button>
             </div>
             <button type="button" className="st-button st-buy" onClick={buy} disabled={!variant || pending}>{cta}</button>
+            {!props.draft && <ProductSave id={props.productId} name={props.name} />}
           </div>
           {variant && quantity > 1 && <p className="st-offer-total" aria-live="polite">{quantity} × {money(unit, currency)} = <strong>{money(total, currency)}</strong>{offer && <> · you save {money((price - unit) * quantity, currency)}</>}</p>}
           {error && <p className="st-error" role="alert">{error}</p>}
@@ -300,6 +302,7 @@ export function ProductHero(props: Props) {
           {props.badges.length > 0 && (
             <ul className="st-badges">{props.badges.map((badge) => <li key={badge}><StoreIcon name={badgeIcon(badge)} size={18} />{badge}</li>)}</ul>
           )}
+          <ProductGoodToKnow kind="physical" />
         </div>
       </div>
 

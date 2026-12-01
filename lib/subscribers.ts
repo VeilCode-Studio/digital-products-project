@@ -22,8 +22,10 @@ export const RESEND_COOLDOWN_MS = 10 * 60_000;
 
 export type Subscriber = {
   id: string; store_id: string; email: string; marketing_consent: boolean; consent_text: string | null; consented_at: string | null;
-  source: "free-download" | "manual"; gift_product_id: string | null; download_token_hash: string | null; download_count: number;
+  source: "free-download" | "manual" | "newsletter"; gift_product_id: string | null; download_token_hash: string | null; download_count: number;
   token_expires_at: string | null; unsubscribe_token: string; unsubscribed_at: string | null; last_sent_at: string | null;
+  /** A pending newsletter confirmation (hash only); cleared once confirmed. */
+  confirm_token_hash?: string | null; confirm_expires_at?: string | null;
   created_at: string; updated_at: string;
 };
 export type Gift = { id: string; name: string; shortName: string; tagline: string };
@@ -208,4 +210,122 @@ export async function listSubscribers(storeId = STORE_ID): Promise<{ subscribers
       last7: subscribers.filter((entry) => Date.parse(entry.created_at) >= week).length,
     },
   };
+}
+
+// Newsletter block on a storefront. Double opt-in: the form only emails a confirmation link, and the
+// person joins the marketing list (with the exact consent words and time) when they confirm it.
+
+export const NEWSLETTER_CONSENT = "Email me about new products and offers. Unsubscribe any time.";
+export const CONFIRM_LIFETIME_DAYS = 7;
+
+function buildConfirmEmail(storeName: string, confirmUrl: string) {
+  return {
+    subject: `Confirm your subscription to ${storeName}`,
+    html: `<div style="font-family:system-ui,sans-serif;color:#171717;line-height:1.6;max-width:560px">
+<p>Someone (hopefully you) asked to get emails from <strong>${escape(storeName)}</strong> about new products and offers.</p>
+<p><a style="display:inline-block;background:#171717;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600" href="${escape(confirmUrl)}">Yes, subscribe me</a></p>
+<p>This link works for ${CONFIRM_LIFETIME_DAYS} days. If you didn't ask for this, ignore this email and you won't hear from us.</p>
+<p>${escape(storeName)}</p>
+</div>`,
+    text: `Someone (hopefully you) asked to get emails from ${storeName} about new products and offers.
+
+Confirm here: ${confirmUrl}
+
+This link works for ${CONFIRM_LIFETIME_DAYS} days. If you didn't ask for this, ignore this email and you won't hear from us.
+
+${storeName}`,
+  };
+}
+
+async function sendConfirmEmail(subscriber: Subscriber, token: string) {
+  const env = getEnv();
+  const deployment = getDeployment();
+  if (!deployment.production && !emailAllowed(subscriber.email, deployment.emailAllowlist)) {
+    console.warn("Non-production email blocked: recipient is not on EMAIL_ALLOWLIST");
+    return false;
+  }
+  const store = await getStore(subscriber.store_id).catch(() => null);
+  const name = store?.name || "PodStore";
+  const confirm = new URL("/newsletter/confirm", env.APP_URL);
+  confirm.searchParams.set("token", token);
+  const message = buildConfirmEmail(name, confirm.toString());
+  const { data, error } = await new Resend(env.RESEND_API_KEY).emails.send({
+    from: `${senderName(name)} <orders@mail.veilcode.studio>`, replyTo: store?.support_email || "support@veilcode.studio", to: subscriber.email,
+    ...message,
+    subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,
+  }, { idempotencyKey: `newsletter-${subscriber.id}-${hashToken(token).slice(0, 16)}`, signal: AbortSignal.timeout(15_000) });
+  if (error || !data) throw new HttpError(502, "We couldn't send the email just now. Please try again in a minute.");
+  return true;
+}
+
+/**
+ * The newsletter form. Answers the same way whether the address is new, pending or already subscribed,
+ * so it can't be used to find out who is on a list, and resends wait out the cooldown.
+ */
+export async function subscribeNewsletter(body: Record<string, unknown>, storeId = STORE_ID) {
+  if (typeof body.website === "string" && body.website.trim()) return { ok: true };
+  if (!validEmail(body.email)) throw new HttpError(400, "Enter a valid email address.");
+  const email = body.email.trim().toLowerCase();
+  const db = getSupabase();
+  const now = new Date();
+  const { data: found } = await db.from("subscribers").select("*").eq("store_id", storeId).eq("email", email).maybeSingle();
+  let subscriber = found as Subscriber | null;
+  if (subscriber?.marketing_consent) return { ok: true };
+  if (subscriber?.last_sent_at && now.getTime() - Date.parse(subscriber.last_sent_at) < RESEND_COOLDOWN_MS) return { ok: true };
+
+  const token = randomBytes(32).toString("base64url");
+  const changes = {
+    confirm_token_hash: hashToken(token),
+    confirm_expires_at: new Date(now.getTime() + CONFIRM_LIFETIME_DAYS * 86400_000).toISOString(),
+    last_sent_at: now.toISOString(), updated_at: now.toISOString(),
+  };
+  if (subscriber) {
+    const { data, error } = await db.from("subscribers").update(changes).eq("id", subscriber.id).select("*").single();
+    if (error || !data) throw new HttpError(500, "Something went wrong. Please try again.");
+    subscriber = data as Subscriber;
+  } else {
+    const { data, error } = await db.from("subscribers").insert({
+      store_id: storeId, email, source: "newsletter", unsubscribe_token: randomBytes(24).toString("base64url"), marketing_consent: false, ...changes,
+    }).select("*").single();
+    if (error || !data) throw new HttpError(500, "Something went wrong. Please try again.");
+    subscriber = data as Subscriber;
+  }
+  try { await sendConfirmEmail(subscriber, token); }
+  catch (error) {
+    await db.from("subscribers").update({ last_sent_at: null }).eq("id", subscriber.id);
+    throw error;
+  }
+  return { ok: true };
+}
+
+async function pendingConfirmation(token: unknown) {
+  if (typeof token !== "string" || !TOKEN_SHAPE.test(token)) return null;
+  const { data } = await getSupabase().from("subscribers").select("*").eq("confirm_token_hash", hashToken(token)).maybeSingle();
+  const subscriber = data as Subscriber | null;
+  if (!subscriber?.confirm_expires_at || Date.parse(subscriber.confirm_expires_at) < Date.now()) return null;
+  return subscriber;
+}
+
+/** What the confirmation page shows before the person presses the button; null for a bad or old link. */
+export async function findNewsletterConfirmation(token: unknown): Promise<{ storeName: string } | null> {
+  const subscriber = await pendingConfirmation(token);
+  if (!subscriber) return null;
+  const store = await getStore(subscriber.store_id).catch(() => null);
+  return { storeName: store?.name || "this shop" };
+}
+
+/**
+ * Confirms a newsletter sign-up. Done with a button press (POST), not by opening the link, so email
+ * scanners that open links can't subscribe anyone.
+ */
+export async function confirmNewsletter(token: unknown): Promise<boolean> {
+  const subscriber = await pendingConfirmation(token);
+  if (!subscriber) return false;
+  const now = new Date().toISOString();
+  const { error } = await getSupabase().from("subscribers").update({
+    marketing_consent: true, consent_text: NEWSLETTER_CONSENT, consented_at: now, unsubscribed_at: null,
+    confirm_token_hash: null, confirm_expires_at: null, updated_at: now,
+  }).eq("id", subscriber.id);
+  if (error) throw new HttpError(500, "Something went wrong. Please try again.");
+  return true;
 }

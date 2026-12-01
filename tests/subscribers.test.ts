@@ -10,7 +10,9 @@ import { GET as freeDownload } from "../app/api/free-download/route";
 import { POST as unsubscribeRoute } from "../app/api/unsubscribe/route";
 import { POST as adminRoute } from "../app/api/admin/subscribers/route";
 import { GET as exportRoute } from "../app/api/admin/subscribers/export/route";
-import { CONSENT_TEXT, currentGift } from "../lib/subscribers";
+import { POST as newsletterRoute } from "../app/api/newsletter/route";
+import { POST as confirmRoute } from "../app/api/newsletter/confirm/route";
+import { CONSENT_TEXT, currentGift, NEWSLETTER_CONSENT } from "../lib/subscribers";
 
 const ORIGIN = "https://delivery.example.com";
 const post = (body: unknown) => subscribeRoute(new Request(`${ORIGIN}/api/subscribe`, { method: "POST", headers: { "Content-Type": "application/json", origin: ORIGIN }, body: JSON.stringify(body) }));
@@ -106,5 +108,54 @@ describe("the free download and email list", () => {
     const csv = await (await exportRoute()).text();
     expect(csv).toContain('"fan@example.com","yes"');
     expect(csv).toContain(CONSENT_TEXT);
+  });
+});
+
+describe("the newsletter block (double opt-in)", () => {
+  const signup = (body: unknown) => newsletterRoute(new Request(`${ORIGIN}/api/newsletter`, { method: "POST", headers: { "Content-Type": "application/json", origin: ORIGIN }, body: JSON.stringify(body) }));
+  const confirm = (token: string) => confirmRoute(new Request(`${ORIGIN}/api/newsletter/confirm?token=${token}`, { method: "POST" }));
+  const storeId = () => state.stores[0].id as string;
+
+  it("only joins the list once the emailed link is confirmed with a button press", async () => {
+    expect((await signup({ email: "New@Example.com", storeId: storeId() })).status).toBe(200);
+    expect(state.subscribers[0]).toMatchObject({ email: "new@example.com", source: "newsletter", marketing_consent: false, consent_text: null });
+    const link = linkIn(0, "/newsletter/confirm");
+    expect(sendEmail.mock.calls[0][0]).toMatchObject({ to: "new@example.com" });
+    const token = link.searchParams.get("token")!;
+    expect(state.subscribers[0].confirm_token_hash).not.toBe(token);
+
+    const done = await confirm(token);
+    expect(done.status).toBe(303);
+    expect(done.headers.get("location")).toBe(`${ORIGIN}/newsletter/confirm?done=1`);
+    expect(state.subscribers[0]).toMatchObject({ marketing_consent: true, consent_text: NEWSLETTER_CONSENT, confirm_token_hash: null });
+
+    // The link is single-use, and a confirmed address gets no more emails from the form.
+    expect((await confirm(token)).headers.get("location")).toContain("invalid=1");
+    await signup({ email: "new@example.com", storeId: storeId() });
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("rejects expired links, bad emails, other stores and bots", async () => {
+    await signup({ email: "late@example.com", storeId: storeId() });
+    const token = linkIn(0, "/newsletter/confirm").searchParams.get("token")!;
+    state.subscribers[0].confirm_expires_at = new Date(Date.now() - 1000).toISOString();
+    expect((await confirm(token)).headers.get("location")).toContain("invalid=1");
+    expect(state.subscribers[0].marketing_consent).toBe(false);
+
+    expect((await signup({ email: "nope", storeId: storeId() })).status).toBe(400);
+    expect((await signup({ email: "a@example.com", storeId: "not-a-store" })).status).toBe(400);
+    expect((await signup({ email: "bot@example.com", website: "spam", storeId: storeId() })).status).toBe(200);
+    expect(state.subscribers.some((s) => s.email === "bot@example.com")).toBe(false);
+  });
+
+  it("keeps a free-download subscriber's history and adds consent only on confirming", async () => {
+    offerGift();
+    await post({ email: "fan@example.com", marketing: false });
+    state.subscribers[0].last_sent_at = null;
+    await signup({ email: "fan@example.com", storeId: storeId() });
+    expect(state.subscribers).toHaveLength(1);
+    expect(state.subscribers[0]).toMatchObject({ source: "free-download", marketing_consent: false });
+    await confirm(linkIn(1, "/newsletter/confirm").searchParams.get("token")!);
+    expect(state.subscribers[0]).toMatchObject({ source: "free-download", marketing_consent: true });
   });
 });

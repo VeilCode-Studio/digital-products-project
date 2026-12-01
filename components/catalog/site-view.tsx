@@ -33,6 +33,7 @@ import {
   useSavedItems,
   useStoreCart,
 } from "./store-cart";
+import { NewsletterForm } from "./product-extras";
 
 // Everything a shopper sees on a storefront. Styled only by catalog-site.css and the store's own look
 // (colours, fonts, corners), so it renders the same on the live site, in previews and in the builder.
@@ -471,8 +472,24 @@ export function SiteHome({
                 <ArrowRight size={18} />
               </Link>
             </section>
+          ) : section.type === "newsletter" ? (
+            <section className="catalog-newsletter" key={section.id} data-edit={`section:${section.id}`}>
+              <div>
+                <h2>{section.title || "Join our newsletter"}</h2>
+                {section.text && <p>{section.text}</p>}
+              </div>
+              <NewsletterForm preview={preview} />
+            </section>
           ) : section.type === "quote" ? (
-            !section.title.trim() ? null : (
+            !section.title.trim() ? (
+              preview ? (
+                <figure className="catalog-quote is-empty" key={section.id} data-edit={`section:${section.id}`}>
+                  <Quote size={34} aria-hidden="true" />
+                  <blockquote>Click here to paste something a real customer said about you.</blockquote>
+                  <figcaption>This block stays hidden until you do.</figcaption>
+                </figure>
+              ) : null
+            ) : (
               <figure className="catalog-quote" key={section.id} data-edit={`section:${section.id}`}>
                 <Quote size={34} aria-hidden="true" />
                 <blockquote>{section.title}</blockquote>

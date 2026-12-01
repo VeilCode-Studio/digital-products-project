@@ -45,6 +45,7 @@ export const SECTION_TYPES = [
   "values",
   "banner",
   "quote",
+  "newsletter",
 ] as const;
 export type SiteCollection = {
   id: string;

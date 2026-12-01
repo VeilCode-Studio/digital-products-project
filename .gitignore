@@ -52,3 +52,6 @@ supabase/.temp/*
 
 # Reference screenshots of other stores: never commit or serve them.
 public/store-examples/
+
+# design reference screenshots (not ours to publish)
+/design-samples/

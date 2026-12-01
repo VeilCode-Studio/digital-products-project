@@ -1820,10 +1820,12 @@ body:has(.environment-banner) .catalog-header {
   color: var(--site-on-footer, var(--site-text));
 }
 .catalog-footer :is(.catalog-footer-brand p, nav a, .catalog-footer-base) {
-  color: color-mix(in srgb, var(--site-on-footer, var(--site-text)) 74%, var(--site-footer, var(--site-surface)));
+  color: var(--site-on-footer, var(--site-text));
+  opacity: 0.8;
 }
 .catalog-footer nav a:hover {
   color: var(--site-on-footer, var(--site-text));
+  opacity: 1;
 }
 
 /* values: a row of short promises */
@@ -1954,5 +1956,210 @@ body:has(.environment-banner) .catalog-header {
   }
   .catalog-site:is([data-hero="full"], [data-hero="framed"]) .catalog-hero-media {
     height: clamp(420px, 70vh, 620px);
+  }
+}
+
+/* product pages inside a storefront: save heart and the "good to know" answers */
+.catalog-product-save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 50px;
+  margin-top: 12px;
+  padding: 0 20px;
+  border: 1px solid var(--site-line);
+  border-radius: var(--site-control);
+  background: transparent;
+  color: var(--site-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
+}
+.catalog-product-save:hover {
+  border-color: var(--site-text);
+}
+.catalog-product-save.is-on svg {
+  color: var(--site-accent);
+}
+.catalog-site .st-buy-row .catalog-product-save {
+  margin: 0;
+  min-height: 58px;
+  border-width: 1.5px;
+}
+@media (min-width: 521px) {
+  .catalog-site .st-buy-row .catalog-product-save {
+    width: 58px;
+    padding: 0;
+  }
+  .catalog-site .st-buy-row .catalog-product-save span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+.catalog-know {
+  margin-top: 28px;
+  border-top: 1px solid var(--site-line);
+}
+.catalog-know details {
+  border-bottom: 1px solid var(--site-line);
+}
+.catalog-know summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 2px;
+  font-family: var(--site-font), sans-serif;
+  font-size: 17px;
+  font-weight: 600;
+  text-transform: var(--site-case);
+  cursor: pointer;
+  list-style: none;
+}
+.catalog-know summary::-webkit-details-marker {
+  display: none;
+}
+.catalog-know summary svg {
+  flex: none;
+  transition: transform 0.25s var(--site-ease);
+}
+.catalog-know details[open] summary svg {
+  transform: rotate(45deg);
+}
+.catalog-know details p {
+  margin: -4px 0 18px;
+  padding: 0 2px;
+  max-width: 56ch;
+  color: var(--site-muted);
+  font-size: 15px;
+  line-height: 1.65;
+}
+.catalog-know details a {
+  color: var(--site-text);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* newsletter block */
+.catalog-newsletter {
+  max-width: calc(var(--site-max) - 2 * var(--site-gutter));
+  margin: clamp(40px, 5vw, 72px) var(--site-gutter);
+  padding: clamp(32px, 5vw, 64px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: center;
+  gap: 24px 56px;
+  background: var(--site-footer);
+  color: var(--site-on-footer);
+  border-radius: var(--site-radius);
+}
+@media (min-width: 1552px) {
+  .catalog-newsletter {
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+.catalog-newsletter h2 {
+  margin: 0;
+  font-size: clamp(26px, 3.2vw, 40px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: inherit;
+}
+.catalog-newsletter p {
+  color: inherit;
+  margin: 12px 0 0;
+  max-width: 44ch;
+  opacity: 0.85;
+  line-height: 1.6;
+}
+.catalog-newsletter-form > div {
+  display: flex;
+  gap: 10px;
+}
+.catalog-newsletter-form input[type="email"] {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 18px;
+  border: 1px solid currentColor;
+  border-radius: var(--site-control);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+}
+.catalog-newsletter-form input[type="email"]::placeholder {
+  color: inherit;
+  opacity: 0.65;
+}
+.catalog-newsletter-form input[type="email"]:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.catalog-newsletter .catalog-button {
+  min-height: 52px;
+  background: var(--site-accent);
+  border-color: var(--site-accent);
+  color: var(--site-on-accent) !important;
+}
+.catalog-newsletter-form small {
+  display: block;
+  margin-top: 10px;
+  font-size: 12px;
+  opacity: 0.75;
+}
+.catalog-newsletter-error {
+  margin: 10px 0 0 !important;
+  font-size: 13px;
+  font-weight: 600;
+  opacity: 1 !important;
+}
+.catalog-newsletter-done {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 !important;
+  font-weight: 600;
+  opacity: 1 !important;
+}
+.catalog-trap,
+.catalog-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.catalog-trap {
+  left: -9999px;
+}
+.catalog-quote.is-empty blockquote,
+.catalog-quote.is-empty figcaption {
+  font-style: italic;
+  opacity: 0.6;
+}
+@media (max-width: 900px) {
+  .catalog-newsletter {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 520px) {
+  .catalog-newsletter-form > div {
+    flex-direction: column;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .catalog-know summary svg {
+    transition: none;
   }
 }
