@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Heart, Mail, Plus } from "lucide-react";
-import { useSavedItems, useShop } from "./store-cart";
+import { ArrowRight, Heart, Mail, Plus, ShoppingBag } from "lucide-react";
+import type { SiteProduct } from "@/lib/store-site";
+import { money, useSavedItems, useShop, useStoreCart } from "./store-cart";
 
 // Storefront-only touches for product pages and the newsletter block. Each renders nothing outside a
 // storefront (no shop context), so standalone product pages stay exactly as they were.
@@ -121,5 +122,49 @@ export function NewsletterForm({ preview = false }: { preview?: boolean }) {
         <small>We&apos;ll email you a link to confirm. Unsubscribe any time.</small>
       )}
     </form>
+  );
+}
+
+/** Options, price and Add to bag for a product in a draft preview. The bag works; checkout stays off. */
+export function PreviewBuyBox({ product }: { product: SiteProduct }) {
+  const cart = useStoreCart();
+  const [variantId, setVariantId] = useState(product.variants[0]?.id);
+  const variant = product.variants.find((v) => v.id === variantId);
+  const price = variant?.price ?? product.price;
+  return (
+    <div className="catalog-preview-buy">
+      <strong className="catalog-preview-price">{price == null ? "Price not set" : money(price, product.currency)}</strong>
+      {product.kind === "physical" && product.variants.length > 1 && (
+        <fieldset>
+          <legend>Options</legend>
+          <div>
+            {product.variants.map((v) => (
+              <button
+                key={v.id}
+                type="button"
+                aria-pressed={v.id === variantId}
+                className={v.id === variantId ? "is-on" : undefined}
+                onClick={() => setVariantId(v.id)}
+              >
+                {v.label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <div className="catalog-preview-actions">
+        <button
+          type="button"
+          className="catalog-button"
+          disabled={!cart || price == null}
+          onClick={() => cart?.add(product, variantId)}
+        >
+          <ShoppingBag size={18} aria-hidden="true" />
+          Add to bag
+        </button>
+        <ProductSave id={product.id} name={product.name} />
+      </div>
+      <small>This is a draft preview. Try the bag as a shopper would; checkout opens once your store is live.</small>
+    </div>
   );
 }

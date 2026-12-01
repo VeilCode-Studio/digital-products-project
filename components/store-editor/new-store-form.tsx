@@ -22,17 +22,20 @@ export function NewStoreForm({
   ideas = [],
   storefrontId,
   storefrontsEnabled,
+  initialTheme = "clean-minimal",
 }: {
   ideas?: StoreIdea[];
   storefrontId?: string;
   storefrontsEnabled: boolean;
+  /** A theme picked in the template library. */
+  initialTheme?: ThemeId;
 }) {
   const [ideaId, setIdeaId] = useState("");
   const router = useRouter();
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugTouched, setSlugTouched] = useState(false);
-  const [theme, setTheme] = useState<ThemeId>("clean-minimal");
+  const [theme, setTheme] = useState<ThemeId>(initialTheme);
   const [look, setLook] = useState<SiteLook | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");

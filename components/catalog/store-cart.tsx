@@ -23,6 +23,8 @@ type Cart = {
   open: () => void;
   clear: () => void;
   addById: (id: string, variantId?: string, quantity?: number) => void;
+  /** A draft preview: the bag works, including draft products, but checkout stays off. */
+  demo: boolean;
 };
 type Saved = {
   ids: string[];
@@ -91,6 +93,7 @@ export function Drawer({
     <dialog
       ref={ref}
       className="catalog-drawer"
+      data-live=""
       data-side={side}
       aria-label={title}
       onClose={onClose}
@@ -117,16 +120,19 @@ export function StoreCartProvider({
   storefrontId,
   base = "",
   products,
+  demo = false,
   children,
 }: {
   storeId: string;
   storefrontId?: string;
   base?: string;
   products: SiteProduct[];
+  /** Draft previews (studio, private preview links): a working bag that never opens checkout. */
+  demo?: boolean;
   children: React.ReactNode;
 }) {
   const reservation = useRef<{ key: string; id: string } | null>(null);
-  const scope = `${storeId}${storefrontId ? "-" + storefrontId : ""}`;
+  const scope = `${storeId}${storefrontId ? "-" + storefrontId : ""}${demo ? "-preview" : ""}`;
   const key = `veilcode-cart-v1-${scope}`,
     savedKey = `podstore-saved-v1-${scope}`;
   const [items, setItems] = useState<CartSelection[]>([]),
@@ -191,7 +197,7 @@ export function StoreCartProvider({
     setSavedOpen(false);
     setOpened(true);
   }
-  const live = (id: string) => products.find((p) => p.id === id && !p.draft);
+  const live = (id: string) => products.find((p) => p.id === id && (demo || !p.draft));
   const resolved = items.map((item, index) => {
     const product = live(item.productId);
     const variant = product?.variants.find((v) => v.id === item.variantId);
@@ -222,6 +228,7 @@ export function StoreCartProvider({
   );
   const count = items.reduce((n, i) => n + i.quantity, 0);
   async function checkout() {
+    if (demo) return;
     setPending(true);
     setError("");
     const signature = JSON.stringify(items);
@@ -263,6 +270,7 @@ export function StoreCartProvider({
         items,
         add,
         clear,
+        demo,
         addById: (id, variantId, quantity) => {
           const product = products.find((p) => p.id === id);
           if (product) add(product, variantId, quantity);
@@ -317,10 +325,16 @@ export function StoreCartProvider({
                 <small className="catalog-cart-note">
                   Shipping, taxes and discount codes are calculated at checkout.
                 </small>
+                {demo && (
+                  <p className="catalog-drawer-alert is-info" role="note">
+                    This is a draft preview, so checkout is off. Shoppers can pay once your store is live.
+                  </p>
+                )}
                 <button
                   type="button"
                   className="catalog-button catalog-button-block"
                   disabled={
+                    demo ||
                     pending ||
                     currencies.length !== 1 ||
                     resolved.some((r) => r.price == null)
@@ -350,7 +364,7 @@ export function StoreCartProvider({
                 <li key={`${item.productId}-${item.variantId}`}>
                   <a className="catalog-cart-thumb" href={product?.href}>
                     {variant?.image || product?.image ? (
-                      <Image src={variant?.image || product!.image!} alt="" width={88} height={110} />
+                      <Image src={variant?.image || product!.image!} alt="" width={88} height={110} unoptimized={demo} />
                     ) : (
                       <ShoppingBag size={22} />
                     )}
@@ -424,7 +438,7 @@ export function StoreCartProvider({
                 <li key={product.id}>
                   <a className="catalog-cart-thumb" href={product.href}>
                     {product.image ? (
-                      <Image src={product.image} alt="" width={88} height={110} />
+                      <Image src={product.image} alt="" width={88} height={110} unoptimized={demo} />
                     ) : (
                       <ShoppingBag size={22} />
                     )}
@@ -476,6 +490,7 @@ export function SiteCartButton() {
     <button
       type="button"
       className="catalog-icon-button catalog-bag"
+      data-live=""
       onClick={() => cart.open()}
       aria-label={`Open bag, ${count} ${count === 1 ? "item" : "items"}`}
     >
@@ -492,6 +507,7 @@ export function SiteSavedButton() {
     <button
       type="button"
       className="catalog-icon-button"
+      data-live=""
       onClick={() => saved.open()}
       aria-label={`Saved items, ${saved.ids.length}`}
     >
@@ -504,12 +520,14 @@ export function SiteSavedButton() {
 /** The heart on a product: saves it on this device. Hidden where no shopper context exists (builder). */
 export function SaveButton({ product, className = "" }: { product: SiteProduct; className?: string }) {
   const saved = useSavedItems();
-  if (!saved || product.draft) return null;
+  const cart = useStoreCart();
+  if (!saved || (product.draft && !cart?.demo)) return null;
   const on = saved.has(product.id);
   return (
     <button
       type="button"
       className={`catalog-save ${on ? "is-on" : ""} ${className}`}
+      data-live=""
       aria-pressed={on}
       aria-label={on ? `Remove ${product.name} from saved` : `Save ${product.name}`}
       onClick={(event) => {

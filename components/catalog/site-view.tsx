@@ -1,5 +1,5 @@
 "use client";
-import { useState, createContext, useContext, useMemo } from "react";
+import { useState, createContext, useContext, useMemo, useEffect, useId, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -15,6 +15,7 @@ import {
   SlidersHorizontal,
   X,
   Plus,
+  ChevronDown,
 } from "lucide-react";
 import {
   siteVariables,
@@ -203,7 +204,9 @@ export function ProductCard({
   const range = priceRange(product);
   const second = product.variants.find((v) => v.image && v.image !== product.image)?.image;
   const options = product.kind === "physical" ? product.variants.length : 0;
-  const unavailable = preview || product.price === null || product.draft || !cart;
+  // A draft preview has a working bag (checkout stays off); elsewhere drafts can't be bought.
+  const buyable = !product.draft || !!cart?.demo;
+  const unavailable = !cart || !buyable || product.price === null;
   const focusable = preview && !browsePreview ? -1 : undefined;
   return (
     <article className="catalog-product">
@@ -248,7 +251,7 @@ export function ProductCard({
           {product.kind === "digital" && <b>Digital</b>}
         </div>
         <SaveButton product={product} />
-        {!product.draft &&
+        {buyable &&
           (options > 1 ? (
             <Link href={product.href} className="catalog-quick" tabIndex={focusable}>
               <Plus size={16} />
@@ -258,6 +261,7 @@ export function ProductCard({
             <button
               type="button"
               className="catalog-quick"
+              data-live=""
               disabled={unavailable}
               onClick={() => cart?.add(product, product.variants[0]?.id)}
               aria-label={`Add ${product.name} to bag`}
@@ -523,6 +527,104 @@ const SORTS = [
   ["high", "Price: high to low"],
   ["name", "Name: A to Z"],
 ] as const;
+/**
+ * The sort control: a themed menu instead of a native select, whose option list is drawn by the
+ * operating system and ignores the store's look. Behaves like a listbox for keyboard and screen readers.
+ */
+function SortMenu({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+  const [open, setOpen] = useState(false),
+    [active, setActive] = useState(0);
+  const root = useRef<HTMLDivElement>(null),
+    button = useRef<HTMLButtonElement>(null),
+    list = useRef<HTMLUListElement>(null);
+  const id = useId();
+  const selected = Math.max(0, SORTS.findIndex(([v]) => v === value));
+  useEffect(() => {
+    if (!open) return;
+    list.current?.focus();
+    const away = (event: PointerEvent) => {
+      if (!root.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+  const show = (index = selected) => {
+    setActive(index);
+    setOpen(true);
+  };
+  const pick = (index: number) => {
+    onChange(SORTS[index][0]);
+    setOpen(false);
+    button.current?.focus();
+  };
+  return (
+    <div className="catalog-sort" ref={root}>
+      <button
+        ref={button}
+        type="button"
+        className="catalog-sort-button"
+        data-live=""
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        aria-label={`Sort products: ${SORTS[selected][1]}`}
+        onClick={() => (open ? setOpen(false) : show())}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+            event.preventDefault();
+            show(event.key === "ArrowUp" ? Math.max(0, selected - 1) : selected);
+          }
+        }}
+      >
+        <span className="catalog-sort-label">Sort</span>
+        <span className="catalog-sort-value">{SORTS[selected][1]}</span>
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      {open && (
+        <ul
+          ref={list}
+          id={id}
+          role="listbox"
+          tabIndex={-1}
+          aria-label="Sort products"
+          aria-activedescendant={`${id}-${active}`}
+          className="catalog-sort-list"
+          data-live=""
+          onKeyDown={(event) => {
+            const last = SORTS.length - 1;
+            const move = { ArrowDown: Math.min(last, active + 1), ArrowUp: Math.max(0, active - 1), Home: 0, End: last }[event.key];
+            if (move !== undefined) {
+              event.preventDefault();
+              setActive(move);
+            } else if (event.key === "Enter" || event.key === " ") {
+              event.preventDefault();
+              pick(active);
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              setOpen(false);
+              button.current?.focus();
+            } else if (event.key === "Tab") setOpen(false);
+          }}
+        >
+          {SORTS.map(([v, label], index) => (
+            <li
+              key={v}
+              id={`${id}-${index}`}
+              role="option"
+              aria-selected={index === selected}
+              className={index === active ? "is-active" : undefined}
+              onPointerEnter={() => setActive(index)}
+              onClick={() => pick(index)}
+            >
+              {label}
+              {index === selected && <Check size={16} aria-hidden="true" />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 const STEPS = [1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000];
 const whole = (amount: number, currency: string) =>
   new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: amount % 100 ? 2 : 0 }).format(amount / 100);
@@ -692,23 +794,14 @@ export function SiteShop({
             aria-label="Search products"
           />
         </label>
-        {hasFilters && <button type="button" className="catalog-filter-button" onClick={() => setFiltersOpen(true)}>
+        {hasFilters && <button type="button" className="catalog-filter-button" data-live="" onClick={() => setFiltersOpen(true)}>
           <SlidersHorizontal size={16} />
           Filters{active ? ` (${active})` : ""}
         </button>}
         <span className="catalog-count-label" aria-live="polite">
           {list.length} {list.length === 1 ? "product" : "products"}
         </span>
-        <label className="catalog-sort">
-          <span>Sort</span>
-          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort products">
-            {SORTS.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SortMenu value={sort} onChange={setSort} />
       </div>
       {chips.length > 0 && (
         <div className="catalog-chips">

@@ -11,6 +11,7 @@ import {
   ClipboardCheck,
   Globe,
   LayoutDashboard,
+  LayoutTemplate,
   Link2,
   Mail,
   MessageSquareQuote,
@@ -36,6 +37,7 @@ export const ADMIN_GROUPS = [
     label: "Build",
     links: [
       { href: "/admin/site", label: "Storefronts", Icon: LayoutDashboard },
+      { href: "/admin/templates", label: "Templates", Icon: LayoutTemplate },
       { href: "/admin/research", label: "Research", Icon: Radar },
       { href: "/admin/products", label: "Digital products", Icon: Package },
       { href: "/admin/stores", label: "Single-product stores", Icon: Store },

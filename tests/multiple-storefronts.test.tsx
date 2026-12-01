@@ -272,7 +272,9 @@ it("shares an anonymous draft preview with only member presentation data and rev
   );
   expect(html).toContain(p.name);
   expect(html).not.toContain(outside.name);
-  expect(html).toContain("Checkout is disabled");
+  // Draft previews have a working bag, but checkout stays off.
+  expect(html).toContain("checkout is off");
+  expect(html).toContain("Add to bag");
   expect(html).not.toContain("file.pdf");
   await expect(
     SharedPreview({

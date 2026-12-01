@@ -13,7 +13,16 @@ import {
 } from "@/components/ui/dialog";
 import { StoreModeChoice } from "./store-mode-choice";
 import type { StoreMode } from "@/lib/store-site";
-export function CreateStorefrontButton() {
+/** Opens the new-storefront form. With a template, the studio then opens on that design. */
+export function CreateStorefrontButton({
+  template,
+  label = "New storefront",
+  variant = "primary",
+}: {
+  template?: { id: string; name: string };
+  label?: string;
+  variant?: "primary" | "secondary";
+} = {}) {
   const [open, setOpen] = useState(false),
     [mode, setMode] = useState<StoreMode | null>(null),
     [name, setName] = useState(""),
@@ -23,16 +32,16 @@ export function CreateStorefrontButton() {
   const router = useRouter();
   return (
     <>
-      <Button className="button primary" onClick={() => setOpen(true)}>
+      <Button className={`button ${variant}`} onClick={() => setOpen(true)}>
         <Plus size={17} />
-        New storefront
+        {label}
       </Button>
       <Dialog open={open} onOpenChange={(v) => !pending && setOpen(v)}>
         <DialogContent className="storefront-create-dialog">
           <DialogTitle>A home for your next brand.</DialogTitle>
           <DialogDescription>
             Each storefront has its own products, categories, design and web
-            address.
+            address.{template ? ` It starts with the ${template.name} design.` : ""}
           </DialogDescription>
           <form
             onSubmit={async (e) => {
@@ -50,7 +59,9 @@ export function CreateStorefrontButton() {
                   throw Error(
                     result.error || "Could not create your storefront.",
                   );
-                router.push(`/admin/site/${result.id}`);
+                router.push(
+                  `/admin/site/${result.id}${template ? `?template=${encodeURIComponent(template.id)}` : ""}`,
+                );
                 router.refresh();
                 setOpen(false);
               } catch (e) {

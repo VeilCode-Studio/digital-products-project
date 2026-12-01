@@ -6,17 +6,19 @@ import { workspaceForUser } from "@/lib/workspace";
 import { NavSection } from "@/components/admin-nav";
 import { NewStoreForm } from "@/components/store-editor/new-store-form";
 import { listResearch } from "@/lib/research";
+import { THEMES, type ThemeId } from "@/lib/store-themes";
 import "../../../store-editor.css";
 
 export const dynamic = "force-dynamic";
 export default async function NewStorePage({
   searchParams,
 }: {
-  searchParams: Promise<{ storefront?: string }>;
+  searchParams: Promise<{ storefront?: string; theme?: string }>;
 }) {
   const owner = await ownerPage();
   const { storeId } = await workspaceForUser(owner.id);
-  const { storefront } = await searchParams;
+  const { storefront, theme } = await searchParams;
+  const initialTheme = THEMES.includes(theme as ThemeId) ? (theme as ThemeId) : undefined;
   const { assertStorefrontProductTarget } = await import("@/lib/storefronts");
   const storefrontId =
     (await assertStorefrontProductTarget(storeId, storefront)) ?? undefined;
@@ -55,6 +57,7 @@ export default async function NewStorePage({
         ideas={ideas}
         storefrontId={storefrontId}
         storefrontsEnabled={flags.storefronts}
+        initialTheme={initialTheme}
       />
     </>
   );

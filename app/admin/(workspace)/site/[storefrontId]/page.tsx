@@ -10,11 +10,14 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Storefront studio" };
 export default async function StorefrontEditor({
   params,
+  searchParams,
 }: {
   params: Promise<{ storefrontId: string }>;
+  searchParams: Promise<{ template?: string }>;
 }) {
   const { storeId } = await requireWorkspace(),
-    { storefrontId } = await params;
+    { storefrontId } = await params,
+    { template } = await searchParams;
   return (
     <div className={storeFontVariables}>
       <NavSection href="/admin/site" />
@@ -23,6 +26,7 @@ export default async function StorefrontEditor({
         initial={await loadSiteEditor(storeId, storefrontId)}
         storeId={storeId}
         liveUrl={await publicSiteUrl(storeId, storefrontId)}
+        pickedTemplate={template}
       />
     </div>
   );

@@ -16,7 +16,7 @@ import { SITE_TEMPLATES, TEMPLATE_KINDS, type SiteTemplate, type TemplateKind } 
 import { siteVariables } from "@/lib/store-site";
 
 /** A miniature of a template, drawn from its own colours, type and shapes so it never goes stale. */
-function Miniature({ template }: { template: SiteTemplate }) {
+export function Miniature({ template }: { template: SiteTemplate }) {
   const { look } = template;
   return (
     <span
@@ -46,17 +46,84 @@ function Miniature({ template }: { template: SiteTemplate }) {
   );
 }
 
+export const kindLabels = (template: SiteTemplate) =>
+  template.kinds.map((k) => TEMPLATE_KINDS.find(([id]) => id === k)![1]).join(" · ");
+
+/** Asks before a design replaces the current look. Wide enough to show the design properly. */
+export function TemplateConfirm({
+  template,
+  hasProducts,
+  onCancel,
+  onConfirm,
+}: {
+  template: SiteTemplate | null;
+  hasProducts: boolean;
+  onCancel: () => void;
+  onConfirm: (template: SiteTemplate) => void;
+}) {
+  return (
+    <AlertDialog open={!!template} onOpenChange={(open) => !open && onCancel()}>
+      <AlertDialogContent className="template-dialog" positioning="viewport">
+        {template && (
+          <div className="template-dialog-body">
+            <Miniature template={template} />
+            <div className="template-dialog-copy">
+              <AlertDialogHeader>
+                <span className="template-dialog-kinds">{kindLabels(template)}</span>
+                <AlertDialogTitle>Use the {template.name} design?</AlertDialogTitle>
+                <AlertDialogDescription>{template.summary}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <ul className="template-dialog-points">
+                <li>
+                  <Check size={15} aria-hidden="true" />
+                  Colours, fonts and homepage blocks change to {template.name}.
+                </li>
+                {hasProducts && (
+                  <li>
+                    <Check size={15} aria-hidden="true" />
+                    Your products, collections and pages stay exactly as they are.
+                  </li>
+                )}
+                <li>
+                  <Check size={15} aria-hidden="true" />
+                  Starter pages are added where you don&apos;t have them yet.
+                </li>
+                <li>
+                  <Check size={15} aria-hidden="true" />
+                  Nothing goes live until you publish.
+                </li>
+              </ul>
+            </div>
+          </div>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel className="button secondary">Keep my current design</AlertDialogCancel>
+          <AlertDialogAction className="button primary" onClick={() => template && onConfirm(template)}>
+            <Sparkles size={15} />
+            Use {template?.name}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 export function TemplateGallery({
   current,
   hasProducts,
   onApply,
+  initialChoice,
 }: {
   current?: string;
   hasProducts: boolean;
   onApply: (template: SiteTemplate) => void;
+  /** A design picked in the template library: its confirmation opens straight away. */
+  initialChoice?: SiteTemplate | null;
 }) {
   const [kind, setKind] = useState<TemplateKind | "">("");
-  const [chosen, setChosen] = useState<SiteTemplate | null>(null);
+  const [chosen, setChosen] = useState<SiteTemplate | null>(
+    initialChoice && initialChoice.id !== current ? initialChoice : null,
+  );
   const list = SITE_TEMPLATES.filter((t) => !kind || t.kinds.includes(kind));
   return (
     <>
@@ -96,37 +163,20 @@ export function TemplateGallery({
                 )}
               </strong>
               <span>{t.summary}</span>
-              <em>{t.kinds.map((k) => TEMPLATE_KINDS.find(([id]) => id === k)![1]).join(" · ")}</em>
+              <em>{kindLabels(t)}</em>
             </span>
           </button>
         ))}
       </div>
-      <AlertDialog open={!!chosen} onOpenChange={(open) => !open && setChosen(null)}>
-        <AlertDialogContent className="template-dialog">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Use the {chosen?.name} design?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your colours, fonts and homepage blocks change to {chosen?.name}.{" "}
-              {hasProducts ? "Your products, collections and pages stay exactly as they are. " : ""}
-              Starter pages are added where you don&apos;t have them yet. Nothing goes live until you publish.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          {chosen && <Miniature template={chosen} />}
-          <AlertDialogFooter>
-            <AlertDialogCancel className="button secondary">Keep my current design</AlertDialogCancel>
-            <AlertDialogAction
-              className="button primary"
-              onClick={() => {
-                if (chosen) onApply(chosen);
-                setChosen(null);
-              }}
-            >
-              <Sparkles size={15} />
-              Use {chosen?.name}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <TemplateConfirm
+        template={chosen}
+        hasProducts={hasProducts}
+        onCancel={() => setChosen(null)}
+        onConfirm={(t) => {
+          onApply(t);
+          setChosen(null);
+        }}
+      />
     </>
   );
 }

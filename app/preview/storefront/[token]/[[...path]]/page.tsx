@@ -7,6 +7,9 @@ import { resolveStorefrontPreview } from "@/lib/storefront-previews";
 import { assistantSitePreview } from "@/lib/mcp/storefronts";
 import { SiteFrame, SiteHome, SiteShop } from "@/components/catalog/site-view";
 import { SiteContentPage, SiteLegalPage } from "@/components/catalog/site-pages";
+import { StoreCartProvider } from "@/components/catalog/store-cart";
+import { siteVariables } from "@/lib/store-site";
+import { PreviewBuyBox } from "@/components/catalog/product-extras";
 import { storeFontVariables } from "@/app/s/[slug]/fonts";
 import "@/components/catalog/catalog-site.css";
 export const dynamic = "force-dynamic";
@@ -66,7 +69,7 @@ export default async function SharedStorefrontPreview({
     <div className={`public-storefront-preview ${storeFontVariables}`}>
       <aside className="storefront-preview-banner" role="note">
         <strong>Draft preview</strong>
-        <span>This store is not live. Checkout is disabled.</span>
+        <span>This store is not live. The bag works; checkout is off.</span>
         <small>
           Link expires{" "}
           {new Date(grant.expires_at).toLocaleDateString("en-GB", {
@@ -74,6 +77,14 @@ export default async function SharedStorefrontPreview({
           })}
         </small>
       </aside>
+      <div className="catalog-root" style={siteVariables(site.look) as React.CSSProperties}>
+      <StoreCartProvider
+        storeId={grant.store_id}
+        storefrontId={grant.storefront_id ?? undefined}
+        base={base}
+        products={products}
+        demo
+      >
       <SiteFrame
         site={site}
         base={base}
@@ -115,16 +126,8 @@ export default async function SharedStorefrontPreview({
               <span className="catalog-eyebrow">{site.name}</span>
               <h1>{product.name}</h1>
               <p>{product.tagline}</p>
-              <strong>
-                {product.price == null
-                  ? "Price not set"
-                  : new Intl.NumberFormat("en", {
-                      style: "currency",
-                      currency: product.currency,
-                    }).format(product.price / 100)}
-              </strong>
+              <PreviewBuyBox product={product} />
               {product.description && <p>{product.description}</p>}
-              <p>Checkout is disabled in this draft preview.</p>
             </div>
           </main>
         ) : path[0] === "shop" || collection ? (
@@ -145,6 +148,8 @@ export default async function SharedStorefrontPreview({
           />
         )}
       </SiteFrame>
+      </StoreCartProvider>
+      </div>
     </div>
   );
 }

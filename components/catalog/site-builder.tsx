@@ -39,6 +39,7 @@ import {
 import { SiteImagePicker } from "./site-image-picker";
 import { StoreModeChoice } from "./store-mode-choice";
 import { SiteFrame, SiteHome, SiteShop } from "./site-view";
+import { StoreCartProvider } from "./store-cart";
 import { TemplateGallery } from "./template-gallery";
 import { applyTemplate, findTemplate, siteQuality } from "@/lib/site-templates";
 import {
@@ -47,6 +48,7 @@ import {
   SITE_FONTS,
   SITE_LAYOUTS,
   siteSlug,
+  siteVariables,
   type SiteSection,
   type SiteLook,
   type StoreSite,
@@ -93,15 +95,19 @@ export function SiteBuilder({
   initial,
   storeId,
   liveUrl,
+  pickedTemplate,
 }: {
   initial: Awaited<ReturnType<typeof loadSiteEditor>>;
   storeId: string;
   liveUrl?: string;
+  /** A design chosen in the template library; the studio opens on it, ready to confirm. */
+  pickedTemplate?: string;
 }) {
   const router = useRouter();
+  const picked = findTemplate(pickedTemplate) ?? null;
   const [site, setSite] = useState(initial.site),
     [revision, setRevision] = useState(initial.revision),
-    [step, setStep] = useState(initial.site.template ? "basics" : "design"),
+    [step, setStep] = useState(picked || !initial.site.template ? "design" : "basics"),
     [focusSection, setFocusSection] = useState(""),
     [phone, setPhone] = useState(false),
     [pending, setPending] = useState(false),
@@ -140,7 +146,14 @@ export function SiteBuilder({
   }
   /** Clicking the preview opens the matching editor, so people can edit what they see. */
   function editFromPreview(event: React.MouseEvent) {
-    const target = (event.target as HTMLElement).closest<HTMLElement>("[data-edit]");
+    const clicked = event.target as HTMLElement;
+    // The bag, hearts and add-to-bag buttons work in the preview, so you can try your store as a
+    // shopper. Links inside them still stay put: draft pages aren't public yet.
+    if (clicked.closest("[data-live]")) {
+      if (clicked.closest("a")) event.preventDefault();
+      return;
+    }
+    const target = clicked.closest<HTMLElement>("[data-edit]");
     event.preventDefault();
     if (!target?.dataset.edit) return;
     event.stopPropagation();
@@ -370,6 +383,7 @@ export function SiteBuilder({
                   one, then make it yours. You can switch at any time.
                 </p>
                 <TemplateGallery
+                  initialChoice={picked}
                   current={site.template}
                   hasProducts={members.length > 0 || site.collections.length > 0}
                   onApply={(t) => {
@@ -1397,6 +1411,15 @@ export function SiteBuilder({
               <i />
               <span>{site.name}</span>
             </div>
+            {/* The look's variables sit above the bag drawer too, which renders outside the frame. */}
+            <div className="catalog-root" style={siteVariables(site.look) as React.CSSProperties}>
+            <StoreCartProvider
+              storeId={storeId}
+              storefrontId={initial.storefrontId ?? undefined}
+              base={base}
+              products={products}
+              demo
+            >
             <SiteFrame site={site} base={base} preview>
               {step === "pages" && site.pages.length > 0 ? (
                 <main className="catalog-page-copy">
@@ -1421,6 +1444,8 @@ export function SiteBuilder({
                 <SiteHome site={site} products={products} base={base} preview />
               )}
             </SiteFrame>
+            </StoreCartProvider>
+            </div>
           </div>
           <p className="builder-preview-caption">
             Your actual products. Your own look. Drafts stay private until you
