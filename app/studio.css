@@ -278,6 +278,8 @@
 }
 .vc-footer-base { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-top: 22px; border-top: 1px solid var(--vc-line); font-size: 13px; color: var(--vc-muted); }
 
+.vc-footer-top + .vc-footer-base { margin-top: 56px; }
+
 .vc-unavailable { padding: 96px 0 140px; }
 
 /* Arrival: the hero sets itself in order; later sections rise in as they reach the screen (components/site/page-effects.tsx). */

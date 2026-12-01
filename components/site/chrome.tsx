@@ -1,6 +1,7 @@
 import { productPath, storePath } from "@/lib/storefront-paths";
 import Image from "next/image";
 import { Wordmark } from "./wordmark";
+import { STORE_ID } from "@/lib/store-config";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import type { CatalogProduct, Store } from "@/lib/catalog.types";
@@ -47,6 +48,9 @@ export function SiteHeader({ base = "", nav = true, cta = true, store }: { base?
 
 export function SiteFooter({ store, products, support, base = "" }: { store: Store; products: CatalogProduct[]; support: string; base?: string }) {
   const listed = products.filter((product) => product.price_amount !== null).slice(0, 4);
+  // The platform's own shop is shown as PodStore here; a merchant's storefront carries the merchant's name.
+  const own = !store.id || store.id === STORE_ID;
+  const name = own ? "PodStore" : store.name;
   return (
     <footer className="vc-footer">
       <div className="vc-wrap">
@@ -63,7 +67,7 @@ export function SiteFooter({ store, products, support, base = "" }: { store: Sto
             </div>
             <div>
               <h3>Studio</h3>
-              {store.website_url && <a href={store.website_url} target="_blank" rel="noopener noreferrer">{store.name}</a>}
+              {!own && store.website_url && <a href={store.website_url} target="_blank" rel="noopener noreferrer">{store.name}</a>}
               <a href={`mailto:${support}`}>Support</a>
               <Link href="/admin">Studio login</Link>
             </div>
@@ -73,9 +77,9 @@ export function SiteFooter({ store, products, support, base = "" }: { store: Sto
             </div>
           </nav>
         </div>
-        <Wordmark name={store.name} />
+        {!own && <Wordmark name={store.name} />}
         <div className="vc-footer-base">
-          <span>© {new Date().getFullYear()} {store.name || "PodStore"}</span>
+          <span>© {new Date().getFullYear()} {name || "PodStore"}</span>
           <span>Secure payments by Stripe</span>
         </div>
       </div>

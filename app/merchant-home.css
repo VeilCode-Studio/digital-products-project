@@ -566,7 +566,8 @@ body:has(.environment-banner) .ph-bar {
 }
 
 /* pricing page: the plans are the first thing on screen */
-#ph-home .ph-pricing-top {
+/* Two classes, so the narrow-screen section padding can't pull the title under the bar. */
+#ph-home .ph-section.ph-pricing-top {
   max-width: 940px;
   padding-top: 94px;
   padding-bottom: 40px;
