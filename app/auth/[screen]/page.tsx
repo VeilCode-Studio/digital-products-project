@@ -35,7 +35,6 @@ export default async function AccountPage({
     mode === "signup" ? await featureEnabled("storefronts") : true;
   return (
     <AuthShell
-      wide={mode === "signup" && storefrontsEnabled}
       eyebrow={
         mode === "signup"
           ? "Your own workspace"

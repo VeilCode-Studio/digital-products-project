@@ -1,9 +1,8 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import {
-  ArrowUpRight,
   BarChart3,
-  Check,
   Globe,
   Mail,
   PackageCheck,
@@ -12,7 +11,8 @@ import {
   TrendingUp,
 } from "lucide-react";
 import { MerchantHero } from "./merchant-hero";
-import { PlanCards } from "@/components/billing-panel";
+import { HERO_CLIPS } from "@/lib/hero-clips";
+import { AssistantSection, HeroActions, PricingPlans } from "./merchant-data";
 
 const SELL = [
   {
@@ -58,21 +58,11 @@ export function ToolList() {
   );
 }
 
-export function MerchantIntro({
-  clips,
-  growAvailable,
-  assistants,
-  signedIn,
-}: {
-  clips: { src: string; poster: string }[];
-  growAvailable: boolean;
-  assistants: boolean;
-  signedIn: boolean;
-}) {
+export function MerchantIntro() {
   return (
     <>
       <section className="ph-hero">
-        <MerchantHero clips={clips} />
+        <MerchantHero clips={HERO_CLIPS} />
         <div className="ph-hero-copy">
           <h1>
             Sell what
@@ -84,18 +74,9 @@ export function MerchantIntro({
             and payments to your own Stripe account.
           </p>
           <div className="ph-actions">
-            {signedIn ? (
-              <Link href="/admin" className="ph-pill ph-pill-lg">
-                Go to your dashboard
-              </Link>
-            ) : (
-              <>
-                <Link href="/auth/signup" className="ph-pill ph-pill-lg">
-                  Start your 14-day trial
-                </Link>
-                <span>From $19/month afterwards.</span>
-              </>
-            )}
+            <Suspense fallback={null}>
+              <HeroActions />
+            </Suspense>
           </div>
         </div>
       </section>
@@ -118,33 +99,9 @@ export function MerchantIntro({
         </ul>
       </section>
 
-      {assistants && (
-        <section className="ph-section">
-          <div className="ph-assistant">
-            <div>
-              <h2 className="ph-title">Your assistant can lend a hand.</h2>
-              <p>
-                Connect Claude, ChatGPT or Gemini to research ideas, read your
-                store and prepare drafts. You decide what gets published. Your
-                assistant subscription is separate.
-              </p>
-              <Link href="/admin/connections" className="ph-more">
-                See assistant connections <ArrowUpRight size={16} />
-              </Link>
-            </div>
-            <figure className="ph-chat">
-              <p className="ph-chat-ask">
-                Draft a product page for my budgeting template.
-              </p>
-              <p className="ph-chat-reply">
-                <Check size={16} aria-hidden="true" />
-                Draft saved to your workspace. Review it before publishing.
-              </p>
-              <figcaption>Example conversation</figcaption>
-            </figure>
-          </div>
-        </section>
-      )}
+      <Suspense fallback={null}>
+        <AssistantSection />
+      </Suspense>
 
       <section className="ph-section">
         <h2 className="ph-title">
@@ -202,7 +159,9 @@ export function MerchantIntro({
           Try it for 14 days.
           <span> Then pick a plan.</span>
         </h2>
-        <PlanCards publicPage signedIn={signedIn} growAvailable={growAvailable} />
+        <Suspense fallback={<div className="ph-plans-wait" />}>
+          <PricingPlans />
+        </Suspense>
         <p className="ph-note">
           Prices in USD. No free plan. Subscriptions renew automatically until
           cancelled. 0% platform transaction fee; Stripe processing fees apply

@@ -35,8 +35,10 @@ export function SiteHeader({ base = "", nav = true, cta = true, store }: { base?
             <a href={`${base}#questions`}>Questions</a>
           </nav>
         )}
-        {!store && <Link href="/admin" className="vc-text-link">Dashboard <ArrowUpRight size={15}/></Link>}
-        {nav && cta && <a className="vc-button vc-button-sm" href={`${base}#collection`}>Shop the collection</a>}
+        <div className="vc-header-actions">
+          {!store && <Link href="/admin" className="vc-text-link">Dashboard <ArrowUpRight size={15}/></Link>}
+          {nav && cta && <a className="vc-button vc-button-sm" href={`${base}#collection`}>Shop the collection</a>}
+        </div>
       </div>
     </header>
   );

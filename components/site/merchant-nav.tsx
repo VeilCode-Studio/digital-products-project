@@ -2,7 +2,7 @@ import Link from "next/link";
 import Image from "next/image";
 
 /** The bar on the homepage and pricing page. It stays in view while scrolling, and offers a signed-in owner only their dashboard. */
-export function MerchantNav({ signedIn }: { signedIn: boolean }) {
+export function MerchantNav({ signedIn }: { signedIn?: boolean }) {
   return (
     <header className="ph-bar">
       <div className="ph-nav">
@@ -16,7 +16,7 @@ export function MerchantNav({ signedIn }: { signedIn: boolean }) {
           <Link href="/#pricing">Pricing</Link>
         </nav>
         <div className="ph-nav-actions">
-          {signedIn ? (
+          {signedIn === undefined ? null : signedIn ? (
             <Link href="/admin" className="ph-pill">
               Dashboard
             </Link>

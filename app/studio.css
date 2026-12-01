@@ -71,7 +71,9 @@
 .vc-nav { display: flex; gap: 34px; }
 .vc .vc-nav a { font-size: 14.5px; font-weight: 500; color: var(--vc-ink-soft); transition: color .2s ease; }
 .vc .vc-nav a:hover { color: var(--vc-cobalt); }
-.vc-header .vc-button { justify-self: end; }
+.vc-header-actions { grid-column: -2; justify-self: end; display: flex; align-items: center; gap: 22px; white-space: nowrap; }
+/* On phones the hero's own button is right below, so the header keeps only the dashboard link. */
+@media (max-width: 480px) { .vc-header-actions .vc-button { display: none; } }
 
 /* Hero */
 .vc-hero {

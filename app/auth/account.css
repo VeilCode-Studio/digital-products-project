@@ -1,14 +1,17 @@
-/* Sign in, signup and recovery share one focused layout that fits a laptop window without scrolling. */
-.account-page { position: relative; min-height: 100dvh; display: grid; padding: 20px 28px; background: radial-gradient(90% 60% at 50% 0%, #e8edff, transparent 70%), #f7f8fb; color: #20232a; }
-.account-header { position: absolute; top: 22px; left: 28px; }
+/* Sign in, signup and recovery: the form on one side, the studio panel on the other, each form
+   sized to fit a laptop window without scrolling. */
+.account-page { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100dvh; background: #fff; color: #20232a; }
+.account-panel { display: flex; flex-direction: column; width: 100%; max-width: 640px; margin-inline: auto; padding: 22px clamp(20px, 5vw, 76px); }
 .account-header .brand { font-size: 16px; }
 .account-header .brand-mark { width: 34px; height: 34px; }
-.account-content { display: grid; place-items: center; min-width: 0; }
-.account-page .account-card { display: block; width: min(100%, 440px); padding: 26px 32px; border: 1px solid #e5e7ee; border-radius: 22px; background: #fff; color: #20232a; box-shadow: 0 4px 8px -6px #24304a14, 0 24px 56px -32px #24304a2b; }
-.account-icon { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 16px; border: 1px solid #e1e7ff; border-radius: 13px; background: #f0f3ff; color: var(--accent); }
+.account-card { width: 100%; margin-block: auto; padding-top: 14px; }
 .account-eyebrow { display: block; color: #646c7c; font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
-.account-heading h1 { margin: 6px 0 8px; font-size: 26px; font-weight: 600; line-height: 1.15; letter-spacing: -.04em; }
-.account-heading p { margin: 0 0 18px; color: #646c7c; font-size: 13px; line-height: 1.55; }
+.account-heading h1 { margin: 6px 0 8px; font-size: 30px; font-weight: 600; line-height: 1.15; letter-spacing: -.045em; }
+.account-heading p { margin: 0 0 16px; color: #646c7c; font-size: 13px; line-height: 1.55; }
+.account-art { display: flex; flex-direction: column; justify-content: space-between; margin: 16px; padding: 40px; border-radius: 24px; background: radial-gradient(90% 70% at 100% 0%, #ffffff38, transparent 60%), linear-gradient(160deg, #2b59ff, #1a3ad0); color: #fff; }
+.account-art > span { font-size: 11px; letter-spacing: .16em; }
+.account-art p { color: #fff; margin: 0 0 22px; font-size: clamp(34px, 4.4vw, 66px); font-weight: 550; line-height: 1.05; letter-spacing: -.055em; }
+.account-art > div > span { font-size: 14px; }
 .account-card .login-form label { display: block; margin: 0 0 12px; font-size: 13px; font-weight: 550; }
 .account-card .login-form input:not([type="hidden"]) { width: 100%; height: 44px; margin-top: 6px; padding: 10px 14px; border-radius: 10px; background: #fafbfe; font-size: 16px; }
 .account-card .login-form .muted { display: block; margin-top: 5px; font-size: 11px; font-weight: 400; }
@@ -22,34 +25,32 @@
 .account-card .account-message { margin: 0 0 14px; padding: 11px 13px; border: 1px solid #dfe6ff; border-radius: 10px; background: #f4f6ff; color: #334873; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
 .account-card .form-error { margin: 0 0 14px; border-radius: 10px; }
 
-/* Signup with a store choice: the choice sits beside the fields instead of above them. */
-.account-page .account-card.is-wide { width: min(100%, 820px); }
-.is-wide .account-icon { display: none; }
-.is-wide .login-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 28px; align-content: start; }
-.is-wide .login-form > * { grid-column: 2; }
-.is-wide .login-form > .signup-store-format { grid-column: 1; grid-row: 1 / span 8; margin: 0; }
-.is-wide .signup-store-format h2 { font-size: 14px; }
-.is-wide .signup-store-format > p { margin-bottom: 10px; }
-.is-wide .signup-store-format .site-mode-choices { grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; }
-.is-wide .signup-store-format :is(.site-mode-art, .site-mode-copy em) { display: none; }
+/* Signup's store choice: two compact buttons above the fields. */
+.account-card .signup-store-format { margin-bottom: 12px; }
+.account-card .signup-store-format h2 { margin: 0 0 8px; font-size: 13px; }
+.account-card .signup-store-format > p { display: none; }
+.account-card .site-mode-choices { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 0; }
+.account-card :is(.site-mode-art, .site-mode-copy small, .site-mode-copy em) { display: none; }
+.account-card .site-mode-copy { padding-block: 11px; }
+
+/* With the store choice there is one more block to fit, so short windows tighten it. */
+@media (max-height: 760px) {
+  .account-panel:has(.signup-store-format) { padding-block: 14px; }
+  .account-card:has(.signup-store-format) { padding-top: 10px; }
+  .account-card:has(.signup-store-format) .account-heading p { display: none; }
+  .account-card:has(.signup-store-format) .account-heading h1 { font-size: 26px; margin-bottom: 12px; }
+  .account-card:has(.signup-store-format) .login-form label { margin-bottom: 9px; }
+  .account-card:has(.signup-store-format) .login-form input:not([type="hidden"]) { height: 40px; margin-top: 4px; }
+  .account-card:has(.signup-store-format) .account-links { margin-top: 10px; }
+}
 
 /* Outside production an environment banner takes its own height from the window. */
 body:has(.environment-banner) .account-page { min-height: calc(100dvh - 35px); }
 @media (max-width: 600px) { body:has(.environment-banner) .account-page { min-height: calc(100dvh - 75px); } }
 
-/* Short windows give the heading's space to the form. */
-@media (max-height: 760px) {
-  .account-icon { display: none; }
-}
-@media (max-width: 700px) {
-  .account-page { grid-template-rows: auto 1fr; padding: 16px; }
-  .account-header { position: static; }
-  .account-content { align-items: start; padding-top: 16px; }
-  .account-page .account-card { padding: 22px 20px; border-radius: 18px; }
-  .account-icon { display: none; }
-  .is-wide .login-form { grid-template-columns: minmax(0, 1fr); }
-  .is-wide .login-form > *, .is-wide .login-form > .signup-store-format { grid-column: 1; grid-row: auto; }
-  .is-wide .login-form > .signup-store-format { margin-bottom: 12px; }
-  .is-wide .signup-store-format > p, .is-wide .signup-store-format .site-mode-copy small { display: none; }
-  .is-wide .signup-store-format .site-mode-choices { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 850px) {
+  .account-page { grid-template-columns: minmax(0, 1fr); }
+  .account-art { display: none; }
+  .account-panel { max-width: 480px; padding: 16px 20px 20px; }
+  .account-card { margin-block: 0; padding-top: 20px; }
 }
