@@ -73,6 +73,7 @@ export const SITE_TEMPLATES: SiteTemplate[] = [
       { type: "collections", title: "shop by need", text: "" },
       { type: "quote", title: "My skin has never felt this soft. I've stopped looking for anything else.", text: "A happy customer" },
       { type: "banner", title: "new: the glow edit", text: "Our newest formulas for brighter, happier skin." },
+      { type: "newsletter", title: "join the glow list", text: "Be the first to hear about new launches and offers." },
       { type: "story", title: "behind {name}", text: "" },
     ],
     pages: [

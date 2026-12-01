@@ -1209,7 +1209,7 @@ export function SiteBuilder({
                   <div className="builder-add-blocks">
                     <h3>Add a block</h3>
                     <div>
-                      {(["values", "banner", "quote", "story"] as const)
+                      {(["values", "banner", "quote", "newsletter", "story"] as const)
                         .filter((type) => type !== "story" || !site.sections.some((x) => x.type === "story"))
                         .map((type) => (
                           <Button
