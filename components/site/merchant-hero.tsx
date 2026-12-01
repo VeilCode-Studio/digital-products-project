@@ -4,16 +4,23 @@ import { Pause, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 /** The full-bleed montage behind the homepage headline. Only clips that are on screen are played. */
-export function MerchantHero({ clips }: { clips: string[] }) {
+export function MerchantHero({
+  clips,
+}: {
+  clips: { src: string; poster: string }[];
+}) {
   const root = useRef<HTMLDivElement>(null),
     playingRef = useRef(false),
     [playing, setPlaying] = useState(false);
 
-  // A clip hidden by the narrow layout has no box, so it is never downloaded just to play unseen.
+  // The posters are the first paint. A clip is only given its source when it is about to play, and one
+  // hidden by the narrow layout has no box, so it is never downloaded just to play unseen.
   const run = useCallback((on: boolean) => {
     for (const video of root.current?.querySelectorAll("video") ?? []) {
-      if (on && video.offsetParent) void video.play().catch(() => setPlaying(false));
-      else video.pause();
+      if (on && video.offsetParent) {
+        if (!video.getAttribute("src")) video.src = video.dataset.src ?? "";
+        void video.play().catch(() => setPlaying(false));
+      } else video.pause();
     }
   }, []);
   const choose = useCallback(
@@ -28,13 +35,23 @@ export function MerchantHero({ clips }: { clips: string[] }) {
   useEffect(() => {
     const reduced = matchMedia("(prefers-reduced-motion: reduce)"),
       narrow = matchMedia("(max-width: 800px)");
-    const preference = () => choose(!reduced.matches);
+    // Visitors saving data or on a 2G connection keep the posters; the play button still works.
+    const link = (
+      navigator as Navigator & {
+        connection?: { saveData?: boolean; effectiveType?: string };
+      }
+    ).connection;
+    const light = !!link && (!!link.saveData || /2g/.test(link.effectiveType ?? ""));
+    const preference = () => choose(!reduced.matches && !light);
     const resume = () => run(playingRef.current && !document.hidden);
-    preference();
+    // Wait for the page itself, so video never competes with text, styles and images.
+    if (document.readyState === "complete") preference();
+    else window.addEventListener("load", preference, { once: true });
     reduced.addEventListener("change", preference);
     narrow.addEventListener("change", resume);
     document.addEventListener("visibilitychange", resume);
     return () => {
+      window.removeEventListener("load", preference);
       reduced.removeEventListener("change", preference);
       narrow.removeEventListener("change", resume);
       document.removeEventListener("visibilitychange", resume);
@@ -44,15 +61,15 @@ export function MerchantHero({ clips }: { clips: string[] }) {
   return (
     <div className="ph-film" ref={root}>
       <div className="ph-film-reel" aria-hidden="true">
-        {clips.map((src, i) => (
+        {clips.map((clip) => (
           <video
-            key={src}
-            poster={`/videos/hero-${i}.jpg`}
-            src={src}
+            key={clip.src}
+            data-src={clip.src}
+            poster={clip.poster}
             muted
             playsInline
             loop
-            preload={i === 0 ? "auto" : "none"}
+            preload="none"
           />
         ))}
       </div>

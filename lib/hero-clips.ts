@@ -1,2 +1,6 @@
-// Web-optimized copies of the three supplied Google Flow clips. Originals are retained.
-export const HERO_CLIPS = ["/videos/hero-0.mp4", "/videos/hero-1.mp4", "/videos/hero-2.mp4"];
+// Small web copies of the three supplied Google Flow clips (originals are retained). These are cached
+// for a year (see next.config.ts), so a changed clip or poster needs a new file name.
+export const HERO_CLIPS = [0, 1, 2].map((i) => ({
+  src: `/videos/hero/clip-${i}.mp4`,
+  poster: `/videos/hero/poster-${i}.webp`,
+}));

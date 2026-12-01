@@ -9,11 +9,11 @@ import { requireCatalogFeature } from "@/lib/platform-features";
 export const runtime = "nodejs";
 export async function GET(
   req: Request,
-  ctx: { params: Promise<{ id: string }> },
+  ctx: { params: Promise<{ id: string; version?: string }> },
 ) {
   try {
     const preview = new URL(req.url).searchParams.get("preview") === "1";
-    const id = (await ctx.params).id;
+    const { id, version } = await ctx.params;
     const owner = preview ? await ownerUser() : null;
     if (preview && !owner)
       return new Response(null, {
@@ -53,7 +53,13 @@ export async function GET(
       headers: {
         "Content-Type": product.cover_type!,
         "X-Content-Type-Options": "nosniff",
-        "Cache-Control": preview ? "private, no-store" : "public, max-age=60",
+        // /cover/<revision> changes whenever the product does, so that address can be kept. A day, not a
+        // year, so a withdrawn product's cover doesn't linger.
+        "Cache-Control": preview
+          ? "private, no-store"
+          : version === String(product.revision)
+            ? "public, max-age=86400, stale-while-revalidate=604800"
+            : "public, max-age=60",
         ...(preview ? { Vary: "Cookie" } : {}),
       },
     });

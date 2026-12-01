@@ -50,7 +50,7 @@ export function MerchantIntro({
   assistants,
   signedIn,
 }: {
-  clips: string[];
+  clips: { src: string; poster: string }[];
   growAvailable: boolean;
   assistants: boolean;
   signedIn: boolean;

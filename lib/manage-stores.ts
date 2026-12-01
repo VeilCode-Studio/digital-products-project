@@ -921,7 +921,12 @@ export async function importStoreMediaBytes(
   const path = `${mediaFolder(product.id, storeId)}${randomUUID()}.${extension}`;
   const { error } = await getSupabase()
     .storage.from(BUCKET)
-    .upload(path, bytes, { contentType: type.contentType, upsert: false });
+    .upload(path, bytes, {
+      contentType: type.contentType,
+      // Every upload gets a new random name, so browsers and the image optimiser may keep it.
+      cacheControl: "31536000",
+      upsert: false,
+    });
   if (error)
     throw new HttpError(503, "Could not save the file. Please try again.");
   return {
