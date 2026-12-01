@@ -346,11 +346,20 @@
   background: white;
   box-shadow: 0 -5px 18px #ffffffeb;
 }
-.platform-feature-dialog [data-slot="button"] {
+/* The cancel button carries its own data-slot, so the footer's buttons are sized as a pair. */
+.platform-feature-dialog [data-slot="alert-dialog-footer"] > button {
+  height: 42px;
   min-height: 42px;
-  padding-inline: 16px;
+  margin: 0;
+  padding: 0 16px;
   border-radius: 10px;
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1;
+}
+@media (max-width: 480px) {
+  .platform-feature-dialog [data-slot="alert-dialog-footer"] > button {
+    flex: 1 1 100%;
+  }
 }
 .platform-feature-dialog label {
   display: flex;
