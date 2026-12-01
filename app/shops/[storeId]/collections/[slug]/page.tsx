@@ -31,14 +31,12 @@ export default async function Collection({
   if (!STORE_UUID.test(storeId)) notFound();
   const site = await requestedPublishedSite(storeId);
   if (!site || !site.collections.some((c) => c.slug === slug)) notFound();
+  const base = await siteBaseForRequest(storeId);
   return (
     <SiteShop
       site={site}
-      products={await siteProducts(
-        storeId,
-        true,
-        await siteBaseForRequest(storeId),
-      )}
+      base={base}
+      products={await siteProducts(storeId, true, base)}
       collection={slug}
     />
   );

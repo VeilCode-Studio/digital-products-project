@@ -30,14 +30,12 @@ export default async function Shop({
   if (!STORE_UUID.test(storeId)) notFound();
   const site = await requestedPublishedSite(storeId);
   if (!site) notFound();
+  const base = await siteBaseForRequest(storeId);
   return (
     <SiteShop
       site={site}
-      products={await siteProducts(
-        storeId,
-        true,
-        await siteBaseForRequest(storeId),
-      )}
+      base={base}
+      products={await siteProducts(storeId, true, base)}
     />
   );
 }

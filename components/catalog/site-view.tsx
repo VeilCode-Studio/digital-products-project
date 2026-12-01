@@ -1,5 +1,5 @@
 "use client";
-import { useState, createContext, useContext } from "react";
+import { useState, createContext, useContext, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -8,19 +8,12 @@ import {
   ShoppingBag,
   Search,
   Menu,
-  X,
   Package,
   Download,
+  SlidersHorizontal,
+  X,
+  Plus,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   siteVariables,
   siteLink,
@@ -29,13 +22,27 @@ import {
   type SiteProduct,
   productsForSite,
 } from "@/lib/store-site";
-import { SiteCartButton, useStoreCart } from "./store-cart";
+import {
+  Drawer,
+  SaveButton,
+  SiteCartButton,
+  SiteSavedButton,
+  money,
+  useSavedItems,
+  useStoreCart,
+} from "./store-cart";
+
+// Everything a shopper sees on a storefront. Styled only by catalog-site.css and the store's own look
+// (colours, fonts, corners), so it renders the same on the live site, in previews and in the builder.
 
 const BrowsePreview = createContext(false);
-const money = (price: number, currency: string) =>
-  new Intl.NumberFormat("en", { style: "currency", currency }).format(
-    price / 100,
-  );
+const HELP_LINKS = [
+  ["support", "Contact us"],
+  ["refunds", "Shipping & returns"],
+  ["privacy", "Privacy policy"],
+  ["terms", "Terms of sale"],
+] as const;
+
 export function SiteFrame({
   site,
   base,
@@ -52,6 +59,14 @@ export function SiteFrame({
   browsePreview?: boolean;
 }) {
   const [menu, setMenu] = useState(false);
+  const logo = site.logoPath
+    ? (mediaUrls[siteMediaSrc(site.logoPath)] ?? siteMediaSrc(site.logoPath))
+    : null;
+  const brand = logo ? (
+    <Image src={logo} alt={site.name} width={180} height={60} unoptimized={preview} />
+  ) : (
+    site.name
+  );
   return (
     <BrowsePreview.Provider value={browsePreview}>
       <div
@@ -63,160 +78,208 @@ export function SiteFrame({
           <div className="catalog-announcement">{site.announcement}</div>
         )}
         <header className="catalog-header">
-          <Link href={base || "/"} className="catalog-brand">
-            {site.logoPath ? (
-              <Image
-                src={
-                  mediaUrls[siteMediaSrc(site.logoPath)] ??
-                  siteMediaSrc(site.logoPath)
-                }
-                alt={site.name}
-                width={180}
-                height={60}
-                unoptimized={preview}
-              />
-            ) : (
-              site.name
-            )}
-          </Link>
-          <nav aria-label="Store navigation" data-open={menu}>
-            {site.navigation.map((n, i) => (
-              <Link
-                key={i}
-                href={siteLink(n.target, site, base)}
-                onClick={() => setMenu(false)}
-              >
-                {n.label}
-              </Link>
-            ))}
-          </nav>
-          <div>
-            <SiteCartButton />
-            <Button
-              variant="ghost"
-              size="icon"
-              className="catalog-mobile-menu"
+          <div className="catalog-header-inner">
+            <button
+              type="button"
+              className="catalog-icon-button catalog-mobile-menu"
+              aria-label="Open menu"
               aria-expanded={menu}
-              aria-label={menu ? "Close navigation" : "Open navigation"}
-              onClick={() => setMenu(!menu)}
+              onClick={() => setMenu(true)}
             >
-              {menu ? <X size={20} /> : <Menu size={20} />}
-            </Button>
+              <Menu size={21} />
+            </button>
+            <Link href={base || "/"} className="catalog-brand">
+              {brand}
+            </Link>
+            <nav aria-label="Store navigation">
+              {site.navigation.map((n, i) => (
+                <Link key={i} href={siteLink(n.target, site, base)}>
+                  {n.label}
+                </Link>
+              ))}
+            </nav>
+            <div className="catalog-header-actions">
+              {site.mode === "catalog" && (
+                <Link href={`${base}/shop`} className="catalog-icon-button catalog-search-link" aria-label="Search products">
+                  <Search size={20} />
+                </Link>
+              )}
+              <SiteSavedButton />
+              <SiteCartButton />
+            </div>
           </div>
         </header>
-        <div className="catalog-content">{children}</div>
-        <footer className="catalog-footer">
-          <div>
-            <strong>{site.name}</strong>
-            <p>{site.description}</p>
-          </div>
-          <nav aria-label="Footer">
-            {site.pages.map((p) => (
-              <Link key={p.id} href={`${base}/pages/${p.slug}`}>
-                {p.title}
+        <Drawer open={menu} onClose={() => setMenu(false)} title={site.name} side="left">
+          <nav className="catalog-menu" aria-label="Menu">
+            {site.navigation.map((n, i) => (
+              <Link key={i} href={siteLink(n.target, site, base)} onClick={() => setMenu(false)}>
+                {n.label}
+                <ArrowRight size={18} />
               </Link>
             ))}
-            <Link href={`${base}/support`}>Contact</Link>
-            <Link href={`${base}/privacy`}>Privacy</Link>
-            <Link href={`${base}/terms`}>Terms</Link>
-            <Link href={`${base}/refunds`}>Returns & refunds</Link>
           </nav>
-          <small>
-            © {new Date().getFullYear()} {site.name}
+          <nav className="catalog-menu-help" aria-label="Help">
+            {HELP_LINKS.map(([path, label]) => (
+              <Link key={path} href={`${base}/${path}`} onClick={() => setMenu(false)}>
+                {label}
+              </Link>
+            ))}
+          </nav>
+        </Drawer>
+        <div className="catalog-content">{children}</div>
+        <footer className="catalog-footer">
+          <div className="catalog-footer-inner">
+            <div className="catalog-footer-brand">
+              <strong>{site.name}</strong>
+              {site.description && <p>{site.description}</p>}
+            </div>
+            <nav aria-label="Shop">
+              <h3>Shop</h3>
+              <Link href={site.mode === "catalog" ? `${base}/shop` : siteLink("shop", site, base)}>
+                {site.mode === "catalog" ? "All products" : "The product"}
+              </Link>
+              {site.collections.slice(0, 6).map((c) => (
+                <Link key={c.id} href={`${base}/collections/${c.slug}`}>
+                  {c.name}
+                </Link>
+              ))}
+            </nav>
+            {site.pages.length > 0 && (
+              <nav aria-label="About">
+                <h3>About</h3>
+                {site.pages.map((p) => (
+                  <Link key={p.id} href={`${base}/pages/${p.slug}`}>
+                    {p.title}
+                  </Link>
+                ))}
+              </nav>
+            )}
+            <nav aria-label="Help">
+              <h3>Help</h3>
+              {HELP_LINKS.map(([path, label]) => (
+                <Link key={path} href={`${base}/${path}`}>
+                  {label}
+                </Link>
+              ))}
+            </nav>
+          </div>
+          <div className="catalog-footer-base">
+            <span>
+              © {new Date().getFullYear()} {site.name}
+            </span>
             <span>Secure payments by Stripe</span>
-          </small>
+          </div>
         </footer>
       </div>
     </BrowsePreview.Provider>
   );
 }
+
+const priceRange = (product: SiteProduct) => {
+  const prices = product.variants.length
+    ? product.variants.map((v) => v.price)
+    : product.price != null
+      ? [product.price]
+      : [];
+  return prices.length ? { low: Math.min(...prices), high: Math.max(...prices) } : null;
+};
+
 export function ProductCard({
   product,
   preview = false,
+  priority = false,
 }: {
   product: SiteProduct;
   preview?: boolean;
+  priority?: boolean;
 }) {
   const cart = useStoreCart(),
     browsePreview = useContext(BrowsePreview);
-  const [variant, setVariant] = useState(product.variants[0]?.id ?? "");
-  const selected = product.variants.find((v) => v.id === variant);
-  const image = selected?.image || product.image;
+  const range = priceRange(product);
+  const second = product.variants.find((v) => v.image && v.image !== product.image)?.image;
+  const options = product.kind === "physical" ? product.variants.length : 0;
+  const unavailable = preview || product.price === null || product.draft || !cart;
+  const focusable = preview && !browsePreview ? -1 : undefined;
   return (
     <article className="catalog-product">
-      <Link
-        href={product.href}
-        className="catalog-product-image"
-        tabIndex={preview && !browsePreview ? -1 : undefined}
-      >
-        {image ? (
-          <Image
-            src={image}
-            alt={product.name}
-            width={600}
-            height={750}
-            sizes="(max-width:600px) 45vw, 30vw"
-            unoptimized={preview}
-          />
-        ) : (
-          <span className="catalog-product-placeholder">
-            {product.kind === "physical" ? (
-              <Package size={48} strokeWidth={1} />
-            ) : (
-              <Download size={48} strokeWidth={1} />
-            )}
-            <small>
-              {preview ? "Add your product photography" : "Product details"}
-            </small>
-          </span>
-        )}
-        {product.draft && preview && (
-          <b className="catalog-draft-label">Draft</b>
-        )}
-        <span className="catalog-image-arrow">
-          <ArrowUpRight size={18} />
-        </span>
-      </Link>
-      <div className="catalog-product-heading">
-        <Link href={product.href}>{product.name}</Link>
-        <span>
-          {(selected?.price ?? product.price) != null
-            ? money(selected?.price ?? product.price!, product.currency)
-            : "Coming soon"}
+      <div className="catalog-product-media">
+        <Link href={product.href} className="catalog-product-image" tabIndex={focusable} aria-label={product.name}>
+          {product.image ? (
+            <>
+              <Image
+                src={product.image}
+                alt=""
+                width={600}
+                height={750}
+                sizes="(max-width:600px) 48vw, (max-width:1100px) 33vw, 25vw"
+                unoptimized={preview}
+                preload={priority}
+              />
+              {second && (
+                <Image
+                  className="catalog-product-alt"
+                  src={second}
+                  alt=""
+                  width={600}
+                  height={750}
+                  sizes="(max-width:600px) 48vw, (max-width:1100px) 33vw, 25vw"
+                  unoptimized={preview}
+                />
+              )}
+            </>
+          ) : (
+            <span className="catalog-product-placeholder">
+              {product.kind === "physical" ? (
+                <Package size={44} strokeWidth={1} />
+              ) : (
+                <Download size={44} strokeWidth={1} />
+              )}
+              <small>{preview ? "Add your product photography" : product.name}</small>
+            </span>
+          )}
+        </Link>
+        <div className="catalog-product-badges">
+          {product.draft && preview && <b>Draft</b>}
+          {product.kind === "digital" && <b>Digital</b>}
+        </div>
+        <SaveButton product={product} />
+        {!product.draft &&
+          (options > 1 ? (
+            <Link href={product.href} className="catalog-quick" tabIndex={focusable}>
+              <Plus size={16} />
+              <span>Choose options</span>
+            </Link>
+          ) : (
+            <button
+              type="button"
+              className="catalog-quick"
+              disabled={unavailable}
+              onClick={() => cart?.add(product, product.variants[0]?.id)}
+              aria-label={`Add ${product.name} to bag`}
+            >
+              <ShoppingBag size={16} />
+              <span>Add to bag</span>
+            </button>
+          ))}
+      </div>
+      <div className="catalog-product-info">
+        <Link href={product.href} tabIndex={focusable}>
+          {product.name}
+        </Link>
+        <span className="catalog-price">
+          {!range
+            ? "Coming soon"
+            : range.low !== range.high
+              ? `From ${money(range.low, product.currency)}`
+              : money(range.low, product.currency)}
         </span>
       </div>
-      <p>{product.tagline}</p>
-      {product.kind === "physical" && product.variants.length > 1 && (
-        <Select
-          items={product.variants.map((v) => ({ value: v.id, label: v.label }))}
-          value={variant}
-          onValueChange={(v) => setVariant(v ?? "")}
-        >
-          <SelectTrigger aria-label={`Options for ${product.name}`}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {product.variants.map((v) => (
-              <SelectItem key={v.id} value={v.id}>
-                {v.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
-      <Button
-        variant="outline"
-        className="catalog-add"
-        disabled={preview || product.price === null || product.draft}
-        onClick={() => cart?.add(product, variant)}
-      >
-        <ShoppingBag size={15} />
-        {product.kind === "physical" ? "Add to bag" : "Add download"}
-        <ArrowRight size={15} />
-      </Button>
+      {product.tagline && <p>{product.tagline}</p>}
+      {options > 1 && <small className="catalog-options">{options} options</small>}
     </article>
   );
 }
+
 export function SiteHome({
   site,
   products: suppliedProducts,
@@ -251,32 +314,23 @@ export function SiteHome({
           section.type === "hero" ? (
             <section className="catalog-hero" key={section.id}>
               <div className="catalog-hero-copy">
-                <span className="catalog-eyebrow">
-                  {site.name} /{" "}
-                  {site.mode === "spotlight"
-                    ? "The spotlight"
-                    : "The collection"}
-                </span>
+                <span className="catalog-eyebrow">{site.name}</span>
                 <h1>{section.title}</h1>
                 {section.text && <p>{section.text}</p>}
-                <Link
-                  className="catalog-cta"
-                  href={
-                    site.mode === "spotlight" && hero
-                      ? hero.href
-                      : `${base}/shop`
-                  }
-                >
-                  {site.mode === "spotlight"
-                    ? "Meet your next favorite"
-                    : "Explore the collection"}
-                  <ArrowUpRight size={18} />
-                </Link>
-                <small>
-                  {site.mode === "catalog"
-                    ? `${products.length} considered ${products.length === 1 ? "find" : "finds"}`
-                    : (hero?.name ?? "Your next chapter")}
-                </small>
+                <div className="catalog-hero-actions">
+                  <Link
+                    className="catalog-button"
+                    href={site.mode === "spotlight" && hero ? hero.href : `${base}/shop`}
+                  >
+                    {site.mode === "spotlight" ? "Shop now" : "Shop the collection"}
+                    <ArrowRight size={18} />
+                  </Link>
+                  {site.mode === "catalog" && site.collections[0] && (
+                    <Link className="catalog-link" href={`${base}/collections/${site.collections[0].slug}`}>
+                      {site.collections[0].name}
+                    </Link>
+                  )}
+                </div>
               </div>
               <div className="catalog-hero-media">
                 {site.heroImagePath || hero?.image ? (
@@ -290,25 +344,21 @@ export function SiteHome({
                     alt={hero?.name ?? site.name}
                     width={1200}
                     height={1300}
-                    sizes="(max-width:600px) 90vw, 50vw"
+                    sizes="(max-width:600px) 92vw, 50vw"
                     preload
                     unoptimized={preview}
                   />
                 ) : (
                   <div className="catalog-hero-placeholder">
                     <ShoppingBag size={84} strokeWidth={0.6} />
-                    <span>
-                      {preview
-                        ? "Your imagery takes center stage here."
-                        : site.name}
-                    </span>
+                    <span>{preview ? "Your imagery takes center stage here." : site.name}</span>
                   </div>
                 )}
-                {hero && (
-                  <span className="catalog-hero-caption">
+                {hero && site.mode === "spotlight" && (
+                  <Link className="catalog-hero-caption" href={hero.href}>
                     {hero.name}
                     <ArrowUpRight size={17} />
-                  </span>
+                  </Link>
                 )}
               </div>
             </section>
@@ -316,14 +366,15 @@ export function SiteHome({
             site.collections.length > 0 && (
               <section className="catalog-section" key={section.id}>
                 <div className="catalog-section-title">
-                  <h2>{section.title}</h2>
-                  <p>{section.text}</p>
+                  <div>
+                    <h2>{section.title}</h2>
+                    {section.text && <p>{section.text}</p>}
+                  </div>
                 </div>
                 <div className="catalog-collections">
                   {site.collections.map((c) => {
-                    const photo = products.find(
-                      (p) => c.productIds.includes(p.id) && p.image,
-                    );
+                    const inside = products.filter((p) => c.productIds.includes(p.id));
+                    const photo = inside.find((p) => p.image);
                     return (
                       <Link key={c.id} href={`${base}/collections/${c.slug}`}>
                         <div>
@@ -332,28 +383,20 @@ export function SiteHome({
                               src={photo.image}
                               alt=""
                               width={600}
-                              height={450}
-                              sizes="(max-width:600px) 45vw, 30vw"
+                              height={750}
+                              sizes="(max-width:600px) 70vw, 30vw"
                               unoptimized={preview}
                             />
                           ) : (
-                            <Package size={40} />
+                            <Package size={40} strokeWidth={1} />
                           )}
+                          <span className="catalog-collection-label">
+                            <strong>{c.name}</strong>
+                            <small>
+                              {inside.length} {inside.length === 1 ? "product" : "products"}
+                            </small>
+                          </span>
                         </div>
-                        <h3>
-                          {c.name}
-                          <ArrowUpRight size={18} />
-                        </h3>
-                        <span>
-                          {
-                            products.filter((p) => c.productIds.includes(p.id))
-                              .length
-                          }{" "}
-                          {products.filter((p) => c.productIds.includes(p.id))
-                            .length === 1
-                            ? "product"
-                            : "products"}
-                        </span>
                       </Link>
                     );
                   })}
@@ -363,10 +406,12 @@ export function SiteHome({
           ) : section.type === "products" ? (
             <section className="catalog-section" key={section.id} id="products">
               <div className="catalog-section-title">
-                <h2>{section.title}</h2>
-                {section.text && <p>{section.text}</p>}
+                <div>
+                  <h2>{section.title}</h2>
+                  {section.text && <p>{section.text}</p>}
+                </div>
                 {site.mode === "catalog" && (
-                  <Link href={`${base}/shop`}>
+                  <Link className="catalog-link" href={`${base}/shop`}>
                     View all
                     <ArrowRight size={16} />
                   </Link>
@@ -382,20 +427,12 @@ export function SiteHome({
               {!featured.length && (
                 <div className="catalog-empty">
                   <Package size={34} />
-                  <h3>
-                    {preview
-                      ? "Your first product belongs here."
-                      : "Something good is taking shape."}
-                  </h3>
-                  <p>
-                    {preview
-                      ? "Add a product to see your store come to life."
-                      : "Visit again soon for our newest products."}
-                  </p>
+                  <h3>{preview ? "Your first product belongs here." : "Something good is taking shape."}</h3>
+                  <p>{preview ? "Add a product to see your store come to life." : "Visit again soon for our newest products."}</p>
                 </div>
               )}
             </section>
-          ) : (
+          ) : !section.text.trim() ? null : (
             <section className="catalog-story catalog-section" key={section.id}>
               <span className="catalog-eyebrow">Our story</span>
               <h2>{section.title}</h2>
@@ -406,59 +443,175 @@ export function SiteHome({
     </main>
   );
 }
+
+const SORTS = [
+  ["featured", "Featured"],
+  ["new", "Newest"],
+  ["low", "Price: low to high"],
+  ["high", "Price: high to low"],
+  ["name", "Name: A to Z"],
+] as const;
+const STEPS = [1000, 2500, 5000, 10000, 25000, 50000, 100000, 250000];
+const whole = (amount: number, currency: string) =>
+  new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: amount % 100 ? 2 : 0 }).format(amount / 100);
+
+/** Price bands that fit this catalogue: only bands that contain products are offered. */
+function priceBands(products: SiteProduct[], currency: string) {
+  const lows = products.map((p) => priceRange(p)?.low).filter((x): x is number => x != null);
+  if (lows.length < 4) return [];
+  const max = Math.max(...lows);
+  const edges = STEPS.filter((s) => s < max).slice(-3);
+  const bounds = [0, ...edges, Infinity];
+  const bands = bounds.slice(0, -1).flatMap((low, i) => {
+    const high = bounds[i + 1];
+    const count = lows.filter((p) => p >= low && p < high).length;
+    return count ? [{ id: `${low}-${high}`, low, high, count }] : [];
+  });
+  // The cheapest band reads "Under …": nothing is cheaper, so its lower edge says nothing.
+  return bands.map((b, i) => ({
+    ...b,
+    low: i ? b.low : 0,
+    label: !i && b.high !== Infinity
+      ? `Under ${whole(b.high, currency)}`
+      : b.high === Infinity
+        ? `${whole(b.low, currency)} and over`
+        : `${whole(b.low, currency)} – ${whole(b.high, currency)}`,
+  }));
+}
+
 export function SiteShop({
   site,
   products: suppliedProducts,
   collection,
   preview = false,
+  base = "",
 }: {
   site: StoreSite;
   products: SiteProduct[];
   collection?: string;
   preview?: boolean;
+  base?: string;
 }) {
   const products = productsForSite(site, suppliedProducts);
+  const saved = useSavedItems();
   const [query, setQuery] = useState(""),
     [sort, setSort] = useState("featured"),
+    [bands, setBands] = useState<string[]>([]),
+    [kind, setKind] = useState<"" | "physical" | "digital">(""),
+    [onlySaved, setOnlySaved] = useState(false),
+    [filtersOpen, setFiltersOpen] = useState(false),
     [limit, setLimit] = useState(24);
-  const c = site.collections.find((c) => c.slug === collection);
-  const visibleProducts =
-    site.mode === "spotlight"
-      ? products.filter((p) => p.id === (site.heroProductId ?? products[0]?.id))
-      : products;
-  const list = (
-    c
-      ? visibleProducts.filter((p) => c.productIds.includes(p.id))
-      : visibleProducts
-  )
-    .filter((p) =>
-      `${p.name} ${p.tagline}`.toLowerCase().includes(query.toLowerCase()),
-    )
-    .toSorted((a, b) =>
-      sort === "low"
-        ? (a.price ?? Infinity) - (b.price ?? Infinity)
-        : sort === "high"
-          ? (b.price ?? 0) - (a.price ?? 0)
-          : sort === "name"
-            ? a.name.localeCompare(b.name)
-            : 0,
-    );
-  const items = [
-    { value: "featured", label: "Featured" },
-    { value: "low", label: "Price: low to high" },
-    { value: "high", label: "Price: high to low" },
-    { value: "name", label: "Name" },
+  const current = site.collections.find((c) => c.slug === collection);
+  const scope = useMemo(
+    () => (current ? products.filter((p) => current.productIds.includes(p.id)) : products),
+    [products, current],
+  );
+  const currency = scope[0]?.currency ?? "usd";
+  const priceOptions = priceBands(scope, currency);
+  const kinds = new Set(scope.map((p) => p.kind));
+  const order = new Map(site.featuredIds.map((id, i) => [id, i]));
+  const list = scope
+    .filter((p) => `${p.name} ${p.tagline}`.toLowerCase().includes(query.trim().toLowerCase()))
+    .filter((p) => !kind || p.kind === kind)
+    .filter((p) => !onlySaved || saved?.has(p.id))
+    .filter((p) => {
+      if (!bands.length) return true;
+      const low = priceRange(p)?.low;
+      return low != null && priceOptions.some((b) => bands.includes(b.id) && low >= b.low && low < b.high);
+    })
+    .toSorted((a, b) => {
+      const pa = priceRange(a)?.low, pb = priceRange(b)?.low;
+      if (sort === "low") return (pa ?? Infinity) - (pb ?? Infinity);
+      if (sort === "high") return (pb ?? -1) - (pa ?? -1);
+      if (sort === "name") return a.name.localeCompare(b.name);
+      if (sort === "new") return scope.indexOf(b) - scope.indexOf(a);
+      return (order.get(a.id) ?? 1e6) - (order.get(b.id) ?? 1e6);
+    });
+  const active = bands.length + (kind ? 1 : 0) + (onlySaved ? 1 : 0);
+  const reset = () => {
+    setBands([]);
+    setKind("");
+    setOnlySaved(false);
+    setLimit(24);
+  };
+  const toggleBand = (id: string) => {
+    setBands((b) => (b.includes(id) ? b.filter((x) => x !== id) : [...b, id]));
+    setLimit(24);
+  };
+  const hasFilters = priceOptions.length > 1 || kinds.size > 1 || !!saved;
+  const groups = (where: string) => (
+    <>
+      {priceOptions.length > 1 && (
+        <fieldset className="catalog-filter-group">
+          <legend>Price</legend>
+          {priceOptions.map((b) => (
+            <label key={b.id} className="catalog-check">
+              <input type="checkbox" checked={bands.includes(b.id)} onChange={() => toggleBand(b.id)} />
+              <span>{b.label}</span>
+              <small>{b.count}</small>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {kinds.size > 1 && (
+        <fieldset className="catalog-filter-group">
+          <legend>Type</legend>
+          {(
+            [
+              ["", "Everything"],
+              ["physical", "Shipped to you"],
+              ["digital", "Digital downloads"],
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value} className="catalog-check is-radio">
+              <input type="radio" name={`kind-${where}`} checked={kind === value} onChange={() => setKind(value)} />
+              <span>{label}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {saved && (
+        <fieldset className="catalog-filter-group">
+          <legend>Saved</legend>
+          <label className="catalog-check">
+            <input type="checkbox" checked={onlySaved} onChange={() => setOnlySaved(!onlySaved)} />
+            <span>Only saved items</span>
+            <small>{scope.filter((p) => saved.has(p.id)).length}</small>
+          </label>
+        </fieldset>
+      )}
+    </>
+  );
+  const chips = [
+    ...priceOptions.filter((b) => bands.includes(b.id)).map((b) => ({ label: b.label, clear: () => toggleBand(b.id) })),
+    ...(kind ? [{ label: kind === "digital" ? "Digital downloads" : "Shipped to you", clear: () => setKind("") }] : []),
+    ...(onlySaved ? [{ label: "Saved", clear: () => setOnlySaved(false) }] : []),
   ];
   return (
-    <main className="catalog-section catalog-shop">
-      <span className="catalog-eyebrow">{site.name}</span>
-      <h1>{c?.name ?? "Shop the collection"}</h1>
-      {c?.description && <p>{c.description}</p>}
+    <main className="catalog-shop">
+      <header className="catalog-shop-head">
+        <span className="catalog-eyebrow">{site.name}</span>
+        <h1>{current?.name ?? "All products"}</h1>
+        {current?.description && <p>{current.description}</p>}
+      </header>
+      {site.collections.length > 0 && site.mode === "catalog" && (
+        <nav className="catalog-tabs" aria-label="Collections">
+          <Link href={`${base}/shop`} aria-current={!current ? "page" : undefined}>
+            All
+          </Link>
+          {site.collections.map((c) => (
+            <Link key={c.id} href={`${base}/collections/${c.slug}`} aria-current={c.id === current?.id ? "page" : undefined}>
+              {c.name}
+            </Link>
+          ))}
+        </nav>
+      )}
       <div className="catalog-shop-toolbar">
-        <label>
+        <label className="catalog-search">
           <Search size={17} />
-          <Input
-            placeholder="Find your next favorite"
+          <input
+            type="search"
+            placeholder="Search products"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -467,47 +620,99 @@ export function SiteShop({
             aria-label="Search products"
           />
         </label>
-        <span aria-live="polite">
+        {hasFilters && <button type="button" className="catalog-filter-button" onClick={() => setFiltersOpen(true)}>
+          <SlidersHorizontal size={16} />
+          Filters{active ? ` (${active})` : ""}
+        </button>}
+        <span className="catalog-count-label" aria-live="polite">
           {list.length} {list.length === 1 ? "product" : "products"}
         </span>
-        <Select
-          items={items}
-          value={sort}
-          onValueChange={(v) => setSort(v ?? "featured")}
-        >
-          <SelectTrigger aria-label="Sort products">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {items.map((i) => (
-              <SelectItem key={i.value} value={i.value}>
-                {i.label}
-              </SelectItem>
+        <label className="catalog-sort">
+          <span>Sort</span>
+          <select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort products">
+            {SORTS.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
             ))}
-          </SelectContent>
-        </Select>
+          </select>
+        </label>
       </div>
-      <div className="catalog-grid">
-        {list.slice(0, limit).map((p) => (
-          <ProductCard key={p.id} product={p} preview={preview} />
-        ))}
-      </div>
-      {!list.length && (
-        <div className="catalog-empty">
-          <Search size={32} />
-          <h2>No products found.</h2>
-          <p>Try another search or explore a different collection.</p>
+      {chips.length > 0 && (
+        <div className="catalog-chips">
+          {chips.map((chip) => (
+            <button key={chip.label} type="button" onClick={chip.clear}>
+              {chip.label}
+              <X size={13} aria-label="Remove filter" />
+            </button>
+          ))}
+          <button type="button" className="catalog-text-button" onClick={reset}>
+            Clear all
+          </button>
         </div>
       )}
-      {list.length > limit && (
-        <Button
-          className="catalog-load-more"
-          variant="outline"
-          onClick={() => setLimit(limit + 24)}
-        >
-          Show more products
-        </Button>
-      )}
+      <div className="catalog-shop-body" data-filters={hasFilters}>
+        {hasFilters && <aside className="catalog-filters" aria-label="Filters">
+          {groups("side")}
+        </aside>}
+        <div>
+          <div className="catalog-grid">
+            {list.slice(0, limit).map((p, i) => (
+              <ProductCard key={p.id} product={p} preview={preview} priority={i < 4} />
+            ))}
+          </div>
+          {!list.length && (
+            <div className="catalog-empty">
+              <Search size={30} />
+              <h2>No products match.</h2>
+              <p>Try another search, or clear the filters to see everything.</p>
+              {(active > 0 || query) && (
+                <button
+                  type="button"
+                  className="catalog-button"
+                  onClick={() => {
+                    reset();
+                    setQuery("");
+                  }}
+                >
+                  Clear search and filters
+                </button>
+              )}
+            </div>
+          )}
+          {list.length > limit && (
+            <div className="catalog-load-more">
+              <p>
+                Showing {limit} of {list.length}
+              </p>
+              <button type="button" className="catalog-button is-outline" onClick={() => setLimit(limit + 24)}>
+                Show more
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+      <Drawer
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        title="Filters"
+        side="left"
+        footer={
+          <div className="catalog-drawer-actions">
+            <button type="button" className="catalog-button is-outline" onClick={reset} disabled={!active}>
+              Clear
+            </button>
+            <button type="button" className="catalog-button" onClick={() => setFiltersOpen(false)}>
+              Show {list.length} {list.length === 1 ? "result" : "results"}
+            </button>
+          </div>
+        }
+      >
+        {groups("drawer")}
+        {!priceOptions.length && kinds.size < 2 && !saved && (
+          <p className="catalog-muted">There are no filters for these products yet.</p>
+        )}
+      </Drawer>
     </main>
   );
 }

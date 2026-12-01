@@ -11,6 +11,7 @@ import {
   requestSiteProducts as siteProducts,
 } from "@/lib/storefront-request";
 import { SiteFrame } from "@/components/catalog/site-view";
+import { siteVariables } from "@/lib/store-site";
 import { StoreCartProvider } from "@/components/catalog/store-cart";
 import { storeFontVariables } from "@/app/s/[slug]/fonts";
 import "@/components/catalog/catalog-site.css";
@@ -54,7 +55,8 @@ export default async function ShopLayout({
   const base = await siteBaseForRequest(storeId),
     products = await siteProducts(storeId, true, base);
   return (
-    <div className={storeFontVariables}>
+    // The look's variables sit above the bag and saved-items drawers too, which render outside the frame.
+    <div className={`catalog-root ${storeFontVariables}`} style={siteVariables(site.look) as React.CSSProperties}>
       <StoreCartProvider
         key={site.id ?? storeId}
         storeId={storeId}

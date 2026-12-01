@@ -1,11 +1,12 @@
 import { getStore } from "@/lib/catalog";
-import { legalDocument, LEGAL_KINDS, type LegalKind } from "@/lib/site-legal";
+import { legalDocument, LEGAL_KINDS, LEGAL_UPDATED, type LegalKind } from "@/lib/site-legal";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import { resolveStorefrontPreview } from "@/lib/storefront-previews";
 import { assistantSitePreview } from "@/lib/mcp/storefronts";
 import { SiteFrame, SiteHome, SiteShop } from "@/components/catalog/site-view";
+import { SiteContentPage, SiteLegalPage } from "@/components/catalog/site-pages";
 import { storeFontVariables } from "@/app/s/[slug]/fonts";
 import "@/components/catalog/catalog-site.css";
 export const dynamic = "force-dynamic";
@@ -36,13 +37,8 @@ export default async function SharedStorefrontPreview({
     path.length === 1 && LEGAL_KINDS.includes(path[0] as LegalKind)
       ? (path[0] as LegalKind)
       : null;
-  const legal = legalKind
-    ? legalDocument(
-        legalKind,
-        (await getStore(grant.store_id)).support_email,
-        data.site.name,
-      )
-    : null;
+  const support = legalKind ? (await getStore(grant.store_id)).support_email : "";
+  const legal = legalKind ? legalDocument(legalKind, support, data.site.name) : null;
   const site = data.site,
     collection =
       path[0] === "collections"
@@ -85,24 +81,24 @@ export default async function SharedStorefrontPreview({
         browsePreview
         mediaUrls={data.imageUrls}
       >
-        {legal ? (
-          <main className="catalog-page-copy">
-            <h1>{legal.title}</h1>
-            <p>{legal.intro}</p>
-            {legal.sections.map((section) => (
-              <section key={section.heading}>
-                <h2>{section.heading}</h2>
-                {section.paragraphs.map((text, i) => (
-                  <p key={i}>{text}</p>
-                ))}
-              </section>
-            ))}
-          </main>
+        {legal && legalKind ? (
+          <SiteLegalPage
+            site={site}
+            kind={legalKind}
+            doc={legal}
+            base={base}
+            support={support}
+            updated={new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(LEGAL_UPDATED))}
+          />
         ) : page ? (
-          <main className="catalog-page-copy">
-            <h1>{page.title}</h1>
-            <p>{page.body}</p>
-          </main>
+          <SiteContentPage
+            site={site}
+            page={page}
+            products={products}
+            base={base}
+            preview
+            mediaUrls={data.imageUrls}
+          />
         ) : product ? (
           <main className="catalog-preview-product">
             <Link href={`${base}/shop`}>← All products</Link>
@@ -136,6 +132,7 @@ export default async function SharedStorefrontPreview({
             site={site}
             products={products}
             collection={collection?.slug}
+            base={base}
             preview
           />
         ) : (

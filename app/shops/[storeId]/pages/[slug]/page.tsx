@@ -1,5 +1,10 @@
 import { notFound } from "next/navigation";
-import { requestedPublishedSite } from "@/lib/storefront-request";
+import {
+  requestedPublishedSite,
+  requestSiteProducts,
+} from "@/lib/storefront-request";
+import { siteBaseForRequest } from "@/lib/site-domains";
+import { SiteContentPage } from "@/components/catalog/site-pages";
 import { STORE_UUID } from "@/lib/storefront-paths";
 export const dynamic = "force-dynamic";
 export async function generateMetadata({
@@ -27,11 +32,13 @@ export default async function Content({
   const site = await requestedPublishedSite(storeId),
     page = site?.pages.find((p) => p.slug === slug);
   if (!page) notFound();
+  const base = await siteBaseForRequest(storeId);
   return (
-    <main className="catalog-page-copy">
-      <span className="catalog-eyebrow">{site!.name}</span>
-      <h1>{page.title}</h1>
-      <p>{page.body}</p>
-    </main>
+    <SiteContentPage
+      site={site!}
+      page={page}
+      base={base}
+      products={await requestSiteProducts(storeId, true, base)}
+    />
   );
 }

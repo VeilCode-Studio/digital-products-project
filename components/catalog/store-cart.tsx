@@ -8,17 +8,13 @@ import {
   useState,
 } from "react";
 import Image from "next/image";
-import { ShoppingBag, Minus, Plus, X, ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
+import { ShoppingBag, Minus, Plus, X, ArrowRight, Heart, Lock } from "lucide-react";
 import type { SiteProduct } from "@/lib/store-site";
 import { discountedUnit, offerFor } from "@/lib/store-page";
 import type { CartSelection } from "@/lib/cart-types";
+
+// The shopper's bag and saved items for one storefront. Both live in this browser only (no account
+// needed), so the storefront's own styles drive everything here: no dashboard UI kit is involved.
 
 type Cart = {
   items: CartSelection[];
@@ -27,12 +23,91 @@ type Cart = {
   clear: () => void;
   addById: (id: string, variantId?: string, quantity?: number) => void;
 };
+type Saved = {
+  ids: string[];
+  has: (id: string) => boolean;
+  toggle: (id: string) => void;
+  open: () => void;
+};
 const Context = createContext<Cart | null>(null);
+const SavedContext = createContext<Saved | null>(null);
 export const useStoreCart = () => useContext(Context);
-const money = (amount: number, currency: string) =>
+export const useSavedItems = () => useContext(SavedContext);
+export const money = (amount: number, currency: string) =>
   new Intl.NumberFormat("en", { style: "currency", currency }).format(
     amount / 100,
   );
+
+function readList<T>(key: string, valid: (value: unknown) => value is T, max: number) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return Array.isArray(saved) ? saved.filter(valid).slice(0, max) : [];
+  } catch {
+    return [];
+  }
+}
+const validLine = (x: unknown): x is CartSelection => {
+  const line = x as CartSelection | null;
+  return (
+    !!line &&
+    typeof line.productId === "string" &&
+    (line.variantId === null || typeof line.variantId === "string") &&
+    Number.isInteger(line.quantity) &&
+    line.quantity >= 1 &&
+    line.quantity <= 10
+  );
+};
+const validId = (x: unknown): x is string =>
+  typeof x === "string" && x.length <= 64;
+
+/** A panel that slides in from the side, built on the native modal dialog (focus, Esc and backdrop). */
+export function Drawer({
+  open,
+  onClose,
+  title,
+  children,
+  footer,
+  side = "right",
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+  footer?: React.ReactNode;
+  side?: "right" | "left";
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const dialog = ref.current;
+    if (!dialog) return;
+    if (open && !dialog.open) dialog.showModal();
+    if (!open && dialog.open) dialog.close();
+  }, [open]);
+  return (
+    <dialog
+      ref={ref}
+      className="catalog-drawer"
+      data-side={side}
+      aria-label={title}
+      onClose={onClose}
+      onClick={(event) => {
+        if (event.target === ref.current) onClose();
+      }}
+    >
+      <div className="catalog-drawer-panel">
+        <header>
+          <h2>{title}</h2>
+          <button type="button" className="catalog-icon-button" onClick={onClose} aria-label="Close">
+            <X size={20} />
+          </button>
+        </header>
+        <div className="catalog-drawer-body">{children}</div>
+        {footer && <footer>{footer}</footer>}
+      </div>
+    </dialog>
+  );
+}
+
 export function StoreCartProvider({
   storeId,
   storefrontId,
@@ -45,10 +120,14 @@ export function StoreCartProvider({
   children: React.ReactNode;
 }) {
   const reservation = useRef<{ key: string; id: string } | null>(null);
-  const key = `veilcode-cart-v1-${storeId}${storefrontId ? "-" + storefrontId : ""}`;
+  const scope = `${storeId}${storefrontId ? "-" + storefrontId : ""}`;
+  const key = `veilcode-cart-v1-${scope}`,
+    savedKey = `podstore-saved-v1-${scope}`;
   const [items, setItems] = useState<CartSelection[]>([]),
+    [saved, setSaved] = useState<string[]>([]),
     [ready, setReady] = useState(false),
     [opened, setOpened] = useState(false),
+    [savedOpen, setSavedOpen] = useState(false),
     [pending, setPending] = useState(false),
     [error, setError] = useState("");
   const clear = useCallback(() => {
@@ -59,39 +138,25 @@ export function StoreCartProvider({
   }, [key]);
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
-      try {
-        const saved = JSON.parse(localStorage.getItem(key) ?? "[]");
-        if (Array.isArray(saved))
-          setItems(
-            saved
-              .filter(
-                (x) =>
-                  x &&
-                  typeof x.productId === "string" &&
-                  (x.variantId === null || typeof x.variantId === "string") &&
-                  Number.isInteger(x.quantity) &&
-                  x.quantity >= 1 &&
-                  x.quantity <= 10,
-              )
-              .slice(0, 20),
-          );
-      } catch {}
+      setItems(readList(key, validLine, 20));
+      setSaved(readList(savedKey, validId, 100));
       setReady(true);
     });
     return () => cancelAnimationFrame(frame);
-  }, [key]);
+  }, [key, savedKey]);
   useEffect(() => {
-    if (ready)
-      try {
-        localStorage.setItem(key, JSON.stringify(items));
-      } catch {}
-  }, [key, items, ready]);
+    if (!ready) return;
+    try {
+      localStorage.setItem(key, JSON.stringify(items));
+      localStorage.setItem(savedKey, JSON.stringify(saved));
+    } catch {}
+  }, [key, savedKey, items, saved, ready]);
   function add(product: SiteProduct, variantId?: string, quantity = 1) {
-    const variant = variantId ?? product.variants[0]?.id ?? null;
+    const variant = variantId || product.variants[0]?.id || null;
     if (product.kind === "physical" && !variant) return;
     setItems((previous) => {
       const found = previous.find(
-        (i) => i.productId === product.id && i.variantId === variant,
+        (i) => i.productId === product.id && i.variantId === (product.kind === "digital" ? null : variant),
       );
       return found
         ? previous.map((i) =>
@@ -117,10 +182,12 @@ export function StoreCartProvider({
             ];
     });
     setError("");
+    setSavedOpen(false);
     setOpened(true);
   }
+  const live = (id: string) => products.find((p) => p.id === id && !p.draft);
   const resolved = items.map((item, index) => {
-    const product = products.find((p) => p.id === item.productId && !p.draft);
+    const product = live(item.productId);
     const variant = product?.variants.find((v) => v.id === item.variantId);
     return {
       item,
@@ -147,6 +214,7 @@ export function StoreCartProvider({
     (sum, r) => sum + (r.price ?? 0) * r.item.quantity,
     0,
   );
+  const count = items.reduce((n, i) => n + i.quantity, 0);
   async function checkout() {
     setPending(true);
     setError("");
@@ -175,6 +243,12 @@ export function StoreCartProvider({
       setPending(false);
     }
   }
+  const setQuantity = (index: number, quantity: number) =>
+    setItems(items.map((x, i) => (i === index ? { ...x, quantity } : x)));
+  const savedProducts = saved.flatMap((id) => {
+    const product = live(id);
+    return product ? [product] : [];
+  });
   return (
     <Context.Provider
       value={{
@@ -187,154 +261,255 @@ export function StoreCartProvider({
         },
         open: () => {
           setError("");
+          setSavedOpen(false);
           setOpened(true);
         },
       }}
     >
-      {children}
-      <Dialog open={opened} onOpenChange={setOpened}>
-        <DialogContent className="catalog-cart-dialog">
-          <DialogTitle>Your bag</DialogTitle>
-          <DialogDescription>
-            Review your selection. Prices, availability, shipping and discounts
-            are confirmed at checkout.
-          </DialogDescription>
+      <SavedContext.Provider
+        value={{
+          ids: saved,
+          has: (id) => saved.includes(id),
+          toggle: (id) =>
+            setSaved((list) =>
+              list.includes(id) ? list.filter((x) => x !== id) : [id, ...list].slice(0, 100),
+            ),
+          open: () => {
+            setOpened(false);
+            setSavedOpen(true);
+          },
+        }}
+      >
+        {children}
+        <Drawer
+          open={opened}
+          onClose={() => setOpened(false)}
+          title={count ? `Your bag (${count})` : "Your bag"}
+          footer={
+            items.length > 0 && (
+              <>
+                {currencies.length > 1 && (
+                  <p role="alert" className="catalog-drawer-alert">
+                    Choose items in the same currency for one checkout.
+                  </p>
+                )}
+                {error && (
+                  <p role="alert" className="catalog-drawer-alert">
+                    {error}
+                  </p>
+                )}
+                <div className="catalog-cart-total">
+                  <span>Subtotal</span>
+                  <strong>
+                    {currencies.length === 1
+                      ? money(total, currencies[0])
+                      : "Multiple currencies"}
+                  </strong>
+                </div>
+                <small className="catalog-cart-note">
+                  Shipping, taxes and discount codes are calculated at checkout.
+                </small>
+                <button
+                  type="button"
+                  className="catalog-button catalog-button-block"
+                  disabled={
+                    pending ||
+                    currencies.length !== 1 ||
+                    resolved.some((r) => r.price == null)
+                  }
+                  onClick={checkout}
+                >
+                  <Lock size={16} />
+                  {pending ? "Opening secure checkout…" : "Check out"}
+                </button>
+                <small className="catalog-cart-note">Secure payment by Stripe.</small>
+              </>
+            )
+          }
+        >
           {!items.length ? (
-            <div className="catalog-empty">
-              <ShoppingBag size={40} />
-              <p>Your next favorite is waiting.</p>
-              <Button onClick={() => setOpened(false)}>
-                Continue exploring
-              </Button>
+            <div className="catalog-drawer-empty">
+              <ShoppingBag size={36} strokeWidth={1.4} />
+              <h3>Your bag is empty.</h3>
+              <p>Find something you love and it will wait for you here.</p>
+              <button type="button" className="catalog-button" onClick={() => setOpened(false)}>
+                Continue shopping
+              </button>
             </div>
           ) : (
-            <>
-              <div className="catalog-cart-lines">
-                {resolved.map(({ item, index, product, variant, price }) => (
-                  <article key={`${item.productId}-${item.variantId}`}>
-                    <div className="catalog-cart-thumb">
-                      {variant?.image || product?.image ? (
-                        <Image
-                          src={variant?.image || product!.image!}
-                          alt=""
-                          width={70}
-                          height={84}
-                        />
-                      ) : (
-                        <ShoppingBag size={24} />
-                      )}
-                    </div>
-                    <div>
+            <ul className="catalog-cart-lines">
+              {resolved.map(({ item, index, product, variant, price }) => (
+                <li key={`${item.productId}-${item.variantId}`}>
+                  <a className="catalog-cart-thumb" href={product?.href}>
+                    {variant?.image || product?.image ? (
+                      <Image src={variant?.image || product!.image!} alt="" width={88} height={110} />
+                    ) : (
+                      <ShoppingBag size={22} />
+                    )}
+                  </a>
+                  <div>
+                    <div className="catalog-cart-line-top">
                       <strong>{product?.name ?? "No longer available"}</strong>
-                      {variant && <small>{variant.label}</small>}
-                      <small>
+                      <span>
                         {price != null && product
-                          ? money(price, product.currency)
-                          : "Remove this item to continue."}
-                      </small>
+                          ? money(price * item.quantity, product.currency)
+                          : ""}
+                      </span>
+                    </div>
+                    {variant && (product?.variants.length ?? 0) > 1 && <small>{variant.label}</small>}
+                    {product?.kind === "digital" && <small>Digital download</small>}
+                    {(price == null || !product) && <small>Remove this item to continue.</small>}
+                    <div className="catalog-cart-line-actions">
                       {product?.kind === "physical" && (
                         <div className="catalog-quantity">
-                          <Button
-                            variant="ghost"
-                            size="icon"
+                          <button
+                            type="button"
                             aria-label={`Reduce ${product.name} quantity`}
                             disabled={pending || item.quantity <= 1}
-                            onClick={() =>
-                              setItems(
-                                items.map((x, i) =>
-                                  i === index
-                                    ? { ...x, quantity: x.quantity - 1 }
-                                    : x,
-                                ),
-                              )
-                            }
+                            onClick={() => setQuantity(index, item.quantity - 1)}
                           >
-                            <Minus size={13} />
-                          </Button>
-                          <span>{item.quantity}</span>
-                          <Button
-                            variant="ghost"
-                            size="icon"
+                            <Minus size={14} />
+                          </button>
+                          <span aria-live="polite">{item.quantity}</span>
+                          <button
+                            type="button"
                             aria-label={`Increase ${product.name} quantity`}
                             disabled={pending || item.quantity >= 10}
-                            onClick={() =>
-                              setItems(
-                                items.map((x, i) =>
-                                  i === index
-                                    ? { ...x, quantity: x.quantity + 1 }
-                                    : x,
-                                ),
-                              )
-                            }
+                            onClick={() => setQuantity(index, item.quantity + 1)}
                           >
-                            <Plus size={13} />
-                          </Button>
+                            <Plus size={14} />
+                          </button>
                         </div>
                       )}
+                      <button
+                        type="button"
+                        className="catalog-text-button"
+                        disabled={pending}
+                        onClick={() => setItems(items.filter((_, i) => i !== index))}
+                      >
+                        Remove
+                      </button>
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={`Remove ${product?.name ?? "unavailable item"}`}
-                      disabled={pending}
-                      onClick={() =>
-                        setItems(items.filter((_, i) => i !== index))
-                      }
-                    >
-                      <X size={17} />
-                    </Button>
-                  </article>
-                ))}
-              </div>
-              {currencies.length > 1 && (
-                <p role="alert">
-                  Choose items in the same currency for one checkout.
-                </p>
-              )}
-              {error && (
-                <p role="alert" className="form-error">
-                  {error}
-                </p>
-              )}
-              <div className="catalog-cart-total">
-                <span>Subtotal</span>
-                <strong>
-                  {currencies.length === 1
-                    ? money(total, currencies[0])
-                    : "Multiple currencies"}
-                </strong>
-              </div>
-              <Button
-                className="catalog-checkout"
-                disabled={
-                  pending ||
-                  currencies.length !== 1 ||
-                  resolved.some((r) => r.price == null)
-                }
-                onClick={checkout}
-              >
-                {pending ? "Opening secure checkout…" : "Continue to checkout"}
-                <ArrowRight size={17} />
-              </Button>
-              <small>Secure payment through this store’s Stripe account.</small>
-            </>
+                  </div>
+                </li>
+              ))}
+            </ul>
           )}
-        </DialogContent>
-      </Dialog>
+        </Drawer>
+        <Drawer
+          open={savedOpen}
+          onClose={() => setSavedOpen(false)}
+          title={savedProducts.length ? `Saved (${savedProducts.length})` : "Saved"}
+        >
+          {!savedProducts.length ? (
+            <div className="catalog-drawer-empty">
+              <Heart size={36} strokeWidth={1.4} />
+              <h3>Nothing saved yet.</h3>
+              <p>Tap the heart on any product to keep it here for later. Saved items stay on this device.</p>
+              <button type="button" className="catalog-button" onClick={() => setSavedOpen(false)}>
+                Start browsing
+              </button>
+            </div>
+          ) : (
+            <ul className="catalog-cart-lines">
+              {savedProducts.map((product) => (
+                <li key={product.id}>
+                  <a className="catalog-cart-thumb" href={product.href}>
+                    {product.image ? (
+                      <Image src={product.image} alt="" width={88} height={110} />
+                    ) : (
+                      <ShoppingBag size={22} />
+                    )}
+                  </a>
+                  <div>
+                    <div className="catalog-cart-line-top">
+                      <a href={product.href}>
+                        <strong>{product.name}</strong>
+                      </a>
+                      <span>{product.price != null ? money(product.price, product.currency) : ""}</span>
+                    </div>
+                    {product.tagline && <small>{product.tagline}</small>}
+                    <div className="catalog-cart-line-actions">
+                      {product.price != null &&
+                        (product.variants.length > 1 ? (
+                          <a className="catalog-text-button is-strong" href={product.href}>
+                            Choose options <ArrowRight size={14} />
+                          </a>
+                        ) : (
+                          <button type="button" className="catalog-text-button is-strong" onClick={() => add(product)}>
+                            Add to bag <ArrowRight size={14} />
+                          </button>
+                        ))}
+                      <button
+                        type="button"
+                        className="catalog-text-button"
+                        onClick={() => setSaved((list) => list.filter((x) => x !== product.id))}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Drawer>
+      </SavedContext.Provider>
     </Context.Provider>
   );
 }
+
 export function SiteCartButton() {
   const cart = useStoreCart();
+  if (!cart) return null;
+  const count = cart.items.reduce((n, i) => n + i.quantity, 0);
   return (
-    <Button
-      variant="ghost"
-      className="catalog-bag"
-      onClick={() => cart?.open()}
-      aria-label={`Open bag, ${cart?.items.reduce((n, i) => n + i.quantity, 0) ?? 0} items`}
+    <button
+      type="button"
+      className="catalog-icon-button catalog-bag"
+      onClick={() => cart.open()}
+      aria-label={`Open bag, ${count} ${count === 1 ? "item" : "items"}`}
     >
-      <ShoppingBag size={19} />
-      <span>Bag ({cart?.items.reduce((n, i) => n + i.quantity, 0) ?? 0})</span>
-    </Button>
+      <ShoppingBag size={20} />
+      {count > 0 && <b className="catalog-count">{count}</b>}
+    </button>
+  );
+}
+
+export function SiteSavedButton() {
+  const saved = useSavedItems();
+  if (!saved) return null;
+  return (
+    <button
+      type="button"
+      className="catalog-icon-button"
+      onClick={() => saved.open()}
+      aria-label={`Saved items, ${saved.ids.length}`}
+    >
+      <Heart size={20} />
+      {saved.ids.length > 0 && <b className="catalog-count">{saved.ids.length}</b>}
+    </button>
+  );
+}
+
+/** The heart on a product: saves it on this device. Hidden where no shopper context exists (builder). */
+export function SaveButton({ product, className = "" }: { product: SiteProduct; className?: string }) {
+  const saved = useSavedItems();
+  if (!saved || product.draft) return null;
+  const on = saved.has(product.id);
+  return (
+    <button
+      type="button"
+      className={`catalog-save ${on ? "is-on" : ""} ${className}`}
+      aria-pressed={on}
+      aria-label={on ? `Remove ${product.name} from saved` : `Save ${product.name}`}
+      onClick={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        saved.toggle(product.id);
+      }}
+    >
+      <Heart size={18} fill={on ? "currentColor" : "none"} />
+    </button>
   );
 }

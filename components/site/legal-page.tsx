@@ -10,6 +10,9 @@ import { LEGAL_KINDS, LEGAL_TITLES, LEGAL_UPDATED, legalDocument, type LegalKind
 import { monaSans } from "@/app/studio-fonts";
 import { SiteFooter, SiteHeader, SUPPORT_FALLBACK } from "./chrome";
 import { PageEffects } from "./page-effects";
+import { requestedPublishedSite } from "@/lib/storefront-request";
+import { siteBaseForRequest } from "@/lib/site-domains";
+import { SiteLegalPage } from "@/components/catalog/site-pages";
 
 // One layout for /support, /privacy, /terms, /refunds and /data-deletion. Styles: app/studio.css (.vc-legal).
 
@@ -21,13 +24,18 @@ export function legalMetadata(kind: LegalKind): Metadata {
   return { title: LEGAL_TITLES[kind], description: legalDocument(kind, SUPPORT_FALLBACK).intro };
 }
 
-export async function LegalPage({ kind, storeId = STORE_ID }: { kind: LegalKind; storeId?: string }) {
+export async function LegalPage({ kind, storeId: requested }: { kind: LegalKind; storeId?: string }) {
+  const storeId = requested ?? STORE_ID;
   // These pages must load even if the database doesn't (Meta and Stripe check them), so both reads fall back.
   const [store, products] = await Promise.all([getStore(storeId).catch(() => null), listProducts(true, "digital", storeId).catch(() => [])]);
   if (!store && storeId !== STORE_ID) notFound();
   const base = storePath(storeId);
   const support = store?.support_email || SUPPORT_FALLBACK;
   const doc = legalDocument(kind, support, store?.name);
+  // Inside a published storefront the policies wear the store's own look (the storefront layout wraps this page).
+  const site = requested && store ? await requestedPublishedSite(storeId).catch(() => null) : null;
+  if (site)
+    return <SiteLegalPage site={site} kind={kind} doc={legalDocument(kind, support, site.name)} base={await siteBaseForRequest(storeId)} support={support} updated={dateFormat.format(new Date(LEGAL_UPDATED))} />;
   return (
     <div id={ROOT_ID} className={`vc ${monaSans.variable}`}>
       <PageEffects rootId={ROOT_ID} />
