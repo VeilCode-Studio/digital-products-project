@@ -6,6 +6,7 @@ import { ownerPage } from "@/lib/auth";
 import { workspaceForUser } from "@/lib/workspace";
 import { getCatalogProduct } from "@/lib/catalog";
 import { loadStoreEditor } from "@/lib/manage-stores";
+import { installedApps } from "@/lib/workspace-apps";
 import { relatedChoices } from "@/lib/related-products";
 import { productPageHref } from "@/lib/product-links";
 import { NavSection } from "@/components/admin-nav";
@@ -28,7 +29,10 @@ export default async function EditProduct({
   if (!product) notFound();
   await requireCatalogFeature(product.storefront_id);
   if (product.kind === "physical") {
-    const data = await loadStoreEditor(product.id, storeId);
+    const [data, apps] = await Promise.all([
+      loadStoreEditor(product.id, storeId),
+      installedApps(storeId).catch(() => null),
+    ]);
     return (
       <>
         <NavSection
@@ -37,6 +41,7 @@ export default async function EditProduct({
         <StoreEditor
           key={`${product.id}-${data.product.revision}`}
           data={data}
+          apps={apps}
         />
       </>
     );

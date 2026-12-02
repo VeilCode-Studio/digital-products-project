@@ -353,3 +353,8 @@
 .custom-look-radius input[type="range"] {width:100%;height:24px!important;padding:0!important;border:0;background:transparent;accent-color:#3656ef;}
 @media(max-width:420px){.custom-look-type{grid-template-columns:1fr;}.look-mode-buttons [data-slot="button"]{width:100%;}.custom-look-sample{padding:24px;}.storefront-create-link{padding:18px;}}
 .se-inline select { flex: 1; min-width: 0; }
+
+/* A field that belongs to an app the workspace hasn't installed (components/store-editor/page-builder.tsx) */
+.se-app-note { margin: 0; padding: 10px 12px; border: 1px dashed #c9d2e3; border-radius: 10px; background: #f8faff; color: #4d5566; font-size: 13px; line-height: 1.5; }
+.se-app-note strong { color: #20232b; }
+.se-app-note a { color: #2b59ff; font-weight: 600; }

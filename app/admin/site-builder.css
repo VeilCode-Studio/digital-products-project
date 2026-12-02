@@ -2079,3 +2079,8 @@ a.template-place-row:hover {
   border-color: #1f2a44;
   color: #fff;
 }
+
+/* An app's settings before it's installed (AppOffer in components/catalog/site-builder.tsx) */
+.builder-app-offer { display: grid; gap: 10px; justify-items: start; padding: 12px 14px; border: 1px dashed #c9d2e3; border-radius: 12px; background: #f8faff; }
+.builder-app-offer p { margin: 0; color: #4d5566; font-size: 13px; line-height: 1.5; }
+.builder-app-offer strong { color: #20232b; }

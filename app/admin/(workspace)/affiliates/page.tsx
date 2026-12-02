@@ -6,6 +6,8 @@ import { listAffiliates, type AffiliateRow } from "@/lib/affiliates";
 import { getEnv } from "@/lib/env";
 import { NavSection } from "@/components/admin-nav";
 import { AffiliatesView } from "@/components/affiliates-view";
+import { AppNotInstalled } from "@/components/apps-view";
+import { appInstalled } from "@/lib/workspace-apps";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Affiliates" };
@@ -13,6 +15,8 @@ export const metadata = { title: "Affiliates" };
 export default async function AffiliatesPage() {
   const owner = await ownerPage();
   const { storeId } = await workspaceForUser(owner.id);
+  if (!(await appInstalled(storeId, "affiliates")))
+    return <><NavSection href="/admin/apps" /><div className="admin-page-heading"><div><span className="eyebrow">APPS</span><h1>Affiliates</h1></div></div><AppNotInstalled app="affiliates" /></>;
   let affiliates: AffiliateRow[] | null = null;
   try { affiliates = await listAffiliates(storeId); }
   catch (error) { console.error("Affiliates unavailable", error instanceof Error ? error.message.slice(0, 200) : ""); }

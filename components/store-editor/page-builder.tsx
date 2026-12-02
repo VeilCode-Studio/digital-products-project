@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2, X } from "lucide-react";
 import { SECTION_LABELS, type IconName, type Media, type Section, type SectionType, type StorePage } from "@/lib/store-page";
@@ -7,6 +8,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { DateTimeField, IconPicker, NumberField, RatingField, Segmented, StringList, Switch, TextArea, TextField } from "./fields";
 import { MediaField, MediaListField } from "./media";
 import { newSectionData, SECTION_SPECS, SINGLE_SECTIONS, type FieldSpec } from "./section-specs";
+import { APPS, type AppKey } from "@/lib/apps";
+
+/** The workspace's installed apps, for fields that belong to one. Null shows every field. */
+export const EditorApps = createContext<readonly AppKey[] | null>(null);
 
 type Data = Record<string, unknown>;
 type Update<T> = (update: (value: T) => T) => void;
@@ -75,8 +80,11 @@ function ItemList({ spec, items, onChange }: { spec: Extract<FieldSpec, { kind: 
 export function SpecFields({ fields, value, onChange }: { fields: FieldSpec[]; value: Data; onChange: Update<Data> }) {
   const set = (key: string, next: unknown) => onChange((data) => ({ ...data, [key]: next }));
   const toggles = fields.filter((spec) => spec.kind === "toggle");
+  const apps = useContext(EditorApps);
   return <>
     {fields.map((spec) => {
+      if (spec.app && apps && !apps.includes(spec.app))
+        return <p key={spec.key} className="se-app-note"><strong>{spec.label}</strong> comes with the {APPS[spec.app].name} app. Install it from <Link href="/admin/apps">Apps</Link> to use it.</p>;
       switch (spec.kind) {
         case "text": return <TextField key={spec.key} label={spec.label} help={spec.help} required={spec.required} max={spec.max} placeholder={spec.placeholder} value={str(value[spec.key])} onChange={(next) => set(spec.key, next)} />;
         case "datetime": return <DateTimeField key={spec.key} label={spec.label} help={spec.help} value={str(value[spec.key])} onChange={(next) => set(spec.key, next || null)} />;

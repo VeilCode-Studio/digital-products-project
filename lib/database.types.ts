@@ -412,6 +412,12 @@ export type Database = {
         Update: Partial<{ gift_card_id: string; stripe_session_id: string; amount: number }>;
         Relationships: [];
       };
+      workspace_apps: {
+        Row: import("./workspace-apps").WorkspaceApp;
+        Insert: Pick<import("./workspace-apps").WorkspaceApp, "store_id" | "app_key"> & Partial<import("./workspace-apps").WorkspaceApp>;
+        Update: Partial<import("./workspace-apps").WorkspaceApp>;
+        Relationships: [];
+      };
       affiliates: {
         Row: Affiliate;
         Insert: Pick<Affiliate, "store_id" | "code" | "name" | "commission_percent"> & Partial<Affiliate>;

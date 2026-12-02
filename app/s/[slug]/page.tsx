@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shopperApps } from "@/lib/workspace-apps";
 import { STORE_ID } from "@/lib/store-config";
 import { productPath } from "@/lib/storefront-paths";
 import { notFound } from "next/navigation";
@@ -112,7 +113,7 @@ export default async function StorePage(props: Params) {
   ].filter((item): item is { href: string; label: string } => item !== null);
 
   return (
-    <StoreFrame store={store} nav={nav} announcement={announcement?.type === "announcement" ? announcement.data.text : undefined} countdownEndsAt={announcement?.type === "announcement" ? announcement.data.endsAt : null} onStorePage>
+    <StoreFrame store={store} nav={nav} announcement={announcement?.type === "announcement" ? announcement.data.text : undefined} countdownEndsAt={announcement?.type === "announcement" && (await shopperApps(store.product.store_id ?? STORE_ID)).includes("countdown") ? announcement.data.endsAt : null} onStorePage>
       {(store.brand.tiktokPixelId || store.brand.metaPixelId) && <AdEvent event="ViewContent" params={{
         content_type: "product", content_id: store.product.id, content_name: store.product.name, currency: store.product.currency.toUpperCase(), value: lowest / 100,
       }} />}

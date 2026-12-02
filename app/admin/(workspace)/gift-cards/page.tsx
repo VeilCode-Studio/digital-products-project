@@ -3,6 +3,8 @@ import { workspaceForUser } from "@/lib/workspace";
 import { listGiftCards, type GiftCard } from "@/lib/gift-cards";
 import { NavSection } from "@/components/admin-nav";
 import { GiftCardsView } from "@/components/gift-cards-view";
+import { AppNotInstalled } from "@/components/apps-view";
+import { appInstalled } from "@/lib/workspace-apps";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Gift cards" };
@@ -10,6 +12,8 @@ export const metadata = { title: "Gift cards" };
 export default async function GiftCardsPage() {
   const owner = await ownerPage();
   const { storeId } = await workspaceForUser(owner.id);
+  if (!(await appInstalled(storeId, "gift_cards")))
+    return <><NavSection href="/admin/apps" /><div className="admin-page-heading"><div><span className="eyebrow">APPS</span><h1>Gift cards</h1></div></div><AppNotInstalled app="gift_cards" /></>;
   let cards: GiftCard[] | null = null;
   try { cards = await listGiftCards(storeId); }
   catch (error) { console.error("Gift cards unavailable", error instanceof Error ? error.message.slice(0, 200) : ""); }

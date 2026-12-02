@@ -1,6 +1,7 @@
 import "server-only";
 import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
+import { appInstalled } from "./workspace-apps";
 import { getCatalogProduct } from "./catalog";
 import { productPath, storePath } from "./storefront-paths";
 import { normalizeSlug, SLUG_PATTERN } from "./short-link-rules";
@@ -39,11 +40,19 @@ export function affiliateFromCookie(header: string | null) {
   return match && SLUG_PATTERN.test(match[1]) ? match[1] : null;
 }
 
-export async function findActiveAffiliate(code: string): Promise<Affiliate | null> {
+/** A creator whose link is switched on, whether or not their workspace still has the Affiliates app. */
+export async function findLiveAffiliate(code: string): Promise<Affiliate | null> {
   if (codeProblem(code)) return null;
   const { data, error } = await getSupabase().from("affiliates").select("*").eq("code", code).eq("active", true).maybeSingle();
   if (error) throw new Error("Could not look up the affiliate");
   return (data as Affiliate | null) ?? null;
+}
+
+/** A creator who earns credit for visits and sales: live, in a workspace with the Affiliates app installed. */
+export async function findActiveAffiliate(code: string): Promise<Affiliate | null> {
+  const affiliate = await findLiveAffiliate(code);
+  // A workspace that removed the app keeps its creators, but new visits and sales aren't credited.
+  return affiliate && (await appInstalled(affiliate.store_id, "affiliates")) ? affiliate : null;
 }
 
 /** Where an affiliate link lands: their product, their storefront, or the store's home page. */

@@ -31,7 +31,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { MediaLibrary, MediaProvider } from "./media";
-import { PageBuilder } from "./page-builder";
+import { EditorApps, PageBuilder } from "./page-builder";
+import type { AppKey } from "@/lib/apps";
 import { ProductTab } from "./product-tab";
 import { BrandTab } from "./brand-tab";
 import { ShippingTab } from "./shipping-tab";
@@ -147,7 +148,7 @@ function ConfirmDialog({
   );
 }
 
-export function StoreEditor({ data }: { data: StoreEditorData }) {
+export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** Installed apps (lib/apps.ts). */ apps?: readonly AppKey[] | null }) {
   const productId = data.product.id;
   const [baseline, setBaseline] = useState<Draft>(() => toDraft(data));
   const [draft, setDraft] = useState<Draft>(baseline);
@@ -635,6 +636,7 @@ export function StoreEditor({ data }: { data: StoreEditorData }) {
                     </p>
                   </div>
                 </div>
+                <EditorApps.Provider value={apps}>
                 <PageBuilder
                   page={draft.page}
                   problem={
@@ -653,6 +655,7 @@ export function StoreEditor({ data }: { data: StoreEditorData }) {
                     }))
                   }
                 />
+                </EditorApps.Provider>
               </section>
             )}
             {tab === "brand" && (

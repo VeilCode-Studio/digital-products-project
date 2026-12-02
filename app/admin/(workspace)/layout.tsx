@@ -9,6 +9,7 @@ import { platformFeatures } from "@/lib/platform-features";
 import {billingConfig,workspaceBilling} from '@/lib/billing-access';
 import {hasSellingAccess} from '@/lib/billing-plans';
 import {workspaceAccess} from "@/lib/workspace-access";
+import { installedApps } from "@/lib/workspace-apps";
 import {WorkspaceAccessBoundary} from "@/components/workspace-access-boundary";
 import Link from 'next/link';
 import '../billing.css';
@@ -27,11 +28,13 @@ export default async function WorkspaceLayout({
   const store = await getStore(storeId);
   const { flags } = await platformFeatures();
   const billing = (await billingConfig()).enabled ? await workspaceBilling(storeId) : undefined;
+  const apps = await installedApps(storeId).catch(() => undefined);
   return (
     <AdminShell
       owner={owner}
       platformAdmin={isPlatformAdmin(owner.id)}
       featureFlags={flags}
+      apps={apps}
       storeName={store.name}
       storefrontHref={
         flags.storefronts && store.site_published

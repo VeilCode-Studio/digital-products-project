@@ -1,0 +1,115 @@
+import type { StoreSite } from "./store-site";
+
+// PodStore Apps: optional features a workspace installs from /admin/apps. Core selling (products,
+// orders, checkout, discounts, reviews, the email list) is always on; anything here is off until the
+// owner installs it. Installs live in workspace_apps (lib/workspace-apps.ts).
+//
+// Removing an app hides its pages and storefront pieces and stops new activity, but keeps its data and
+// settings, so installing it again picks up where it left off. Anything a customer already paid for keeps
+// working: gift cards that were sold can still be spent at checkout.
+
+export type AppCategory = "Sell more" | "Marketing";
+
+export type AppDefinition = {
+  name: string;
+  category: AppCategory;
+  /** One line for the app card. */
+  tagline: string;
+  /** What installing it adds, one short item each. */
+  adds: string[];
+  /** Where to set it up once installed. */
+  setup: { label: string; href: string };
+  /** What removing it stops, and what it keeps. */
+  stops: string;
+  keeps: string;
+  /** A plan note, when part of the app needs one. */
+  planNote?: string;
+  icon: "gift" | "users" | "timer" | "shopping-bag";
+  /** The date it became an app, YYYY-MM-DD. */
+  added: string;
+};
+
+export const APPS = {
+  gift_cards: {
+    name: "Gift cards",
+    category: "Sell more",
+    tagline: "Sell gift cards on your storefront, and issue cards yourself for giveaways or apologies.",
+    adds: [
+      "A Gift cards page on your storefront, with a footer link",
+      "Codes emailed to the recipient with the buyer's message",
+      "A Gift cards page in your dashboard to issue cards and see balances",
+    ],
+    setup: { label: "Turn on sales in the storefront studio, Products step", href: "/admin/gift-cards" },
+    stops: "Hides the storefront Gift cards page and stops new cards being sold or issued.",
+    keeps: "Every card already sold or issued still works at checkout until its balance is spent, and your card list is kept.",
+    planNote: "Selling cards on a storefront needs the Grow plan.",
+    icon: "gift",
+    added: "2026-12-02",
+  },
+  affiliates: {
+    name: "Affiliates",
+    category: "Marketing",
+    tagline: "Give creators their own link and a commission, and see the sales they bring.",
+    adds: [
+      "A link for each creator, like /via/sam",
+      "Visits, paid orders and commission per creator",
+      "A record of what you've paid out and what you still owe",
+    ],
+    setup: { label: "Add your first creator", href: "/admin/affiliates" },
+    stops: "Creator links still take visitors to your store, but new visits and sales aren't credited.",
+    keeps: "Creators, their codes, past sales and payouts are kept.",
+    icon: "users",
+    added: "2026-12-02",
+  },
+  countdown: {
+    name: "Countdown timers",
+    category: "Sell more",
+    tagline: "A live sale countdown that disappears by itself when the time is up.",
+    adds: [
+      "A countdown bar above your storefront header",
+      "A countdown in a product page's announcement bar",
+    ],
+    setup: { label: "Set one in the storefront studio, Homepage step", href: "/admin/site" },
+    stops: "Hides every countdown on your storefronts and product pages.",
+    keeps: "Your countdown settings are kept for next time.",
+    icon: "timer",
+    added: "2026-12-02",
+  },
+  order_bump: {
+    name: "Order bump",
+    category: "Sell more",
+    tagline: "Offer one more product at the bottom of the bag, added in one tap.",
+    adds: ["A product suggestion in the storefront bag with an Add button"],
+    setup: { label: "Choose the product in the storefront studio, Products step", href: "/admin/site" },
+    stops: "Takes the offer out of the bag.",
+    keeps: "The product and line you chose are kept.",
+    icon: "shopping-bag",
+    added: "2026-12-02",
+  },
+} as const satisfies Record<string, AppDefinition>;
+
+export type AppKey = keyof typeof APPS;
+export const APP_KEYS = Object.keys(APPS) as AppKey[];
+export const isAppKey = (value: unknown): value is AppKey =>
+  typeof value === "string" && Object.hasOwn(APPS, value);
+
+/** Dashboard pages that belong to an app; their sidebar links show only once it's installed. */
+export const APP_NAV: Partial<Record<string, AppKey>> = {
+  "/admin/gift-cards": "gift_cards",
+  "/admin/affiliates": "affiliates",
+};
+
+/**
+ * The storefront as shoppers see it: settings of apps that aren't installed are left out. The saved
+ * draft keeps them, so reinstalling an app brings its settings back.
+ */
+export function withApps(site: StoreSite, installed: readonly AppKey[]): StoreSite {
+  const has = (key: AppKey) => installed.includes(key);
+  const shown: StoreSite = { ...site };
+  if (!has("countdown")) delete shown.countdown;
+  if (!has("order_bump")) delete shown.bagOffer;
+  if (!has("gift_cards")) delete shown.giftCards;
+  if (!shown.giftCards?.enabled && shown.navigation.some((n) => n.target === "gift-card"))
+    shown.navigation = shown.navigation.filter((n) => n.target !== "gift-card");
+  return shown;
+}

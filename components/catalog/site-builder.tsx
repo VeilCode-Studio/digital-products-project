@@ -55,6 +55,8 @@ import {
   type StoreSite,
 } from "@/lib/store-site";
 import type { loadSiteEditor } from "@/lib/store-sites";
+import { APPS, withApps, type AppKey } from "@/lib/apps";
+import { InstallAppButton } from "@/components/apps-view";
 import { DeleteStoreButton } from "@/components/delete-store-button";
 import { PreviewStorefrontButton } from "./storefront-actions";
 
@@ -125,6 +127,10 @@ export function SiteBuilder({
       ? `/sites/${initial.storefrontId}`
       : `/shops/${storeId}`;
   const members = products.filter((p) => site.productIds.includes(p.id));
+  const apps = initial.apps,
+    hasApp = (key: AppKey) => apps.includes(key),
+    // The preview shows what shoppers will see: settings of apps that aren't installed are left out.
+    shown = withApps(site, apps);
   const template = findTemplate(site.template);
   const checks = siteQuality(site, products);
   const doneChecks = checks.filter((c) => c.done).length;
@@ -563,6 +569,8 @@ export function SiteBuilder({
                     : "Your Spotlight homepage will focus on this product."}
                 </p>
                 <h3>Offer one more thing in the bag</h3>
+                {hasApp("order_bump") ? (
+                  <>
                 <Choice
                   label="Bag offer"
                   value={site.bagOffer?.productId ?? ""}
@@ -599,7 +607,13 @@ export function SiteBuilder({
                   Shoppers see it at the bottom of their bag with a one-tap
                   Add button. A small, low-priced add-on works best.
                 </p>
+                  </>
+                ) : (
+                  <AppOffer app="order_bump" />
+                )}
                 <h3>Sell gift cards</h3>
+                {hasApp("gift_cards") ? (
+                  <>
                 <label className="builder-check">
                   <input
                     type="checkbox"
@@ -656,6 +670,10 @@ export function SiteBuilder({
                   emailed to the person they choose. Issue cards yourself on the
                   Gift cards page in your dashboard.
                 </p>
+                  </>
+                ) : (
+                  <AppOffer app="gift_cards" />
+                )}
               </>
             )}
             {step === "collections" && (
@@ -967,7 +985,7 @@ export function SiteBuilder({
                   items={[
                     { value: "home", label: "Home" },
                     { value: "shop", label: "Shop" },
-                    ...(site.giftCards?.enabled ? [{ value: "gift-card", label: "Gift cards" }] : []),
+                    ...(shown.giftCards?.enabled ? [{ value: "gift-card", label: "Gift cards" }] : []),
                     ...site.collections.map((c) => ({
                       value: `collection:${c.id}`,
                       label: c.name,
@@ -1211,6 +1229,8 @@ export function SiteBuilder({
                     onChange={(e) => change({ announcement: e.target.value })}
                   />
                 </label>
+                {hasApp("countdown") ? (
+                  <>
                 <label>
                   Sale countdown <span className="optional">optional</span>
                   <Input
@@ -1237,6 +1257,10 @@ export function SiteBuilder({
                   A bar above your header counts down to the time you pick, in your
                   own time zone, then disappears by itself.
                 </p>
+                  </>
+                ) : (
+                  <AppOffer app="countdown" />
+                )}
                 <SiteImagePicker
                   label="Homepage photograph"
                   onPendingChange={imageBusy}
@@ -1544,10 +1568,10 @@ export function SiteBuilder({
               storefrontId={initial.storefrontId ?? undefined}
               base={base}
               products={products}
-              offer={site.bagOffer}
+              offer={shown.bagOffer}
               demo
             >
-            <SiteFrame site={site} base={base} preview>
+            <SiteFrame site={shown} base={base} preview>
               {step === "pages" && site.pages.length > 0 ? (
                 <main className="catalog-page-copy">
                   <span className="catalog-eyebrow">{site.name}</span>
@@ -1558,7 +1582,7 @@ export function SiteBuilder({
                 (step === "collections" && site.collections.length > 0) ? (
                 <SiteShop
                   key={step}
-                  site={site}
+                  site={shown}
                   products={products}
                   collection={
                     step === "collections"
@@ -1568,7 +1592,7 @@ export function SiteBuilder({
                   preview
                 />
               ) : (
-                <SiteHome site={site} products={products} base={base} preview />
+                <SiteHome site={shown} products={products} base={base} preview />
               )}
             </SiteFrame>
             </StoreCartProvider>
@@ -1634,6 +1658,17 @@ function Segmented({
           </Button>
         ))}
       </div>
+    </div>
+  );
+}
+/** In the studio, in place of an app's settings until the workspace installs it. */
+function AppOffer({ app }: { app: AppKey }) {
+  return (
+    <div className="builder-app-offer">
+      <p>
+        <strong>{APPS[app].name}</strong> is an app. {APPS[app].tagline}
+      </p>
+      <InstallAppButton app={app} />
     </div>
   );
 }

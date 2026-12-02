@@ -2,9 +2,11 @@
 // turns validation paths (page.sections[2].data.items[0].title) into readable labels. Limits mirror
 // lib/store-page.ts, which stays the authority.
 import type { Section, SectionType, StorePage } from "@/lib/store-page";
+import type { AppKey } from "@/lib/apps";
 
 type Accept = readonly ("image" | "video")[];
-type Base = { key: string; label: string; help?: string };
+/** app: the field belongs to an app (lib/apps.ts) and shows only once the workspace installs it. */
+type Base = { key: string; label: string; help?: string; app?: AppKey };
 export type FieldSpec = Base & (
   | { kind: "text"; max: number; required?: boolean; placeholder?: string }
   | { kind: "datetime" }
@@ -31,7 +33,7 @@ const text = (item: Record<string, unknown>, key: string) => typeof item[key] ==
 export const SECTION_SPECS: Record<SectionType, { description: string; fields: FieldSpec[] }> = {
   announcement: { description: "A slim bar above the header for an offer or shipping message.", fields: [
     { kind: "text", key: "text", label: "Message", max: 120, required: true, placeholder: "Free tracked US shipping · 30-day returns" },
-    { kind: "datetime", key: "endsAt", label: "Countdown ends", help: "Optional. Adds a live countdown to the bar, in your time zone. The countdown disappears once the time is up; the message stays." },
+    { kind: "datetime", key: "endsAt", app: "countdown", label: "Countdown ends", help: "Optional. Adds a live countdown to the bar, in your time zone. The countdown disappears once the time is up; the message stays." },
   ] },
   hero: { description: "The product gallery, price, options and buy button. Every store needs one.", fields: [
     { kind: "mediaList", key: "media", label: "Gallery", accept: ANY, max: 12, help: "The first image is the main product photo. Add a short clip to show it in action; it plays when its slide is open." },

@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Apps", area: "Platform", added: "2026-12-02", href: "/admin/apps",
+    summary: "Install the extras your store needs, like gift cards, affiliates, countdowns and the order bump, and remove them any time without losing their data." },
   { name: "Gift cards", area: "Sell", added: "2026-12-02", href: "/admin/gift-cards",
     summary: "Shoppers buy gift cards on your storefront and the recipient gets the code by email. Issue cards yourself, and the balance carries over until it's spent." },
   { name: "Countdown timers", area: "Sell", added: "2026-12-02", href: "/admin/site",

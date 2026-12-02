@@ -553,3 +553,39 @@
 .admin-shell .gift-summary strong { font-size: 22px; letter-spacing: -.02em; }
 .admin-shell .gift-summary p { margin: 0; color: var(--ad-text); font-size: 13px; line-height: 1.5; }
 @media (max-width: 760px) { .admin-shell .gift-summary { grid-template-columns: minmax(0, 1fr); } }
+
+/* Apps (components/apps-view.tsx) */
+.admin-shell .apps-summary { margin: 0 0 14px; color: var(--ad-soft); font-size: 13px; }
+.admin-shell .apps-summary strong { color: var(--ad-text); }
+.admin-shell .apps-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
+.admin-shell .app-card { display: flex; flex-direction: column; gap: 12px; padding: 18px; border: 1px solid var(--ad-edge); border-radius: 16px; background: var(--ad-card); box-shadow: var(--ad-shadow); }
+.admin-shell .app-card.is-installed { border-color: #c9d5ff; }
+.admin-shell .app-card > header { display: flex; align-items: center; gap: 12px; }
+.admin-shell .app-card > header > div { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.admin-shell .app-card h2 { margin: 0; font-size: 16px; letter-spacing: -.01em; }
+.admin-shell .app-category { color: var(--ad-soft); font-size: 12px; }
+.admin-shell .app-badge { display: inline-flex; align-items: center; gap: 4px; padding: 4px 9px; border-radius: 999px; background: #e8f6ee; color: #1d6b40; font-size: 11px; font-weight: 650; white-space: nowrap; }
+.admin-shell .app-icon { display: grid; place-items: center; flex-shrink: 0; width: 44px; height: 44px; border-radius: 12px; background: var(--ad-wash); color: var(--ad-cobalt); }
+.admin-shell .app-icon-gift_cards { background: #fdf0e8; color: #b44d16; }
+.admin-shell .app-icon-affiliates { background: #edf7f1; color: #23784a; }
+.admin-shell .app-icon-countdown { background: #fdecef; color: #b4233f; }
+.admin-shell .app-tagline { margin: 0; color: var(--ad-text); font-size: 14px; line-height: 1.5; }
+.admin-shell .app-adds { display: grid; gap: 6px; margin: 0; padding: 0 0 0 18px; color: var(--ad-soft); font-size: 13px; line-height: 1.45; }
+.admin-shell .app-plan-note { margin: 0; padding: 8px 10px; border-radius: 8px; background: #f6f7f9; color: var(--ad-soft); font-size: 12px; }
+.admin-shell .app-card > footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: auto; padding-top: 4px; }
+.admin-shell .app-card > footer .button { gap: 6px; }
+.admin-shell .app-remove { color: var(--ad-soft); }
+.admin-shell .app-setup-hint { margin: -4px 0 0; color: var(--ad-soft); font-size: 12px; }
+.admin-shell .apps-footnote { margin: 18px 0 0; color: var(--ad-soft); font-size: 13px; }
+.app-remove-keeps { display: flex; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: #f1f8f4; color: #1d5a37; font-size: 13px; line-height: 1.45; }
+.app-remove-keeps svg { margin-top: 2px; }
+.admin-shell .app-required { display: flex; gap: 18px; align-items: flex-start; padding: clamp(18px, 3vw, 28px); }
+.admin-shell .app-required h2 { margin: 6px 0 6px; font-size: 20px; }
+.admin-shell .app-required p { margin: 0 0 12px; color: var(--ad-soft); }
+.admin-shell .app-required ul { display: grid; gap: 6px; margin: 0 0 18px; padding: 0; list-style: none; font-size: 14px; }
+.admin-shell .app-required li { display: flex; gap: 8px; align-items: center; }
+.admin-shell .app-required li svg { color: #23784a; }
+.admin-shell .app-required-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.admin-shell .spin { animation: app-spin .8s linear infinite; }
+@keyframes app-spin { to { transform: rotate(360deg); } }
+@media (max-width: 560px) { .admin-shell .app-required { flex-direction: column; } }

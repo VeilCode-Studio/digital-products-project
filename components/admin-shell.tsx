@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
 import { ArrowUpRight, ShieldCheck } from "lucide-react";
 import type { PlatformFeatureFlags } from "@/lib/platform-feature-definitions";
+import type { AppKey } from "@/lib/apps";
 import { Brand } from "./store";
 import { AdminProfileMenu, SignOutButton } from "./admin-account-menu";
 import { AdminNav, AdminNavProvider } from "./admin-nav";
@@ -19,6 +20,7 @@ export function AdminShell({
   storefrontHref = "/",
   platformAdmin = false,
   featureFlags,
+  apps,
 }: {
   children: React.ReactNode;
   /** Older callers named the active link; the nav now reads it from the URL. */
@@ -27,6 +29,8 @@ export function AdminShell({
   storefrontHref?: string;
   platformAdmin?: boolean;
   featureFlags?: PlatformFeatureFlags;
+  /** Installed apps (lib/apps.ts); their pages join the sidebar. */
+  apps?: readonly AppKey[];
   owner?: Pick<User, "email" | "user_metadata">;
 }) {
   const profile = ownerProfile(owner);
@@ -35,7 +39,7 @@ export function AdminShell({
       <div className={`admin-shell ${monaSans.variable}`}>
         <aside className="admin-sidebar">
           <Brand name={storeName} />
-          <AdminNav featureFlags={featureFlags} />
+          <AdminNav featureFlags={featureFlags} apps={apps} />
           <div className="sidebar-bottom">
             {platformAdmin && (
               <Link href="/admin/platform">

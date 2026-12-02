@@ -1,5 +1,6 @@
 import { requireWorkspace } from "@/lib/workspace";
 import { apiError, HttpError, jsonObject, sameOrigin } from "@/lib/http";
+import { requireApp } from "@/lib/workspace-apps";
 import { createAffiliate, recordAffiliatePayout, setAffiliateActive } from "@/lib/affiliates";
 
 export const runtime = "nodejs";
@@ -9,6 +10,7 @@ export async function POST(req: Request) {
   try {
     sameOrigin(req);
     const { storeId } = await requireWorkspace();
+    await requireApp(storeId, "affiliates");
     const body = await jsonObject(req, 4_000);
     let result: unknown = {};
     switch (body.action) {

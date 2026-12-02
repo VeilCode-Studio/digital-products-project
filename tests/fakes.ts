@@ -88,6 +88,7 @@ export const state = {
   affiliates: [] as Row[],
   gift_cards: [] as Row[],
   gift_card_redemptions: [] as Row[],
+  workspace_apps: [] as Row[],
   dbError: false,
   insertError: null as DbError,
   markSentError: false,
@@ -252,6 +253,7 @@ function rows(table: string): Row[] {
       "affiliates",
       "gift_cards",
       "gift_card_redemptions",
+      "workspace_apps",
     ].includes(table)
   )
     throw new Error(`Unexpected table: ${table}`);
@@ -355,6 +357,12 @@ class Query implements PromiseLike<Result> {
         if (existing) { if (!this.ignoreDuplicates) Object.assign(existing, value); }
         else tableRows.push({ sent_at: new Date().toISOString(), ...value });
       }
+      return { data: null, error: null };
+    }
+    if (this.operation === "upsert" && this.table === "workspace_apps") {
+      const existing = tableRows.find((row) => row.store_id === this.values.store_id && row.app_key === this.values.app_key);
+      if (existing) { if (!this.ignoreDuplicates) Object.assign(existing, this.values); }
+      else tableRows.push({ installed_at: new Date().toISOString(), installed_by: null, ...this.values });
       return { data: null, error: null };
     }
     if (this.operation === "upsert") {
@@ -1192,6 +1200,7 @@ export function resetFakes() {
   state.affiliates = [];
   state.gift_cards = [];
   state.gift_card_redemptions = [];
+  state.workspace_apps = [];
   sendBatch.mockReset().mockResolvedValue({ data: { data: [] }, error: null });
   couponsCreate.mockReset().mockImplementation(async (input: Row) => ({
     id: `coupon_${randomUUID().slice(0, 8)}`,

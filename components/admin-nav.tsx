@@ -6,6 +6,7 @@ import {
   FEATURE_NAV,
   type PlatformFeatureFlags,
 } from "@/lib/platform-feature-definitions";
+import { APP_NAV, type AppKey } from "@/lib/apps";
 import {
   BarChart3,
   ClipboardCheck,
@@ -28,13 +29,17 @@ import {
   UsersRound,
   Truck,
   CreditCard,
+  Blocks,
 } from "lucide-react";
 
 // The sidebar, grouped in the order the work flows: find and build, sell and ship, grow, then setup.
 export const ADMIN_GROUPS = [
   {
     label: null,
-    links: [{ href: "/admin", label: "Overview", Icon: LayoutDashboard }],
+    links: [
+      { href: "/admin", label: "Overview", Icon: LayoutDashboard },
+      { href: "/admin/apps", label: "Apps", Icon: Blocks },
+    ],
   },
   {
     label: "Build",
@@ -136,7 +141,8 @@ export function NavSection({ href }: { href: string }) {
 
 export function AdminNav({
   featureFlags,
-}: { featureFlags?: PlatformFeatureFlags } = {}) {
+  apps,
+}: { featureFlags?: PlatformFeatureFlags; apps?: readonly AppKey[] } = {}) {
   const pathname = usePathname();
   const { override } = useContext(SectionContext);
   const fromUrl = sectionFor(pathname);
@@ -173,8 +179,10 @@ export function AdminNav({
           {group.links
             .filter(
               ({ href }) =>
-                !FEATURE_NAV[href] ||
-                featureFlags?.[FEATURE_NAV[href]!] !== false,
+                (!FEATURE_NAV[href] ||
+                  featureFlags?.[FEATURE_NAV[href]!] !== false) &&
+                // An app's page is listed once it's installed; until apps load, keep the link.
+                (!APP_NAV[href] || !apps || apps.includes(APP_NAV[href]!)),
             )
             .map(({ href, label, Icon }) => (
               <Link

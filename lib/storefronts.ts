@@ -16,6 +16,8 @@ import { paymentContext } from "./payment-connections";
 import { STORE_UUID } from "./storefront-paths";
 import type { StorefrontRecord } from "./storefront-record.types";
 import { requireFeature, featureEnabled } from "./platform-features";
+import { withApps } from "./apps";
+import { installedApps, shopperApps } from "./workspace-apps";
 
 export async function listStorefronts(storeId: string) {
   if (!(await featureEnabled("storefronts"))) return [];
@@ -112,10 +114,11 @@ export async function createStorefront(
 }
 export async function loadSiteEditor(storeId: string, storefrontId?: string) {
   await requireFeature("storefronts");
-  const [store, row, all] = await Promise.all([
+  const [store, row, all, apps] = await Promise.all([
     getStore(storeId),
     resolveStorefront(storeId, storefrontId, true),
     siteProducts(storeId, false),
+    installedApps(storeId),
   ]);
   const site = row
     ? parseStoreSite(
@@ -139,6 +142,8 @@ export async function loadSiteEditor(storeId: string, storefrontId?: string) {
     storefrontId: row?.id ?? null,
     products: all.filter((p) => !p.storefrontId || p.storefrontId === row?.id),
     revision: row?.revision ?? 0,
+    /** Installed apps (lib/apps.ts): the studio shows their settings and previews them. */
+    apps,
     published: !!row?.site_published,
     publishedAt: row?.published_at ?? null,
   };
@@ -153,11 +158,13 @@ export async function publishedSite(
     throw e;
   });
   if (!row?.site_published) return null;
+  let site: StoreSite;
   try {
-    return parseStoreSite(row.site_published);
+    site = parseStoreSite(row.site_published);
   } catch {
     return null;
   }
+  return withApps(site, await shopperApps(storeId));
 }
 export async function saveStoreSite(
   storeId: string,

@@ -39,6 +39,9 @@ beforeEach(() => {
   resetFakes();
   jar.clear();
   jar.set("veilcode_owner", "owner-token");
+  // These features are apps (lib/apps.ts); the workspace has them installed.
+  state.workspace_apps.push({ store_id: STORE_ID, app_key: "affiliates" });
+  state.workspace_apps.push({ store_id: STORE_ID, app_key: "order_bump" });
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });

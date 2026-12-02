@@ -1,5 +1,6 @@
 import "server-only";
 import { getStore, getCatalogProduct, listProducts } from "../catalog";
+import { withApps } from "../apps";
 import { loadSiteEditor, saveStoreSite, manageStoreSite } from "../store-sites";
 import {
   generateSiteLook,
@@ -144,12 +145,14 @@ export async function assistantSitePreview(
     store = data.storefrontId
       ? await getStorefrontRecord(storeId, data.storefrontId)
       : null;
-  const site =
+  const raw =
     version === "published"
       ? store?.site_published
         ? parseStoreSite(store.site_published)
         : null
       : data.site;
+  // Previews show the store as shoppers would: settings of apps that aren't installed are left out.
+  const site = raw && withApps(raw, data.apps);
   if (!site) throw new HttpError(404, "This storefront is not published yet.");
   const rows = await listProducts(false, undefined, storeId),
     db = getSupabase(),
