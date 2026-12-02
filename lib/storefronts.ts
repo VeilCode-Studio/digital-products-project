@@ -166,6 +166,26 @@ export async function publishedSite(
   }
   return withApps(site, await shopperApps(storeId));
 }
+/** Every photo shoppers may load from this workspace's published storefronts: logos, heroes, blocks and collections. */
+export function siteImagePaths(site: StoreSite) {
+  return [
+    site.logoPath,
+    site.heroImagePath,
+    ...site.sections.filter((s) => s.enabled).map((s) => s.imagePath),
+    ...site.collections.map((c) => c.imagePath),
+  ].filter((path): path is string => !!path);
+}
+export async function publishedSiteImage(storeId: string, path: string) {
+  for (const row of await listStorefronts(storeId)) {
+    if (!row.site_published) continue;
+    try {
+      if (siteImagePaths(parseStoreSite(row.site_published)).includes(path)) return true;
+    } catch {
+      // A storefront that no longer parses shows nothing.
+    }
+  }
+  return false;
+}
 export async function saveStoreSite(
   storeId: string,
   ownerId: string,

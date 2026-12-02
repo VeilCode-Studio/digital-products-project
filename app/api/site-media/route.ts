@@ -1,5 +1,5 @@
 import { STORE_UUID } from "@/lib/storefront-paths";
-import { publishedSite } from "@/lib/store-sites";
+import { publishedSiteImage } from "@/lib/storefronts";
 import { ownerUser } from "@/lib/auth";
 import { workspaceForUser } from "@/lib/workspace";
 import { storefrontMediaBase } from "@/lib/storefront";
@@ -15,8 +15,8 @@ export async function GET(req: Request) {
   )
     return new Response(null, { status: 404 });
   try {
-    const site = await publishedSite(storeId);
-    const publicImage = site?.logoPath === path || site?.heroImagePath === path;
+    // Any photo a published storefront shows is public; anything else is the owner's draft.
+    const publicImage = await publishedSiteImage(storeId, path);
     if (!publicImage) {
       const owner = await ownerUser();
       if (!owner || (await workspaceForUser(owner.id)).storeId !== storeId)

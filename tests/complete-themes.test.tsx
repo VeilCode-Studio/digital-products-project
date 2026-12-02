@@ -1,7 +1,8 @@
 import { existsSync, statSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import { OWNER_ID, resetFakes, state, upload } from "./fakes";
+import { OWNER_ID, resetFakes, seedStorefront, state, upload } from "./fakes";
+import { GET as siteMedia } from "../app/api/site-media/route";
 import { STORE_ID } from "../lib/store-config";
 import { COMPLETE_THEMES } from "../lib/complete-themes";
 import { applyTemplate, findTemplate } from "../lib/site-templates";
@@ -129,5 +130,29 @@ describe("photos on homepage blocks and collections", () => {
     expect(html).toContain("catalog-banner has-photo");
     expect(html.match(/11111111-1111-4111-8111-111111111111/g)?.length).toBeGreaterThanOrEqual(3);
     expect(() => parseStoreSite({ ...site, sections: [{ ...site.sections[1], imagePath: "elsewhere/x.jpg" }] })).toThrow("uploaded to this store");
+  });
+});
+
+describe("serving storefront photos to shoppers", () => {
+  const photo = (n: number) => `${STORE_ID}/site/${String(n).repeat(8)}-1111-4111-8111-111111111111.jpg`;
+  const get = (path: string) => siteMedia(new Request(`https://pod.example/api/site-media?path=${encodeURIComponent(path)}`));
+
+  it("serves every photo a published storefront shows, on any storefront, and keeps drafts private", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    seedStorefront({ ...starterSite("First", "catalog"), heroImagePath: photo(1) });
+    const second = parseStoreSite({
+      ...starterSite("Second", "catalog"),
+      heroImagePath: photo(2),
+      collections: [{ id: "c1", slug: "living", name: "Living", description: "", productIds: [], imagePath: photo(3) }],
+      sections: [
+        { id: "story-1", type: "story", enabled: true, title: "Story", text: "Hi", imagePath: photo(4) },
+        { id: "banner-1", type: "banner", enabled: false, title: "Hidden", text: "", imagePath: photo(5) },
+      ],
+    });
+    seedStorefront(second);
+    seedStorefront({ ...starterSite("Draft", "catalog"), heroImagePath: photo(6) }, STORE_ID, false);
+    for (const n of [1, 2, 3, 4]) expect((await get(photo(n))).status, `photo ${n}`).toBe(302);
+    // A hidden block's photo and a draft storefront's photo aren't public.
+    for (const n of [5, 6]) expect((await get(photo(n))).status, `photo ${n}`).toBe(404);
   });
 });
