@@ -24,6 +24,23 @@ export type ThemeProduct = {
   faq: { question: string; answer: string }[];
 };
 
+/** Where a theme's button or tile leads: the shop, a collection by name, or a product by key. */
+export type ThemeLink = "shop" | `collection:${string}` | `product:${string}`;
+export type ThemeBlock = {
+  type: import("./store-site").SiteSection["type"];
+  title?: string;
+  text?: string;
+  photo?: string;
+  layout?: "left" | "right" | "grid" | "mosaic";
+  tone?: "soft" | "accent" | "dark";
+  spacing?: "compact" | "roomy";
+  align?: "center";
+  button?: { label: string; to: ThemeLink };
+  /** The product a spotlight shows, by key. */
+  product?: string;
+  items?: { title: string; text: string; photo?: string; to?: ThemeLink }[];
+};
+
 export type CompleteTheme = {
   id: string;
   /** The design it uses (SITE_TEMPLATES). */
@@ -35,11 +52,9 @@ export type CompleteTheme = {
   cover: string;
   storeName: string;
   description: string;
-  heroTitle: string;
   heroImage: string;
-  /** Photos for homepage blocks by type. */
-  sectionImages: { story?: string; banner?: string };
-  story: { title: string; text: string };
+  /** The homepage, top to bottom. */
+  homepage: ThemeBlock[];
   collections: { name: string; description: string; photo: string; products: string[] }[];
   /** Product keys shown in the homepage's featured block, in order. */
   featured: string[];
@@ -61,13 +76,37 @@ export const COMPLETE_THEMES: CompleteTheme[] = [
     cover: "hero.jpg",
     storeName: "Hearth & Oak",
     description: "Solid, comfortable furniture for rooms you actually live in.",
-    heroTitle: "Rooms that feel like home",
     heroImage: "hero.jpg",
-    sectionImages: { story: "story.jpg", banner: "banner.jpg" },
-    story: {
-      title: "Built slowly, made to stay",
-      text: "We started in a small workshop with one idea: furniture should get better with age, not end up on the curb. Every piece is designed to be sat on, slept on and lived around for years.\n\nTell your own story here: who makes your pieces, where, and why it matters to you.",
-    },
+    homepage: [
+      { type: "hero", title: "Rooms that feel like home", text: "Solid, comfortable furniture for rooms you actually live in.", button: { label: "Shop the living room", to: "collection:Living room" } },
+      { type: "collections", title: "Shop by room" },
+      { type: "spotlight", title: "Our best seller", product: "hale", text: "Full-grain leather that only gets better, on a frame built to outlast trends.", tone: "soft" },
+      { type: "products", title: "Best sellers", text: "Our most-loved pieces, made to be lived with." },
+      { type: "feature", title: "Made for real life", text: "Kids, pets, Sunday naps and long dinners. Every piece is built from solid wood and tough fabrics, then tested the way you'll actually use it.", photo: "hale-3.jpg", layout: "right", button: { label: "Shop sofas", to: "collection:Living room" } },
+      {
+        type: "gallery", title: "Find your room", text: "Tap a room to shop the pieces in it.", layout: "mosaic",
+        items: [
+          { title: "Living room", text: "Sofas and armchairs", photo: "col-living.jpg", to: "collection:Living room" },
+          { title: "Dining", text: "Chairs for long dinners", photo: "col-dining.jpg", to: "collection:Dining" },
+          { title: "Bedroom", text: "Calm and simple", photo: "col-bedroom.jpg", to: "collection:Bedroom" },
+          { title: "Reading corner", text: "Sunny Wingback Armchair", photo: "sunny-2.jpg", to: "product:sunny" },
+          { title: "Lighting", text: "Warm light everywhere", photo: "arc-2.jpg", to: "collection:Lighting" },
+          { title: "Warm and layered", text: "Shop the living room", photo: "story.jpg", to: "collection:Living room" },
+        ],
+      },
+      { type: "banner", title: "Try it at home for 100 nights", text: "Free delivery to the room of your choice, and free collection if it's not right.", photo: "banner.jpg", button: { label: "Shop everything", to: "shop" } },
+      { type: "story", title: "Built slowly, made to stay", text: "We started in a small workshop with one idea: furniture should get better with age, not end up on the curb. Every piece is designed to be sat on, slept on and lived around for years.\n\nTell your own story here: who makes your pieces, where, and why it matters to you.", photo: "col-dining.jpg" },
+      {
+        type: "faq", title: "Questions, answered", align: "center",
+        items: [
+          { title: "How long does delivery take?", text: "In-stock pieces usually arrive within 2 weeks. We'll email you to book a delivery day." },
+          { title: "Can I return something?", text: "Yes. You have 100 nights to decide, and we'll collect it for free if it isn't right." },
+          { title: "Do I need to assemble anything?", text: "Sofas and chairs arrive ready to use. Our team builds beds in your room." },
+        ],
+      },
+      { type: "values", title: "Why {name}", text: "Solid wood frames\nFree delivery\n100-night trial\n5-year guarantee", tone: "dark", align: "center" },
+      { type: "newsletter", title: "Rooms worth coming home to", text: "New pieces, styling ideas and the occasional sale. No spam." },
+    ],
     collections: [
       { name: "Living room", description: "Sofas, armchairs and the lamps to read by.", photo: "col-living.jpg", products: ["hale", "juniper", "sunny"] },
       { name: "Bedroom", description: "Calm, simple pieces for better sleep.", photo: "col-bedroom.jpg", products: ["bed"] },
@@ -184,13 +223,37 @@ export const COMPLETE_THEMES: CompleteTheme[] = [
     cover: "hero.jpg",
     storeName: "Glow Botanica",
     description: "Gentle, plant-powered skincare for every day.",
-    heroTitle: "Skin that feels like you again",
     heroImage: "hero.jpg",
-    sectionImages: { story: "story.jpg", banner: "banner.jpg" },
-    story: {
-      title: "Small batches, simple formulas",
-      text: "We make skincare the slow way: in small batches, with short ingredient lists you can actually read.\n\nTell your own story here: who formulates your products, what goes into them and what you leave out.",
-    },
+    homepage: [
+      { type: "hero", title: "Skin that feels like you again", text: "Gentle, plant-powered skincare for every day.", button: { label: "Shop bestsellers", to: "shop" } },
+      { type: "products", title: "Bestsellers", text: "The products our customers reach for every day." },
+      { type: "spotlight", title: "The one to start with", product: "oil", text: "Three drops at night. A silky blend of plant oils that sinks in fast and leaves skin soft by morning.", tone: "soft" },
+      { type: "collections", title: "Shop your routine" },
+      { type: "feature", title: "A ten-minute reset", text: "Once or twice a week, smooth on the Clay Reset Mask, put your feet up and rinse. Skin feels fresh and soft, never tight.", photo: "mask-2.jpg", button: { label: "Shop the mask", to: "product:mask" } },
+      { type: "values", title: "What goes in, and what doesn't", text: "Short ingredient lists\nFragrance-free options\nNever tested on animals\nRecyclable glass", tone: "accent", align: "center" },
+      {
+        type: "gallery", title: "Your routine, step by step", text: "Tap a step to shop it.", layout: "grid",
+        items: [
+          { title: "1. Serum", text: "Daily Glow Serum", photo: "serum-2.jpg", to: "product:serum" },
+          { title: "2. Oil", text: "Botanical Face Oil", photo: "oil-3.jpg", to: "product:oil" },
+          { title: "3. Massage", text: "Rose Quartz Gua Sha Set", photo: "guasha-2.jpg", to: "product:guasha" },
+          { title: "Weekly", text: "Clay Reset Mask", photo: "col-masks.jpg", to: "product:mask" },
+          { title: "Body", text: "Whipped Body Balm", photo: "balm-2.jpg", to: "product:balm" },
+          { title: "Finish", text: "Soft-Focus Compact Powder", photo: "compact-2.jpg", to: "product:compact" },
+        ],
+      },
+      { type: "banner", title: "Your evening ritual, sorted", text: "Pair the face oil with the gua sha set for a five-minute wind-down.", photo: "banner.jpg", button: { label: "Shop tools", to: "collection:Tools & makeup" } },
+      { type: "story", title: "Small batches, simple formulas", text: "We make skincare the slow way: in small batches, with short ingredient lists you can actually read.\n\nTell your own story here: who formulates your products, what goes into them and what you leave out.", photo: "story.jpg" },
+      {
+        type: "faq", title: "Good to know",
+        items: [
+          { title: "Which products should I start with?", text: "Start with the Botanical Face Oil at night and the Daily Glow Serum in the morning. Add the mask once a week." },
+          { title: "Are your products tested on animals?", text: "Never. Say here which certifications you hold, if any." },
+          { title: "What if something doesn't suit my skin?", text: "Tell us within 30 days and we'll refund you." },
+        ],
+      },
+      { type: "newsletter", title: "Join the glow list", text: "Skin tips, new launches and members-only offers." },
+    ],
     collections: [
       { name: "Serums & oils", description: "Concentrated care for a brighter, smoother look.", photo: "col-serums.jpg", products: ["oil", "serum"] },
       { name: "Moisturisers", description: "Rich, comforting hydration.", photo: "col-moisture.jpg", products: ["balm"] },
@@ -299,13 +362,37 @@ export const COMPLETE_THEMES: CompleteTheme[] = [
     cover: "hero.jpg",
     storeName: "Maison Nord",
     description: "Considered everyday clothing, made to be worn often.",
-    heroTitle: "Wear it often. Keep it long.",
     heroImage: "hero.jpg",
-    sectionImages: { story: "story.jpg", banner: "banner.jpg" },
-    story: {
-      title: "Fewer, better clothes",
-      text: "We design a small collection of pieces that work together and last for years, not one season.\n\nTell your own story here: where your clothes are made, by whom and what they're made from.",
-    },
+    homepage: [
+      { type: "hero", title: "Wear it often. Keep it long.", text: "Considered everyday clothing, made to be worn often.", button: { label: "Shop new in", to: "shop" } },
+      { type: "products", title: "New in" },
+      {
+        type: "gallery", title: "The lookbook", text: "Tap a look to shop it.", layout: "mosaic",
+        items: [
+          { title: "The everyday tee", text: "Essential Cotton Tee", photo: "tee-2.jpg", to: "product:tee" },
+          { title: "Wide-leg denim", text: "Wide-Leg Jeans", photo: "jeans-1.jpg", to: "product:jeans" },
+          { title: "Summer denim", text: "Denim Shirt Dress", photo: "dress-1.jpg", to: "product:dress" },
+          { title: "Smart, relaxed", text: "Tailored Check Blazer", photo: "blazer-1.jpg", to: "product:blazer" },
+          { title: "Night out", text: "Biker Leather Jacket", photo: "leather-2.jpg", to: "product:leather" },
+          { title: "Soft layers", text: "Fringed Knit Poncho", photo: "col-knitwear.jpg", to: "product:poncho" },
+        ],
+      },
+      { type: "collections", title: "Shop by category" },
+      { type: "feature", title: "Denim, done properly", text: "Rigid cotton denim in easy shapes that soften as you wear them. Cut to last for years, not one season.", photo: "jeans-3.jpg", layout: "right", tone: "soft", button: { label: "Shop denim", to: "collection:Denim" } },
+      { type: "spotlight", title: "Investment piece", product: "leather", text: "Soft lamb leather, a classic biker cut and silver-tone hardware. The jacket you'll still wear in ten years.", tone: "dark" },
+      { type: "banner", title: "The new season edit", text: "Easy layers and everyday denim, made to be worn together.", photo: "banner.jpg", button: { label: "Shop outerwear", to: "collection:Outerwear" } },
+      { type: "story", title: "Fewer, better clothes", text: "We design a small collection of pieces that work together and last for years, not one season.\n\nTell your own story here: where your clothes are made, by whom and what they're made from.", photo: "story.jpg" },
+      {
+        type: "faq", title: "Fit and care",
+        items: [
+          { title: "How do your clothes fit?", text: "Most pieces are relaxed. Each product page says how it fits and whether to size up or down." },
+          { title: "Can I return something?", text: "Yes, free within 30 days if it's unworn with the tags still on." },
+          { title: "How should I wash denim?", text: "Inside out, cold and not too often. It keeps the colour and shape for longer." },
+        ],
+      },
+      { type: "values", title: "", text: "Organic cotton\nFree returns\nMade in small runs\nDesigned to last", spacing: "compact", align: "center" },
+      { type: "newsletter", title: "Join the list", text: "Early access to new drops and private sales." },
+    ],
     collections: [
       { name: "Knitwear", description: "Soft layers for cooler days.", photo: "col-knitwear.jpg", products: ["poncho"] },
       { name: "Outerwear", description: "Jackets built to be lived in.", photo: "col-outerwear.jpg", products: ["leather", "blazer"] },

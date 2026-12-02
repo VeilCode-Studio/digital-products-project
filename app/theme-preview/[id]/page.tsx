@@ -13,13 +13,13 @@ import "@/components/catalog/catalog-site.css";
 export const dynamicParams = false;
 export const generateStaticParams = () => COMPLETE_THEMES.map((theme) => ({ id: theme.id }));
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
-  const preview = themePreview((await params).id);
+  const preview = await themePreview((await params).id);
   return { title: preview ? `${preview.theme.name} theme preview` : "Theme preview", robots: { index: false, follow: false } };
 }
 
 /** A complete theme's homepage with its own photos and sample products, before it's installed. */
 export default async function ThemePreview({ params }: { params: Promise<{ id: string }> }) {
-  const preview = themePreview((await params).id);
+  const preview = await themePreview((await params).id);
   if (!preview) notFound();
   const { theme, site, products, mediaUrls } = preview;
   return (

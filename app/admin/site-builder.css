@@ -2234,3 +2234,122 @@ a.template-place-row:hover {
     transform: rotate(360deg);
   }
 }
+
+/* Block settings in the studio (components/catalog/block-editor.tsx) */
+.block-options {
+  display: grid;
+  gap: 14px;
+  margin-top: 4px;
+}
+.block-items {
+  display: grid;
+  gap: 10px;
+}
+.block-items h4 {
+  margin: 6px 0 0;
+  color: #20232b;
+  font-size: 13px;
+  font-weight: 650;
+}
+.block-item {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #e3e7ef;
+  border-radius: 12px;
+  background: #fafbfd;
+}
+.block-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+.block-item-head > span {
+  display: flex;
+  gap: 2px;
+}
+.block-add-item {
+  justify-self: start;
+  gap: 6px;
+}
+.block-button {
+  display: grid;
+  gap: 10px;
+}
+.block-style {
+  padding: 10px 12px;
+  border: 1px solid #e3e7ef;
+  border-radius: 12px;
+  background: #fff;
+}
+.block-style summary {
+  color: #20232b;
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.block-style[open] {
+  display: grid;
+  gap: 12px;
+}
+.block-style[open] summary {
+  margin-bottom: 2px;
+}
+
+/* Homepage block accordion: one row per block, the open one shows its settings */
+.builder-edit-title .builder-block-toggle {
+  display: inline-flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #5b6170;
+  font-size: 12px;
+  cursor: pointer;
+}
+.builder-edit-title .builder-block-toggle:hover {
+  background: #f1f3f8;
+  color: #20232b;
+}
+.builder-block-toggle > span {
+  overflow: hidden;
+  max-width: 180px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.builder-block-toggle svg {
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+.builder-edit-card.is-open .builder-block-toggle svg {
+  transform: rotate(180deg);
+}
+.block-add-item {
+  font-size: 13px;
+}
+
+/* The studio preview is narrower than a desktop window but uses desktop rules, so below tablet width
+   it switches to the compact header shoppers get on a tablet: menu button, centred name, icons. */
+@container (min-width: 551px) and (max-width: 900px) {
+  .builder-preview-stage .catalog-header-inner {
+    grid-template-columns: auto 1fr auto;
+    gap: 8px;
+  }
+  .builder-preview-stage .catalog-header nav {
+    display: none;
+  }
+  .builder-preview-stage .catalog-mobile-menu {
+    display: inline-grid;
+    margin-left: -10px;
+  }
+  .builder-preview-stage .catalog-brand {
+    justify-self: center;
+  }
+}

@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { generateSiteLook, SITE_FONTS, type SiteLook } from "@/lib/store-site";
+import { FONT_NAMES, generateSiteLook, SITE_BODY_FONTS, SITE_FONTS, type SiteLook } from "@/lib/store-site";
 import { onAccent } from "@/lib/color-contrast";
 import { Shuffle } from "lucide-react";
 
@@ -101,7 +101,7 @@ export function CustomLookControls({
           <span>Heading font</span>
           <Select
             value={value.font}
-            items={SITE_FONTS.map(f=>({value:f,label:({inter:'Inter',space:'Space Grotesk',fraunces:'Fraunces',bricolage:'Bricolage Grotesque',manrope:'Manrope',jakarta:'Plus Jakarta Sans'})[f]}))}
+            items={SITE_FONTS.map((f) => ({ value: f, label: FONT_NAMES[f] }))}
             disabled={disabled}
             onValueChange={(v) => v && patch({ font: v as SiteLook["font"] })}
           >
@@ -111,16 +111,7 @@ export function CustomLookControls({
             <SelectContent>
               {SITE_FONTS.map((f) => (
                 <SelectItem key={f} value={f}>
-                  {
-                    {
-                      inter: "Inter",
-                      space: "Space Grotesk",
-                      fraunces: "Fraunces",
-                      bricolage: "Bricolage Grotesque",
-                      manrope: "Manrope",
-                      jakarta: "Plus Jakarta Sans",
-                    }[f]
-                  }
+                  {FONT_NAMES[f]}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -130,7 +121,7 @@ export function CustomLookControls({
           <span>Body font</span>
           <Select
             value={value.bodyFont}
-            items={(['inter','manrope','jakarta'] as const).map(f=>({value:f,label:({inter:'Inter',manrope:'Manrope',jakarta:'Plus Jakarta Sans'})[f]}))}
+            items={SITE_BODY_FONTS.map((f) => ({ value: f, label: FONT_NAMES[f] }))}
             disabled={disabled}
             onValueChange={(v) =>
               v && patch({ bodyFont: v as SiteLook["bodyFont"] })
@@ -140,15 +131,9 @@ export function CustomLookControls({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {(["inter", "manrope", "jakarta"] as const).map((f) => (
+              {SITE_BODY_FONTS.map((f) => (
                 <SelectItem key={f} value={f}>
-                  {
-                    {
-                      inter: "Inter",
-                      manrope: "Manrope",
-                      jakarta: "Plus Jakarta Sans",
-                    }[f]
-                  }
+                  {FONT_NAMES[f]}
                 </SelectItem>
               ))}
             </SelectContent>

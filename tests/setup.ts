@@ -88,6 +88,13 @@ vi.mock("next/font/google", () => ({
       "Bricolage_Grotesque",
       "Manrope",
       "Plus_Jakarta_Sans",
+      "Playfair_Display",
+      "Cormorant_Garamond",
+      "DM_Serif_Display",
+      "Syne",
+      "Outfit",
+      "DM_Sans",
+      "Lora",
     ].map((name) => [
       name,
       () => ({ className: name, variable: name, style: { fontFamily: name } }),

@@ -6,6 +6,7 @@ import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
 import { findCompleteTheme, type CompleteTheme, type ThemeProduct } from "./complete-themes";
 import { applyTemplate, findTemplate } from "./site-templates";
+import { themeSections } from "./theme-homepage";
 import { parseStoreSite, siteSlug, starterSite, type StoreSite } from "./store-site";
 import { parseStorePage, starterStorePage, type Section, type StorePage } from "./store-page";
 import { parseBrand } from "./store-themes";
@@ -168,16 +169,11 @@ export async function installTheme(storeId: string, ownerId: string, themeId: un
         imagePath: await sitePhoto(collection.photo),
       })),
     );
-    const sections = await Promise.all(
-      designed.sections.map(async (section) => {
-        if (section.type === "hero") return { ...section, title: theme.heroTitle, text: theme.description };
-        if (section.type === "story")
-          return { ...section, title: theme.story.title, text: theme.story.text, ...(theme.sectionImages.story ? { imagePath: await sitePhoto(theme.sectionImages.story) } : {}) };
-        if (section.type === "banner" && theme.sectionImages.banner) return { ...section, imagePath: await sitePhoto(theme.sectionImages.banner) };
-        if (section.type === "collections") return { ...section, enabled: true };
-        return section;
-      }),
-    );
+    const sections = await themeSections(theme, {
+      photo: sitePhoto,
+      collection: (name) => collections.find((c) => c.name === name)?.id,
+      product: (key) => byKey.get(key),
+    });
     const site: StoreSite = parseStoreSite({
       ...designed,
       heroImagePath: await sitePhoto(theme.heroImage),

@@ -14,6 +14,12 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Six new homepage blocks", area: "Build", added: "2026-12-02", href: "/admin/site",
+    summary: "Photo with text, photo gallery or lookbook, product spotlight with Add to bag, customer quotes, questions and answers, and numbers." },
+  { name: "Style any homepage block", area: "Build", added: "2026-12-02", href: "/admin/site",
+    summary: "Give each block its own background (page, soft, accent or dark), spacing and alignment, and a button that opens the shop, a collection, a page or a product." },
+  { name: "Seven more fonts", area: "Build", added: "2026-12-02", href: "/admin/site",
+    summary: "Playfair, Cormorant, DM Serif, Syne and Outfit for headings, plus DM Sans, Outfit and Lora for body text." },
   { name: "Complete themes", area: "Build", added: "2026-12-02", href: "/admin/templates",
     summary: "Finished furniture, skincare and fashion shops with photos, collections, pages and sample products with several photos each. Install one, swap in your photos and go." },
   { name: "Photos on homepage blocks and collections", area: "Build", added: "2026-12-02", href: "/admin/site",

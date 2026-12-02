@@ -24,18 +24,12 @@ import {
   Smartphone,
   Sparkles,
   Trash2,
+  ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { SiteImagePicker } from "./site-image-picker";
 import { StoreModeChoice } from "./store-mode-choice";
 import { SiteFrame, SiteHome, SiteShop } from "./site-view";
@@ -47,6 +41,7 @@ import {
   generateSiteLook,
   updateSiteDraft,
   SITE_FONTS,
+  SITE_BODY_FONTS,
   SITE_LAYOUTS,
   siteSlug,
   siteVariables,
@@ -58,6 +53,8 @@ import type { loadSiteEditor } from "@/lib/store-sites";
 import { APPS, withApps, type AppKey } from "@/lib/apps";
 import { InstallAppButton } from "@/components/apps-view";
 import { DeleteStoreButton } from "@/components/delete-store-button";
+import { Choice, Segmented } from "./builder-controls";
+import { BlockOptions } from "./block-editor";
 import { PreviewStorefrontButton } from "./storefront-actions";
 
 const STEPS = [
@@ -77,6 +74,13 @@ const fonts: Record<string, string> = {
   bricolage: "Expressive — Bricolage",
   manrope: "Refined — Manrope",
   jakarta: "Friendly — Jakarta",
+  playfair: "Classic serif — Playfair",
+  cormorant: "Luxury serif — Cormorant",
+  dmserif: "Bold serif — DM Serif",
+  syne: "Statement — Syne",
+  outfit: "Clean round — Outfit",
+  dmsans: "Neutral — DM Sans",
+  lora: "Bookish serif — Lora",
 };
 const uid = () => crypto.randomUUID();
 /** Plain-language names and help for each homepage block. */
@@ -92,6 +96,12 @@ const BLOCKS: Record<
   banner: { name: "Colour banner", help: "A bold block in your accent colour with a Shop now button. Great for offers and launches.", title: "Headline", text: "Supporting words", removable: true, example: ["New arrivals are here", "Be the first to try our latest products."] },
   newsletter: { name: "Newsletter sign-up", help: "Lets visitors join your email list. They get an email to confirm first, and new subscribers show up under Subscribers.", title: "Heading", text: "Why join (optional)", removable: true, example: ["Join our newsletter", "Be the first to hear about new products and offers."] },
   quote: { name: "Customer quote", help: "Real words from a real customer build trust. Only use quotes you have been given.", title: "The quote", text: "Who said it", rows: 3, removable: true, example: ["", "A happy customer"] },
+  feature: { name: "Photo with text", help: "A big photo beside a heading, a few lines and a button. Great for a hero product, a material or a promise.", title: "Heading", text: "Words beside the photo", rows: 4, removable: true, example: ["Made to last", "Tell shoppers what makes this special, in two or three sentences."] },
+  gallery: { name: "Photo gallery", help: "A grid or mosaic of photos, each with an optional caption and link. Use it as a lookbook or to show products in real life.", title: "Heading (optional)", text: "Supporting words (optional)", removable: true, example: ["Get the look", ""] },
+  spotlight: { name: "Product spotlight", help: "One product, big: its photos, price and an Add to bag button right on your homepage.", title: "Heading (optional)", text: "Why it's special (optional)", rows: 3, removable: true, example: ["Our best seller", ""] },
+  testimonials: { name: "Customer quotes", help: "Several real quotes side by side, with names and optional photos. Hidden until you add one.", title: "Heading", text: "Supporting words (optional)", removable: true, example: ["What customers say", ""] },
+  faq: { name: "Questions and answers", help: "Answer the questions people ask before buying: delivery, sizing, care. Answers open when tapped.", title: "Heading", text: "Supporting words (optional)", removable: true, example: ["Questions, answered", ""] },
+  stats: { name: "Numbers", help: "Three or four short facts in big type, like “12 years” or “Made in Lisbon”. Only use true ones.", title: "Heading (optional)", text: "Supporting words (optional)", removable: true, example: ["", ""] },
 };
 /** Gift card amounts an owner can offer, in the smallest currency unit. */
 const GIFT_AMOUNTS = [1000, 2500, 5000, 10000, 20000];
@@ -114,6 +124,8 @@ export function SiteBuilder({
     [revision, setRevision] = useState(initial.revision),
     [step, setStep] = useState(picked || !initial.site.template ? "design" : "basics"),
     [focusSection, setFocusSection] = useState(""),
+    // The homepage block whose settings are open; the rest show as one row each.
+    [openBlock, setOpenBlock] = useState<string | null>(null),
     [phone, setPhone] = useState(false),
     [pending, setPending] = useState(false),
     [uploads, setUploads] = useState(0),
@@ -170,6 +182,7 @@ export function SiteBuilder({
     if (where.startsWith("section:")) {
       setStep("home");
       setFocusSection(where.slice(8));
+      setOpenBlock(where.slice(8));
     } else go(where);
   }
   const tip = (text?: string) =>
@@ -1179,7 +1192,7 @@ export function SiteBuilder({
                 <Choice
                   label="Body type"
                   value={site.look.bodyFont}
-                  items={["inter", "manrope", "jakarta"].map((f) => ({
+                  items={SITE_BODY_FONTS.map((f) => ({
                     value: f,
                     label: fonts[f],
                   }))}
@@ -1289,7 +1302,7 @@ export function SiteBuilder({
                   onChange={(heroProductId) => change({ heroProductId })}
                 />
                 {site.sections.map((s, index) => (
-                  <div className="builder-edit-card" key={s.id} id={`builder-section-${s.id}`}>
+                  <div className={`builder-edit-card${openBlock === s.id ? " is-open" : ""}`} key={s.id} id={`builder-section-${s.id}`}>
                     <div className="builder-edit-title">
                       <label className="builder-check">
                         <Checkbox
@@ -1306,6 +1319,15 @@ export function SiteBuilder({
                         />
                         <strong>{BLOCKS[s.type].name}</strong>
                       </label>
+                      <button
+                        type="button"
+                        className="builder-block-toggle"
+                        aria-expanded={openBlock === s.id}
+                        onClick={() => setOpenBlock(openBlock === s.id ? null : s.id)}
+                      >
+                        <span>{openBlock === s.id ? "Close" : s.title || s.text.split(/\n/)[0] || "Edit"}</span>
+                        <ChevronDown size={15} aria-hidden="true" />
+                      </button>
                       <span>
                         {BLOCKS[s.type].removable && (
                           <Button
@@ -1341,8 +1363,8 @@ export function SiteBuilder({
                         </Button>
                       </span>
                     </div>
-                    <p className="builder-block-help">{BLOCKS[s.type].help}</p>
-                    {s.enabled && (
+                    {openBlock === s.id && <p className="builder-block-help">{BLOCKS[s.type].help}</p>}
+                    {s.enabled && openBlock === s.id && (
                       <>
                         <label>
                           {BLOCKS[s.type].title}
@@ -1377,23 +1399,22 @@ export function SiteBuilder({
                             onChange={(e) => section(s.id, { text: e.target.value })}
                           />
                         </label>
-                        {(s.type === "story" || s.type === "banner") && (
-                          <SiteImagePicker
-                            label={s.type === "story" ? "Photo beside your story (optional)" : "Background photo (optional)"}
-                            onPendingChange={imageBusy}
-                            value={s.imagePath ?? null}
-                            onChange={(imagePath) => section(s.id, { imagePath })}
-                          />
-                        )}
+                        <BlockOptions
+                          section={s}
+                          site={site}
+                          products={products}
+                          update={(update) => section(s.id, update)}
+                          imageBusy={imageBusy}
+                        />
                       </>
                     )}
                   </div>
                 ))}
-                {site.sections.length < 12 && (
+                {site.sections.length < 16 && (
                   <div className="builder-add-blocks">
                     <h3>Add a block</h3>
                     <div>
-                      {(["values", "banner", "quote", "newsletter", "story"] as const)
+                      {(["feature", "gallery", "spotlight", "testimonials", "faq", "stats", "values", "banner", "quote", "newsletter", "story"] as const)
                         .filter((type) => type !== "story" || !site.sections.some((x) => x.type === "story"))
                         .map((type) => (
                           <Button
@@ -1404,6 +1425,7 @@ export function SiteBuilder({
                               const [title, text] = BLOCKS[type].example ?? ["", ""];
                               change({ sections: [...site.sections, { id, type, enabled: true, title, text }] });
                               setFocusSection(id);
+                              setOpenBlock(id);
                             }}
                           >
                             <Plus size={15} />
@@ -1651,36 +1673,6 @@ export function SiteBuilder({
     </div>
   );
 }
-function Segmented({
-  label,
-  value,
-  items,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  items: [string, string][];
-  onChange: (v: string) => void;
-}) {
-  return (
-    <div className="builder-segmented" role="group" aria-label={label}>
-      <span>{label}</span>
-      <div>
-        {items.map(([v, text]) => (
-          <Button
-            key={v}
-            variant="outline"
-            aria-pressed={value === v}
-            className={value === v ? "is-selected" : ""}
-            onClick={() => onChange(v)}
-          >
-            {text}
-          </Button>
-        ))}
-      </div>
-    </div>
-  );
-}
 /** In the studio, in place of an app's settings until the workspace installs it. */
 function AppOffer({ app }: { app: AppKey }) {
   return (
@@ -1694,37 +1686,4 @@ function AppOffer({ app }: { app: AppKey }) {
 }
 function XIcon() {
   return <Trash2 size={14} />;
-}
-function Choice({
-  label,
-  value,
-  items,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  items: { value: string; label: string }[];
-  onChange: (v: string) => void;
-}) {
-  return (
-    <label>
-      {label}
-      <Select
-        items={items}
-        value={value}
-        onValueChange={(v) => onChange(v ?? "")}
-      >
-        <SelectTrigger aria-label={label}>
-          <SelectValue placeholder="Choose an option" />
-        </SelectTrigger>
-        <SelectContent>
-          {items.map((item) => (
-            <SelectItem key={item.value} value={item.value}>
-              {item.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </label>
-  );
 }

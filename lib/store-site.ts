@@ -15,7 +15,32 @@ export const SITE_FONTS = [
   "bricolage",
   "manrope",
   "jakarta",
+  "playfair",
+  "cormorant",
+  "dmserif",
+  "syne",
+  "outfit",
 ] as const;
+/** Fonts for paragraphs: readable at small sizes. */
+export const SITE_BODY_FONTS = ["inter", "manrope", "jakarta", "dmsans", "outfit", "lora"] as const;
+/** Each font's own name, for menus. */
+export const FONT_NAMES: Record<(typeof SITE_FONTS)[number] | (typeof SITE_BODY_FONTS)[number], string> = {
+  inter: "Inter",
+  space: "Space Grotesk",
+  fraunces: "Fraunces",
+  bricolage: "Bricolage Grotesque",
+  manrope: "Manrope",
+  jakarta: "Plus Jakarta Sans",
+  playfair: "Playfair Display",
+  cormorant: "Cormorant Garamond",
+  dmserif: "DM Serif Display",
+  syne: "Syne",
+  outfit: "Outfit",
+  dmsans: "DM Sans",
+  lora: "Lora",
+};
+/** The original fonts, used when a look is generated so earlier generated looks stay the same. */
+const GENERATED_FONTS = ["inter", "space", "fraunces", "bricolage", "manrope", "jakarta"] as const;
 export type SiteLook = {
   background: string;
   surface: string;
@@ -23,7 +48,7 @@ export type SiteLook = {
   muted: string;
   accent: string;
   font: (typeof SITE_FONTS)[number];
-  bodyFont: "inter" | "manrope" | "jakarta";
+  bodyFont: (typeof SITE_BODY_FONTS)[number];
   radius: number;
   layout: (typeof SITE_LAYOUTS)[number];
   columns: 2 | 3 | 4;
@@ -47,7 +72,20 @@ export const SECTION_TYPES = [
   "banner",
   "quote",
   "newsletter",
+  "feature",
+  "gallery",
+  "spotlight",
+  "testimonials",
+  "faq",
+  "stats",
 ] as const;
+/** Per-block finishing: background, breathing room and text alignment. */
+export const BLOCK_TONES = ["plain", "soft", "accent", "dark"] as const;
+export const BLOCK_SPACING = ["compact", "normal", "roomy"] as const;
+export const BLOCK_ALIGN = ["left", "center"] as const;
+/** Layouts a block can choose: photo side for "feature", tile pattern for "gallery". */
+export const BLOCK_LAYOUTS = ["left", "right", "grid", "mosaic"] as const;
+export const MAX_BLOCK_ITEMS = 12;
 export type SiteCollection = {
   id: string;
   slug: string;
@@ -69,9 +107,21 @@ export type SiteSection = {
   enabled: boolean;
   title: string;
   text: string;
-  /** A photo for blocks that show one (story, banner). */
+  /** A photo for blocks that show one (story, banner, feature). */
   imagePath?: string | null;
+  tone?: (typeof BLOCK_TONES)[number];
+  spacing?: (typeof BLOCK_SPACING)[number];
+  align?: (typeof BLOCK_ALIGN)[number];
+  layout?: (typeof BLOCK_LAYOUTS)[number];
+  /** A call to action; target is a menu target (home, shop, collection:, page:) or product:<id>. */
+  button?: { label: string; target: string } | null;
+  /** The product a spotlight block shows. */
+  productId?: string | null;
+  /** Repeating content: gallery tiles, customer quotes, questions, numbers. */
+  items?: SiteSectionItem[];
 };
+/** One entry in a repeating block. What title and text mean depends on the block (see BLOCKS in the studio). */
+export type SiteSectionItem = { title: string; text: string; imagePath?: string | null; target?: string | null };
 export type StoreSite = {
   id?: string;
   productIds: string[];
@@ -199,7 +249,7 @@ export function parseSiteLook(value: unknown): SiteLook {
   };
   if (
     !SITE_FONTS.includes(r.font as never) ||
-    !["inter", "manrope", "jakarta"].includes(String(r.bodyFont)) ||
+    !(SITE_BODY_FONTS as readonly string[]).includes(String(r.bodyFont)) ||
     !SITE_LAYOUTS.includes(r.layout as never) ||
     typeof r.columns !== "number" ||
     ![2, 3, 4].includes(r.columns) ||
@@ -286,8 +336,43 @@ export function parseStoreSite(value: unknown): StoreSite {
       target: n.target as string,
     };
   });
+  const productTargets = new Set(ids(r.productIds).map((p) => `product:${p}`));
+  const target = (v: unknown) => {
+    if (v == null || v === "") return null;
+    const t = String(v);
+    return targets.includes(t) || productTargets.has(t) ? t : fail("A block's link points to a missing page, collection or product.");
+  };
+  const pick = <T extends readonly string[]>(v: unknown, options: T, label: string): T[number] | undefined =>
+    v == null ? undefined : options.includes(v as string) ? (v as T[number]) : fail(`Choose a valid ${label}.`);
+  const blockOptions = (s: Record<string, unknown>) => {
+    const tone = pick(s.tone, BLOCK_TONES, "block background");
+    const spacing = pick(s.spacing, BLOCK_SPACING, "block spacing");
+    const align = pick(s.align, BLOCK_ALIGN, "block alignment");
+    const layout = pick(s.layout, BLOCK_LAYOUTS, "block layout");
+    const b = s.button == null ? null : object(s.button);
+    const button = b && text(b.label, 40, "Button label").trim() ? { label: text(b.label, 40, "Button label"), target: target(b.target) ?? "shop" } : null;
+    const productId = s.productId == null || s.productId === "" ? null : productTargets.has(`product:${s.productId}`) ? String(s.productId) : fail("A spotlight block shows a product that isn't in this storefront.");
+    const items = s.items == null ? undefined : list(s.items, MAX_BLOCK_ITEMS, "Block items").map((entry) => {
+      const item = object(entry);
+      return {
+        title: text(item.title, 160, "Item title"),
+        text: text(item.text, 1000, "Item text"),
+        ...(item.imagePath != null ? { imagePath: media(item.imagePath) } : {}),
+        ...(item.target != null && item.target !== "" ? { target: target(item.target) } : {}),
+      };
+    });
+    return {
+      ...(tone && tone !== "plain" ? { tone } : {}),
+      ...(spacing && spacing !== "normal" ? { spacing } : {}),
+      ...(align && align !== "left" ? { align } : {}),
+      ...(layout ? { layout } : {}),
+      ...(button ? { button } : {}),
+      ...(productId ? { productId } : {}),
+      ...(items ? { items } : {}),
+    };
+  };
   const sections = unique(
-    list(r.sections, 12, "Homepage sections").map((entry) => {
+    list(r.sections, 16, "Homepage sections").map((entry) => {
       const s = object(entry);
       if (
         !SECTION_TYPES.includes(s.type as never) ||
@@ -301,6 +386,7 @@ export function parseStoreSite(value: unknown): StoreSite {
         title: text(s.title, 160, "Section title"),
         text: text(s.text, 1800, "Section text"),
         ...(s.imagePath != null ? { imagePath: media(s.imagePath) } : {}),
+        ...blockOptions(s),
       };
     }),
     (s) => s.id,
@@ -423,7 +509,7 @@ export function generateSiteLook(brief: string, seed = 0): SiteLook {
     text,
     muted,
     accent,
-    font: SITE_FONTS[(hash >>> 4) % SITE_FONTS.length],
+    font: GENERATED_FONTS[(hash >>> 4) % GENERATED_FONTS.length],
     bodyFont: ["inter", "manrope", "jakarta"][
       (hash >>> 6) % 3
     ] as SiteLook["bodyFont"],

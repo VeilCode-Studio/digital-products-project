@@ -36,6 +36,7 @@ import {
 } from "./store-cart";
 import { NewsletterForm } from "./product-extras";
 import { Countdown } from "@/components/countdown";
+import { BlockFrame, blockHref, RICH_BLOCKS, SiteBlock } from "./site-blocks";
 
 // Everything a shopper sees on a storefront. Styled only by catalog-site.css and the store's own look
 // (colours, fonts, corners), so it renders the same on the live site, in previews and in the builder.
@@ -331,8 +332,11 @@ export function SiteHome({
     <main>
       {site.sections
         .filter((s) => s.enabled)
-        .map((section) =>
-          section.type === "hero" ? (
+        .map((section) => (
+          <BlockFrame key={section.id} section={section}>
+          {RICH_BLOCKS.has(section.type) ? (
+            <SiteBlock section={section} ctx={{ site, products, featured, base, preview, mediaUrls }} />
+          ) : section.type === "hero" ? (
             <section
               className={`catalog-hero ${site.heroImagePath || hero?.image ? "has-photo" : ""}`}
               key={section.id}
@@ -345,9 +349,9 @@ export function SiteHome({
                 <div className="catalog-hero-actions">
                   <Link
                     className="catalog-button"
-                    href={site.mode === "spotlight" && hero ? hero.href : `${base}/shop`}
+                    href={blockHref(section.button?.target, { site, products, base }) ?? (site.mode === "spotlight" && hero ? hero.href : `${base}/shop`)}
                   >
-                    {site.mode === "spotlight" ? "Shop now" : "Shop the collection"}
+                    {section.button?.label || (site.mode === "spotlight" ? "Shop now" : "Shop the collection")}
                     <ArrowRight size={18} />
                   </Link>
                   {site.mode === "catalog" && site.collections[0] && (
@@ -493,9 +497,9 @@ export function SiteHome({
               </div>
               <Link
                 className="catalog-button"
-                href={site.mode === "spotlight" && hero ? hero.href : `${base}/shop`}
+                href={blockHref(section.button?.target, { site, products, base }) ?? (site.mode === "spotlight" && hero ? hero.href : `${base}/shop`)}
               >
-                Shop now
+                {section.button?.label || "Shop now"}
                 <ArrowRight size={18} />
               </Link>
             </section>
@@ -549,6 +553,12 @@ export function SiteHome({
                     <span className="catalog-eyebrow">Our story</span>
                     <h2>{section.title}</h2>
                     <p>{section.text}</p>
+                    {section.button && (
+                      <Link className="catalog-button" href={blockHref(section.button.target, { site, products, base }) ?? `${base}/shop`}>
+                        {section.button.label}
+                        <ArrowRight size={18} />
+                      </Link>
+                    )}
                   </div>
                 </>
               ) : (
@@ -559,8 +569,9 @@ export function SiteHome({
                 </>
               )}
             </section>
-          ),
-        )}
+          )}
+          </BlockFrame>
+        ))}
     </main>
   );
 }

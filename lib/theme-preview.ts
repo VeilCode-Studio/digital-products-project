@@ -1,11 +1,12 @@
 import { findCompleteTheme, themePhotoUrl } from "./complete-themes";
 import { applyTemplate, findTemplate } from "./site-templates";
+import { themeSections } from "./theme-homepage";
 import { siteMediaSrc, starterSite, type SiteProduct, type StoreSite } from "./store-site";
 
 // A look at a complete theme before installing it: the same storefront the installer builds, with the
 // theme's own photos served straight from public/themes/ instead of copied into a workspace.
 
-export function themePreview(themeId: string) {
+export async function themePreview(themeId: string) {
   const theme = findCompleteTheme(themeId);
   const template = theme && findTemplate(theme.template);
   if (!theme || !template) return null;
@@ -25,23 +26,19 @@ export function themePreview(themeId: string) {
     productIds: collection.products.map(productId),
     imagePath: photo(collection.photo),
   }));
+  const keys = new Set(theme.products.map((p) => p.key));
+  const sections = await themeSections(theme, {
+    photo,
+    collection: (name) => collections.find((c) => c.name === name)?.id,
+    product: (key) => (keys.has(key) ? productId(key) : undefined),
+  });
   const site: StoreSite = {
     ...designed,
     heroImagePath: photo(theme.heroImage),
     productIds: theme.products.map((p) => productId(p.key)),
     featuredIds: theme.featured.map(productId),
     collections,
-    sections: designed.sections.map((section) =>
-      section.type === "hero"
-        ? { ...section, title: theme.heroTitle, text: theme.description }
-        : section.type === "story"
-          ? { ...section, title: theme.story.title, text: theme.story.text, imagePath: theme.sectionImages.story ? photo(theme.sectionImages.story) : null }
-          : section.type === "banner"
-            ? { ...section, imagePath: theme.sectionImages.banner ? photo(theme.sectionImages.banner) : null }
-            : section.type === "collections"
-              ? { ...section, enabled: true }
-              : section,
-    ),
+    sections,
     navigation: [{ label: "Shop all", target: "shop" }, ...collections.slice(0, 4).map((c) => ({ label: c.name, target: `collection:${c.id}` }))],
   };
   const products: SiteProduct[] = theme.products.map((product) => {

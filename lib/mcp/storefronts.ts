@@ -1,6 +1,7 @@
 import "server-only";
 import { getStore, getCatalogProduct, listProducts } from "../catalog";
 import { withApps } from "../apps";
+import { siteImagePaths } from "../storefronts";
 import { loadSiteEditor, saveStoreSite, manageStoreSite } from "../store-sites";
 import {
   generateSiteLook,
@@ -23,7 +24,7 @@ import {
 import { publicSiteUrl } from "../site-domains";
 import { createStorefrontPreview } from "../storefront-previews";
 
-export const STOREFRONT_GUIDE = `A workspace can have multiple independent brand storefronts. Select storefront_id from list_storefronts; the document site.id also identifies it. site.productIds is the full catalog membership, not featuredIds. Featured IDs and collection IDs must be subsets. Use create_storefront_product to add an item to this catalog; never create a standalone store for each catalog item. create_storefront_preview_link provides a seven-day external draft URL without admin login. document={revision,site}. Keep revision from get_storefront; changes in another tab return a conflict. site.version=1; mode=spotlight (one hero product) or catalog (many). Set name, description, announcement, logoPath and heroImagePath (owned uploads or null). heroProductId is required for Spotlight. featuredIds and collections[].productIds use IDs from this workspace only. collections=[{id,slug,name,description,productIds}]; pages=[{id,slug,title,body}] (plain text). navigation=[{label,target}] where target is home, shop, collection:<id>, or page:<id>. sections=[{id,type,enabled,title,text,imagePath?}] with hero, collections, products or story; story and banner sections and collections may carry an owned imagePath; reorder the array to rearrange the homepage. look={background,surface,text,muted,accent (#rrggbb),font (inter|space|fraunces|bricolage|manrope|jakarta),bodyFont (inter|manrope|jakarta),radius (0..40),layout (editorial|gallery|boutique|studio),columns (2|3|4),imageRatio (square|portrait|landscape)}. Text and muted colors need 4.5:1 contrast on background AND surface. Use generate_storefront_look for an accessible starting direction, then customize it. import_storefront_image returns paths for logoPath/heroImagePath. Save drafts with save_storefront_draft; call preview_storefront to show the design inside compatible assistants. Publishing/deletion require the separate manage permission and exact revision/name confirmation. Never invent product facts or reviews. Product publishing requires real files/delivery details and the merchant's ready Stripe account. No tool can charge a customer, buy a domain, refund money or change account credentials.`;
+export const STOREFRONT_GUIDE = `A workspace can have multiple independent brand storefronts. Select storefront_id from list_storefronts; the document site.id also identifies it. site.productIds is the full catalog membership, not featuredIds. Featured IDs and collection IDs must be subsets. Use create_storefront_product to add an item to this catalog; never create a standalone store for each catalog item. create_storefront_preview_link provides a seven-day external draft URL without admin login. document={revision,site}. Keep revision from get_storefront; changes in another tab return a conflict. site.version=1; mode=spotlight (one hero product) or catalog (many). Set name, description, announcement, logoPath and heroImagePath (owned uploads or null). heroProductId is required for Spotlight. featuredIds and collections[].productIds use IDs from this workspace only. collections=[{id,slug,name,description,productIds}]; pages=[{id,slug,title,body}] (plain text). navigation=[{label,target}] where target is home, shop, collection:<id>, or page:<id>. sections=[{id,type,enabled,title,text,imagePath?,tone?,spacing?,align?,layout?,button?,productId?,items?}] with type hero, collections, products, story, values, banner, quote, newsletter, feature (photo with text; layout left|right), gallery (items with imagePath and optional target; layout grid|mosaic), spotlight (productId), testimonials (items: title=customer name, text=their real words), faq (items: title=question, text=answer) or stats (items: title=fact, text=label). tone=soft|accent|dark, spacing=compact|roomy, align=center. button={label,target} and item targets use navigation targets or product:<id>. Never invent quotes or statistics; reorder the array to rearrange the homepage. look={background,surface,text,muted,accent (#rrggbb),font (inter|space|fraunces|bricolage|manrope|jakarta|playfair|cormorant|dmserif|syne|outfit),bodyFont (inter|manrope|jakarta|dmsans|outfit|lora),radius (0..40),layout (editorial|gallery|boutique|studio),columns (2|3|4),imageRatio (square|portrait|landscape)}. Text and muted colors need 4.5:1 contrast on background AND surface. Use generate_storefront_look for an accessible starting direction, then customize it. import_storefront_image returns paths for logoPath/heroImagePath. Save drafts with save_storefront_draft; call preview_storefront to show the design inside compatible assistants. Publishing/deletion require the separate manage permission and exact revision/name confirmation. Never invent product facts or reviews. Product publishing requires real files/delivery details and the merchant's ready Stripe account. No tool can charge a customer, buy a domain, refund money or change account credentials.`;
 
 export async function assistantStorefront(
   storeId: string,
@@ -181,13 +182,8 @@ export async function assistantSitePreview(
         };
       }),
   );
-  for (const path of [
-    site.logoPath,
-    site.heroImagePath,
-    ...site.sections.map((section) => section.imagePath),
-    ...site.collections.map((collection) => collection.imagePath),
-  ])
-    if (path && path.startsWith(`${storeId}/site/`))
+  for (const path of siteImagePaths(site))
+    if (path.startsWith(`${storeId}/site/`))
       imageUrls[siteMediaSrc(path)] = await signed("storefront", path);
   return {
     site,

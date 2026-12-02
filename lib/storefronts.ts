@@ -171,7 +171,7 @@ export function siteImagePaths(site: StoreSite) {
   return [
     site.logoPath,
     site.heroImagePath,
-    ...site.sections.filter((s) => s.enabled).map((s) => s.imagePath),
+    ...site.sections.filter((s) => s.enabled).flatMap((s) => [s.imagePath, ...(s.items ?? []).map((item) => item.imagePath)]),
     ...site.collections.map((c) => c.imagePath),
   ].filter((path): path is string => !!path);
 }

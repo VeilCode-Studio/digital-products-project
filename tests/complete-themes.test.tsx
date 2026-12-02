@@ -13,6 +13,9 @@ import { SiteHome } from "../components/catalog/site-view";
 
 vi.mock("next/navigation", () => ({ notFound: () => { throw Error("Not found"); }, useRouter: () => ({ push() {}, refresh() {} }) }));
 
+const homepagePhotos = (theme: (typeof COMPLETE_THEMES)[number]) =>
+  theme.homepage.flatMap((block) => [...(block.photo ? [block.photo] : []), ...(block.items ?? []).flatMap((item) => (item.photo ? [item.photo] : []))]);
+
 beforeEach(() => {
   resetFakes();
   upload.mockReset().mockResolvedValue({ data: {}, error: null });
@@ -22,7 +25,7 @@ describe("complete theme content", () => {
   it("ships every photo it uses, with several photos per product and no fake reviews", () => {
     for (const theme of COMPLETE_THEMES) {
       const files = new Set([
-        theme.cover, theme.heroImage, ...Object.values(theme.sectionImages),
+        theme.cover, theme.heroImage, ...homepagePhotos(theme),
         ...theme.collections.map((c) => c.photo), ...theme.products.flatMap((p) => [...p.photos, ...(p.variants ?? []).flatMap((v) => (v.photo ? [v.photo] : []))]),
       ]);
       for (const file of files) {
@@ -58,7 +61,19 @@ describe("installing a complete theme", () => {
     expect(site.heroImagePath).toMatch(new RegExp(`^${STORE_ID}/site/[0-9a-f-]{36}\\.jpg$`));
     expect(site.collections).toHaveLength(theme.collections.length);
     expect(site.collections.every((c) => c.imagePath?.startsWith(`${STORE_ID}/site/`) && c.productIds.length > 0)).toBe(true);
-    expect(site.sections.find((s) => s.type === "story")).toMatchObject({ title: theme.story.title, imagePath: expect.stringMatching(/\/site\//) });
+    expect(site.sections.map((s) => s.type)).toEqual(theme.homepage.map((b) => b.type));
+    expect(site.sections.find((s) => s.type === "story")).toMatchObject({ title: "Built slowly, made to stay", imagePath: expect.stringMatching(/\/site\//) });
+    // The new blocks arrive filled in: a spotlight on a real product, a gallery whose tiles link to
+    // this storefront's own collections and products, questions, and styled backgrounds.
+    const hale = state.products.find((p) => p.name === "Hale Leather Sofa")!;
+    expect(site.sections.find((s) => s.type === "spotlight")).toMatchObject({ productId: hale.id, tone: "soft" });
+    const gallery = site.sections.find((s) => s.type === "gallery")!;
+    expect(gallery.items).toHaveLength(6);
+    expect(gallery.items!.every((item) => item.imagePath?.startsWith(`${STORE_ID}/site/`))).toBe(true);
+    expect(gallery.items!.map((item) => item.target!.split(":")[0])).toEqual(["collection", "collection", "collection", "product", "collection", "collection"]);
+    expect(site.sections.find((s) => s.type === "feature")).toMatchObject({ layout: "right", button: { label: "Shop sofas", target: `collection:${site.collections[0].id}` } });
+    expect(site.sections.find((s) => s.type === "faq")?.items).toHaveLength(3);
+    expect(site.sections.find((s) => s.type === "values")).toMatchObject({ tone: "dark", align: "center", title: "Why Hearth & Oak" });
     expect(site.sections.find((s) => s.type === "banner")?.imagePath).toMatch(/\/site\//);
     expect(site.sections.some((s) => s.type === "quote")).toBe(false);
     expect(site.pages.map((p) => p.title)).toEqual(["About us", "Delivery and returns", "Care guide"]);
@@ -84,7 +99,7 @@ describe("installing a complete theme", () => {
 
     // Each photo is uploaded once per use: one per product gallery photo, one per distinct site photo.
     const productPhotos = theme.products.reduce((n, p) => n + p.photos.length, 0);
-    const sitePhotos = new Set([theme.heroImage, theme.sectionImages.story, theme.sectionImages.banner, ...theme.collections.map((c) => c.photo)]).size;
+    const sitePhotos = new Set([theme.heroImage, ...homepagePhotos(theme), ...theme.collections.map((c) => c.photo)]).size;
     expect(upload).toHaveBeenCalledTimes(productPhotos + sitePhotos);
 
     // The storefront's shop cards carry the gallery for the hover photo.
@@ -154,5 +169,57 @@ describe("serving storefront photos to shoppers", () => {
     for (const n of [1, 2, 3, 4]) expect((await get(photo(n))).status, `photo ${n}`).toBe(302);
     // A hidden block's photo and a draft storefront's photo aren't public.
     for (const n of [5, 6]) expect((await get(photo(n))).status, `photo ${n}`).toBe(404);
+  });
+});
+
+describe("rich homepage blocks", () => {
+  const photo = `${STORE_ID}/site/22222222-2222-4222-8222-222222222222.jpg`;
+  const product: SiteProduct = { id: "p1", slug: "chair", href: "/shops/x/s/chair", name: "Oslo Chair", tagline: "Comfy", description: "A curved chair.", kind: "physical", image: "/a.jpg", images: ["/a.jpg", "/b.jpg"], price: 12900, currency: "usd", draft: false, variants: [{ id: "v1", label: "Standard", price: 12900, image: null }] };
+  const site = (sections: unknown[]) => parseStoreSite({
+    ...starterSite("Hearth", "catalog"),
+    productIds: ["p1"],
+    collections: [{ id: "c1", slug: "living", name: "Living", description: "", productIds: ["p1"] }],
+    sections,
+  });
+
+  it("keeps each block's style, button, product and items, and rejects bad values", () => {
+    const parsed = site([
+      { id: "f", type: "feature", enabled: true, title: "Made to last", text: "Solid oak.", imagePath: photo, layout: "right", tone: "dark", spacing: "roomy", align: "center", button: { label: "Shop living", target: "collection:c1" } },
+      { id: "g", type: "gallery", enabled: true, title: "", text: "", layout: "mosaic", items: [{ title: "Living", text: "", imagePath: photo, target: "product:p1" }] },
+      { id: "s", type: "spotlight", enabled: true, title: "Best seller", text: "", productId: "p1", tone: "plain", spacing: "normal", align: "left" },
+    ]);
+    expect(parsed.sections[0]).toMatchObject({ layout: "right", tone: "dark", spacing: "roomy", align: "center", button: { label: "Shop living", target: "collection:c1" } });
+    expect(parsed.sections[1].items).toEqual([{ title: "Living", text: "", imagePath: photo, target: "product:p1" }]);
+    // Defaults are dropped, so saved storefronts stay small.
+    expect(parsed.sections[2]).toEqual({ id: "s", type: "spotlight", enabled: true, title: "Best seller", text: "", productId: "p1" });
+    expect(() => site([{ id: "x", type: "feature", enabled: true, title: "", text: "", button: { label: "Go", target: "collection:missing" } }])).toThrow("missing page, collection or product");
+    expect(() => site([{ id: "x", type: "spotlight", enabled: true, title: "", text: "", productId: "elsewhere" }])).toThrow("isn't in this storefront");
+    expect(() => site([{ id: "x", type: "stats", enabled: true, title: "", text: "", tone: "neon" }])).toThrow("block background");
+    expect(() => site([{ id: "x", type: "gallery", enabled: true, title: "", text: "", items: Array.from({ length: 13 }, () => ({ title: "", text: "" })) }])).toThrow();
+  });
+
+  it("renders the new blocks with their own style, and hides empty ones from shoppers", () => {
+    const blocks = site([
+      { id: "f", type: "feature", enabled: true, title: "Made to last", text: "Solid oak.", imagePath: photo, layout: "right", tone: "dark", button: { label: "Shop living", target: "collection:c1" } },
+      { id: "g", type: "gallery", enabled: true, title: "Lookbook", text: "", layout: "mosaic", items: [{ title: "Living", text: "", imagePath: photo, target: "product:p1" }] },
+      { id: "s", type: "spotlight", enabled: true, title: "Best seller", text: "", productId: "p1" },
+      { id: "t", type: "testimonials", enabled: true, title: "What customers say", text: "", items: [] },
+      { id: "q", type: "faq", enabled: true, title: "Questions", text: "", items: [{ title: "Do you deliver?", text: "Yes, everywhere." }] },
+      { id: "n", type: "stats", enabled: true, title: "", text: "", items: [{ title: "12 years", text: "making chairs" }], align: "center" },
+    ]);
+    const html = renderToStaticMarkup(<SiteHome site={blocks} products={[product]} base="/shops/x" />);
+    expect(html).toContain('class="catalog-block tone-dark"');
+    expect(html).toContain("catalog-feature catalog-section photo-right");
+    expect(html).toContain('href="/shops/x/collections/living"');
+    expect(html).toContain("catalog-gallery is-mosaic");
+    expect(html).toContain('href="/shops/x/s/chair"');
+    expect(html).toContain("Oslo Chair");
+    expect(html).toContain("$129");
+    expect(html).toContain("Do you deliver?");
+    expect(html).toContain("12 years");
+    expect(html).toContain("catalog-block align-center");
+    // No quotes yet: nothing on the live store, a prompt in the studio preview.
+    expect(html).not.toContain("What customers say");
+    expect(renderToStaticMarkup(<SiteHome site={blocks} products={[product]} base="/shops/x" preview />)).toContain("This block stays hidden until you add a quote");
   });
 });
