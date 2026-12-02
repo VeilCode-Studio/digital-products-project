@@ -11,12 +11,42 @@ function storefrontImages(): NonNullable<NextConfig["images"]>["remotePatterns"]
   }
 }
 
+// Content Security Policy, in report-only mode first: browsers report what it would block to
+// /api/csp-report (visible in the logs) without blocking anything, so Stripe, ad pixels and storefronts
+// can be checked before it's enforced.
+const CSP_REPORT_ONLY = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://js.stripe.com https://analytics.tiktok.com https://connect.facebook.net https://va.vercel-scripts.com",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "media-src 'self' blob: https:",
+  "font-src 'self' data:",
+  "connect-src 'self' https:",
+  "frame-src 'self' https://js.stripe.com https://hooks.stripe.com",
+  "form-action 'self' https://checkout.stripe.com",
+  "base-uri 'self'",
+  "object-src 'none'",
+  "report-uri /api/csp-report",
+].join("; ");
+
+// Sent with every response. Pages may only be framed by this site itself (the product editor shows its
+// store page in a frame); frame protection is enforced now, the rest of the policy is report-only.
+const SECURITY_HEADERS = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+  { key: "Content-Security-Policy-Report-Only", value: CSP_REPORT_ONLY },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), usb=(), browsing-topics=()" },
+];
+
 const nextConfig: NextConfig = {
   // Resized images are kept for a month: store media and product covers get a new address when replaced.
   images: { remotePatterns: storefrontImages(), formats: ["image/avif", "image/webp"], minimumCacheTTL: 2678400 },
   // Files in public/ are otherwise re-checked on every visit.
   async headers() {
     return [
+      { source: "/:path*", headers: SECURITY_HEADERS },
       { source: "/videos/hero/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
       { source: "/brand/:file*", headers: [{ key: "Cache-Control", value: "public, max-age=86400, stale-while-revalidate=604800" }] },
     ];

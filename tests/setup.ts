@@ -1,6 +1,13 @@
 import { beforeEach, vi } from "vitest";
 import { fakeSupabaseKey } from "./env";
 
+// Downloads use undici's fetch with a checked-address agent (lib/mcp/files.ts). Tests stub the global
+// fetch, so route undici's through it; tests/download-safety.test.ts covers the agent's lookup itself.
+vi.mock("undici", async (original) => ({
+  ...(await original<typeof import("undici")>()),
+  fetch: (input: unknown, init?: Record<string, unknown>) => globalThis.fetch(input as RequestInfo, init as RequestInit),
+}));
+
 vi.mock("stripe", async () => {
   const fakes = await import("./fakes");
   return {

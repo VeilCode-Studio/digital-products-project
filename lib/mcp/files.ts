@@ -6,7 +6,9 @@ import {
 import { getCatalogProduct } from "../catalog";
 import "server-only";
 import { lookup } from "node:dns/promises";
-import { isIP } from "node:net";
+import { lookup as dnsLookup, type LookupAddress } from "node:dns";
+import { BlockList, isIP } from "node:net";
+import { Agent, fetch as fetchFrom } from "undici";
 import { getSupabase } from "../supabase";
 import { HttpError } from "../http";
 import type { McpUpload } from "../database.types";
@@ -18,37 +20,51 @@ const MAX_REDIRECTS = 3;
 export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const PART_CHARS = 1_000_000;
 
-/** Private, loopback, link-local and other non-public addresses, which a download must never reach. */
+// Addresses a download must never reach. IPv4: private, loopback, link-local, carrier NAT, benchmark,
+// documentation, multicast and reserved ranges. IPv6: anything outside global unicast (2000::/3), which
+// covers loopback, link-local, unique-local and every form that embeds an IPv4 address (::ffff:…,
+// 64:ff9b::…), plus Teredo, 6to4 and documentation ranges inside it. Checks use parsed addresses, so
+// no way of writing an address (hex, compressed, mapped) gets past them.
+const BLOCKED_V4 = new BlockList();
+for (const [network, prefix] of [
+  ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16],
+  ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.0.2.0", 24], ["192.88.99.0", 24], ["192.168.0.0", 16],
+  ["198.18.0.0", 15], ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 3],
+] as const) BLOCKED_V4.addSubnet(network, prefix, "ipv4");
+const GLOBAL_V6 = new BlockList();
+GLOBAL_V6.addSubnet("2000::", 3, "ipv6");
+const BLOCKED_V6 = new BlockList();
+for (const [network, prefix] of [["2001::", 32], ["2001:db8::", 32], ["2001:10::", 28], ["2001:20::", 28], ["2002::", 16]] as const)
+  BLOCKED_V6.addSubnet(network, prefix, "ipv6");
+
+/** True for any address a download must never reach, and for anything that isn't an IP address. */
 export function privateAddress(address: string): boolean {
-  if (isIP(address) === 6) {
-    const lower = address.toLowerCase();
-    if (
-      lower === "::1" ||
-      lower === "::" ||
-      lower.startsWith("fc") ||
-      lower.startsWith("fd") ||
-      lower.startsWith("fe8") ||
-      lower.startsWith("fe9") ||
-      lower.startsWith("fea") ||
-      lower.startsWith("feb")
-    )
-      return true;
-    const mapped = lower.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    return mapped ? privateAddress(mapped[1]) : false;
-  }
-  const [a, b] = address.split(".").map(Number);
-  return (
-    a === 0 ||
-    a === 10 ||
-    a === 127 ||
-    (a === 100 && b >= 64 && b <= 127) ||
-    (a === 169 && b === 254) ||
-    (a === 172 && b >= 16 && b <= 31) ||
-    (a === 192 && b === 168) ||
-    (a === 198 && (b === 18 || b === 19)) ||
-    a >= 224
-  );
+  const family = isIP(address);
+  if (family === 4) return BLOCKED_V4.check(address, "ipv4");
+  if (family === 6) return !GLOBAL_V6.check(address, "ipv6") || BLOCKED_V6.check(address, "ipv6");
+  return true;
 }
+
+type LookupCallback = (error: NodeJS.ErrnoException | null, address: string | LookupAddress[], family?: number) => void;
+
+/**
+ * The DNS lookup every download connects through. It resolves the name once, refuses it if any answer is
+ * private, and hands the connection exactly the addresses it checked, so a name that answers differently
+ * a moment later (DNS rebinding) can't steer the request somewhere internal.
+ */
+export function publicLookup(hostname: string, options: { all?: boolean; family?: number | string }, callback: LookupCallback) {
+  const family = options.family === 6 || options.family === "IPv6" ? 6 : options.family === 4 || options.family === "IPv4" ? 4 : 0;
+  dnsLookup(hostname, { all: true, family }, (error, addresses) => {
+    if (error) return callback(error, []);
+    if (!addresses.length || addresses.some((entry) => privateAddress(entry.address)))
+      return callback(Object.assign(new Error("Refusing a private address"), { code: "EPRIVATEADDRESS" }), []);
+    if (options.all) return callback(null, addresses);
+    callback(null, addresses[0].address, addresses[0].family);
+  });
+}
+
+/** Downloads connect only through publicLookup. */
+const downloads = new Agent({ connect: { lookup: publicLookup, timeout: 10_000 } });
 
 async function assertPublicUrl(raw: string) {
   let url: URL;
@@ -78,18 +94,21 @@ async function assertPublicUrl(raw: string) {
   return url;
 }
 
-/** Downloads a public https file, following up to 3 redirects (each checked) and stopping at the size limit. */
+/**
+ * Downloads a public https file, following up to 3 redirects (each checked) and stopping at the size limit.
+ * Every connection, including each redirect's, goes through publicLookup, so it reaches only a checked public address.
+ */
 export async function downloadFile(link: string, maxBytes = MAX_FILE_BYTES) {
   let url = await assertPublicUrl(link);
   for (let hop = 0; ; hop++) {
     let response: Response;
     try {
-      response = await fetch(url, {
+      response = (await fetchFrom(url, {
         redirect: "manual",
-        cache: "no-store",
+        dispatcher: downloads,
         signal: AbortSignal.timeout(20_000),
         headers: { "User-Agent": "PodStore/1.0 (+media import)" },
-      });
+      })) as unknown as Response;
     } catch {
       throw new HttpError(
         502,

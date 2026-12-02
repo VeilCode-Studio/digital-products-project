@@ -412,6 +412,12 @@ export type Database = {
         Update: Partial<{ gift_card_id: string; stripe_session_id: string; amount: number }>;
         Relationships: [];
       };
+      rate_limits: {
+        Row: { key: string; window_start: string; hits: number };
+        Insert: { key: string; window_start: string; hits: number };
+        Update: Partial<{ key: string; window_start: string; hits: number }>;
+        Relationships: [];
+      };
       workspace_apps: {
         Row: import("./workspace-apps").WorkspaceApp;
         Insert: Pick<import("./workspace-apps").WorkspaceApp, "store_id" | "app_key"> & Partial<import("./workspace-apps").WorkspaceApp>;
@@ -522,6 +528,7 @@ export type Database = {
     Views: Record<string, never>;
     Functions: {
       record_affiliate_click: { Args: { p_affiliate_id: string }; Returns: undefined };
+      hit_rate_limit: { Args: { p_key: string; p_limit: number; p_window_seconds: number }; Returns: boolean };
       workspace_billing_usage: {Args:{p_store_id:string};Returns:{products:number;researchIdeas:number;storedBytes:number}};
       reserve_billing_checkout: {Args:{p_store_id:string;p_owner_id:string;p_livemode:boolean;p_plan:string;p_interval:string};Returns:import('./billing-plans').BillingAttempt[]};
       sync_workspace_billing: {Args:{p_store_id:string;p_livemode:boolean;p_subscription_id:string;p_plan:string;p_status:string;p_interval:string;p_trial_end:string|null;p_paid_through:string|null;p_cancel:boolean;p_observed_at:string};Returns:boolean};

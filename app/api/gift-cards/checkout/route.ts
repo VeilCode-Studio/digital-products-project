@@ -1,3 +1,4 @@
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { apiError, jsonObject, HttpError } from "@/lib/http";
 import { startGiftCardCheckout } from "@/lib/gift-cards";
 import { siteDomain } from "@/lib/site-domains";
@@ -9,6 +10,7 @@ export const maxDuration = 60;
 /** Buying a gift card on a storefront (lib/gift-cards.ts): opens Stripe Checkout for it. */
 export async function POST(req: Request) {
   try {
+    await enforceRateLimit(req, "checkout");
     const origin = req.headers.get("origin"),
       url = new URL(req.url);
     const body = await jsonObject(req, 4000);

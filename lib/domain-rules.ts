@@ -38,7 +38,7 @@ export function domainPath(path: string, product: { id?: string; store_id?: stri
   if (path === base || path.startsWith(`${base}/`)) return path;
   if (product.kind === "physical" && (/^\/policies\/(privacy|terms|shipping|returns|contact)$/.test(path) || ["/thank-you", "/cancel"].includes(path))) return base + path;
   if (product.kind !== "physical" && ["/thank-you", "/privacy", "/terms", "/refunds", "/support", "/data-deletion"].includes(path)) return storePath(product.store_id) + path;
-  if (["/api/checkout", "/api/checkout/physical", "/api/subscribe", "/api/via"].includes(path) || product.kind === "physical" && path === "/api/orders/cancel") return path;
+  if (["/api/checkout", "/api/checkout/physical", "/api/subscribe", "/api/via", "/api/csp-report"].includes(path) || product.kind === "physical" && path === "/api/orders/cancel") return path;
   if (product.id && path.startsWith(`/api/products/${encodeURIComponent(product.id)}/`)) return path;
   return null;
 }

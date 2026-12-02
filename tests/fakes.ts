@@ -89,6 +89,8 @@ export const state = {
   gift_cards: [] as Row[],
   gift_card_redemptions: [] as Row[],
   workspace_apps: [] as Row[],
+  /** Request counts by key for hit_rate_limit (lib/rate-limit.ts). */
+  rateLimitHits: new Map<string, number>(),
   dbError: false,
   insertError: null as DbError,
   markSentError: false,
@@ -642,6 +644,11 @@ export const storageRemove = vi.fn();
 export const storageCopy = vi.fn();
 export const rpc = vi.fn(async (name: string, args: Row) => {
   if (state.dbError) return { data: null, error: { code: "08000" } };
+  if (name === "hit_rate_limit") {
+    const hits = (state.rateLimitHits.get(String(args.p_key)) ?? 0) + 1;
+    state.rateLimitHits.set(String(args.p_key), hits);
+    return { data: hits <= Number(args.p_limit), error: null };
+  }
   if (name === "record_affiliate_click") {
     const row = state.affiliates.find((a) => a.id === args.p_affiliate_id && a.active);
     if (row) { row.clicks = Number(row.clicks) + 1; row.last_clicked_at = new Date().toISOString(); }
@@ -1201,6 +1208,7 @@ export function resetFakes() {
   state.gift_cards = [];
   state.gift_card_redemptions = [];
   state.workspace_apps = [];
+  state.rateLimitHits = new Map();
   sendBatch.mockReset().mockResolvedValue({ data: { data: [] }, error: null });
   couponsCreate.mockReset().mockImplementation(async (input: Row) => ({
     id: `coupon_${randomUUID().slice(0, 8)}`,

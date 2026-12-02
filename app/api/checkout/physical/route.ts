@@ -1,3 +1,4 @@
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { startPhysicalCheckout, MAX_QUANTITY } from "@/lib/physical-checkout";
 import { tagCheckoutAffiliate } from "@/lib/affiliates";
 import { apiError, HttpError, jsonObject } from "@/lib/http";
@@ -13,6 +14,7 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 // The browser names the product, variant and quantity; every price and shipping amount is loaded server-side.
 export async function POST(req: Request) {
   try {
+    await enforceRateLimit(req, "checkout");
     const body = await jsonObject(req);
     const { productId, variantId, quantity, checkoutId } = body;
     if (typeof productId !== "string" || productId.length > 100 || typeof variantId !== "string" || !UUID.test(variantId) ||

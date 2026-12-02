@@ -1,3 +1,4 @@
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { apiError, jsonObject, HttpError } from "@/lib/http";
 import { startCartCheckout } from "@/lib/cart-checkout";
 import { siteDomain } from "@/lib/site-domains";
@@ -8,6 +9,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 export async function POST(req: Request) {
   try {
+    await enforceRateLimit(req, "checkout");
     const origin = req.headers.get("origin"),
       url = new URL(req.url);
     const body = await jsonObject(req, 12000);
