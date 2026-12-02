@@ -1,16 +1,18 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, LayoutTemplate, Paintbrush, Store } from "lucide-react";
+import { ArrowRight, Check, LayoutTemplate, Paintbrush, Sparkles, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { SITE_TEMPLATES, TEMPLATE_KINDS, type SiteTemplate, type TemplateKind } from "@/lib/site-templates";
 import { THEMES, THEME_TOKENS, type ThemeId } from "@/lib/store-themes";
 import { Miniature, kindLabels } from "./template-gallery";
 import { CreateStorefrontButton } from "./storefront-actions";
+import { CompleteThemes } from "./complete-themes";
+import { COMPLETE_THEMES } from "@/lib/complete-themes";
 
 export type LibraryStorefront = { id: string; name: string; template?: string; live: boolean };
-type Tab = "storefronts" | "products";
+type Tab = "themes" | "storefronts" | "products";
 
 /** A single-product store page in miniature: header, product photo, title, price and buy button. */
 function ThemeMiniature({ theme }: { theme: ThemeId }) {
@@ -66,7 +68,7 @@ export function TemplateLibrary({
   storefrontsEnabled: boolean;
   initialTab?: Tab;
 }) {
-  const [tab, setTab] = useState<Tab>(storefrontsEnabled ? (initialTab ?? "storefronts") : "products");
+  const [tab, setTab] = useState<Tab>(storefrontsEnabled ? (initialTab ?? "themes") : "products");
   const [kind, setKind] = useState<TemplateKind | "">("");
   const [chosen, setChosen] = useState<SiteTemplate | null>(null);
   const designs = SITE_TEMPLATES.filter((t) => !kind || t.kinds.includes(kind));
@@ -81,6 +83,17 @@ export function TemplateLibrary({
     <div className="template-library">
       {storefrontsEnabled && (
         <div className="template-library-tabs" role="tablist" aria-label="Template type">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={tab === "themes"}
+            aria-controls="library-themes"
+            onClick={() => pickTab("themes")}
+          >
+            <Sparkles size={16} aria-hidden="true" />
+            Complete themes
+            <span>{COMPLETE_THEMES.length}</span>
+          </button>
           <button
             type="button"
             role="tab"
@@ -106,7 +119,19 @@ export function TemplateLibrary({
         </div>
       )}
 
-      {tab === "storefronts" && storefrontsEnabled ? (
+      {tab === "themes" && storefrontsEnabled ? (
+        <section id="library-themes" role="tabpanel" className="template-library-panel">
+          <p className="template-library-intro">
+            A finished shop to make your own: design, photos, collections, pages and sample products with several photos
+            each. Swap in your photos, rename the products and you&apos;re ready to go.
+          </p>
+          <CompleteThemes
+            inUse={Object.fromEntries(
+              COMPLETE_THEMES.map((theme) => [theme.template, usedBy(theme.template).map((s) => s.name)]),
+            )}
+          />
+        </section>
+      ) : tab === "storefronts" && storefrontsEnabled ? (
         <section id="library-storefronts" role="tabpanel" className="template-library-panel">
           <p className="template-library-intro">
             Complete looks for a store with many products: colours, fonts, header, homepage blocks and starter pages.

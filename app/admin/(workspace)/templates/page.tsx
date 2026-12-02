@@ -37,7 +37,7 @@ export default async function Templates({
       <TemplateLibrary
         storefronts={storefronts}
         storefrontsEnabled={flags.storefronts}
-        initialTab={tab === "products" ? "products" : "storefronts"}
+        initialTab={tab === "products" ? "products" : tab === "storefronts" ? "storefronts" : "themes"}
       />
     </div>
   );

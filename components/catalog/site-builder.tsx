@@ -778,6 +778,18 @@ export function SiteBuilder({
                         }
                       />
                     </label>
+                    <SiteImagePicker
+                      label="Tile photo (optional)"
+                      onPendingChange={imageBusy}
+                      value={c.imagePath ?? null}
+                      onChange={(imagePath) =>
+                        change({
+                          collections: site.collections.map((x) =>
+                            x.id === c.id ? { ...x, imagePath } : x,
+                          ),
+                        })
+                      }
+                    />
                     {productPicker(c.productIds, (ids) =>
                       change({
                         collections: site.collections.map((x) =>
@@ -1365,6 +1377,14 @@ export function SiteBuilder({
                             onChange={(e) => section(s.id, { text: e.target.value })}
                           />
                         </label>
+                        {(s.type === "story" || s.type === "banner") && (
+                          <SiteImagePicker
+                            label={s.type === "story" ? "Photo beside your story (optional)" : "Background photo (optional)"}
+                            onPendingChange={imageBusy}
+                            value={s.imagePath ?? null}
+                            onChange={(imagePath) => section(s.id, { imagePath })}
+                          />
+                        )}
                       </>
                     )}
                   </div>

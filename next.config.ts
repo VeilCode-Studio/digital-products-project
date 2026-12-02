@@ -52,8 +52,8 @@ const nextConfig: NextConfig = {
     ];
   },
   // The homepage checks which lifestyle photos exist and the photo route serves them (lib/home-photos.ts),
-  // so both ship with the files.
-  outputFileTracingIncludes: { "/": ["./public/home/**/*"], "/api/home-photo/**": ["./public/home/**/*"] },
+  // so both ship with the files. Complete themes copy their photos from public/themes/ when installed.
+  outputFileTracingIncludes: { "/": ["./public/home/**/*"], "/api/home-photo/**": ["./public/home/**/*"], "/api/admin/themes": ["./public/themes/**/*"] },
   experimental: {
     agentFeedback: true,
     agentUpgrade: "security",

@@ -54,6 +54,8 @@ export type SiteCollection = {
   name: string;
   description: string;
   productIds: string[];
+  /** The collection's tile photo; without one the tile shows its first product's photo. */
+  imagePath?: string | null;
 };
 export type SitePage = {
   id: string;
@@ -67,6 +69,8 @@ export type SiteSection = {
   enabled: boolean;
   title: string;
   text: string;
+  /** A photo for blocks that show one (story, banner). */
+  imagePath?: string | null;
 };
 export type StoreSite = {
   id?: string;
@@ -104,6 +108,8 @@ export type SiteProduct = {
   tagline: string;
   kind: "digital" | "physical";
   image: string | null;
+  /** Gallery photos in order, the first being `image` (physical products). */
+  images?: string[];
   price: number | null;
   currency: string;
   draft: boolean;
@@ -227,6 +233,13 @@ export function parseStoreSite(value: unknown): StoreSite {
       (x) => x,
       "Selected products",
     );
+  const media = (v: unknown) =>
+    v == null
+      ? null
+      : typeof v === "string" &&
+          /^[0-9a-f-]{36}\/site\/[0-9a-f-]{36}\.(jpg|png|webp|avif)$/.test(v)
+        ? v
+        : fail("Choose an image uploaded to this store.");
   const collections = unique(
     list(r.collections, 30, "Collections").map((entry) => {
       const c = object(entry);
@@ -236,6 +249,7 @@ export function parseStoreSite(value: unknown): StoreSite {
         name: text(c.name, 60, "Collection name", true),
         description: text(c.description, 400, "Collection description"),
         productIds: ids(c.productIds),
+        ...(c.imagePath != null ? { imagePath: media(c.imagePath) } : {}),
       };
     }),
     (x) => x.slug,
@@ -286,18 +300,12 @@ export function parseStoreSite(value: unknown): StoreSite {
         enabled: s.enabled as boolean,
         title: text(s.title, 160, "Section title"),
         text: text(s.text, 1800, "Section text"),
+        ...(s.imagePath != null ? { imagePath: media(s.imagePath) } : {}),
       };
     }),
     (s) => s.id,
     "Section identifiers",
   );
-  const media = (v: unknown) =>
-    v == null
-      ? null
-      : typeof v === "string" &&
-          /^[0-9a-f-]{36}\/site\/[0-9a-f-]{36}\.(jpg|png|webp|avif)$/.test(v)
-        ? v
-        : fail("Choose an image uploaded to this store.");
   return {
     version: 1,
     mode: r.mode as StoreMode,
@@ -486,6 +494,13 @@ export function starterSite(
     ],
   };
 }
+function footerButton(look: SiteLook) {
+  const panel = look.footer ?? look.surface;
+  const ink = look.footer ? onAccent(look.footer) : look.text;
+  return contrastRatio(look.accent, panel) >= 1.6
+    ? { "--site-footer-button": look.accent, "--site-on-footer-button": onAccent(look.accent) }
+    : { "--site-footer-button": ink, "--site-on-footer-button": panel };
+}
 export function siteVariables(look: SiteLook): Record<string, string> {
   return {
     "--site-bg": look.background,
@@ -500,6 +515,8 @@ export function siteVariables(look: SiteLook): Record<string, string> {
     "--site-columns": String(look.columns),
     "--site-footer": look.footer ?? look.surface,
     "--site-on-footer": look.footer ? onAccent(look.footer) : look.text,
+    // Buttons on the footer-coloured newsletter panel: the accent, unless it would vanish into the panel.
+    ...footerButton(look),
     "--site-case":
       look.headingCase === "lower"
         ? "lowercase"

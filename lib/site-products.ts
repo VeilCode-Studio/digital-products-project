@@ -40,6 +40,7 @@ export async function siteProducts(
             : null,
         }));
       let offers: import("./store-page").QuantityOffer[] = [];
+      let images: string[] = [];
       let image = p.cover_path
         ? `/api/products/${encodeURIComponent(p.id)}/cover/${p.revision}${p.status === "draft" ? "?preview=1" : ""}`
         : null;
@@ -50,6 +51,7 @@ export async function siteProducts(
           );
           if (hero?.type === "hero") {
             offers = hero.data.offers;
+            images = hero.data.media.filter((m) => m.kind === "image").slice(0, 4).map((m) => mediaBase + m.path);
             const media = hero.data.media.find((m) => m.kind === "image");
             image = media
               ? mediaBase + media.path
@@ -69,6 +71,7 @@ export async function siteProducts(
         tagline: p.tagline,
         kind: p.kind,
         image,
+        ...(images.length > 1 ? { images } : {}),
         price:
           p.kind === "digital"
             ? p.price_amount

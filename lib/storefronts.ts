@@ -198,7 +198,12 @@ export async function saveStoreSite(
   if (!row) throw new HttpError(404, "Storefront not found.");
   site = { ...site, id: row.id };
   if (
-    [site.logoPath, site.heroImagePath].some(
+    [
+      site.logoPath,
+      site.heroImagePath,
+      ...site.sections.map((section) => section.imagePath),
+      ...site.collections.map((collection) => collection.imagePath),
+    ].some(
       (p) => p && !p.startsWith(`${storeId}/site/`),
     )
   )

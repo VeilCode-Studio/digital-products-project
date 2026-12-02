@@ -1,0 +1,133 @@
+import { existsSync, statSync } from "node:fs";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderToStaticMarkup } from "react-dom/server";
+import { OWNER_ID, resetFakes, state, upload } from "./fakes";
+import { STORE_ID } from "../lib/store-config";
+import { COMPLETE_THEMES } from "../lib/complete-themes";
+import { applyTemplate, findTemplate } from "../lib/site-templates";
+import { parseStoreSite, starterSite, type SiteProduct } from "../lib/store-site";
+import { installTheme } from "../lib/theme-install";
+import { siteProducts } from "../lib/site-products";
+import { SiteHome } from "../components/catalog/site-view";
+
+vi.mock("next/navigation", () => ({ notFound: () => { throw Error("Not found"); }, useRouter: () => ({ push() {}, refresh() {} }) }));
+
+beforeEach(() => {
+  resetFakes();
+  upload.mockReset().mockResolvedValue({ data: {}, error: null });
+});
+
+describe("complete theme content", () => {
+  it("ships every photo it uses, with several photos per product and no fake reviews", () => {
+    for (const theme of COMPLETE_THEMES) {
+      const files = new Set([
+        theme.cover, theme.heroImage, ...Object.values(theme.sectionImages),
+        ...theme.collections.map((c) => c.photo), ...theme.products.flatMap((p) => [...p.photos, ...(p.variants ?? []).flatMap((v) => (v.photo ? [v.photo] : []))]),
+      ]);
+      for (const file of files) {
+        const path = `public/themes/${theme.id}/${file}`;
+        expect(existsSync(path), path).toBe(true);
+        expect(statSync(path).size, path).toBeLessThan(600_000);
+      }
+      expect(theme.products.length).toBeGreaterThanOrEqual(6);
+      for (const product of theme.products) {
+        expect(product.photos.length, product.name).toBeGreaterThanOrEqual(2);
+        expect(product.price ?? product.variants?.length, product.name).toBeTruthy();
+        expect(JSON.stringify(product)).not.toMatch(/review|rated|five-star/i);
+      }
+      const keys = new Set(theme.products.map((p) => p.key));
+      for (const key of [...theme.featured, ...theme.collections.flatMap((c) => c.products)]) expect(keys.has(key), key).toBe(true);
+      // Its design is a readable, valid storefront look.
+      const template = findTemplate(theme.template)!;
+      expect(template).toBeDefined();
+      expect(() => parseStoreSite(applyTemplate(starterSite(theme.storeName, "catalog"), template))).not.toThrow();
+    }
+  });
+});
+
+describe("installing a complete theme", () => {
+  it("creates a draft storefront with its photos, collections, pages and sample products", async () => {
+    const theme = COMPLETE_THEMES.find((t) => t.id === "hearth")!;
+    const result = await installTheme(STORE_ID, OWNER_ID, "hearth");
+    expect(result.products).toBe(theme.products.length);
+
+    const row = state.storefronts.find((s) => s.id === result.storefrontId)!;
+    const site = parseStoreSite(row.site_draft);
+    expect(site).toMatchObject({ name: "Hearth & Oak", template: "hearth", mode: "catalog" });
+    expect(site.heroImagePath).toMatch(new RegExp(`^${STORE_ID}/site/[0-9a-f-]{36}\\.jpg$`));
+    expect(site.collections).toHaveLength(theme.collections.length);
+    expect(site.collections.every((c) => c.imagePath?.startsWith(`${STORE_ID}/site/`) && c.productIds.length > 0)).toBe(true);
+    expect(site.sections.find((s) => s.type === "story")).toMatchObject({ title: theme.story.title, imagePath: expect.stringMatching(/\/site\//) });
+    expect(site.sections.find((s) => s.type === "banner")?.imagePath).toMatch(/\/site\//);
+    expect(site.sections.some((s) => s.type === "quote")).toBe(false);
+    expect(site.pages.map((p) => p.title)).toEqual(["About us", "Delivery and returns", "Care guide"]);
+    expect(site.navigation[0]).toEqual({ label: "Shop all", target: "shop" });
+    expect(site.featuredIds).toHaveLength(6);
+    expect(row.site_published ?? null).toBeNull();
+
+    // Products: drafts in this storefront, each with its gallery, options and hidden, empty reviews.
+    const products = state.products.filter((p) => site.productIds.includes(p.id));
+    expect(products).toHaveLength(6);
+    for (const product of products) {
+      expect(product).toMatchObject({ status: "draft", kind: "physical", storefront_id: result.storefrontId });
+      const page = product.page as { sections: { type: string; enabled: boolean; data: { media?: { path: string }[]; items?: unknown[] } }[] };
+      const hero = page.sections.find((s) => s.type === "hero")!;
+      expect(hero.data.media!.length).toBeGreaterThanOrEqual(2);
+      expect(hero.data.media!.every((m) => m.path.startsWith(`${STORE_ID}/${product.id}/media/`))).toBe(true);
+      expect(page.sections.find((s) => s.type === "reviews")).toMatchObject({ enabled: false, data: { items: [] } });
+    }
+    const juniper = products.find((p) => p.name === "Juniper Velvet Sofa")!;
+    const options = state.product_variants.filter((v) => v.product_id === juniper.id);
+    expect(options.map((v) => v.options)).toEqual([{ Colour: "Emerald" }, { Colour: "Rust" }]);
+    expect(options.every((v) => v.image_path?.startsWith(`${STORE_ID}/${juniper.id}/media/`))).toBe(true);
+
+    // Each photo is uploaded once per use: one per product gallery photo, one per distinct site photo.
+    const productPhotos = theme.products.reduce((n, p) => n + p.photos.length, 0);
+    const sitePhotos = new Set([theme.heroImage, theme.sectionImages.story, theme.sectionImages.banner, ...theme.collections.map((c) => c.photo)]).size;
+    expect(upload).toHaveBeenCalledTimes(productPhotos + sitePhotos);
+
+    // The storefront's shop cards carry the gallery for the hover photo.
+    const cards = await siteProducts(STORE_ID, false, "/shops/x", site);
+    expect(cards.filter((p: SiteProduct) => (p.images?.length ?? 0) >= 2)).toHaveLength(6);
+  });
+
+  it("installs twice side by side without address clashes", async () => {
+    await installTheme(STORE_ID, OWNER_ID, "maison");
+    await installTheme(STORE_ID, OWNER_ID, "maison");
+    const slugs = state.products.map((p) => p.slug);
+    expect(new Set(slugs).size).toBe(slugs.length);
+    expect(slugs).toContain("essential-cotton-tee-2");
+  });
+
+  it("refuses unknown themes and cleans up after a failed photo copy", async () => {
+    await expect(installTheme(STORE_ID, OWNER_ID, "nope")).rejects.toMatchObject({ status: 400 });
+    const before = state.products.length;
+    upload.mockReset().mockResolvedValueOnce({ data: {}, error: null }).mockResolvedValue({ data: null, error: { message: "full" } });
+    await expect(installTheme(STORE_ID, OWNER_ID, "glow")).rejects.toMatchObject({ status: 503 });
+    expect(state.products).toHaveLength(before);
+    expect(state.storefronts.filter((s) => !s.deleted_at)).toHaveLength(0);
+  });
+});
+
+describe("photos on homepage blocks and collections", () => {
+  it("shows a story photo, a banner photo and a collection tile photo", () => {
+    const base = starterSite("Hearth", "catalog");
+    const photo = `${STORE_ID}/site/11111111-1111-4111-8111-111111111111.jpg`;
+    const site = parseStoreSite({
+      ...base,
+      productIds: ["p1"],
+      collections: [{ id: "c1", slug: "living", name: "Living", description: "", productIds: ["p1"], imagePath: photo }],
+      sections: [
+        { id: "collections-1", type: "collections", enabled: true, title: "Shop by room", text: "" },
+        { id: "story-1", type: "story", enabled: true, title: "Our story", text: "We make chairs.", imagePath: photo },
+        { id: "banner-1", type: "banner", enabled: true, title: "Sale", text: "", imagePath: photo },
+      ],
+    });
+    const product: SiteProduct = { id: "p1", slug: "chair", href: "/x", name: "Chair", tagline: "", kind: "physical", image: "/a.jpg", images: ["/a.jpg", "/b.jpg"], price: 1000, currency: "usd", draft: false, variants: [] };
+    const html = renderToStaticMarkup(<SiteHome site={site} products={[product]} base="/shops/x" />);
+    expect(html).toContain("catalog-story catalog-section has-photo");
+    expect(html).toContain("catalog-banner has-photo");
+    expect(html.match(/11111111-1111-4111-8111-111111111111/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(() => parseStoreSite({ ...site, sections: [{ ...site.sections[1], imagePath: "elsewhere/x.jpg" }] })).toThrow("uploaded to this store");
+  });
+});

@@ -14,6 +14,10 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Complete themes", area: "Build", added: "2026-12-02", href: "/admin/templates",
+    summary: "Finished furniture, skincare and fashion shops with photos, collections, pages and sample products with several photos each. Install one, swap in your photos and go." },
+  { name: "Photos on homepage blocks and collections", area: "Build", added: "2026-12-02", href: "/admin/site",
+    summary: "Give your story and banner blocks a photo, and each collection its own tile photo. Product cards show a second photo on hover." },
   { name: "Apps", area: "Platform", added: "2026-12-02", href: "/admin/apps",
     summary: "Install the extras your store needs, like gift cards, affiliates, countdowns and the order bump, and remove them any time without losing their data." },
   { name: "Gift cards", area: "Sell", added: "2026-12-02", href: "/admin/gift-cards",

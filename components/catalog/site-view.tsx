@@ -211,7 +211,10 @@ export function ProductCard({
   const cart = useStoreCart(),
     browsePreview = useContext(BrowsePreview);
   const range = priceRange(product);
-  const second = product.variants.find((v) => v.image && v.image !== product.image)?.image;
+  // On hover the card shows the product's next gallery photo, or another option's photo.
+  const second =
+    product.images?.find((image) => image !== product.image) ??
+    product.variants.find((v) => v.image && v.image !== product.image)?.image;
   const options = product.kind === "physical" ? product.variants.length : 0;
   // A draft preview has a working bag (checkout stays off); elsewhere drafts can't be bought.
   const buyable = !product.draft || !!cart?.demo;
@@ -396,13 +399,14 @@ export function SiteHome({
                 <div className="catalog-collections">
                   {site.collections.map((c) => {
                     const inside = products.filter((p) => c.productIds.includes(p.id));
-                    const photo = inside.find((p) => p.image);
+                    const own = c.imagePath ? (mediaUrls[siteMediaSrc(c.imagePath)] ?? siteMediaSrc(c.imagePath)) : null;
+                    const photo = own ?? inside.find((p) => p.image)?.image;
                     return (
                       <Link key={c.id} href={`${base}/collections/${c.slug}`}>
                         <div>
-                          {photo?.image ? (
+                          {photo ? (
                             <Image
-                              src={photo.image}
+                              src={photo}
                               alt=""
                               width={600}
                               height={750}
@@ -472,7 +476,17 @@ export function SiteHome({
               </ul>
             </section>
           ) : section.type === "banner" ? (
-            <section className="catalog-banner" key={section.id} data-edit={`section:${section.id}`}>
+            <section className={`catalog-banner${section.imagePath ? " has-photo" : ""}`} key={section.id} data-edit={`section:${section.id}`}>
+              {section.imagePath && (
+                <Image
+                  className="catalog-banner-photo"
+                  src={mediaUrls[siteMediaSrc(section.imagePath)] ?? siteMediaSrc(section.imagePath)}
+                  alt=""
+                  fill
+                  sizes="100vw"
+                  unoptimized={preview}
+                />
+              )}
               <div>
                 <h2>{section.title}</h2>
                 {section.text && <p>{section.text}</p>}
@@ -518,10 +532,32 @@ export function SiteHome({
               </section>
             ) : null
           ) : (
-            <section className="catalog-story catalog-section" key={section.id} data-edit={`section:${section.id}`}>
-              <span className="catalog-eyebrow">Our story</span>
-              <h2>{section.title}</h2>
-              <p>{section.text}</p>
+            <section className={`catalog-story catalog-section${section.imagePath ? " has-photo" : ""}`} key={section.id} data-edit={`section:${section.id}`}>
+              {section.imagePath ? (
+                <>
+                  <div className="catalog-story-photo">
+                    <Image
+                      src={mediaUrls[siteMediaSrc(section.imagePath)] ?? siteMediaSrc(section.imagePath)}
+                      alt=""
+                      width={900}
+                      height={1100}
+                      sizes="(max-width:760px) 92vw, 45vw"
+                      unoptimized={preview}
+                    />
+                  </div>
+                  <div className="catalog-story-copy">
+                    <span className="catalog-eyebrow">Our story</span>
+                    <h2>{section.title}</h2>
+                    <p>{section.text}</p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span className="catalog-eyebrow">Our story</span>
+                  <h2>{section.title}</h2>
+                  <p>{section.text}</p>
+                </>
+              )}
             </section>
           ),
         )}
