@@ -50,6 +50,18 @@ export async function prepareSiteVideo(storeId: string, raw: Record<string, unkn
   return { signedUrl: data.signedUrl, path, contentType: VIDEO_TYPES[extension].contentType };
 }
 
+/** The first bytes of a stored file, read with a ranged request and a time limit. */
+async function firstBytes(url: string, count = 64) {
+  const response = await fetch(url, {
+    headers: { Range: `bytes=0-${count - 1}` },
+    cache: "no-store",
+    signal: AbortSignal.timeout(15_000),
+  }).catch(() => null);
+  if (!response?.ok) throw new HttpError(503, "Could not check the uploaded video. Please try again.");
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  return bytes.subarray(0, count);
+}
+
 export async function confirmSiteVideo(storeId: string, path: unknown) {
   if (typeof path !== "string" || !isSiteVideo(path) || !path.startsWith(`${storeId}/site/`))
     throw new HttpError(400, "Invalid video.");
@@ -65,7 +77,6 @@ export async function confirmSiteVideo(storeId: string, path: unknown) {
   const size = Number(info.size);
   if (!size || size > type.maxBytes || info.contentType !== type.contentType)
     throw await reject("The upload didn't match the video you chose. Please try again.");
-  const { firstBytes } = await import("./manage-stores");
   if (!sniffMedia(await firstBytes(storefrontMediaBase() + path), extension))
     throw await reject(`That file isn't a real ${extension.toUpperCase()} video. Export it again and retry.`);
   return { path };

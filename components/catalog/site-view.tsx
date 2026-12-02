@@ -186,13 +186,13 @@ export function SiteFrame({
             </nav>
           </div>
           {site.look.footerLayout === "statement" && (
-            <p
+            <div
               className="catalog-footer-statement"
               aria-hidden="true"
               style={{ "--statement-chars": Math.max(site.name.length, 6) } as React.CSSProperties}
             >
               {site.name}
-            </p>
+            </div>
           )}
           <div className="catalog-footer-base">
             <span>

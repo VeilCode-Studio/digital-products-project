@@ -2696,7 +2696,7 @@ a.template-place-row:hover {
   }
 }
 @supports (font-size: 1cqi) {
-  .builder-preview-stage .catalog-footer-statement {
+  .builder-preview-stage .catalog-footer .catalog-footer-statement {
     font-size: min(14cqi, calc(160cqi / var(--statement-chars, 10)), 220px);
   }
 }

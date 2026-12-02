@@ -823,7 +823,7 @@ export async function prepareStoreMedia(
   };
 }
 
-export async function firstBytes(url: string, count = 64) {
+async function firstBytes(url: string, count = 64) {
   const response = await fetch(url, {
     headers: { Range: `bytes=0-${count - 1}` },
     cache: "no-store",
