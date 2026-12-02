@@ -89,6 +89,7 @@ export const state = {
   gift_cards: [] as Row[],
   gift_card_redemptions: [] as Row[],
   workspace_apps: [] as Row[],
+  rate_limits: [] as Row[],
   /** Request counts by key for hit_rate_limit (lib/rate-limit.ts). */
   rateLimitHits: new Map<string, number>(),
   dbError: false,
@@ -256,6 +257,7 @@ function rows(table: string): Row[] {
       "gift_cards",
       "gift_card_redemptions",
       "workspace_apps",
+      "rate_limits",
     ].includes(table)
   )
     throw new Error(`Unexpected table: ${table}`);
@@ -271,6 +273,7 @@ class Query implements PromiseLike<Result> {
   notNull: string[] = [];
   greater: [string, unknown][] = [];
   atLeast: [string, unknown][] = [];
+  less: [string, unknown][] = [];
   nulls: [string, unknown][] = [];
   offset = 0;
   counting = false;
@@ -293,8 +296,9 @@ class Query implements PromiseLike<Result> {
     this.values = values;
     return this;
   }
-  delete() {
+  delete(options?: { count?: string }) {
     this.operation = "delete";
+    this.counting = !!options?.count;
     return this;
   }
   select(_columns?: string, options?: { count?: string; head?: boolean }) {
@@ -318,6 +322,10 @@ class Query implements PromiseLike<Result> {
   }
   gt(key: string, value: unknown) {
     this.greater.push([key, value]);
+    return this;
+  }
+  lt(key: string, value: unknown) {
+    this.less.push([key, value]);
     return this;
   }
   gte(key: string, value: unknown) {
@@ -589,6 +597,10 @@ class Query implements PromiseLike<Result> {
           ([key, value]) =>
             row[key] != null && String(row[key]) >= String(value),
         ) &&
+        this.less.every(
+          ([key, value]) =>
+            row[key] != null && String(row[key]) < String(value),
+        ) &&
         this.nulls.every(([key, value]) => (row[key] ?? null) === value) &&
         this.within.every(([key, values]) => values.includes(row[key])) &&
         this.notNull.every((key) => row[key] != null),
@@ -598,7 +610,7 @@ class Query implements PromiseLike<Result> {
       state[this.table as "research_products"] = tableRows.filter(
         (row) => !doomed.has(row),
       );
-      return { data: null, error: null };
+      return { data: null, error: null, ...(this.counting ? { count: doomed.size } : {}) };
     }
     if (this.operation === "update") {
       if (state.markSentError && this.values.email_status === "sent")
@@ -1208,6 +1220,7 @@ export function resetFakes() {
   state.gift_cards = [];
   state.gift_card_redemptions = [];
   state.workspace_apps = [];
+  state.rate_limits = [];
   state.rateLimitHits = new Map();
   sendBatch.mockReset().mockResolvedValue({ data: { data: [] }, error: null });
   couponsCreate.mockReset().mockImplementation(async (input: Row) => ({

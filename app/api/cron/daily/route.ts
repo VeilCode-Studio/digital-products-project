@@ -4,6 +4,7 @@ import { checkCjPrices } from "@/lib/margins";
 import { syncCjOrders } from "@/lib/cj-orders";
 import { renewCjSubscriptions } from "@/lib/cj-webhooks";
 import { recoverDomainPurchases } from "@/lib/domain-purchase-recovery";
+import { cleanupStaleRecords } from "@/lib/cleanup";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export async function GET(req: Request) {
     .catch(() => { results.domainPurchases = { error: true }; });
   // CJ allows about a call a second, so its tasks share the minute: tracking first, then prices.
   const tasks: [string, () => Promise<unknown>][] = [
-    ["reviewRequests", () => sendReviewRequests()], ["cjOrders", () => syncCjOrders(30, 15_000)], ["cjPrices", () => checkCjPrices(25, 25_000)], ["cjSubscriptions", () => renewCjSubscriptions()],
+    ["reviewRequests", () => sendReviewRequests()], ["cjOrders", () => syncCjOrders(30, 15_000)], ["cjPrices", () => checkCjPrices(25, 25_000)], ["cjSubscriptions", () => renewCjSubscriptions()], ["cleanup", () => cleanupStaleRecords()],
   ];
   for (const [name, task] of tasks) {
     try { results[name] = await task(); }
