@@ -3,7 +3,8 @@ import { ArrowDown, ArrowUp, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { MAX_BLOCK_ITEMS, type SiteProduct, type SiteSection, type SiteSectionItem, type StoreSite } from "@/lib/store-site";
+import { SiteVideoPicker } from "./site-video-picker";
+import { MAX_BLOCK_ITEMS, VIDEO_BLOCKS, type SiteProduct, type SiteSection, type SiteSectionItem, type StoreSite } from "@/lib/store-site";
 import { SiteImagePicker } from "./site-image-picker";
 import { Choice, Segmented } from "./builder-controls";
 
@@ -67,6 +68,19 @@ export function BlockOptions({
           onPendingChange={imageBusy}
           value={section.imagePath ?? null}
           onChange={(imagePath) => update({ imagePath })}
+        />
+      )}
+      {VIDEO_BLOCKS.includes(section.type) && (
+        <SiteVideoPicker
+          label="Video (optional)"
+          hint={
+            section.type === "hero"
+              ? "A short silent loop plays in place of your homepage photograph, which shows while it loads. MP4 or WebM, up to 25 MB; 5 to 15 seconds works best."
+              : "A short silent loop plays in place of the photo, which shows while it loads. MP4 or WebM, up to 25 MB; 5 to 15 seconds works best."
+          }
+          onPendingChange={imageBusy}
+          value={section.videoPath ?? null}
+          onChange={(videoPath) => update({ videoPath })}
         />
       )}
       {section.type === "feature" && (
@@ -192,6 +206,19 @@ export function BlockOptions({
           items={[["left", "Left"], ["center", "Centred"]]}
           onChange={(align) => update({ align: align === "left" ? undefined : (align as SiteSection["align"]) })}
         />
+        <Segmented
+          label="Show on"
+          value={section.show ?? "all"}
+          items={[["all", "Every screen"], ["desktop", "Computers"], ["mobile", "Phones"]]}
+          onChange={(show) => update({ show: show === "all" ? undefined : (show as SiteSection["show"]) })}
+        />
+        {section.show && (
+          <p className="builder-hint">
+            {section.show === "mobile"
+              ? "Shoppers on computers and tablets won't see this block. Switch the preview to a phone to check it."
+              : "Shoppers on phones won't see this block. Pair it with a phone-only block to show them something else."}
+          </p>
+        )}
       </details>
     </div>
   );

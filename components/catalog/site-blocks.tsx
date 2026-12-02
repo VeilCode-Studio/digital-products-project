@@ -1,8 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ChevronDown, Quote, ShoppingBag } from "lucide-react";
+import { ArrowRight, ChevronDown, Pause, Play, Quote, ShoppingBag } from "lucide-react";
 import { siteLink, siteMediaSrc, type SiteProduct, type SiteSection, type StoreSite } from "@/lib/store-site";
 import { money, useStoreCart } from "./store-cart";
 
@@ -29,17 +29,63 @@ export function blockHref(target: string | null | undefined, { site, products, b
 }
 const photo = (path: string, mediaUrls: Record<string, string>) => mediaUrls[siteMediaSrc(path)] ?? siteMediaSrc(path);
 
-/** Wraps any homepage block that has its own background, spacing or alignment. */
+/**
+ * A silent looping video with a pause button. It only starts by itself for visitors who haven't asked
+ * their device to reduce motion; everyone else sees the poster until they press play.
+ */
+export function SiteVideo({ src, poster, className = "" }: { src: string; poster?: string | null; className?: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => {
+    const video = ref.current;
+    if (!video) return;
+    video.muted = true;
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) video.play().catch(() => {});
+  }, [src]);
+  return (
+    <div className={`catalog-video ${className}`}>
+      <video
+        ref={ref}
+        src={src}
+        poster={poster ?? undefined}
+        muted
+        loop
+        playsInline
+        preload="metadata"
+        aria-hidden="true"
+        onPlay={() => setPlaying(true)}
+        onPause={() => setPlaying(false)}
+      />
+      <button
+        type="button"
+        className="catalog-video-toggle"
+        aria-label={playing ? "Pause the video" : "Play the video"}
+        onClick={() => {
+          const video = ref.current;
+          if (!video) return;
+          if (video.paused) video.play().catch(() => {});
+          else video.pause();
+        }}
+      >
+        {playing ? <Pause size={15} /> : <Play size={15} />}
+      </button>
+    </div>
+  );
+}
+
+/** Wraps any homepage block that has its own background, spacing, alignment or screen setting. */
 export function BlockFrame({ section, children }: { section: SiteSection; children: React.ReactNode }) {
   if (!children) return null;
-  if (!section.tone && !section.spacing && !section.align) return <>{children}</>;
+  if (!section.tone && !section.spacing && !section.align && !section.show) return <>{children}</>;
   return (
     <div
+      data-show-label={section.show === "mobile" ? "Phones only" : section.show === "desktop" ? "Computers and tablets only" : undefined}
       className={[
         "catalog-block",
         section.tone && `tone-${section.tone}`,
         section.spacing && `space-${section.spacing}`,
         section.align && `align-${section.align}`,
+        section.show && `show-${section.show}`,
       ]
         .filter(Boolean)
         .join(" ")}
@@ -76,7 +122,9 @@ function Feature({ section, ctx }: { section: SiteSection; ctx: Context }) {
   return (
     <section className={`catalog-feature catalog-section photo-${section.layout === "right" ? "right" : "left"}`} data-edit={`section:${section.id}`}>
       <div className="catalog-feature-photo">
-        {section.imagePath ? (
+        {section.videoPath ? (
+          <SiteVideo src={photo(section.videoPath, ctx.mediaUrls)} poster={section.imagePath ? photo(section.imagePath, ctx.mediaUrls) : null} />
+        ) : section.imagePath ? (
           <Image src={photo(section.imagePath, ctx.mediaUrls)} alt="" width={1100} height={1100} sizes="(max-width:760px) 92vw, 50vw" unoptimized={ctx.preview} />
         ) : (
           <span className="catalog-feature-placeholder">{ctx.preview ? "Click to add a photo" : ""}</span>

@@ -64,6 +64,8 @@ export const SITE_TEMPLATES: SiteTemplate[] = [
       hero: "full",
       footer: "#1f2a22",
       headingCase: "normal",
+      headerLayout: "centered",
+      footerLayout: "statement",
     },
     announcement: "Free delivery and 100-night returns on every piece",
     sections: [
@@ -133,6 +135,8 @@ export const SITE_TEMPLATES: SiteTemplate[] = [
       hero: "framed",
       footer: "#3a2a2c",
       headingCase: "normal",
+      headerLayout: "minimal",
+      footerLayout: "centered",
     },
     announcement: "Free shipping on orders over $50",
     sections: [
@@ -202,6 +206,8 @@ export const SITE_TEMPLATES: SiteTemplate[] = [
       hero: "full",
       footer: "#111111",
       headingCase: "upper",
+      headerLayout: "left",
+      footerLayout: "statement",
     },
     announcement: "Free shipping over $100 · Free returns",
     sections: [

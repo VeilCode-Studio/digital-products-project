@@ -14,6 +14,16 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Video on homepage blocks", area: "Build", added: "2026-12-03", href: "/admin/site",
+    summary: "Play a short silent looping video in your welcome banner, colour banner or photo-with-text block, with your photo shown while it loads." },
+  { name: "Header and footer layouts", area: "Build", added: "2026-12-03", href: "/admin/site",
+    summary: "Four header and four footer arrangements, including your name set huge across the footer, plus a header that stays put or scrolls away." },
+  { name: "Social links and footer message", area: "Build", added: "2026-12-03", href: "/admin/site",
+    summary: "Link your Instagram, TikTok and other profiles from your footer and menu, and add a short line of your own to the footer." },
+  { name: "Saved blocks", area: "Build", added: "2026-12-03", href: "/admin/site",
+    summary: "Save any homepage block with its words, photos and style, then add it to this or any of your other storefronts." },
+  { name: "Show blocks on phones or computers only", area: "Build", added: "2026-12-03", href: "/admin/site",
+    summary: "Choose which screens each homepage block appears on, so phone shoppers can get a different block from desktop shoppers." },
   { name: "Six new homepage blocks", area: "Build", added: "2026-12-02", href: "/admin/site",
     summary: "Photo with text, photo gallery or lookbook, product spotlight with Add to bag, customer quotes, questions and answers, and numbers." },
   { name: "Style any homepage block", area: "Build", added: "2026-12-02", href: "/admin/site",

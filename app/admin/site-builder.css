@@ -2353,3 +2353,350 @@ a.template-place-row:hover {
     justify-self: center;
   }
 }
+
+/* ---------- Video picker (components/catalog/site-video-picker.tsx) ---------- */
+.builder-video-picker video {
+  display: block;
+  width: 100%;
+  height: 140px;
+  object-fit: cover;
+  background: #f0f3f8;
+}
+.builder-video-picker:has(video) label {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  box-shadow: 0 2px 8px #1b3a6010;
+}
+
+/* ---------- Header and footer layout pickers (LayoutPicker in builder-controls.tsx) ---------- */
+.builder-layout-picker {
+  display: grid;
+  gap: 8px;
+}
+.builder-layout-picker > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #4d5669;
+}
+.builder-layout-picker > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.builder-layout-picker button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  height: auto;
+  padding: 10px;
+  border-color: #e3e7ef;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 10.5px;
+  white-space: normal;
+}
+.builder-layout-picker button.is-selected {
+  border-color: #4261e5;
+  background: #f5f7ff;
+  color: #3153d8;
+}
+.builder-layout-picker [data-mini] {
+  position: relative;
+  display: grid;
+  height: 38px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: #eef1f7;
+  align-items: center;
+}
+.builder-layout-picker [data-mini] > * {
+  display: block;
+  border-radius: 2px;
+  text-decoration: none;
+}
+/* header diagrams: i = name, b = menu, em = icons, u = menu button */
+.mini-header {
+  grid-template-columns: 1fr auto 1fr;
+  gap: 5px;
+}
+.mini-header i {
+  width: 22px;
+  height: 7px;
+  background: #7f8db0;
+}
+.mini-header b {
+  width: 30px;
+  height: 3px;
+  background: #b9c3da;
+}
+.mini-header em {
+  justify-self: end;
+  width: 12px;
+  height: 5px;
+  background: #b9c3da;
+}
+.mini-header u {
+  display: none !important;
+}
+.mini-header[data-mini="left"] {
+  grid-template-columns: auto 1fr auto;
+}
+.mini-header[data-mini="centered"] {
+  grid-template-areas:
+    ". name icons"
+    "menu menu menu";
+  align-content: center;
+  row-gap: 5px;
+}
+.mini-header[data-mini="centered"] i {
+  grid-area: name;
+  justify-self: center;
+}
+.mini-header[data-mini="centered"] b {
+  grid-area: menu;
+  justify-self: center;
+}
+.mini-header[data-mini="centered"] em {
+  grid-area: icons;
+}
+.mini-header[data-mini="minimal"] b {
+  display: none;
+}
+.mini-header[data-mini="minimal"] u {
+  display: block !important;
+  grid-row: 1;
+  grid-column: 1;
+  width: 9px;
+  height: 7px;
+  border-block: 2px solid #7f8db0;
+}
+.mini-header[data-mini="minimal"] i {
+  grid-column: 2;
+}
+.mini-header[data-mini="minimal"] em {
+  grid-column: 3;
+}
+/* footer diagrams: i = name, b = links, em = fine print, u = huge name */
+.mini-footer {
+  grid-template-columns: 1.3fr 1fr 1fr;
+  gap: 4px 6px;
+  align-content: center;
+}
+.mini-footer i {
+  height: 6px;
+  background: #7f8db0;
+}
+.mini-footer b {
+  grid-column: 2 / 4;
+  height: 12px;
+  background: repeating-linear-gradient(90deg, #b9c3da 0 40%, transparent 40% 55%);
+}
+.mini-footer em {
+  grid-column: 1 / -1;
+  height: 2px;
+  background: #cfd6e6;
+}
+.mini-footer u {
+  display: none !important;
+}
+.mini-footer[data-mini="centered"] {
+  grid-template-columns: 1fr;
+  justify-items: center;
+}
+.mini-footer[data-mini="centered"] i {
+  width: 28px;
+}
+.mini-footer[data-mini="centered"] b {
+  grid-column: 1;
+  width: 50px;
+  height: 3px;
+}
+.mini-footer[data-mini="minimal"] {
+  grid-template-columns: auto 1fr;
+}
+.mini-footer[data-mini="minimal"] i {
+  width: 20px;
+}
+.mini-footer[data-mini="minimal"] b {
+  grid-column: 2;
+  justify-self: end;
+  width: 46px;
+  height: 3px;
+}
+.mini-footer[data-mini="statement"] b {
+  height: 6px;
+}
+.mini-footer[data-mini="statement"] u {
+  display: block !important;
+  grid-column: 1 / -1;
+  height: 11px;
+  border-radius: 2px;
+  background: #7f8db0;
+}
+
+/* ---------- Social profiles (Name & logo step) ---------- */
+.builder-social {
+  display: grid;
+  gap: 10px;
+}
+.builder-social h3 {
+  margin: 8px 0 0;
+}
+.builder-social-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 6px;
+}
+.builder-social-row > .builder-warn {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+/* ---------- Saved blocks (components/catalog/saved-blocks.tsx) ---------- */
+.saved-block-start {
+  justify-self: start;
+  gap: 6px;
+  font-size: 12px;
+}
+.saved-block-form {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #dfe5f3;
+  border-radius: 12px;
+  background: #f7f9ff;
+}
+.saved-block-form > div {
+  display: flex;
+  gap: 8px;
+}
+.saved-blocks {
+  display: grid;
+  gap: 10px;
+}
+.saved-blocks h3 {
+  margin: 10px 0 0;
+}
+.saved-blocks ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.saved-blocks li {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid #e3e7ef;
+  border-radius: 12px;
+  background: #fff;
+}
+.saved-blocks li > span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.saved-blocks li strong {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.saved-blocks li small {
+  color: #7b8497;
+  font-size: 11px;
+}
+
+/* ---------- Show on: in the studio every block stays visible, marked, and faded where shoppers won't see it ---------- */
+.builder-preview-stage .catalog-block:is(.show-desktop, .show-mobile) {
+  display: block;
+  position: relative;
+}
+.builder-preview-stage .catalog-block[data-show-label]::before {
+  content: attr(data-show-label);
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 6;
+  padding: 5px 9px;
+  border-radius: 999px;
+  background: #263044;
+  color: #fff;
+  font: 600 10px/1 system-ui, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}
+@container (min-width: 551px) {
+  .builder-preview-stage .catalog-block.show-mobile > .catalog-block-inner {
+    opacity: 0.4;
+  }
+  .builder-preview-stage .catalog-block.show-mobile::before {
+    content: attr(data-show-label) " · hidden at this width";
+  }
+}
+@container (max-width: 550px) {
+  .builder-preview-stage .catalog-block.show-desktop > .catalog-block-inner {
+    opacity: 0.4;
+  }
+  .builder-preview-stage .catalog-block.show-desktop::before {
+    content: attr(data-show-label) " · hidden on phones";
+  }
+}
+
+/* ---------- Header and footer layouts at studio preview widths ---------- */
+/* The phone preview always gets the compact header, whatever the layout. */
+@container (max-width: 550px) {
+  .builder-preview-stage .catalog-site[data-header-layout] .catalog-header-inner {
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: none;
+    height: 64px;
+    padding-block: 0;
+  }
+  .builder-preview-stage .catalog-site[data-header-layout] .catalog-header-inner > * {
+    grid-area: auto;
+  }
+  .builder-preview-stage .catalog-site[data-header-layout] .catalog-brand {
+    justify-self: center;
+    font-size: 19px;
+  }
+}
+/* At tablet widths the centred and button-menu layouts still fit, so the preview shows them as chosen. */
+@container (min-width: 551px) and (max-width: 900px) {
+  .builder-preview-stage .catalog-site[data-header-layout="centered"] .catalog-header-inner {
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-areas:
+      ". brand actions"
+      "nav nav nav";
+    height: auto;
+    row-gap: 6px;
+    padding-block: 14px 8px;
+  }
+  .builder-preview-stage .catalog-site[data-header-layout="centered"] .catalog-brand {
+    grid-area: brand;
+  }
+  .builder-preview-stage .catalog-site[data-header-layout="centered"] .catalog-header nav {
+    display: flex;
+    grid-area: nav;
+    justify-self: center;
+  }
+  .builder-preview-stage .catalog-site[data-header-layout="centered"] .catalog-header-actions {
+    grid-area: actions;
+  }
+  .builder-preview-stage .catalog-site[data-header-layout="centered"] .catalog-mobile-menu {
+    display: none;
+  }
+  .builder-preview-stage .catalog-site:is([data-header-layout="classic"], [data-header-layout="left"]) .catalog-header-inner {
+    grid-template-areas: none;
+  }
+}
+@supports (font-size: 1cqi) {
+  .builder-preview-stage .catalog-footer-statement {
+    font-size: min(14cqi, calc(160cqi / var(--statement-chars, 10)), 220px);
+  }
+}

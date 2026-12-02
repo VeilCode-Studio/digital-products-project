@@ -90,6 +90,7 @@ export const state = {
   gift_card_redemptions: [] as Row[],
   workspace_apps: [] as Row[],
   rate_limits: [] as Row[],
+  saved_sections: [] as Row[],
   /** Request counts by key for hit_rate_limit (lib/rate-limit.ts). */
   rateLimitHits: new Map<string, number>(),
   dbError: false,
@@ -258,6 +259,7 @@ function rows(table: string): Row[] {
       "gift_card_redemptions",
       "workspace_apps",
       "rate_limits",
+      "saved_sections",
     ].includes(table)
   )
     throw new Error(`Unexpected table: ${table}`);
@@ -489,7 +491,9 @@ class Query implements PromiseLike<Result> {
                 published_at: null,
                 deleted_at: null,
               }
-            : this.table === "storefront_preview_links"
+            : this.table === "saved_sections"
+              ? { id: randomUUID() }
+              : this.table === "storefront_preview_links"
               ? { id: randomUUID(), revoked_at: null }
               : this.table === "mcp_connections"
                 ? {
@@ -1221,6 +1225,7 @@ export function resetFakes() {
   state.gift_card_redemptions = [];
   state.workspace_apps = [];
   state.rate_limits = [];
+  state.saved_sections = [];
   state.rateLimitHits = new Map();
   sendBatch.mockReset().mockResolvedValue({ data: { data: [] }, error: null });
   couponsCreate.mockReset().mockImplementation(async (input: Row) => ({

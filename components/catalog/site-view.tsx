@@ -21,6 +21,7 @@ import {
   siteVariables,
   siteLink,
   siteMediaSrc,
+  SOCIAL_NETWORKS,
   type StoreSite,
   type SiteProduct,
   productsForSite,
@@ -36,7 +37,7 @@ import {
 } from "./store-cart";
 import { NewsletterForm } from "./product-extras";
 import { Countdown } from "@/components/countdown";
-import { BlockFrame, blockHref, RICH_BLOCKS, SiteBlock } from "./site-blocks";
+import { BlockFrame, blockHref, RICH_BLOCKS, SiteBlock, SiteVideo } from "./site-blocks";
 
 // Everything a shopper sees on a storefront. Styled only by catalog-site.css and the store's own look
 // (colours, fonts, corners), so it renders the same on the live site, in previews and in the builder.
@@ -80,6 +81,9 @@ export function SiteFrame({
         data-layout={site.look.layout}
         data-header={site.look.header ?? "bar"}
         data-hero={site.look.hero ?? "split"}
+        data-header-layout={site.look.headerLayout ?? "classic"}
+        data-sticky={site.look.stickyHeader === false ? "off" : undefined}
+        data-footer={site.look.footerLayout ?? "columns"}
         style={siteVariables(site.look) as React.CSSProperties}
       >
         {site.announcement && (
@@ -140,13 +144,15 @@ export function SiteFrame({
               </Link>
             ))}
           </nav>
+          <SocialLinks site={site} />
         </Drawer>
         <div className="catalog-content">{children}</div>
         <footer className="catalog-footer" data-edit="basics">
           <div className="catalog-footer-inner">
             <div className="catalog-footer-brand">
               <strong>{site.name}</strong>
-              {site.description && <p>{site.description}</p>}
+              {(site.footerNote || site.description) && <p>{site.footerNote || site.description}</p>}
+              <SocialLinks site={site} />
             </div>
             <nav aria-label="Shop">
               <h3>Shop</h3>
@@ -179,6 +185,15 @@ export function SiteFrame({
               ))}
             </nav>
           </div>
+          {site.look.footerLayout === "statement" && (
+            <p
+              className="catalog-footer-statement"
+              aria-hidden="true"
+              style={{ "--statement-chars": Math.max(site.name.length, 6) } as React.CSSProperties}
+            >
+              {site.name}
+            </p>
+          )}
           <div className="catalog-footer-base">
             <span>
               © {new Date().getFullYear()} {site.name}
@@ -188,6 +203,23 @@ export function SiteFrame({
         </footer>
       </div>
     </BrowsePreview.Provider>
+  );
+}
+
+/** The store's social profiles, named in words so every visitor and screen reader knows where each goes. */
+function SocialLinks({ site }: { site: StoreSite }) {
+  if (!site.social?.length) return null;
+  return (
+    <ul className="catalog-social" aria-label="Follow us">
+      {site.social.map((link) => (
+        <li key={link.network}>
+          <a href={link.url} target="_blank" rel="noopener noreferrer me">
+            {SOCIAL_NETWORKS[link.network].label}
+            <ArrowUpRight size={13} aria-hidden="true" />
+          </a>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -338,7 +370,7 @@ export function SiteHome({
             <SiteBlock section={section} ctx={{ site, products, featured, base, preview, mediaUrls }} />
           ) : section.type === "hero" ? (
             <section
-              className={`catalog-hero ${site.heroImagePath || hero?.image ? "has-photo" : ""}`}
+              className={`catalog-hero ${site.heroImagePath || hero?.image || section.videoPath ? "has-photo" : ""}`}
               key={section.id}
               data-edit={`section:${section.id}`}
             >
@@ -362,7 +394,16 @@ export function SiteHome({
                 </div>
               </div>
               <div className="catalog-hero-media">
-                {site.heroImagePath || hero?.image ? (
+                {section.videoPath ? (
+                  <SiteVideo
+                    src={mediaUrls[siteMediaSrc(section.videoPath)] ?? siteMediaSrc(section.videoPath)}
+                    poster={
+                      site.heroImagePath
+                        ? (mediaUrls[siteMediaSrc(site.heroImagePath)] ?? siteMediaSrc(site.heroImagePath))
+                        : (hero?.image ?? null)
+                    }
+                  />
+                ) : site.heroImagePath || hero?.image ? (
                   <Image
                     src={
                       site.heroImagePath
@@ -480,8 +521,14 @@ export function SiteHome({
               </ul>
             </section>
           ) : section.type === "banner" ? (
-            <section className={`catalog-banner${section.imagePath ? " has-photo" : ""}`} key={section.id} data-edit={`section:${section.id}`}>
-              {section.imagePath && (
+            <section className={`catalog-banner${section.imagePath || section.videoPath ? " has-photo" : ""}`} key={section.id} data-edit={`section:${section.id}`}>
+              {section.videoPath ? (
+                <SiteVideo
+                  className="catalog-banner-photo"
+                  src={mediaUrls[siteMediaSrc(section.videoPath)] ?? siteMediaSrc(section.videoPath)}
+                  poster={section.imagePath ? (mediaUrls[siteMediaSrc(section.imagePath)] ?? siteMediaSrc(section.imagePath)) : null}
+                />
+              ) : section.imagePath && (
                 <Image
                   className="catalog-banner-photo"
                   src={mediaUrls[siteMediaSrc(section.imagePath)] ?? siteMediaSrc(section.imagePath)}

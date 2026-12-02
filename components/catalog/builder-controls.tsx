@@ -35,6 +35,46 @@ export function Segmented({
   );
 }
 
+/** Layout choices drawn as tiny diagrams (header and footer arrangements), styled in site-builder.css. */
+export function LayoutPicker({
+  label,
+  kind,
+  value,
+  items,
+  onChange,
+}: {
+  label: string;
+  kind: "header" | "footer";
+  value: string;
+  items: [string, string][];
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="builder-layout-picker" role="group" aria-label={label}>
+      <span>{label}</span>
+      <div>
+        {items.map(([v, text]) => (
+          <Button
+            key={v}
+            variant="outline"
+            aria-pressed={value === v}
+            className={value === v ? "is-selected" : ""}
+            onClick={() => onChange(v)}
+          >
+            <span className={`mini-${kind}`} data-mini={v} aria-hidden="true">
+              <i />
+              <b />
+              <em />
+              <u />
+            </span>
+            {text}
+          </Button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function Choice({
   label,
   value,

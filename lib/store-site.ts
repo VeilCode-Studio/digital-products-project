@@ -59,10 +59,44 @@ export type SiteLook = {
   /** Footer background colour; null or absent uses the store's surface colour. */
   footer?: string | null;
   headingCase?: (typeof SITE_CASES)[number];
+  /** How the header arranges the name, menu and icons on wide screens; phones always get the compact header. */
+  headerLayout?: (typeof HEADER_LAYOUTS)[number];
+  /** False lets the header scroll away with the page; absent keeps it pinned. */
+  stickyHeader?: false;
+  footerLayout?: (typeof FOOTER_LAYOUTS)[number];
 };
 export const SITE_HEADERS = ["bar", "floating"] as const;
 export const SITE_HEROES = ["split", "full", "framed"] as const;
 export const SITE_CASES = ["normal", "lower", "upper"] as const;
+export const HEADER_LAYOUTS = ["classic", "left", "centered", "minimal"] as const;
+export const FOOTER_LAYOUTS = ["columns", "centered", "minimal", "statement"] as const;
+/** Social profiles a store can link from its footer and menu, with the web addresses each accepts. */
+export const SOCIAL_NETWORKS = {
+  instagram: { label: "Instagram", hosts: ["instagram.com"] },
+  tiktok: { label: "TikTok", hosts: ["tiktok.com"] },
+  facebook: { label: "Facebook", hosts: ["facebook.com", "fb.com"] },
+  youtube: { label: "YouTube", hosts: ["youtube.com", "youtu.be"] },
+  pinterest: { label: "Pinterest", hosts: ["pinterest.com", "pin.it"] },
+  x: { label: "X", hosts: ["x.com", "twitter.com"] },
+  threads: { label: "Threads", hosts: ["threads.net", "threads.com"] },
+  linkedin: { label: "LinkedIn", hosts: ["linkedin.com"] },
+} as const;
+export type SocialNetwork = keyof typeof SOCIAL_NETWORKS;
+/** A profile link, or null when the address isn't on that network's site. */
+export function socialUrl(network: SocialNetwork, value: string) {
+  try {
+    const url = new URL(/^https?:\/\//i.test(value.trim()) ? value.trim() : `https://${value.trim()}`);
+    const host = url.hostname.toLowerCase().replace(/^(www|m)\./, "");
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    if (url.username || url.password) return null;
+    if (!SOCIAL_NETWORKS[network].hosts.some((h) => host === h || host.endsWith(`.${h}`))) return null;
+    url.protocol = "https:";
+    const href = url.toString();
+    return href.length <= 300 ? href : null;
+  } catch {
+    return null;
+  }
+}
 export const SECTION_TYPES = [
   "hero",
   "collections",
@@ -83,6 +117,10 @@ export const SECTION_TYPES = [
 export const BLOCK_TONES = ["plain", "soft", "accent", "dark"] as const;
 export const BLOCK_SPACING = ["compact", "normal", "roomy"] as const;
 export const BLOCK_ALIGN = ["left", "center"] as const;
+/** Which screens a block shows on; absent means every screen. */
+export const BLOCK_SHOW = ["desktop", "mobile"] as const;
+/** Blocks that can play a silent looping video in place of their photo. */
+export const VIDEO_BLOCKS: readonly (typeof SECTION_TYPES)[number][] = ["hero", "banner", "feature"];
 /** Layouts a block can choose: photo side for "feature", tile pattern for "gallery". */
 export const BLOCK_LAYOUTS = ["left", "right", "grid", "mosaic"] as const;
 export const MAX_BLOCK_ITEMS = 12;
@@ -109,6 +147,9 @@ export type SiteSection = {
   text: string;
   /** A photo for blocks that show one (story, banner, feature). */
   imagePath?: string | null;
+  /** A silent looping video (hero, banner, feature); the block's photo is its poster. */
+  videoPath?: string | null;
+  show?: (typeof BLOCK_SHOW)[number];
   tone?: (typeof BLOCK_TONES)[number];
   spacing?: (typeof BLOCK_SPACING)[number];
   align?: (typeof BLOCK_ALIGN)[number];
@@ -147,6 +188,10 @@ export type StoreSite = {
   countdown?: { label: string; endsAt: string } | null;
   /** Gift cards sold on this storefront (lib/gift-cards.ts): amounts in the smallest currency unit. */
   giftCards?: { enabled: boolean; amounts: number[]; currency: string } | null;
+  /** Social profiles shown in the footer and menu, in the owner's order. */
+  social?: { network: SocialNetwork; url: string }[];
+  /** A short line in the footer; without one the footer shows the store description. */
+  footerNote?: string;
 };
 export type SiteProduct = {
   description?: string;
@@ -224,6 +269,110 @@ function unique<T>(values: T[], key: (v: T) => string, label: string) {
     fail(`${label} must be unique.`);
   return values;
 }
+export const MAX_SECTIONS = 16;
+const SITE_IMAGE = /^[0-9a-f-]{36}\/site\/[0-9a-f-]{36}\.(jpg|png|webp|avif)$/;
+const SITE_VIDEO = /^[0-9a-f-]{36}\/site\/[0-9a-f-]{36}\.(mp4|webm)$/;
+export const isSiteVideo = (path: string) => SITE_VIDEO.test(path);
+const siteMedia = (v: unknown) =>
+  v == null ? null : typeof v === "string" && SITE_IMAGE.test(v) ? v : fail("Choose an image uploaded to this store.");
+const siteVideo = (v: unknown) =>
+  v == null ? null : typeof v === "string" && SITE_VIDEO.test(v) ? v : fail("Choose a video uploaded to this store.");
+/** What a block may point at: checked against one storefront, or only for shape in the saved-block library. */
+type SectionRules = {
+  media: (v: unknown) => string | null;
+  target: (v: unknown) => string | null;
+  product: (v: unknown) => string;
+};
+const pick = <T extends readonly string[]>(v: unknown, options: T, label: string): T[number] | undefined =>
+  v == null ? undefined : options.includes(v as string) ? (v as T[number]) : fail(`Choose a valid ${label}.`);
+function parseSection(entry: unknown, { media, target, product }: SectionRules): SiteSection {
+  const s = object(entry);
+  if (!SECTION_TYPES.includes(s.type as never) || typeof s.enabled !== "boolean") fail("A homepage section is invalid.");
+  const type = s.type as SiteSection["type"];
+  const tone = pick(s.tone, BLOCK_TONES, "block background");
+  const spacing = pick(s.spacing, BLOCK_SPACING, "block spacing");
+  const align = pick(s.align, BLOCK_ALIGN, "block alignment");
+  const layout = pick(s.layout, BLOCK_LAYOUTS, "block layout");
+  const show = pick(s.show, BLOCK_SHOW, "screen setting");
+  const videoPath = s.videoPath == null ? null : VIDEO_BLOCKS.includes(type) ? siteVideo(s.videoPath) : fail("Only the welcome banner, colour banner and photo with text blocks can play a video.");
+  const b = s.button == null ? null : object(s.button);
+  const button = b && text(b.label, 40, "Button label").trim() ? { label: text(b.label, 40, "Button label"), target: target(b.target) ?? "shop" } : null;
+  const productId = s.productId == null || s.productId === "" ? null : product(s.productId);
+  const items = s.items == null ? undefined : list(s.items, MAX_BLOCK_ITEMS, "Block items").map((entry) => {
+    const item = object(entry);
+    return {
+      title: text(item.title, 160, "Item title"),
+      text: text(item.text, 1000, "Item text"),
+      ...(item.imagePath != null ? { imagePath: media(item.imagePath) } : {}),
+      ...(item.target != null && item.target !== "" ? { target: target(item.target) } : {}),
+    };
+  });
+  return {
+    id: id(s.id),
+    type,
+    enabled: s.enabled as boolean,
+    title: text(s.title, 160, "Section title"),
+    text: text(s.text, 1800, "Section text"),
+    ...(s.imagePath != null ? { imagePath: media(s.imagePath) } : {}),
+    ...(videoPath ? { videoPath } : {}),
+    ...(show ? { show } : {}),
+    ...(tone && tone !== "plain" ? { tone } : {}),
+    ...(spacing && spacing !== "normal" ? { spacing } : {}),
+    ...(align && align !== "left" ? { align } : {}),
+    ...(layout ? { layout } : {}),
+    ...(button ? { button } : {}),
+    ...(productId ? { productId } : {}),
+    ...(items ? { items } : {}),
+  };
+}
+const SAVED_TARGET = /^(home|shop|gift-card|(collection|page|product):[a-z0-9][a-z0-9-]{0,99})$/i;
+/**
+ * A block saved to the workspace's library (lib/saved-sections.ts). Its links are only checked for shape,
+ * since they're re-checked against each storefront it's added to; its photos must be this workspace's.
+ */
+export function parseSavedSection(value: unknown, storeId: string): SiteSection {
+  const own = (v: unknown) => {
+    const path = siteMedia(v);
+    return path && !path.startsWith(`${storeId}/`) ? fail("Choose an image uploaded to this store.") : path;
+  };
+  const section = parseSection(value, {
+    media: own,
+    target: (v) => (v == null || v === "" ? null : typeof v === "string" && SAVED_TARGET.test(v) ? v : fail("A block's link is invalid.")),
+    product: id,
+  });
+  if (section.videoPath && !section.videoPath.startsWith(`${storeId}/`)) fail("Choose a video uploaded to this store.");
+  return section;
+}
+/**
+ * A saved block made ready for one storefront: a fresh id, and any link, button or product that this
+ * storefront doesn't have falls back to the shop or is left out.
+ */
+export function adaptSection(section: SiteSection, site: StoreSite, newId: string): SiteSection {
+  const valid = new Set([
+    "home",
+    "shop",
+    ...(site.giftCards?.enabled ? ["gift-card"] : []),
+    ...site.collections.map((c) => `collection:${c.id}`),
+    ...site.pages.map((p) => `page:${p.id}`),
+    ...site.productIds.map((p) => `product:${p}`),
+  ]);
+  const { productId, button, items, ...rest } = section;
+  return {
+    ...rest,
+    id: newId,
+    enabled: true,
+    ...(button ? { button: { label: button.label, target: valid.has(button.target) ? button.target : "shop" } } : {}),
+    ...(productId && site.productIds.includes(productId) ? { productId } : {}),
+    ...(items
+      ? {
+          items: items.map(({ target, ...item }) => ({
+            ...item,
+            ...(target && valid.has(target) ? { target } : {}),
+          })),
+        }
+      : {}),
+  };
+}
 export function parseSiteLook(value: unknown): SiteLook {
   const r = object(value),
     color = (key: string) =>
@@ -246,6 +395,9 @@ export function parseSiteLook(value: unknown): SiteLook {
     ...(r.hero !== undefined && { hero: r.hero }),
     ...(r.footer != null && { footer: color("footer") }),
     ...(r.headingCase !== undefined && { headingCase: r.headingCase }),
+    ...(r.headerLayout !== undefined && r.headerLayout !== "classic" && { headerLayout: r.headerLayout }),
+    ...(r.stickyHeader === false && { stickyHeader: false as const }),
+    ...(r.footerLayout !== undefined && r.footerLayout !== "columns" && { footerLayout: r.footerLayout }),
   };
   if (
     !SITE_FONTS.includes(r.font as never) ||
@@ -259,7 +411,10 @@ export function parseSiteLook(value: unknown): SiteLook {
     Number(r.radius) > 40 ||
     (r.header !== undefined && !SITE_HEADERS.includes(r.header as never)) ||
     (r.hero !== undefined && !SITE_HEROES.includes(r.hero as never)) ||
-    (r.headingCase !== undefined && !SITE_CASES.includes(r.headingCase as never))
+    (r.headingCase !== undefined && !SITE_CASES.includes(r.headingCase as never)) ||
+    (r.headerLayout !== undefined && !HEADER_LAYOUTS.includes(r.headerLayout as never)) ||
+    (r.footerLayout !== undefined && !FOOTER_LAYOUTS.includes(r.footerLayout as never)) ||
+    (r.stickyHeader !== undefined && typeof r.stickyHeader !== "boolean")
   )
     fail("Choose valid type, layout and corner settings.");
   if (
@@ -283,13 +438,7 @@ export function parseStoreSite(value: unknown): StoreSite {
       (x) => x,
       "Selected products",
     );
-  const media = (v: unknown) =>
-    v == null
-      ? null
-      : typeof v === "string" &&
-          /^[0-9a-f-]{36}\/site\/[0-9a-f-]{36}\.(jpg|png|webp|avif)$/.test(v)
-        ? v
-        : fail("Choose an image uploaded to this store.");
+  const media = siteMedia;
   const collections = unique(
     list(r.collections, 30, "Collections").map((entry) => {
       const c = object(entry);
@@ -342,56 +491,28 @@ export function parseStoreSite(value: unknown): StoreSite {
     const t = String(v);
     return targets.includes(t) || productTargets.has(t) ? t : fail("A block's link points to a missing page, collection or product.");
   };
-  const pick = <T extends readonly string[]>(v: unknown, options: T, label: string): T[number] | undefined =>
-    v == null ? undefined : options.includes(v as string) ? (v as T[number]) : fail(`Choose a valid ${label}.`);
-  const blockOptions = (s: Record<string, unknown>) => {
-    const tone = pick(s.tone, BLOCK_TONES, "block background");
-    const spacing = pick(s.spacing, BLOCK_SPACING, "block spacing");
-    const align = pick(s.align, BLOCK_ALIGN, "block alignment");
-    const layout = pick(s.layout, BLOCK_LAYOUTS, "block layout");
-    const b = s.button == null ? null : object(s.button);
-    const button = b && text(b.label, 40, "Button label").trim() ? { label: text(b.label, 40, "Button label"), target: target(b.target) ?? "shop" } : null;
-    const productId = s.productId == null || s.productId === "" ? null : productTargets.has(`product:${s.productId}`) ? String(s.productId) : fail("A spotlight block shows a product that isn't in this storefront.");
-    const items = s.items == null ? undefined : list(s.items, MAX_BLOCK_ITEMS, "Block items").map((entry) => {
-      const item = object(entry);
-      return {
-        title: text(item.title, 160, "Item title"),
-        text: text(item.text, 1000, "Item text"),
-        ...(item.imagePath != null ? { imagePath: media(item.imagePath) } : {}),
-        ...(item.target != null && item.target !== "" ? { target: target(item.target) } : {}),
-      };
-    });
-    return {
-      ...(tone && tone !== "plain" ? { tone } : {}),
-      ...(spacing && spacing !== "normal" ? { spacing } : {}),
-      ...(align && align !== "left" ? { align } : {}),
-      ...(layout ? { layout } : {}),
-      ...(button ? { button } : {}),
-      ...(productId ? { productId } : {}),
-      ...(items ? { items } : {}),
-    };
+  const rules: SectionRules = {
+    media,
+    target,
+    product: (v) => (productTargets.has(`product:${v}`) ? String(v) : fail("A spotlight block shows a product that isn't in this storefront.")),
   };
   const sections = unique(
-    list(r.sections, 16, "Homepage sections").map((entry) => {
-      const s = object(entry);
-      if (
-        !SECTION_TYPES.includes(s.type as never) ||
-        typeof s.enabled !== "boolean"
-      )
-        fail("A homepage section is invalid.");
-      return {
-        id: id(s.id),
-        type: s.type as SiteSection["type"],
-        enabled: s.enabled as boolean,
-        title: text(s.title, 160, "Section title"),
-        text: text(s.text, 1800, "Section text"),
-        ...(s.imagePath != null ? { imagePath: media(s.imagePath) } : {}),
-        ...blockOptions(s),
-      };
-    }),
+    list(r.sections, MAX_SECTIONS, "Homepage sections").map((entry) => parseSection(entry, rules)),
     (s) => s.id,
     "Section identifiers",
   );
+  // A profile row left blank is simply dropped.
+  const social = (r.social == null ? [] : list(r.social, 8, "Social links")).flatMap((entry) => {
+    const link = object(entry);
+    const network = link.network as SocialNetwork;
+    if (!Object.hasOwn(SOCIAL_NETWORKS, String(network))) fail("Choose a social network from the list.");
+    const typed = text(link.url ?? "", 300, "Social link");
+    if (!typed) return [];
+    const url = socialUrl(network, typed);
+    return url ? [{ network, url }] : fail(`Enter your ${SOCIAL_NETWORKS[network].label} profile address, like ${SOCIAL_NETWORKS[network].hosts[0]}/yourshop.`);
+  });
+  unique(social, (s) => s.network, "Social networks");
+  const footerNote = r.footerNote == null ? "" : text(r.footerNote, 200, "Footer message");
   return {
     version: 1,
     mode: r.mode as StoreMode,
@@ -417,6 +538,8 @@ export function parseStoreSite(value: unknown): StoreSite {
     pages,
     navigation,
     sections,
+    ...(social.length ? { social } : {}),
+    ...(footerNote ? { footerNote } : {}),
     ...(typeof r.template === "string" && /^[a-z][a-z-]{0,39}$/.test(r.template)
       ? { template: r.template }
       : {}),

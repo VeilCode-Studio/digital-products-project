@@ -2991,3 +2991,214 @@ a.catalog-gallery-tile:hover img {
   color: var(--site-muted);
   font-size: 15px;
 }
+
+/* ---------- Videos on the hero, banner and photo-with-text blocks (SiteVideo in site-blocks.tsx) ---------- */
+.catalog-video {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.catalog-video video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.catalog-video.catalog-banner-photo {
+  position: absolute;
+  inset: 0;
+}
+/* The banner's shade sits over its video; let clicks reach the pause button beneath it. */
+.catalog-banner.has-photo::before {
+  pointer-events: none;
+}
+.catalog-video-toggle {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 48%);
+  color: #fff;
+  cursor: pointer;
+  opacity: 0.8;
+  transition: opacity 0.2s;
+}
+.catalog-video-toggle:hover,
+.catalog-video-toggle:focus-visible {
+  opacity: 1;
+}
+.catalog-hero .catalog-video-toggle {
+  bottom: auto;
+  top: 12px;
+}
+
+/* ---------- Header layouts (look.headerLayout). Phones and tablets keep the compact header. ---------- */
+.catalog-site[data-sticky="off"] .catalog-header {
+  position: relative;
+}
+@media (min-width: 901px) {
+  .catalog-site[data-header-layout="left"] .catalog-header-inner {
+    grid-template-columns: auto 1fr auto;
+    gap: 44px;
+  }
+  .catalog-site[data-header-layout="left"] .catalog-header nav {
+    justify-self: start;
+  }
+  .catalog-site[data-header-layout="centered"] .catalog-header-inner {
+    grid-template-columns: 1fr auto 1fr;
+    grid-template-areas:
+      ". brand actions"
+      "nav nav nav";
+    height: auto;
+    row-gap: 8px;
+    padding-block: 18px 10px;
+  }
+  .catalog-site[data-header-layout="centered"] .catalog-brand {
+    grid-area: brand;
+    justify-self: center;
+    font-size: 30px;
+  }
+  .catalog-site[data-header-layout="centered"] .catalog-header nav {
+    grid-area: nav;
+    justify-self: center;
+  }
+  .catalog-site[data-header-layout="centered"] .catalog-header-actions {
+    grid-area: actions;
+  }
+  .catalog-site[data-header="floating"][data-header-layout="centered"] .catalog-header-inner {
+    height: auto;
+    border-radius: 28px;
+  }
+  .catalog-site[data-header-layout="minimal"] .catalog-header nav {
+    display: none;
+  }
+  .catalog-site[data-header-layout="minimal"] .catalog-mobile-menu {
+    display: inline-grid;
+    justify-self: start;
+    margin-left: -10px;
+  }
+  .catalog-site[data-header-layout="minimal"] .catalog-brand {
+    justify-self: center;
+  }
+}
+
+/* ---------- Social links (footer and menu) ---------- */
+.catalog-social {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 18px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.catalog-social a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 12px;
+  border: 1px solid var(--site-line);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  transition: border-color 0.2s;
+}
+.catalog-social a:hover {
+  border-color: currentColor;
+}
+.catalog-footer .catalog-social a {
+  color: var(--site-on-footer, var(--site-text));
+}
+.catalog-menu-help + .catalog-social {
+  margin-top: 28px;
+}
+
+/* ---------- Footer layouts (look.footerLayout) ---------- */
+.catalog-site:is([data-footer="centered"], [data-footer="minimal"]) .catalog-footer nav h3 {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.catalog-site:is([data-footer="centered"], [data-footer="minimal"]) .catalog-footer nav {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+}
+.catalog-site[data-footer="centered"] .catalog-footer-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  text-align: center;
+}
+.catalog-site[data-footer="centered"] .catalog-footer-brand p {
+  margin-inline: auto;
+}
+.catalog-site[data-footer="centered"] :is(.catalog-social, .catalog-footer nav, .catalog-footer-base) {
+  justify-content: center;
+}
+.catalog-site[data-footer="centered"] .catalog-footer-base {
+  text-align: center;
+}
+.catalog-site[data-footer="minimal"] .catalog-footer {
+  padding-top: 32px;
+}
+.catalog-site[data-footer="minimal"] .catalog-footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 28px;
+}
+.catalog-site[data-footer="minimal"] .catalog-footer-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+.catalog-site[data-footer="minimal"] .catalog-footer-brand strong {
+  font-size: 20px;
+}
+.catalog-site[data-footer="minimal"] .catalog-footer-brand p {
+  display: none;
+}
+.catalog-site[data-footer="minimal"] .catalog-social {
+  margin: 0;
+}
+.catalog-site[data-footer="minimal"] .catalog-footer-base {
+  margin-top: 24px;
+}
+/* Statement: the store's name set huge across the foot of the page, sized to fit its length. */
+.catalog-footer-statement {
+  max-width: var(--site-max);
+  margin: clamp(40px, 6vw, 72px) auto 0;
+  overflow: hidden;
+  color: var(--site-on-footer, var(--site-text));
+  font-family: var(--site-font), system-ui, sans-serif;
+  font-size: min(14vw, calc(160vw / var(--statement-chars, 10)), 220px);
+  font-weight: 650;
+  line-height: 0.85;
+  letter-spacing: -0.055em;
+  white-space: nowrap;
+}
+
+/* ---------- Show a block on every screen, on computers and tablets only, or on phones only ---------- */
+@media (max-width: 760px) {
+  .catalog-block.show-desktop {
+    display: none;
+  }
+}
+@media (min-width: 761px) {
+  .catalog-block.show-mobile {
+    display: none;
+  }
+}

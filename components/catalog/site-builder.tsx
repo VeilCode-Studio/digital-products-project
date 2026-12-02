@@ -45,6 +45,11 @@ import {
   SITE_LAYOUTS,
   siteSlug,
   siteVariables,
+  adaptSection,
+  socialUrl,
+  MAX_SECTIONS,
+  SOCIAL_NETWORKS,
+  type SocialNetwork,
   type SiteSection,
   type SiteLook,
   type StoreSite,
@@ -53,7 +58,8 @@ import type { loadSiteEditor } from "@/lib/store-sites";
 import { APPS, withApps, type AppKey } from "@/lib/apps";
 import { InstallAppButton } from "@/components/apps-view";
 import { DeleteStoreButton } from "@/components/delete-store-button";
-import { Choice, Segmented } from "./builder-controls";
+import { Choice, LayoutPicker, Segmented } from "./builder-controls";
+import { SaveBlockButton, SavedBlockLibrary, SavedBlocksProvider } from "./saved-blocks";
 import { BlockOptions } from "./block-editor";
 import { PreviewStorefrontButton } from "./storefront-actions";
 
@@ -455,6 +461,60 @@ export function SiteBuilder({
                   Your description appears under your homepage headline and in
                   your footer. One or two sentences is perfect.
                 </p>
+                <label>
+                  Footer message <span className="optional">optional</span>
+                  <Input
+                    value={site.footerNote ?? ""}
+                    maxLength={200}
+                    placeholder="Like “Handmade in Lisbon. Free delivery over $80.”"
+                    onChange={(e) => change({ footerNote: e.target.value || undefined })}
+                  />
+                </label>
+                <div className="builder-social">
+                  <h3>Social profiles</h3>
+                  <p className="builder-hint">They appear in your footer and menu, in this order.</p>
+                  {(site.social ?? []).map((link, index) => {
+                    const label = SOCIAL_NETWORKS[link.network].label;
+                    const bad = !!link.url.trim() && !socialUrl(link.network, link.url);
+                    return (
+                      <div className="builder-social-row" key={link.network}>
+                        <label>
+                          {label}
+                          <Input
+                            value={link.url}
+                            maxLength={300}
+                            placeholder={`${SOCIAL_NETWORKS[link.network].hosts[0]}/yourshop`}
+                            aria-invalid={bad || undefined}
+                            onChange={(e) =>
+                              change({ social: (site.social ?? []).map((x, i) => (i === index ? { ...x, url: e.target.value } : x)) })
+                            }
+                          />
+                        </label>
+                        <Button
+                          size="icon"
+                          variant="ghost"
+                          aria-label={`Remove ${label}`}
+                          onClick={() => change({ social: (site.social ?? []).filter((_, i) => i !== index) })}
+                        >
+                          <Trash2 size={14} />
+                        </Button>
+                        {bad && <p className="builder-warn">Paste your {label} profile address, like {SOCIAL_NETWORKS[link.network].hosts[0]}/yourshop.</p>}
+                      </div>
+                    );
+                  })}
+                  {(site.social ?? []).length < Object.keys(SOCIAL_NETWORKS).length && (
+                    <Choice
+                      label="Add a profile"
+                      value=""
+                      items={(Object.keys(SOCIAL_NETWORKS) as SocialNetwork[])
+                        .filter((network) => !(site.social ?? []).some((x) => x.network === network))
+                        .map((network) => ({ value: network, label: SOCIAL_NETWORKS[network].label }))}
+                      onChange={(network) =>
+                        network && change({ social: [...(site.social ?? []), { network: network as SocialNetwork, url: "" }] })
+                      }
+                    />
+                  )}
+                </div>
               </>
             )}
             {step === "products" && (
@@ -1095,6 +1155,30 @@ export function SiteBuilder({
                   ]}
                   onChange={(header) => look({ header: header as SiteLook["header"] })}
                 />
+                <LayoutPicker
+                  label="Header layout"
+                  kind="header"
+                  value={site.look.headerLayout ?? "classic"}
+                  items={[
+                    ["classic", "Menu in the middle"],
+                    ["left", "Name and menu left"],
+                    ["centered", "Name centred, menu below"],
+                    ["minimal", "Menu behind a button"],
+                  ]}
+                  onChange={(headerLayout) =>
+                    look({ headerLayout: headerLayout === "classic" ? undefined : (headerLayout as SiteLook["headerLayout"]) })
+                  }
+                />
+                <label className="builder-check">
+                  <Checkbox
+                    checked={site.look.stickyHeader !== false}
+                    onCheckedChange={(on) => look({ stickyHeader: on === true ? undefined : false })}
+                  />
+                  Keep the header on screen while shoppers scroll
+                </label>
+                <p className="builder-hint">
+                  On phones and tablets every layout becomes the compact header: a menu button, your name and the bag.
+                </p>
                 <Segmented
                   label="Homepage photo"
                   value={site.look.hero ?? "split"}
@@ -1183,6 +1267,20 @@ export function SiteBuilder({
                   Text on your buttons and footer switches between black and
                   white by itself, so it always stays readable.
                 </p>
+                <LayoutPicker
+                  label="Footer layout"
+                  kind="footer"
+                  value={site.look.footerLayout ?? "columns"}
+                  items={[
+                    ["columns", "Columns of links"],
+                    ["centered", "Centred"],
+                    ["minimal", "One slim row"],
+                    ["statement", "Your name, huge"],
+                  ]}
+                  onChange={(footerLayout) =>
+                    look({ footerLayout: footerLayout === "columns" ? undefined : (footerLayout as SiteLook["footerLayout"]) })
+                  }
+                />
                 <Choice
                   label="Heading style"
                   value={site.look.font}
@@ -1234,7 +1332,7 @@ export function SiteBuilder({
               </>
             )}
             {step === "home" && (
-              <>
+              <SavedBlocksProvider>
                 <span className="builder-kicker">
                   07 / A welcome worth remembering
                 </span>
@@ -1406,11 +1504,26 @@ export function SiteBuilder({
                           update={(update) => section(s.id, update)}
                           imageBusy={imageBusy}
                         />
+                        <SaveBlockButton section={s} defaultName={BLOCKS[s.type].name} />
                       </>
                     )}
                   </div>
                 ))}
-                {site.sections.length < 16 && (
+                <SavedBlockLibrary
+                  names={Object.fromEntries(Object.entries(BLOCKS).map(([type, block]) => [type, block.name])) as Record<SiteSection["type"], string>}
+                  canAdd={site.sections.length < MAX_SECTIONS}
+                  onAdd={(saved) => {
+                    if (saved.type === "story" && site.sections.some((x) => x.type === "story")) {
+                      setError("This storefront already has a story block. Remove it first to add your saved one.");
+                      return;
+                    }
+                    const id = `${saved.type}-${uid().slice(0, 8)}`;
+                    change({ sections: [...site.sections, adaptSection(saved, site, id)] });
+                    setFocusSection(id);
+                    setOpenBlock(id);
+                  }}
+                />
+                {site.sections.length < MAX_SECTIONS && (
                   <div className="builder-add-blocks">
                     <h3>Add a block</h3>
                     <div>
@@ -1438,7 +1551,7 @@ export function SiteBuilder({
                     </div>
                   </div>
                 )}
-              </>
+              </SavedBlocksProvider>
             )}
             {step === "publish" && (
               <>

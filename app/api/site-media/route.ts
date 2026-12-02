@@ -11,7 +11,7 @@ export async function GET(req: Request) {
     !path ||
     !storeId ||
     !STORE_UUID.test(storeId) ||
-    !/^[0-9a-f-]{36}\/site\/[0-9a-f-]{36}\.(jpg|png|webp|avif)$/.test(path)
+    !/^[0-9a-f-]{36}\/site\/[0-9a-f-]{36}\.(jpg|png|webp|avif|mp4|webm)$/.test(path)
   )
     return new Response(null, { status: 404 });
   try {
