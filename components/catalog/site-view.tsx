@@ -191,7 +191,7 @@ export function SiteFrame({
               aria-hidden="true"
               style={{ "--statement-chars": Math.max(site.name.length, 6) } as React.CSSProperties}
             >
-              {site.name}
+              <span>{site.name}</span>
             </div>
           )}
           <div className="catalog-footer-base">

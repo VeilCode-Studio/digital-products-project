@@ -3184,11 +3184,23 @@ a.catalog-gallery-tile:hover img {
   overflow: hidden;
   color: var(--site-on-footer, var(--site-text));
   font-family: var(--site-font), system-ui, sans-serif;
-  font-size: min(14vw, calc(160vw / var(--statement-chars, 10)), 220px);
   font-weight: 650;
   line-height: 0.85;
   letter-spacing: -0.055em;
   white-space: nowrap;
+}
+/* The name is sized against the footer's own width, so it fills the row without running off the edge. */
+.catalog-footer-statement {
+  container-type: inline-size;
+}
+.catalog-footer-statement > span {
+  display: block;
+  font-size: min(14vw, calc(150vw / var(--statement-chars, 10)), 220px);
+}
+@supports (font-size: 1cqi) {
+  .catalog-footer-statement > span {
+    font-size: min(calc(150cqi / var(--statement-chars, 10)), 220px);
+  }
 }
 
 /* ---------- Show a block on every screen, on computers and tablets only, or on phones only ---------- */
