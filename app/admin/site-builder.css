@@ -2695,3 +2695,17 @@ a.template-place-row:hover {
     grid-template-areas: none;
   }
 }
+/* The phone preview stacks the footer the way phones do: the brand on top, links in two columns. */
+@container (max-width: 550px) {
+  .builder-preview-stage .catalog-footer-inner {
+    grid-template-columns: 1fr 1fr;
+    gap: 24px 16px;
+  }
+  .builder-preview-stage .catalog-footer-brand {
+    grid-column: 1 / -1;
+  }
+  .builder-preview-stage .catalog-footer-base {
+    flex-direction: column;
+    gap: 6px;
+  }
+}
