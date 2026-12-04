@@ -617,3 +617,12 @@
 .admin-shell .campaign-brand[aria-pressed="true"] small { color: rgb(255 255 255 / .8); }
 .admin-shell .campaign-brand:focus-visible { outline: 2px solid #2b59ff; outline-offset: 2px; }
 .admin-shell .list-tag.brand { background: #f4f0fb; color: #5b3b9a; }
+
+/* Row actions: room between buttons in every table, and colours that say what each one does. */
+.admin-shell .sl-actions .button + .button { margin-left: 10px; }
+.admin-shell .sl-actions .button.small { min-height: 36px; padding: 0 14px; }
+.admin-shell .button.action-edit { border-color: #d6e0fd; background: var(--ad-wash); color: #1c3fd6; }
+.admin-shell .button.action-edit:hover:not(:disabled) { border-color: #2b59ff; background: #e6edff; color: #1634b8; }
+.admin-shell .button.action-delete { border-color: #f3d0cc; background: #fff; color: #b42318; }
+.admin-shell .button.action-delete:hover:not(:disabled) { border-color: #b42318; background: #fef3f2; color: #912018; }
+.admin-shell .button.action-edit:focus-visible, .admin-shell .button.action-delete:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }

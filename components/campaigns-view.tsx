@@ -246,8 +246,8 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
           <td><strong>{c.sent_count}</strong><small>{c.status === "draft" ? "Not sent yet" : `of ${c.recipients}`}</small></td>
           <td className="sl-actions">
             {c.status === "draft" && <>
-              <button type="button" className="button secondary small" onClick={() => edit(c)}><Pencil size={14} />Edit</button>
-              <button type="button" className="button secondary small" disabled={!!pending} onClick={() => setConfirm({ kind: "delete", campaign: c })}><Trash2 size={14} />Delete</button>
+              <button type="button" className="button secondary small action-edit" onClick={() => edit(c)}><Pencil size={14} aria-hidden="true" />Edit</button>
+              <button type="button" className="button secondary small action-delete" disabled={!!pending} onClick={() => setConfirm({ kind: "delete", campaign: c })}><Trash2 size={14} aria-hidden="true" />Delete</button>
             </>}
             {c.status === "sending" && <button type="button" className="button primary small" disabled={!!pending} onClick={() => send(c)}>{pending === `send-${c.id}` ? "Sending…" : "Continue sending"}</button>}
           </td>
