@@ -138,6 +138,8 @@ export function SiteBuilder({
     [dirty, setDirty] = useState(false),
     [error, setError] = useState(""),
     [message, setMessage] = useState(""),
+    // Products that couldn't go on sale when publishing, each with a link to where it's fixed.
+    [fixes, setFixes] = useState<{ id: string; name: string; reason: string; href: string }[]>([]),
     [published, setPublished] = useState(initial.published),
     [savedName, setSavedName] = useState(initial.site.name);
   const products = initial.products,
@@ -231,6 +233,7 @@ export function SiteBuilder({
     setPending(true);
     setError("");
     setMessage("");
+    setFixes([]);
     try {
       const response = await fetch("/api/admin/site", {
         method: "POST",
@@ -243,18 +246,19 @@ export function SiteBuilder({
         }),
       });
       const result = await response.json();
+      if (Array.isArray(result.held)) setFixes(result.held);
       if (!response.ok)
         throw Error(result.error || "Your store could not be saved.");
       setRevision(result.revision);
       setSavedName(site.name);
       setDirty(false);
       if (publish) setPublished(true);
-      const held: { name: string; reason: string }[] = result.held ?? [];
+      const held: unknown[] = result.held ?? [];
       setMessage(
         !publish
           ? "Draft saved. Your live store stays as it is."
           : held.length
-            ? `Your store is live. ${held.length === 1 ? `${held[0].name} isn’t ready to sell yet and stays hidden: ${held[0].reason}` : `${held.length} products aren’t ready to sell yet and stay hidden: ${held.map((h) => h.name).join(", ")}. Open each one to see what it needs.`} Publish again once it’s fixed.`
+            ? `Your store is live. ${held.length === 1 ? "One product isn’t" : `${held.length} products aren’t`} ready to sell yet and ${held.length === 1 ? "stays" : "stay"} hidden until it’s fixed and you publish again:`
             : "Your store is live, with every product in its catalog on sale. Share its address when you’re ready.",
       );
       router.refresh();
@@ -1659,7 +1663,8 @@ export function SiteBuilder({
             )}
             {error && (
               <p className="form-error" role="alert">
-                {error}
+                {/* The list below gives each product's reason, so the heading keeps only the first part. */}
+                {fixes.length ? `${error.split(": ")[0].replace(/\.$/, "")}.` : error}
               </p>
             )}
             {message && (
@@ -1667,6 +1672,27 @@ export function SiteBuilder({
                 <Check size={15} />
                 {message}
               </p>
+            )}
+            {fixes.length > 0 && (
+              <ul className="builder-fixes" aria-label="What each product needs">
+                {fixes.map((fix) => (
+                  <li key={fix.id}>
+                    <span>
+                      <strong>{fix.name}</strong>
+                      {fix.reason}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      className="text-link"
+                      disabled={pending}
+                      onClick={() => editProduct(fix.href)}
+                    >
+                      Fix this
+                      <ArrowUpRight size={14} />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
             )}
             {step !== "publish" && (
               <div className="builder-next">

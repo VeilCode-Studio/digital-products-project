@@ -21,7 +21,7 @@ import {
   type Brand,
   type ThemeId,
 } from "./store-themes";
-import { PoliciesError, storeReadinessProblems } from "./store-policies";
+import { PoliciesError, policyProblemText, storeReadinessProblems } from "./store-policies";
 import {
   isUuid,
   MAX_PROFILES_PER_SAVE,
@@ -611,7 +611,7 @@ export async function saveStore(
     )
       throw new HttpError(400, error.message);
     if (error instanceof PoliciesError)
-      throw new HttpError(400, `Policies: ${error.message}`);
+      throw new HttpError(400, policyProblemText(error));
     throw error;
   }
 

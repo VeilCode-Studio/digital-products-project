@@ -77,7 +77,8 @@ describe("store readiness", () => {
     expect(storeReadinessProblems({ pageProblems: [], activeVariants: 1, usRates: 1, supportEmail: "a@b.co", policies: settings() })).toEqual([]);
     const problems = storeReadinessProblems({ pageProblems: ["Add a hero image."], activeVariants: 0, usRates: 0, supportEmail: null, policies: {} });
     expect(problems).toHaveLength(5);
-    expect(problems.at(-1)).toMatch(/Complete the store policies/);
+    expect(problems.at(-1)).toBe("Store policies: fill them in on the Policies tab.");
+    expect(storeReadinessProblems({ pageProblems: [], activeVariants: 1, usRates: 1, supportEmail: "a@b.co", policies: settings({ sellerName: "" }) })).toEqual(["Store policies: add the seller name."]);
   });
 
   it("refuses checkout for a store without policies", async () => {

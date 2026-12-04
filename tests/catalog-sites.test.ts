@@ -204,7 +204,7 @@ describe("publishing a storefront puts its products on sale", () => {
     const ready = seedProduct({ status: "draft", slug: "ready", name: "Ready", stripe_product_id: null, stripe_price_id: null });
     const result = await publishWith([product.id, ready.id]);
     // The seeded lamp has no usable shipping profile, so it waits; the digital product goes on sale.
-    expect(result.held).toEqual([{ id: product.id, name: "Glow Lamp", reason: expect.stringMatching(/shipping profile/i) }]);
+    expect(result.held).toEqual([{ id: product.id, name: "Glow Lamp", reason: expect.stringMatching(/shipping profile/i), href: `/admin/products/${product.id}#shipping` }]);
     expect(state.products.find((p) => p.id === product.id)?.status).toBe("draft");
   });
 
@@ -212,14 +212,17 @@ describe("publishing a storefront puts its products on sale", () => {
     const ready = seedProduct({ status: "draft", slug: "ready", name: "Ready", stripe_product_id: null, stripe_price_id: null });
     const unfinished = seedProduct({ status: "draft", slug: "unfinished", name: "Unfinished", storage_path: null, download_filename: null });
     const result = await publishWith([ready.id, unfinished.id]);
-    expect(result.held).toEqual([{ id: unfinished.id, name: "Unfinished", reason: expect.stringContaining("downloadable file") }]);
+    expect(result.held).toEqual([{ id: unfinished.id, name: "Unfinished", reason: expect.stringContaining("downloadable file"), href: `/admin/products/${unfinished.id}` }]);
     expect(state.products.find((p) => p.id === unfinished.id)?.status).toBe("draft");
     expect(state.products.find((p) => p.id === ready.id)?.status).toBe("published");
   });
 
   it("refuses to open when no product is ready, or the hero isn't, naming the reason", async () => {
     const unfinished = seedProduct({ status: "draft", slug: "unfinished", name: "Unfinished", storage_path: null, download_filename: null });
-    await expect(publishWith([unfinished.id])).rejects.toThrow(/Unfinished isn't ready to sell yet: .*downloadable file/);
+    await expect(publishWith([unfinished.id])).rejects.toMatchObject({
+      message: expect.stringMatching(/Unfinished isn't ready to sell yet: .*downloadable file/),
+      details: { held: [expect.objectContaining({ name: "Unfinished", href: `/admin/products/${unfinished.id}` })] },
+    });
     expect(await publishedSite(STORE_ID)).toBeNull();
     const ready = seedProduct({ status: "draft", slug: "ready", name: "Ready", stripe_product_id: null, stripe_price_id: null });
     await expect(
@@ -229,5 +232,18 @@ describe("publishing a storefront puts its products on sale", () => {
         site: { ...starterSite("Morrow", "spotlight"), productIds: [ready.id, unfinished.id], heroProductId: unfinished.id },
       }),
     ).rejects.toThrow(/hero product isn't ready/);
+  });
+});
+
+describe("where each publish problem is fixed", () => {
+  it("links a shipped product's problem to the editor tab that fixes it", async () => {
+    const { fixHref } = await import("../lib/storefront-publish");
+    const lamp = { id: "lamp", kind: "physical" as const };
+    expect(fixHref(lamp, "Store policies: add the seller name.")).toBe("/admin/products/lamp#policies");
+    expect(fixHref(lamp, "Add at least one active US shipping rate.")).toBe("/admin/products/lamp#shipping");
+    expect(fixHref(lamp, "Add a support email to the store brand.")).toBe("/admin/products/lamp#brand");
+    expect(fixHref(lamp, "Add at least one active variant with a price.")).toBe("/admin/products/lamp#product");
+    expect(fixHref(lamp, "Something else")).toBe("/admin/products/lamp#publish");
+    expect(fixHref({ id: "kit", kind: "digital" }, "To publish, add a description.")).toBe("/admin/products/kit");
   });
 });

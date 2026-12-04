@@ -282,12 +282,14 @@ export async function saveStoreSite(
         409,
         held.length === 1
           ? `${held[0].name} isn't ready to sell yet: ${held[0].reason}`
-          : `None of this storefront's products are ready to sell yet. ${held[0].name}: ${held[0].reason}`,
+          : `None of this storefront's products are ready to sell yet.`,
+        { held },
       );
     if (site.heroProductId && !live.has(site.heroProductId))
       throw new HttpError(
         409,
         `Your hero product isn't ready to sell yet${why(site.heroProductId) ? `: ${why(site.heroProductId)!.reason}` : "."}`,
+        { held },
       );
     if (
       site.featuredIds.length &&
@@ -296,6 +298,7 @@ export async function saveStoreSite(
       throw new HttpError(
         409,
         "None of your homepage's featured products are ready to sell yet. Feature one that is.",
+        { held },
       );
   }
   const result = await getSupabase().rpc("save_storefront", {

@@ -185,7 +185,7 @@ describe("store editor API", () => {
     const response = await stores(saveBody({ status: "published", brand: { name: "Lumora", supportEmail: null }, policies: { ...policies, governingLaw: "" } }));
     expect(response.status).toBe(400);
     const { error } = await response.json();
-    expect(error).toMatch(/^Policies: governingLaw/);
+    expect(error).toBe("Store policies: add the governing law.");
     const missingEmail = await stores(saveBody({ status: "published", brand: { name: "Lumora", supportEmail: null } }));
     expect((await missingEmail.json()).error).toMatch(/Before publishing: Add a support email/);
     expect(state.products[0].revision).toBe(1);

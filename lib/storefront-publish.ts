@@ -2,9 +2,16 @@ import "server-only";
 import type { CatalogProduct } from "./catalog.types";
 import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
+import { readinessTab } from "./store-policies";
 
 /** A storefront product that stays hidden after publishing, and what it still needs. */
-export type HeldProduct = { id: string; name: string; reason: string };
+export type HeldProduct = { id: string; name: string; reason: string; href: string };
+
+/** Where the owner fixes a product's problem: the store editor tab it names, or the digital product's form. */
+export function fixHref(product: Pick<CatalogProduct, "id" | "kind">, reason: string) {
+  const base = `/admin/products/${encodeURIComponent(product.id)}`;
+  return product.kind === "physical" ? `${base}#${readinessTab(reason)}` : base;
+}
 
 /**
  * A storefront's products go on sale with the storefront: publishing the storefront publishes each draft
@@ -43,7 +50,8 @@ export async function publishStorefrontProducts(storeId: string, storefrontId: s
     } catch (error) {
       // Anything but a readiness problem (a lost connection, a conflict) stops the publish.
       if (!(error instanceof HttpError) || error.status >= 500) throw error;
-      held.push({ id: product.id, name: product.name, reason: error.message });
+      const reason = error.message.replace(/^Before publishing: /, "");
+      held.push({ id: product.id, name: product.name, reason, href: fixHref(product, reason) });
     }
   }
   return { published, held };

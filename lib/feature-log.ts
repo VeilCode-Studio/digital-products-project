@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Fix links when a storefront can't publish", area: "Build", added: "2026-12-04", href: "/admin/site",
+    summary: "When a product isn't ready to sell, the studio lists it with what it needs in plain words and a Fix this link that opens the right tab of its editor." },
   { name: "Storefront products go live with the storefront", area: "Build", added: "2026-12-04", href: "/admin/site",
     summary: "Publishing a storefront now puts every ready product in its catalog on sale, with no separate Publish for each. A product that isn't ready stays hidden and you're told what it needs." },
   { name: "Try the newsletter form in previews", area: "Grow", added: "2026-12-04", href: "/admin/site",

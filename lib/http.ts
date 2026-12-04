@@ -2,7 +2,8 @@ import "server-only";
 import { getEnv, ConfigurationError } from "./env";
 
 export class HttpError extends Error {
-  constructor(public status: number, message: string) { super(message); }
+  /** details: extra JSON fields for the response, for a client that can act on them (never secrets). */
+  constructor(public status: number, message: string, public details?: Record<string, unknown>) { super(message); }
 }
 export function sameOrigin(req: Request) {
   if (req.headers.get("origin") !== new URL(getEnv().APP_URL).origin) {
@@ -24,7 +25,7 @@ export function apiError(error: unknown) {
   // Our own errors carry no shopper data; Stripe's say which parameter it refused, which is what a failed checkout needs.
   if (!(error instanceof HttpError)) console.error(error instanceof ConfigurationError ? error.message : "Store request failed",
     error instanceof Error && !(error instanceof ConfigurationError) ? `${error.name}: ${error.message.slice(0, 300)}` : "");
-  return Response.json({ error: error instanceof HttpError ? error.message : "Something went wrong. Please try again." }, {
+  return Response.json({ ...(error instanceof HttpError ? error.details : undefined), error: error instanceof HttpError ? error.message : "Something went wrong. Please try again." }, {
     status: error instanceof HttpError ? error.status : 500,
     headers: { "Cache-Control": "no-store" },
   });

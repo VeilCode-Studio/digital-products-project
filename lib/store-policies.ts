@@ -212,6 +212,32 @@ export function buildPolicy(kind: PolicyKind, ctx: PolicyContext): PolicyDocumen
 }
 
 /** Everything a physical store needs before it can be published and take payments. */
+/** Plain names for policy fields, for messages a person reads. */
+export const POLICY_FIELD_LABELS: Record<string, string> = {
+  sellerName: "seller name", sellerAddress: "seller address", governingLaw: "governing law",
+  "processingDays.min": "processing time", "processingDays.max": "processing time",
+  returnWindowDays: "return window", returnShippingPaidBy: "who pays return shipping", refundDays: "refund time",
+  lostParcelDays: "lost parcel window", responseTime: "response time", updatedAt: "policy date", policies: "policies", "policies.version": "policies",
+};
+
+/** A PoliciesError ("sellerName: is required") as a sentence: "Store policies: add the seller name." */
+export function policyProblemText(error: PoliciesError) {
+  const [, field = "", detail = error.message] = /^([\w.]+): (.*)$/.exec(error.message) ?? [];
+  const label = POLICY_FIELD_LABELS[field] ?? (field.startsWith("extra.") ? `extra text for the ${field.slice(6)} page` : "policies");
+  if (field === "policies" || field === "policies.version") return "Store policies: fill them in on the Policies tab.";
+  return detail === "is required" ? `Store policies: add the ${label}.` : `Store policies: the ${label} ${detail}.`;
+}
+
+/** Which tab of the store editor fixes a readiness problem or publish error. */
+export function readinessTab(text: string): "policies" | "page" | "product" | "shipping" | "brand" | "publish" {
+  if (/polic/i.test(text)) return "policies";
+  if (/hero|Page tab|image/i.test(text)) return "page";
+  if (/variant|price/i.test(text)) return "product";
+  if (/shipping/i.test(text)) return "shipping";
+  if (/support email|brand/i.test(text)) return "brand";
+  return "publish";
+}
+
 export function storeReadinessProblems(input: {
   pageProblems: string[]; activeVariants: number; usRates: number; supportEmail: string | null; policies: unknown;
 }) {
@@ -220,7 +246,7 @@ export function storeReadinessProblems(input: {
   if (!input.usRates) problems.push("Add at least one active US shipping rate.");
   if (!input.supportEmail) problems.push("Add a support email to the store brand.");
   try { parseStorePolicies(input.policies); } catch (error) {
-    problems.push(`Complete the store policies (${error instanceof PoliciesError ? error.message : "invalid"}).`);
+    problems.push(error instanceof PoliciesError ? policyProblemText(error) : "Store policies: fill them in on the Policies tab.");
   }
   return problems;
 }

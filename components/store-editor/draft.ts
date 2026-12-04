@@ -3,7 +3,7 @@
 // the same functions the server uses, so most problems show before anything is sent.
 import { parseStorePage, storePageReadiness, StorePageError, SECTION_LABELS, type StorePage } from "@/lib/store-page";
 import { BrandError, parseBrand, type ThemeId } from "@/lib/store-themes";
-import { POLICY_KINDS, storeReadinessProblems, type PolicyKind } from "@/lib/store-policies";
+import { POLICY_KINDS, readinessTab, storeReadinessProblems, type PolicyKind } from "@/lib/store-policies";
 import { combinationKey, combinations, moneyInput, parseMoney, parseShippingProfile, parseVariants, StoreInputError, type ProfileInput, type VariantInput } from "@/lib/store-input";
 import type { StoreEditorData } from "@/lib/manage-stores";
 import { describePageError } from "./section-specs";
@@ -172,14 +172,9 @@ export function publishProblems(draft: Draft, storeId: string, productId: string
     pageProblems, activeVariants: draft.variants.filter((variant) => variant.active).length, usRates,
     supportEmail: draft.brand.supportEmail.trim() || null, policies,
   });
-  const tabFor = (text: string): TabId => /hero|Page tab/i.test(text) ? "page" : /variant/i.test(text) ? "product" : /shipping rate/i.test(text) ? "shipping" : /support email/i.test(text) ? "brand" : "policies";
-  return problems.map((text) => ({ tab: tabFor(text), text: text.replace(/\(([a-zA-Z.]+): /, (_, field: string) => `(${POLICY_FIELD_LABELS[field] ?? field}: `) }));
+  const tabFor = (text: string): TabId => { const tab = readinessTab(text); return tab === "publish" ? "policies" : tab; };
+  return problems.map((text) => ({ tab: tabFor(text), text }));
 }
-
-const POLICY_FIELD_LABELS: Record<string, string> = {
-  sellerName: "seller name", governingLaw: "governing law", "processingDays.min": "processing time", "processingDays.max": "processing time",
-  returnWindowDays: "return window", refundDays: "refund time", lostParcelDays: "lost parcel window", policies: "policies",
-};
 
 export function saveRequest(draft: Draft, productId: string, revision: number, changedProfiles: ProfileDraft[], status = draft.status) {
   return {
