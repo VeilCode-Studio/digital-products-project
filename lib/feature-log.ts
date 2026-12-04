@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Draft email campaigns from your assistant", area: "Grow", added: "2026-12-05", href: "/admin/campaigns",
+    summary: "Assistants connected to your workspace can write and revise email campaign drafts, with up to three products showcased. Nothing is sent: you review, test and send each one in Email campaigns." },
   { name: "Fix links when a storefront can't publish", area: "Build", added: "2026-12-04", href: "/admin/site",
     summary: "When a product isn't ready to sell, the studio lists it with what it needs in plain words and a Fix this link that opens the right tab of its editor." },
   { name: "Storefront products go live with the storefront", area: "Build", added: "2026-12-04", href: "/admin/site",

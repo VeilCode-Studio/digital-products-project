@@ -365,6 +365,41 @@ describe("digital product drafts", () => {
   });
 });
 
+describe("email campaigns from assistants", () => {
+  it("saves and revises a draft showcasing published products, and never sends it", async () => {
+    const token = await connect();
+    const live = seedProduct({ status: "published", slug: "ai-workflow", name: "AI Workflow System" });
+    const draftOnly = seedProduct({ status: "draft", slug: "kickoff", name: "Lead to Kickoff" });
+    const saved = await call(token, "save_email_campaign_draft", {
+      subject: "Two systems for a calmer week",
+      body: "Hello,\n\nHere is what we made.",
+      product_ids: [live.id, draftOnly.id],
+    });
+    expect(saved.isError).toBeFalsy();
+    expect(saved.structuredContent).toMatchObject({
+      campaign: { status: "draft", subject: "Two systems for a calmer week", productIds: [live.id, draftOnly.id] },
+      showcased: [{ id: live.id, name: "AI Workflow System" }],
+      notShown: [draftOnly.id],
+      editorUrl: "/admin/campaigns",
+    });
+    const id = (saved.structuredContent!.campaign as { id: string }).id;
+    const revised = await call(token, "save_email_campaign_draft", { campaign_id: id, subject: "Updated", body: "Hi again." });
+    expect(revised.structuredContent).toMatchObject({ campaign: { id, subject: "Updated", status: "draft" } });
+    expect(state.email_campaigns).toHaveLength(1);
+    const listed = await call(token, "list_email_campaigns");
+    expect(listed.structuredContent).toMatchObject({ campaigns: [{ id, subject: "Updated" }] });
+    const bad = await call(token, "save_email_campaign_draft", { subject: "x", body: "y", button_label: "Go" });
+    expect(bad.isError).toBe(true);
+  });
+
+  it("needs build access to write a draft", async () => {
+    const token = await connect(["read"]);
+    const result = await call(token, "save_email_campaign_draft", { subject: "x", body: "y" });
+    expect(result.isError).toBe(true);
+    expect(state.email_campaigns).toHaveLength(0);
+  });
+});
+
 describe("files from assistants", () => {
   it("only downloads from public https addresses", async () => {
     for (const address of ["127.0.0.1", "10.1.2.3", "192.168.0.10", "172.20.1.1", "169.254.169.254", "100.64.0.1", "::1", "fd00::1", "::ffff:127.0.0.1"]) expect(privateAddress(address)).toBe(true);
