@@ -4,9 +4,20 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, Gift, Mail } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { Segment } from "@/lib/audience-lists";
 
 type ProductChoice = { id: string; name: string; hasFile: boolean; live: boolean };
-type Row = { id: string; email: string; marketing: boolean; unsubscribed: boolean; joined: string; downloads: number };
+type Row = { id: string; email: string; marketing: boolean; unsubscribed: boolean; joined: string; downloads: number; lists?: Segment | null };
+
+/** The email lists someone is on (lib/audience-lists.ts); campaigns choose from these. */
+function Lists({ segment }: { segment: Segment | null | undefined }) {
+  if (!segment) return <small>Not on a list</small>;
+  const tags = [segment.digital && "Digital", segment.physical && "Physical"].filter(Boolean) as string[];
+  return <span className="list-tags">
+    {tags.length ? tags.map((tag) => <span key={tag} className={`list-tag ${tag.toLowerCase()}`}>{tag}</span>) : <span className="list-tag">Not linked yet</span>}
+    {segment.buyer && <span className="list-tag buyer">Buyer</span>}
+  </span>;
+}
 type Summary = { total: number; consented: number; unsubscribed: number; last7: number };
 
 const NONE = "none";
@@ -57,10 +68,11 @@ export function SubscribersView({ giftProductId, products, subscribers, summary 
     <section className="workspace-panel">
       <div className="panel-heading"><h2>Latest sign-ups <span className="count">{summary.total}</span></h2><span className="muted">{summary.total > subscribers.length ? `Newest ${subscribers.length}; export for everyone` : "Newest first"}</span></div>
       {subscribers.length ? <div className="table-scroll"><table className="sl-table">
-        <thead><tr><th>Email</th><th>Marketing emails</th><th>Downloads</th><th>Joined</th></tr></thead>
+        <thead><tr><th>Email</th><th>Marketing emails</th><th>Lists</th><th>Downloads</th><th>Joined</th></tr></thead>
         <tbody>{subscribers.map((entry) => <tr key={entry.id} className={entry.unsubscribed ? "is-off" : ""}>
           <td><strong>{entry.email}</strong></td>
           <td><strong>{entry.marketing ? "Yes" : "No"}</strong><small>{entry.unsubscribed ? "Unsubscribed" : entry.marketing ? "Ticked the box" : "Download only"}</small></td>
+          <td><Lists segment={entry.marketing && !entry.unsubscribed ? entry.lists : null} /></td>
           <td><strong>{entry.downloads}</strong></td>
           <td><small>{day(entry.joined)}</small></td>
         </tr>)}</tbody>

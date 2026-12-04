@@ -9,7 +9,9 @@ import { HttpError } from "./http";
 import { unsubscribeUrl, validEmail } from "./subscribers";
 import { siteProducts } from "./site-products";
 import { publicProductUrl } from "./domains";
-import type { EmailCampaign } from "./database.types";
+import type { EmailCampaign, Order } from "./database.types";
+import type { Checkout } from "./catalog.types";
+import { inAudience, parseAudience, segmentKey, type AudienceSummary, type Segment } from "./audience-lists";
 
 // Email campaigns (/admin/campaigns): the owner writes one email and sends it to every subscriber who
 // agreed to marketing emails and hasn't unsubscribed. Each email carries that person's own unsubscribe
@@ -28,7 +30,8 @@ const BATCH = 100;
 /** One send request stays well inside the function time limit; a larger list continues on the next press. */
 const PER_REQUEST = 1_000;
 
-type Recipient = { id: string; email: string; unsubscribe_token: string };
+type Recipient = { id: string; email: string; unsubscribe_token: string; segment: Segment };
+type Person = { id: string; email: string; unsubscribe_token: string; source: string; gift_product_id: string | null; storefront_id: string | null };
 
 function escape(value: string) {
   return value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
@@ -55,7 +58,9 @@ export function parseCampaign(body: Record<string, unknown>) {
   if (ids.length > SHOWCASE_MAX) throw new HttpError(400, `Showcase up to ${SHOWCASE_MAX} products in one email.`);
   const productIds = [...new Set(ids.map((id) => (typeof id === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(id) ? id : null)))];
   if (productIds.includes(null)) throw new HttpError(400, "Choose products from your store.");
-  return { subject, body: text, button_label: buttonLabel || null, button_url: buttonUrl || null, product_ids: productIds as string[] };
+  let audience;
+  try { audience = parseAudience(body.audience); } catch (error) { throw new HttpError(400, (error as Error).message); }
+  return { subject, body: text, button_label: buttonLabel || null, button_url: buttonUrl || null, product_ids: productIds as string[], audience };
 }
 
 const money = (amount: number, currency: string) =>
@@ -106,23 +111,85 @@ export async function listCampaigns(storeId: string): Promise<EmailCampaign[]> {
   return (data ?? []) as EmailCampaign[];
 }
 
-/** Everyone who said yes to marketing emails and hasn't unsubscribed since. */
-async function audience(storeId: string): Promise<Recipient[]> {
-  const people: Recipient[] = [];
+/** Reads every row of a query, a thousand at a time. */
+async function everyRow<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: unknown }>, failure: string) {
+  const rows: T[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await getSupabase().from("subscribers").select("id, email, unsubscribe_token")
-      .eq("store_id", storeId).eq("marketing_consent", true).is("unsubscribed_at", null).order("created_at").range(from, from + 999);
-    if (error) throw new HttpError(503, "Your subscribers could not be loaded.");
-    people.push(...((data ?? []) as Recipient[]));
-    if (!data || data.length < 1000) return people;
+    const { data, error } = await page(from, from + 999);
+    if (error) throw new HttpError(503, failure);
+    rows.push(...((data ?? []) as T[]));
+    if (!data || (data as unknown[]).length < 1000) return rows;
   }
 }
 
-export async function audienceSize(storeId: string) {
-  const { count, error } = await getSupabase().from("subscribers").select("id", { count: "exact", head: true })
-    .eq("store_id", storeId).eq("marketing_consent", true).is("unsubscribed_at", null);
-  if (error) throw new HttpError(503, "Your subscribers could not be counted.");
-  return count ?? 0;
+type Kinds = Set<"digital" | "physical">;
+/** What an order or a bag held: each line of a cart, or the one product of a single checkout. */
+function kindsOf(row: { kind?: string | null; product_id?: string | null; cart_snapshot?: Order["cart_snapshot"] }, productKinds: Map<string, string>): Kinds {
+  const lines = row.cart_snapshot?.lines;
+  if (lines?.length) return new Set(lines.map((line) => (line.digital ? "digital" : "physical")));
+  const kind = row.kind ?? (row.product_id ? productKinds.get(row.product_id) : null) ?? "digital";
+  return new Set([kind === "physical" ? "physical" : "digital"]);
+}
+
+/**
+ * Everyone who said yes to marketing emails and hasn't unsubscribed since, each with the product lists
+ * they are on (lib/audience-lists.ts). Orders and bag reminders only sort subscribers into lists: they
+ * never add anyone who didn't agree to marketing emails.
+ */
+async function audience(storeId: string): Promise<Recipient[]> {
+  const db = getSupabase();
+  const people = await everyRow<Person>((from, to) => db.from("subscribers").select("id, email, unsubscribe_token, source, gift_product_id, storefront_id")
+    .eq("store_id", storeId).eq("marketing_consent", true).is("unsubscribed_at", null).order("created_at").range(from, to), "Your subscribers could not be loaded.");
+  if (!people.length) return [];
+  const [products, orders, bags] = await Promise.all([
+    everyRow<{ id: string; kind: string; storefront_id: string | null }>((from, to) => db.from("products").select("id, kind, storefront_id").eq("store_id", storeId).order("created_at").range(from, to), "Your products could not be loaded."),
+    everyRow<Pick<Order, "email" | "kind" | "product_id" | "cart_snapshot">>((from, to) => db.from("orders").select("email, kind, product_id, cart_snapshot").eq("store_id", storeId).order("created_at").range(from, to), "Your orders could not be loaded."),
+    everyRow<Pick<Checkout, "reminder_email" | "recovery_email" | "kind" | "product_id" | "cart_snapshot">>((from, to) => db.from("checkouts").select("reminder_email, recovery_email, kind, product_id, cart_snapshot")
+      .eq("store_id", storeId).not("reminder_email", "is", null).order("created_at").range(from, to), "Your shoppers' bags could not be loaded."),
+  ]);
+  const productKinds = new Map(products.map((p) => [p.id, p.kind]));
+  const storefrontKinds = new Map<string, Kinds>();
+  for (const p of products) if (p.storefront_id) {
+    const kinds = storefrontKinds.get(p.storefront_id) ?? new Set();
+    kinds.add(p.kind === "physical" ? "physical" : "digital");
+    storefrontKinds.set(p.storefront_id, kinds);
+  }
+  const byEmail = new Map<string, { kinds: Kinds; buyer: boolean }>();
+  const note = (email: string | null | undefined, kinds: Kinds, bought: boolean) => {
+    if (!email) return;
+    const key = email.trim().toLowerCase();
+    const entry = byEmail.get(key) ?? { kinds: new Set(), buyer: false };
+    kinds.forEach((kind) => entry.kinds.add(kind));
+    entry.buyer ||= bought;
+    byEmail.set(key, entry);
+  };
+  for (const order of orders) note(order.email, kindsOf(order, productKinds), true);
+  for (const bag of bags) note(bag.reminder_email ?? bag.recovery_email, kindsOf(bag, productKinds), false);
+
+  return people.map((person) => {
+    const kinds: Kinds = new Set();
+    if (person.source === "free-download" && person.gift_product_id) kinds.add(productKinds.get(person.gift_product_id) === "physical" ? "physical" : "digital");
+    if (person.storefront_id) storefrontKinds.get(person.storefront_id)?.forEach((kind) => kinds.add(kind));
+    const history = byEmail.get(person.email);
+    history?.kinds.forEach((kind) => kinds.add(kind));
+    return {
+      id: person.id, email: person.email, unsubscribe_token: person.unsubscribe_token,
+      segment: { digital: kinds.has("digital"), physical: kinds.has("physical"), buyer: !!history?.buyer },
+    };
+  });
+}
+
+/** Each subscriber's lists, for the Subscribers page. Only people who agreed to marketing emails have any. */
+export async function subscriberSegments(storeId: string) {
+  return new Map((await audience(storeId)).map((person) => [person.id, person.segment]));
+}
+
+/** How the list splits into product lists, for the campaign editor to count any choice of audience. */
+export async function audienceSummary(storeId: string): Promise<AudienceSummary> {
+  const people = await audience(storeId);
+  const combos: Record<string, number> = {};
+  for (const person of people) combos[segmentKey(person.segment)] = (combos[segmentKey(person.segment)] ?? 0) + 1;
+  return { total: people.length, combos };
 }
 
 async function findCampaign(id: unknown, storeId: string) {
@@ -187,17 +254,21 @@ export async function sendCampaign(id: unknown, storeId: string) {
   const campaign = await findCampaign(id, storeId);
   if (campaign.status === "sent") throw new HttpError(409, "This campaign has already gone out.");
   const db = getSupabase();
-  const [people, already] = await Promise.all([
+  const [everyone, already] = await Promise.all([
     audience(storeId),
     db.from("email_campaign_sends").select("subscriber_id").eq("campaign_id", campaign.id).limit(100_000),
   ]);
   if (already.error) throw new HttpError(503, "The campaign could not be sent just now.");
   const done = new Set(((already.data ?? []) as { subscriber_id: string }[]).map((row) => row.subscriber_id));
+  const people = everyone.filter((person) => inAudience(person.segment, campaign.audience ?? null));
   const { resend, deployment } = mailer();
   // Outside production, only addresses on the allowlist are ever emailed.
   const eligible = people.filter((p) => deployment.production || emailAllowed(p.email, deployment.emailAllowlist));
   const waiting = eligible.filter((p) => !done.has(p.id));
-  if (!waiting.length && !done.size) throw new HttpError(409, "Nobody can receive this yet. Subscribers appear here once they confirm they want your emails.");
+  if (!waiting.length && !done.size)
+    throw new HttpError(409, campaign.audience
+      ? "Nobody on the lists you chose can receive this yet. Choose another list, or wait for subscribers to confirm."
+      : "Nobody can receive this yet. Subscribers appear here once they confirm they want your emails.");
   await db.from("email_campaigns").update({ status: "sending", recipients: eligible.length, updated_at: new Date().toISOString() }).eq("id", campaign.id).eq("store_id", storeId);
   const [store, products] = await Promise.all([getStore(storeId), showcaseProducts(campaign.product_ids ?? [], storeId)]);
   const from = `${senderName(store.name)} <orders@mail.veilcode.studio>`;

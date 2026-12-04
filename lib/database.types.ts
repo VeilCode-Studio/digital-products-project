@@ -80,6 +80,8 @@ export type EmailCampaign = {
   button_url: string | null;
   /** Products showcased in the email, in order (up to 3). */
   product_ids: string[];
+  /** Which lists it goes to (lib/audience-lists.ts); null is everyone. */
+  audience?: import("./audience-lists").Audience | null;
   status: "draft" | "sending" | "sent";
   recipients: number;
   sent_count: number;

@@ -1,5 +1,6 @@
 import "server-only";
-import { audienceSize, listCampaigns, saveCampaign, showcaseProducts, SHOWCASE_MAX } from "../campaigns";
+import { audienceSummary, listCampaigns, saveCampaign, showcaseProducts, SHOWCASE_MAX } from "../campaigns";
+import { AUDIENCE_LISTS, audienceCount, describeAudience, listCount, overlapCount, type AudienceList, type AudienceSummary } from "../audience-lists";
 import type { EmailCampaign } from "../database.types";
 
 // Email campaigns for assistants. An assistant can write and revise drafts (scope "build"); sending
@@ -16,18 +17,29 @@ function describe(campaign: EmailCampaign) {
     buttonLabel: campaign.button_label,
     buttonUrl: campaign.button_url,
     productIds: campaign.product_ids ?? [],
+    audience: campaign.audience ?? null,
+    to: describeAudience(campaign.audience ?? null),
     updatedAt: campaign.updated_at,
   };
 }
 
+function lists(summary: AudienceSummary) {
+  return {
+    subscribers: summary.total,
+    lists: Object.fromEntries(AUDIENCE_LISTS.map((list) => [list, listCount(summary, list)])),
+    onBothProductLists: overlapCount(summary),
+    buyers: audienceCount(summary, { lists: [...AUDIENCE_LISTS], buyersOnly: true }),
+  };
+}
+
 export async function assistantCampaigns(storeId: string) {
-  const [campaigns, audience] = await Promise.all([listCampaigns(storeId), audienceSize(storeId)]);
-  return { audience, campaigns: campaigns.slice(0, 20).map(describe), editorUrl: EDITOR_URL };
+  const [campaigns, summary] = await Promise.all([listCampaigns(storeId), audienceSummary(storeId)]);
+  return { audience: lists(summary), campaigns: campaigns.slice(0, 20).map(describe), editorUrl: EDITOR_URL };
 }
 
 /** Saves a draft (new, or an existing draft by id) and says which picked products the email will show. */
 export async function assistantSaveCampaign(
-  input: { campaign_id?: string; subject: string; body: string; button_label?: string; button_url?: string; product_ids?: string[] },
+  input: { campaign_id?: string; subject: string; body: string; button_label?: string; button_url?: string; product_ids?: string[]; lists?: AudienceList[]; buyers_only?: boolean },
   storeId: string,
 ) {
   const productIds = input.product_ids ?? [];
@@ -38,14 +50,16 @@ export async function assistantSaveCampaign(
     buttonLabel: input.button_label ?? "",
     buttonUrl: input.button_url ?? "",
     productIds,
+    audience: input.lists || input.buyers_only ? { lists: input.lists ?? [...AUDIENCE_LISTS], buyersOnly: !!input.buyers_only } : null,
   }, storeId);
-  const [shown, audience] = await Promise.all([showcaseProducts(campaign.product_ids ?? [], storeId), audienceSize(storeId)]);
+  const [shown, summary] = await Promise.all([showcaseProducts(campaign.product_ids ?? [], storeId), audienceSummary(storeId)]);
   const hidden = productIds.filter((id) => !shown.some((product) => product.id === id));
   return {
     campaign: describe(campaign),
     showcased: shown.map((product) => ({ id: product.id, name: product.name, url: product.url })),
     ...(hidden.length ? { notShown: hidden, notShownReason: "Only published products appear in an email. Publish these before sending, or the email goes out without them." } : {}),
-    audience,
+    reaches: audienceCount(summary, campaign.audience ?? null),
+    audience: lists(summary),
     editorUrl: EDITOR_URL,
     next: `Saved as a draft; nothing was sent. The owner reviews it, emails a test, and sends it in the admin. Up to ${SHOWCASE_MAX} products per email.`,
   };

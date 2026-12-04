@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Email lists for digital and physical products", area: "Grow", added: "2026-12-05", href: "/admin/campaigns",
+    summary: "Subscribers are sorted onto a digital and a physical list by how they signed up and what they bought or bagged; people tied to both are on both. Each campaign picks its lists, with live counts and a buyers-only option, and anyone on two lists gets it once." },
   { name: "Draft email campaigns from your assistant", area: "Grow", added: "2026-12-05", href: "/admin/campaigns",
     summary: "Assistants connected to your workspace can write and revise email campaign drafts, with up to three products showcased. Nothing is sent: you review, test and send each one in Email campaigns." },
   { name: "Fix links when a storefront can't publish", area: "Build", added: "2026-12-04", href: "/admin/site",

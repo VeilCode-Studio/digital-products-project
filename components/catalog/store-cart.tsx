@@ -35,7 +35,7 @@ type Saved = {
 const Context = createContext<Cart | null>(null);
 const SavedContext = createContext<Saved | null>(null);
 /** Which shop a page belongs to and its link prefix; null outside a storefront. */
-const ShopContext = createContext<{ storeId: string; base: string } | null>(null);
+const ShopContext = createContext<{ storeId: string; base: string; storefrontId?: string } | null>(null);
 export const useShop = () => useContext(ShopContext);
 export const useStoreCart = () => useContext(Context);
 export const useSavedItems = () => useContext(SavedContext);
@@ -289,7 +289,7 @@ export function StoreCartProvider({
   }
   const setQuantity = (index: number, quantity: number) =>
     setItems(items.map((x, i) => (i === index ? { ...x, quantity } : x)));
-  const shop = useMemo(() => ({ storeId, base }), [storeId, base]);
+  const shop = useMemo(() => ({ storeId, base, storefrontId }), [storeId, base, storefrontId]);
   const savedProducts = saved.flatMap((id) => {
     const product = live(id);
     return product ? [product] : [];

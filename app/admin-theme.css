@@ -589,3 +589,24 @@
 .admin-shell .spin { animation: app-spin .8s linear infinite; }
 @keyframes app-spin { to { transform: rotate(360deg); } }
 @media (max-width: 560px) { .admin-shell .app-required { flex-direction: column; } }
+
+/* Email lists: the campaign editor's "Who gets this" and the Subscribers page tags (lib/audience-lists.ts). */
+.admin-shell .campaign-lists { margin: 0; padding: 0; border: 0; min-width: 0; }
+.admin-shell .campaign-lists > legend { padding: 0; margin-bottom: 8px; }
+.admin-shell .campaign-list-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); gap: 8px; }
+.admin-shell .campaign-list { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: center; gap: 10px; padding: 10px; border: 1px solid #e3e7ef; border-radius: 12px; background: #fff; color: var(--ad-text); text-align: left; cursor: pointer; }
+.admin-shell .campaign-list[aria-pressed="true"] { border-color: #2b59ff; box-shadow: 0 0 0 1px #2b59ff; background: #f7f9ff; }
+.admin-shell .campaign-list:focus-visible { outline: 2px solid #2b59ff; outline-offset: 2px; }
+.admin-shell .campaign-list-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: #f1f3f8; color: #5b6478; }
+.admin-shell .campaign-list[aria-pressed="true"] .campaign-list-icon { background: #fff; color: #2b59ff; }
+.admin-shell .campaign-list-copy { display: grid; gap: 2px; min-width: 0; }
+.admin-shell .campaign-list-copy strong { font-size: 13px; }
+.admin-shell .campaign-list-copy small { color: #6b7385; font-size: 12px; }
+.admin-shell .campaign-buyers { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: #3b4352; cursor: pointer; }
+.admin-shell .campaign-buyers input { width: 16px; height: 16px; accent-color: #2b59ff; }
+.admin-shell .campaign-lists .sl-hint { display: block; margin-top: 8px; }
+.admin-shell .list-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.admin-shell .list-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #eef0f5; color: #545c6e; font-size: 12px; font-weight: 550; }
+.admin-shell .list-tag.digital { background: var(--ad-wash); color: #1c3fd6; }
+.admin-shell .list-tag.physical { background: #eef7f0; color: #23703c; }
+.admin-shell .list-tag.buyer { background: #fff5e6; color: #8a5300; }

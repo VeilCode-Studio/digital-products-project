@@ -89,7 +89,7 @@ export function NewsletterForm({ preview = false }: { preview?: boolean }) {
       const res = await fetch("/api/newsletter", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: form.get("email"), website: form.get("website"), storeId: shop!.storeId }),
+        body: JSON.stringify({ email: form.get("email"), website: form.get("website"), storeId: shop!.storeId, storefrontId: shop!.storefrontId }),
       });
       if (!res.ok) {
         const data = await res.json().catch(() => null);

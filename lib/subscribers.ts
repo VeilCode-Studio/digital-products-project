@@ -26,6 +26,8 @@ export type Subscriber = {
   token_expires_at: string | null; unsubscribe_token: string; unsubscribed_at: string | null; last_sent_at: string | null;
   /** A pending newsletter confirmation (hash only); cleared once confirmed. */
   confirm_token_hash?: string | null; confirm_expires_at?: string | null;
+  /** The storefront whose newsletter form they signed up on, which decides their product list. */
+  storefront_id?: string | null;
   created_at: string; updated_at: string;
 };
 export type Gift = { id: string; name: string; shortName: string; tagline: string };
@@ -258,6 +260,13 @@ async function sendConfirmEmail(subscriber: Subscriber, token: string) {
   return true;
 }
 
+/** The storefront a newsletter form sits on, if it is one of this workspace's; anything else is ignored. */
+async function signupStorefront(raw: unknown, storeId: string) {
+  if (typeof raw !== "string" || !/^[0-9a-f-]{36}$/i.test(raw)) return null;
+  const { data } = await getSupabase().from("storefronts").select("id").eq("id", raw.toLowerCase()).eq("store_id", storeId).is("deleted_at", null).maybeSingle();
+  return (data as { id: string } | null)?.id ?? null;
+}
+
 /**
  * The newsletter form. Answers the same way whether the address is new, pending or already subscribed,
  * so it can't be used to find out who is on a list, and resends wait out the cooldown.
@@ -268,8 +277,12 @@ export async function subscribeNewsletter(body: Record<string, unknown>, storeId
   const email = body.email.trim().toLowerCase();
   const db = getSupabase();
   const now = new Date();
+  const storefrontId = await signupStorefront(body.storefrontId, storeId);
   const { data: found } = await db.from("subscribers").select("*").eq("store_id", storeId).eq("email", email).maybeSingle();
   let subscriber = found as Subscriber | null;
+  // Someone already on the list who signs up on another storefront joins its product list too.
+  if (subscriber && storefrontId && !subscriber.storefront_id)
+    await db.from("subscribers").update({ storefront_id: storefrontId }).eq("id", subscriber.id).is("storefront_id", null);
   if (subscriber?.marketing_consent) return { ok: true };
   if (subscriber?.last_sent_at && now.getTime() - Date.parse(subscriber.last_sent_at) < RESEND_COOLDOWN_MS) return { ok: true };
 
@@ -285,7 +298,7 @@ export async function subscribeNewsletter(body: Record<string, unknown>, storeId
     subscriber = data as Subscriber;
   } else {
     const { data, error } = await db.from("subscribers").insert({
-      store_id: storeId, email, source: "newsletter", unsubscribe_token: randomBytes(24).toString("base64url"), marketing_consent: false, ...changes,
+      store_id: storeId, email, source: "newsletter", unsubscribe_token: randomBytes(24).toString("base64url"), marketing_consent: false, storefront_id: storefrontId, ...changes,
     }).select("*").single();
     if (error || !data) throw new HttpError(500, "Something went wrong. Please try again.");
     subscriber = data as Subscriber;
