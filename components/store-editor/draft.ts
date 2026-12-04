@@ -161,16 +161,16 @@ export function saveProblems(draft: Draft, storeId: string, productId: string, c
 }
 
 /** What still stands between this draft and a published store (the server checks again). */
-export function publishProblems(draft: Draft, storeId: string, productId: string): Problem[] {
+export function publishProblems(draft: Draft, storeId: string, productId: string, sharedSupportEmail: string | null = null): Problem[] {
   let pageProblems: string[] = [];
-  try { pageProblems = storePageReadiness(parseStorePage(draft.page, storeId, productId)); } catch { pageProblems = ["Fix the problems on the Page tab."]; }
+  try { pageProblems = storePageReadiness(parseStorePage(draft.page, storeId, productId), draft.variants.some((variant) => variant.active && !!variant.image)); } catch { pageProblems = ["Fix the problems on the Page tab."]; }
   const profile = draft.profiles.find((entry) => entry.id === draft.shippingProfileId);
   const usRates = profile?.rates.filter((rate) => rate.market === "US" && rate.active).length ?? 0;
   // The server stamps the version and date; checking with them in place names the missing field.
   const policies = { ...policiesInput(draft.policies), version: 1, updatedAt: "2000-01-01" };
   const problems = storeReadinessProblems({
     pageProblems, activeVariants: draft.variants.filter((variant) => variant.active).length, usRates,
-    supportEmail: draft.brand.supportEmail.trim() || null, policies,
+    supportEmail: draft.brand.supportEmail.trim() || sharedSupportEmail, policies,
   });
   const tabFor = (text: string): TabId => { const tab = readinessTab(text); return tab === "publish" ? "policies" : tab; };
   return problems.map((text) => ({ tab: tabFor(text), text }));

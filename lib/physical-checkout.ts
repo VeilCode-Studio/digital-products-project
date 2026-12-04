@@ -4,7 +4,7 @@ import { getStripe } from "./stripe";
 import { getEnv } from "./env";
 import { HttpError } from "./http";
 import { checkoutDestination } from "./domains";
-import { getPublishedProductById } from "./catalog";
+import { getPublishedProductById, getStore } from "./catalog";
 import { bindCheckoutSession, findCheckout } from "./checkout";
 import { paymentContext, stripeOptions } from "./payment-connections";
 import { parseBrand, statementSuffix } from "./store-themes";
@@ -78,7 +78,8 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
     let offers: QuantityOffer[] = [];
     try {
       const page = parseStorePage(product.page, product.store_id, product.id);
-      pageProblems = storePageReadiness(page);
+      // Publishing checked the photos (hero or variant); checkout needs the hero and buy box.
+      pageProblems = storePageReadiness(page, true);
       const hero = page.sections.find((section) => section.type === "hero" && section.enabled);
       if (hero?.type === "hero") offers = hero.data.offers;
       brand = parseBrand(product.brand, product.store_id, product.id);
@@ -89,6 +90,8 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
     if (!variant) throw new HttpError(409, "That option is no longer available. Please reload the page.");
     if (!rates.length) throw new HttpError(503, "Shipping is temporarily unavailable for this product.");
     // A store takes payments only once it is complete, policies included.
+    // A storefront product without its own support email uses the workspace's, as its storefront does.
+    if (!brand.supportEmail && product.storefront_id) brand = { ...brand, supportEmail: (await getStore(storeId)).support_email?.trim() || null };
     const problems = storeReadinessProblems({ pageProblems, activeVariants: 1, usRates: rates.length, supportEmail: brand.supportEmail, policies: product.policies });
     if (problems.length) {
       console.warn("Checkout refused: store is not ready", { productId: product.id, problems });

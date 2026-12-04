@@ -198,8 +198,8 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
     [draft, productId, changedProfiles],
   );
   const readiness = useMemo(
-    () => publishProblems(draft, STORE_ID, productId),
-    [draft, productId],
+    () => publishProblems(draft, STORE_ID, productId, data.sharedSupportEmail),
+    [draft, productId, data.sharedSupportEmail],
   );
   const pageProblem =
     problems.find((problem) => problem.tab === "page") ?? null;

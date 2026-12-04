@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
 import { formatMoney, STORE_ID } from "./store-config";
-import { getCatalogProduct, listProducts } from "./catalog";
+import { getCatalogProduct, getStore, listProducts } from "./catalog";
 import { assertStorefrontProductTarget } from "./storefronts";
 import { requireCatalogFeature } from "./platform-features";
 import {
@@ -89,6 +89,8 @@ export type StoreEditorData = {
   };
   /** Set when the saved page could not be read; the editor shows it and saving replaces the page. */
   pageProblem: string | null;
+  /** A storefront product's orders use the workspace's support email when its own brand has none. */
+  sharedSupportEmail: string | null;
   variants: VariantInput[];
   profiles: StoreEditorProfile[];
   media: StoreMediaFile[];
@@ -183,6 +185,12 @@ async function relatedProductChoices(product: { id: string; storefront_id?: stri
     });
 }
 
+/** The workspace's support email, which a storefront product falls back on (its orders are the storefront's). */
+async function sharedSupportEmail(product: { storefront_id?: string | null }, storeId: string) {
+  if (!product.storefront_id) return null;
+  return (await getStore(storeId)).support_email?.trim() || null;
+}
+
 export async function loadStoreEditor(
   id: string,
   storeId = STORE_ID,
@@ -269,6 +277,7 @@ export async function loadStoreEditor(
       shippingProfileId: product.shipping_profile_id,
     },
     pageProblem,
+    sharedSupportEmail: await sharedSupportEmail(product, storeId),
     variants: ((variants.data ?? []) as ProductVariant[]).map((variant) => ({
       id: variant.id,
       options: variant.options ?? {},
@@ -654,10 +663,10 @@ export async function saveStore(
       usRates = (data ?? []).length;
     }
     const problems = storeReadinessProblems({
-      pageProblems: storePageReadiness(page),
+      pageProblems: storePageReadiness(page, variants.some((variant) => variant.active && !!variant.image_path)),
       activeVariants: variants.filter((variant) => variant.active).length,
       usRates,
-      supportEmail: brand.supportEmail,
+      supportEmail: brand.supportEmail || (await sharedSupportEmail(product, storeId)),
       policies,
     });
     if (problems.length)

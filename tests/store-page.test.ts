@@ -48,7 +48,8 @@ describe("store page validation", () => {
 
   it("reports what is missing before publishing", () => {
     expect(storePageReadiness(parseStorePage(page([]), STORE, PRODUCT))).toContain("Add and enable the Hero and buy box section.");
-    expect(storePageReadiness(parseStorePage(page([hero({ media: [] })]), STORE, PRODUCT))).toContain("Add at least one product image to the hero gallery.");
+    expect(storePageReadiness(parseStorePage(page([hero({ media: [] })]), STORE, PRODUCT))).toContain("Add a product photo to the hero gallery or to a variant.");
+    expect(storePageReadiness(parseStorePage(page([hero({ media: [] })]), STORE, PRODUCT), true)).toEqual([]);
     expect(storePageReadiness(parseStorePage(page([hero()]), STORE, PRODUCT))).toEqual([]);
   });
 });

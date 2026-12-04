@@ -302,12 +302,15 @@ export function parseStorePage(value: unknown, storeId: string, productId: strin
   return { version: STORE_PAGE_VERSION, sections };
 }
 
-/** Requirements to publish: a visible hero with at least one image. */
-export function storePageReadiness(page: StorePage) {
+/**
+ * Requirements to publish: a visible hero, and a product photo to show in it. The gallery also shows
+ * variant photos, so a photo on an active variant counts.
+ */
+export function storePageReadiness(page: StorePage, variantPhoto = false) {
   const hero = page.sections.find((section) => section.type === "hero" && section.enabled);
   const problems: string[] = [];
   if (!hero) problems.push("Add and enable the Hero and buy box section.");
-  else if (hero.type === "hero" && !hero.data.media.some((item) => item.kind === "image")) problems.push("Add at least one product image to the hero gallery.");
+  else if (hero.type === "hero" && !variantPhoto && !hero.data.media.some((item) => item.kind === "image")) problems.push("Add a product photo to the hero gallery or to a variant.");
   return problems;
 }
 

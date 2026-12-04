@@ -196,7 +196,8 @@ export async function startCartCheckout(
           const page = parseStorePage(p.page, storeId, p.id);
           const hero = page.sections.find((s) => s.type === "hero");
           if (hero?.type === "hero") offers = hero.data.offers;
-          if (storePageReadiness(page).length) throw Error();
+          // Publishing checked the photos (hero or variant); checkout needs the hero and buy box.
+          if (storePageReadiness(page, true).length) throw Error();
           const policies = parseStorePolicies(p.policies);
           processingMin = Math.max(processingMin, policies.processingDays.min);
           processingMax = Math.max(processingMax, policies.processingDays.max);

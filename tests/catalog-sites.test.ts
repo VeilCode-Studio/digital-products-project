@@ -220,6 +220,20 @@ describe("publishing a storefront puts its products on sale", () => {
     expect(opened.otherProfiles.length).toBeGreaterThanOrEqual(12);
   });
 
+  it("accepts variant photos and the workspace's support email for a storefront product", async () => {
+    const { product } = seedPhysicalStore({
+      status: "draft",
+      brand: { name: "Morrow" },
+      page: { version: 1, sections: [{ id: "hero", type: "hero", data: { headline: "Bag", media: [] } }] },
+      shipping_profile_id: "00000000-0000-4000-8000-0000000000aa",
+    });
+    state.shipping_profiles.push({ id: "00000000-0000-4000-8000-0000000000aa", store_id: STORE_ID, name: "Standard", created_at: new Date().toISOString() });
+    for (const rate of state.shipping_rates) rate.profile_id = "00000000-0000-4000-8000-0000000000aa";
+    const result = await publishWith([product.id]);
+    expect(result.held).toEqual([]);
+    expect(state.products.find((p) => p.id === product.id)?.status).toBe("published");
+  });
+
   it("keeps a product that isn't ready hidden and says what it needs, while the rest go live", async () => {
     const ready = seedProduct({ status: "draft", slug: "ready", name: "Ready", stripe_product_id: null, stripe_price_id: null });
     const unfinished = seedProduct({ status: "draft", slug: "unfinished", name: "Unfinished", storage_path: null, download_filename: null });

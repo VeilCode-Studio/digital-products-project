@@ -74,7 +74,7 @@ export async function merchantSetup(
     productProblems.push(
       ...(editor.pageProblem
         ? [editor.pageProblem]
-        : storePageReadiness(editor.product.page)),
+        : storePageReadiness(editor.product.page, editor.variants.some((v) => v.active && !!v.image_path))),
     );
     if (!editor.variants.some((v) => v.active && v.price_amount > 0))
       productProblems.push("Add an active variant with a price.");
@@ -85,7 +85,7 @@ export async function merchantSetup(
       shippingProblems.push(
         "Choose a shipping profile with an active US delivery rate.",
       );
-    if (!editor.product.brand.supportEmail)
+    if (!editor.product.brand.supportEmail && !editor.sharedSupportEmail)
       shippingProblems.push("Add your support email in the Brand tab.");
     try {
       parseStorePolicies(editor.product.policies);
