@@ -249,10 +249,13 @@ export function SiteBuilder({
       setSavedName(site.name);
       setDirty(false);
       if (publish) setPublished(true);
+      const held: { name: string; reason: string }[] = result.held ?? [];
       setMessage(
-        publish
-          ? "Your store is live. Share its address when you’re ready."
-          : "Draft saved. Your live store stays as it is.",
+        !publish
+          ? "Draft saved. Your live store stays as it is."
+          : held.length
+            ? `Your store is live. ${held.length === 1 ? `${held[0].name} isn’t ready to sell yet and stays hidden: ${held[0].reason}` : `${held.length} products aren’t ready to sell yet and stay hidden: ${held.map((h) => h.name).join(", ")}. Open each one to see what it needs.`} Publish again once it’s fixed.`
+            : "Your store is live, with every product in its catalog on sale. Share its address when you’re ready.",
       );
       router.refresh();
       return true;
@@ -1587,10 +1590,7 @@ export function SiteBuilder({
                       true,
                       `${site.mode === "catalog" ? "Catalog" : "Spotlight"} store selected`,
                     ],
-                    [
-                      members.some((p) => !p.draft),
-                      "At least one published product",
-                    ],
+                    [members.length > 0, "At least one product in the catalog"],
                     [
                       site.mode !== "spotlight" || !!site.heroProductId,
                       "Hero product selected",
@@ -1609,8 +1609,10 @@ export function SiteBuilder({
                   ))}
                 </div>
                 <p className="builder-hint">
-                  Publishing also verifies your payment account and product
-                  ownership on the server.
+                  Publishing puts your catalog&apos;s products on sale too, so
+                  there&apos;s nothing to publish one by one. Each product still
+                  has to be ready to sell: a product that isn&apos;t stays
+                  hidden, and we&apos;ll tell you what it needs.
                 </p>
                 <Button
                   className="button primary builder-publish-button"

@@ -151,3 +151,12 @@ describe("product pages with related products", () => {
     expect(html).not.toContain("Back to the editor");
   });
 });
+
+describe("the newsletter form in a preview", () => {
+  it("can be tried, and says sign-ups open when the store goes live", async () => {
+    const { NewsletterForm } = await import("../components/catalog/product-extras");
+    const html = renderToStaticMarkup(<NewsletterForm preview />);
+    expect(html).toContain("Preview: sign-ups open when the store goes live.");
+    expect(html).not.toContain("disabled");
+  });
+});

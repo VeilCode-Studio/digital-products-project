@@ -1023,7 +1023,7 @@ export function buildMcpServer(
       title: "Publish storefront design",
       annotations: write,
       description:
-        "Publish the saved storefront draft after the user requests going live. Requires its exact revision/name and published products plus a ready merchant Stripe account. Changes the public site.",
+        "Publish the saved storefront draft after the user requests going live. Requires its exact revision/name and a ready merchant Stripe account. Also publishes every draft product in its catalog through the product readiness checks; products that fail them stay hidden and are returned in held with the reason. Changes the public site.",
       input: confirmed,
     },
     ({ revision, confirm_name, storefront_id }) =>

@@ -285,10 +285,20 @@ export function ProductEditor({
           <label>
             Visibility
             <select name="status" defaultValue={product?.status ?? "draft"}>
-              <option value="draft">Draft — only visible to you</option>
+              <option value="draft">
+                {(product?.storefront_id ?? storefrontId)
+                  ? "Draft — goes on sale when you publish the storefront"
+                  : "Draft — only visible to you"}
+              </option>
               <option value="published">Published — available to buy</option>
             </select>
           </label>
+          {(product?.storefront_id ?? storefrontId) && (
+            <p className="field-help">
+              No need to publish it here: publishing its storefront puts every
+              ready product in the catalog on sale.
+            </p>
+          )}
           <label>
             Display order
             <input

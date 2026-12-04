@@ -1,4 +1,4 @@
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import {
   starterSite,
@@ -9,7 +9,7 @@ import {
   siteLink,
 } from "../lib/store-site";
 import { saveStoreSite, siteProducts, publishedSite } from "../lib/store-sites";
-import { OWNER_ID, resetFakes, state, seedProduct } from "./fakes";
+import { OWNER_ID, resetFakes, state, seedProduct, seedPhysicalStore } from "./fakes";
 import { STORE_ID } from "../lib/store-config";
 beforeEach(() => {
   resetFakes();
@@ -181,4 +181,53 @@ it("updates automatic starter copy when the brand changes and preserves custom c
       description: "New description",
     }).sections[0],
   ).toMatchObject({ title: "A considered working day.", text: "Custom words" });
+});
+
+describe("publishing a storefront puts its products on sale", () => {
+  const publishWith = (ids: string[], extra: Record<string, unknown> = {}) =>
+    saveStoreSite(STORE_ID, OWNER_ID, {
+      action: "publish",
+      revision: 0,
+      site: { ...starterSite("Morrow", "catalog"), productIds: ids, ...extra },
+    });
+
+  it("publishes draft products that are ready, with no separate Publish for each", async () => {
+    const tee = seedProduct({ status: "draft", slug: "tee", name: "Tee" });
+    const result = await publishWith([tee.id]);
+    expect(result.held).toEqual([]);
+    expect(state.products.find((p) => p.id === tee.id)).toMatchObject({ status: "published", storefront_id: result.id });
+    expect((await publishedSite(STORE_ID))?.productIds).toEqual([tee.id]);
+  });
+
+  it("runs a shipped product through its own store checks", async () => {
+    const { product } = seedPhysicalStore({ status: "draft" });
+    const ready = seedProduct({ status: "draft", slug: "ready", name: "Ready", stripe_product_id: null, stripe_price_id: null });
+    const result = await publishWith([product.id, ready.id]);
+    // The seeded lamp has no usable shipping profile, so it waits; the digital product goes on sale.
+    expect(result.held).toEqual([{ id: product.id, name: "Glow Lamp", reason: expect.stringMatching(/shipping profile/i) }]);
+    expect(state.products.find((p) => p.id === product.id)?.status).toBe("draft");
+  });
+
+  it("keeps a product that isn't ready hidden and says what it needs, while the rest go live", async () => {
+    const ready = seedProduct({ status: "draft", slug: "ready", name: "Ready", stripe_product_id: null, stripe_price_id: null });
+    const unfinished = seedProduct({ status: "draft", slug: "unfinished", name: "Unfinished", storage_path: null, download_filename: null });
+    const result = await publishWith([ready.id, unfinished.id]);
+    expect(result.held).toEqual([{ id: unfinished.id, name: "Unfinished", reason: expect.stringContaining("downloadable file") }]);
+    expect(state.products.find((p) => p.id === unfinished.id)?.status).toBe("draft");
+    expect(state.products.find((p) => p.id === ready.id)?.status).toBe("published");
+  });
+
+  it("refuses to open when no product is ready, or the hero isn't, naming the reason", async () => {
+    const unfinished = seedProduct({ status: "draft", slug: "unfinished", name: "Unfinished", storage_path: null, download_filename: null });
+    await expect(publishWith([unfinished.id])).rejects.toThrow(/Unfinished isn't ready to sell yet: .*downloadable file/);
+    expect(await publishedSite(STORE_ID)).toBeNull();
+    const ready = seedProduct({ status: "draft", slug: "ready", name: "Ready", stripe_product_id: null, stripe_price_id: null });
+    await expect(
+      saveStoreSite(STORE_ID, OWNER_ID, {
+        action: "publish",
+        revision: 0,
+        site: { ...starterSite("Morrow", "spotlight"), productIds: [ready.id, unfinished.id], heroProductId: unfinished.id },
+      }),
+    ).rejects.toThrow(/hero product isn't ready/);
+  });
 });

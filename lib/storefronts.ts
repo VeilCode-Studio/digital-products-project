@@ -13,6 +13,7 @@ import {
 } from "./store-site";
 import { siteProducts } from "./site-products";
 import { paymentContext } from "./payment-connections";
+import { publishStorefrontProducts, type HeldProduct } from "./storefront-publish";
 import { STORE_UUID } from "./storefront-paths";
 import type { StorefrontRecord } from "./storefront-record.types";
 import { requireFeature, featureEnabled } from "./platform-features";
@@ -250,40 +251,52 @@ export async function saveStoreSite(
     );
   const publish = body.action === "publish";
   if(publish)await (await import('./billing-access')).requireGrowAccess(storeId);
+  let held: HeldProduct[] = [];
   if (publish) {
-    if (!selected.some((p) => p.status === "published"))
+    if (!selected.length)
       throw new HttpError(
         409,
-        "Publish at least one product in this storefront before opening it.",
+        "Add at least one product to this storefront before opening it.",
       );
     if (site.mode === "spotlight" && !site.heroProductId)
       throw new HttpError(409, "Choose your Spotlight hero product.");
-    if (
-      site.heroProductId &&
-      !selected.some(
-        (p) => p.id === site.heroProductId && p.status === "published",
-      )
-    )
-      throw new HttpError(
-        409,
-        "Publish your hero product before publishing your storefront.",
-      );
-    if (
-      site.featuredIds.length &&
-      !selected.some(
-        (p) => site.featuredIds.includes(p.id) && p.status === "published",
-      )
-    )
-      throw new HttpError(
-        409,
-        "Feature at least one published product on your homepage.",
-      );
     if (!site.sections.some((s) => s.type === "products" && s.enabled))
       throw new HttpError(
         409,
         "Keep a products section visible so customers can shop.",
       );
     await paymentContext(storeId);
+    // Storefront products go on sale with the storefront: no separate Publish for each one.
+    const drafts = selected.filter((p) => p.status !== "published");
+    const outcome = drafts.length
+      ? await publishStorefrontProducts(storeId, row.id, drafts)
+      : { published: [], held: [] };
+    held = outcome.held;
+    const live = new Set([
+      ...selected.filter((p) => p.status === "published").map((p) => p.id),
+      ...outcome.published,
+    ]);
+    const why = (id: string) => held.find((h) => h.id === id);
+    if (!live.size)
+      throw new HttpError(
+        409,
+        held.length === 1
+          ? `${held[0].name} isn't ready to sell yet: ${held[0].reason}`
+          : `None of this storefront's products are ready to sell yet. ${held[0].name}: ${held[0].reason}`,
+      );
+    if (site.heroProductId && !live.has(site.heroProductId))
+      throw new HttpError(
+        409,
+        `Your hero product isn't ready to sell yet${why(site.heroProductId) ? `: ${why(site.heroProductId)!.reason}` : "."}`,
+      );
+    if (
+      site.featuredIds.length &&
+      !site.featuredIds.some((id) => live.has(id))
+    )
+      throw new HttpError(
+        409,
+        "None of your homepage's featured products are ready to sell yet. Feature one that is.",
+      );
   }
   const result = await getSupabase().rpc("save_storefront", {
     p_store_id: storeId,
@@ -308,6 +321,7 @@ export async function saveStoreSite(
     id: row.id,
     revision: result.data,
     publishedAt: publish ? new Date().toISOString() : row.published_at,
+    ...(publish ? { held } : {}),
   };
 }
 export async function manageStoreSite(

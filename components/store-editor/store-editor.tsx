@@ -701,12 +701,16 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
                   </span>
                   <div>
                     <h2>
-                      {published ? "Your store is live" : "Publish your store"}
+                      {data.product.storefrontId
+                        ? published ? "On sale in your storefront" : "Sells with your storefront"
+                        : published ? "Your store is live" : "Publish your store"}
                     </h2>
                     <p>
                       {published
                         ? "Saved changes go live straight away."
-                        : "Everything below must be in place before the store can take payments."}
+                        : data.product.storefrontId
+                          ? "No need to publish it here: publishing its storefront puts it on sale once everything below is in place."
+                          : "Everything below must be in place before the store can take payments."}
                     </p>
                   </div>
                 </div>
@@ -821,9 +825,11 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
                           : "Publish store"}
                     </button>
                     <span className="field-help">
-                      {ready
-                        ? "Publishing saves your changes and makes the store visible to everyone."
-                        : "Finish the steps above to publish."}
+                      {!ready
+                        ? "Finish the steps above to publish."
+                        : data.product.storefrontId
+                          ? "Publishing its storefront does this for you. Publish here only to put it on sale in a storefront that is already live with it in the catalog."
+                          : "Publishing saves your changes and makes the store visible to everyone."}
                     </span>
                   </div>
                 )}

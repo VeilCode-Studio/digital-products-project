@@ -71,12 +71,17 @@ export function ProductGoodToKnow({ kind }: { kind: "digital" | "physical" }) {
 /** The newsletter block's form. Signing up sends a confirmation email first (double opt-in). */
 export function NewsletterForm({ preview = false }: { preview?: boolean }) {
   const shop = useShop();
-  const [state, setState] = useState<"idle" | "pending" | "done">("idle");
+  const [state, setState] = useState<"idle" | "pending" | "done" | "demo">("idle");
   const [error, setError] = useState("");
-  const off = preview || !shop;
+  // Drafts and previews never add anyone to the real list; the form still works so the owner can try it.
+  const demo = preview || !shop;
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (off || state === "pending") return;
+    if (state === "pending") return;
+    if (demo) {
+      setState("demo");
+      return;
+    }
     const form = new FormData(event.currentTarget);
     setState("pending");
     setError("");
@@ -96,6 +101,13 @@ export function NewsletterForm({ preview = false }: { preview?: boolean }) {
       setState("idle");
     }
   }
+  if (state === "demo")
+    return (
+      <p className="catalog-newsletter-done" role="status">
+        <Mail size={20} aria-hidden="true" />
+        This is a preview, so nothing was sent. Once the store is live, visitors get an email here to confirm their sign-up.
+      </p>
+    );
   if (state === "done")
     return (
       <p className="catalog-newsletter-done" role="status">
@@ -109,9 +121,9 @@ export function NewsletterForm({ preview = false }: { preview?: boolean }) {
         <label htmlFor="newsletter-email" className="catalog-sr">
           Email address
         </label>
-        <input id="newsletter-email" name="email" type="email" autoComplete="email" placeholder="Your email" required disabled={off} />
+        <input id="newsletter-email" name="email" type="email" autoComplete="email" placeholder="Your email" required />
         <input name="website" type="text" tabIndex={-1} autoComplete="off" aria-hidden="true" className="catalog-trap" />
-        <button type="submit" className="catalog-button" disabled={off || state === "pending"}>
+        <button type="submit" className="catalog-button" disabled={state === "pending"}>
           {state === "pending" ? "Sending…" : "Subscribe"}
           <ArrowRight size={18} aria-hidden="true" />
         </button>
@@ -119,7 +131,7 @@ export function NewsletterForm({ preview = false }: { preview?: boolean }) {
       {error ? (
         <p className="catalog-newsletter-error" role="alert">{error}</p>
       ) : (
-        <small>We&apos;ll email you a link to confirm. Unsubscribe any time.</small>
+        <small>{demo ? "Preview: sign-ups open when the store goes live." : "We'll email you a link to confirm. Unsubscribe any time."}</small>
       )}
     </form>
   );

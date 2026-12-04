@@ -14,6 +14,10 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Storefront products go live with the storefront", area: "Build", added: "2026-12-04", href: "/admin/site",
+    summary: "Publishing a storefront now puts every ready product in its catalog on sale, with no separate Publish for each. A product that isn't ready stays hidden and you're told what it needs." },
+  { name: "Try the newsletter form in previews", area: "Grow", added: "2026-12-04", href: "/admin/site",
+    summary: "The newsletter sign-up works in drafts and preview links so you can try it. It says nothing was sent, and real sign-ups open when the store goes live." },
   { name: "Related products on product pages", area: "Sell", added: "2026-12-04", href: "/admin/site",
     summary: "Add a You might also like block to any shipped product's page: pick the products yourself or let it show the same collection's, in a grid or a swipeable row, with Add to bag on storefronts." },
   { name: "Real product pages in preview links", area: "Build", added: "2026-12-04", href: "/admin/site",
