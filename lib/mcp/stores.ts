@@ -26,8 +26,13 @@ export async function editableStore(id: string, storeId = STORE_ID) {
     document: {
       id: data.product.id, revision: data.product.revision, name: data.product.name, slug: data.product.slug, tagline: data.product.tagline,
       theme: data.product.theme, brand: data.product.brand, page: data.product.page, variants: data.variants,
-      profiles: data.profiles.map((profile) => ({ id: profile.id, name: profile.name, rates: profile.rates })), shippingProfileId: data.product.shippingProfileId, policies: data.product.policies,
+      // Only the store's own profile travels in the document, so saving it back never re-saves (or runs
+      // into the per-save limit on) every profile in a workspace with many products.
+      profiles: data.profiles.filter((profile) => profile.id === data.product.shippingProfileId)
+        .map((profile) => ({ id: profile.id, name: profile.name, rates: profile.rates })),
+      shippingProfileId: data.product.shippingProfileId, policies: data.product.policies,
     },
+    otherProfiles: data.profiles.filter((profile) => profile.id !== data.product.shippingProfileId).map((profile) => ({ id: profile.id, name: profile.name })),
     status: data.product.status,
     editable: data.product.status === "draft",
     pageProblem: data.pageProblem,
@@ -36,6 +41,15 @@ export async function editableStore(id: string, storeId = STORE_ID) {
     previewUrl: `${productPath({ store_id: storeId, kind: "physical", slug: data.product.slug })}${data.product.status === "draft" ? "?preview=1" : ""}`,
     guide: STORE_GUIDE,
   };
+}
+
+/**
+ * Publishes a physical product as it is saved, through the editor's own checks. No shipping profiles are
+ * sent: publishing changes none, and a workspace may hold more than one save allows.
+ */
+export async function publishPhysicalProduct(id: string, storeId = STORE_ID) {
+  const { document } = await editableStore(id, storeId);
+  return saveStore({ ...document, profiles: [], status: "published" }, storeId);
 }
 
 /** Saves the whole document as a draft. Refuses live stores. */
@@ -70,6 +84,6 @@ export const STORE_GUIDE = `How a store document works (save it back whole with 
   Media = { path, kind: "image"|"video", alt, poster: null } using paths from this store's media (add files with import_file). tone: "plain"|"soft"|"accent".
   icon: ${ICONS.join(", ")}.
 - variants: [{ id (uuid), options: { "Color": "Black" }, sku, price_amount (cents), compare_at_amount (cents or null), image_path, active, supplier_url, supplier_sku }]. New variants need a new uuid.
-- profiles: shipping profiles to save with the store: [{ id (uuid), name, rates: [{ id (uuid), market: "US"|"GB", name, amount (cents), currency: "usd"|"gbp", min_days, max_days, active }] }]. shippingProfileId picks the store's profile.
+- profiles: shipping profiles to save with the store: [{ id (uuid), name, rates: [{ id (uuid), market: "US"|"GB", name, amount (cents), currency: "usd"|"gbp", min_days, max_days, active }] }]. shippingProfileId picks the store's profile: the document holds that one, and otherProfiles lists the workspace's others by id, which shippingProfileId may also name.
 - policies: { version: 1, sellerName, sellerAddress, processingDays: { min, max }, returnWindowDays, returnShippingPaidBy: "customer"|"store", refundDays, lostParcelDays, responseTime, governingLaw, extra: {}, updatedAt } (or {} until known).
 All text is plain text. Unknown fields are dropped. The owner reviews and publishes in the admin.`;

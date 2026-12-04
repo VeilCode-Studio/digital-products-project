@@ -13,8 +13,7 @@ import { HttpError } from "../http";
 import { getEnv } from "../env";
 import { getSupabase } from "../supabase";
 import { saveSiteImage } from "../site-media";
-import { editableStore } from "./stores";
-import { saveStore } from "../manage-stores";
+import { publishPhysicalProduct } from "./stores";
 import { publishDigitalProduct } from "./digital";
 import {
   createStorefront,
@@ -129,8 +128,7 @@ export async function assistantPublishProduct(
   if (p.name !== confirm_name)
     throw new HttpError(400, "Confirm the exact product name.");
   if (p.kind === "digital") return publishDigitalProduct(p, storeId);
-  const { document } = await editableStore(id, storeId);
-  return saveStore({ ...document, status: "published" }, storeId);
+  return publishPhysicalProduct(id, storeId);
 }
 export async function assistantSiteImage(storeId: string, bytes: Uint8Array) {
   return saveSiteImage(storeId, bytes);

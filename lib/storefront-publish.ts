@@ -36,9 +36,8 @@ export async function publishStorefrontProducts(storeId: string, storefrontId: s
   for (const product of drafts) {
     try {
       if (product.kind === "physical") {
-        const [{ editableStore }, { saveStore }] = await Promise.all([import("./mcp/stores"), import("./manage-stores")]);
-        const { document } = await editableStore(product.id, storeId);
-        await saveStore({ ...document, status: "published" }, storeId);
+        const { publishPhysicalProduct } = await import("./mcp/stores");
+        await publishPhysicalProduct(product.id, storeId);
       } else {
         const [{ publishDigitalProduct }, { getCatalogProduct }] = await Promise.all([import("./mcp/digital"), import("./catalog")]);
         // Read it again: claiming it above may have moved its revision on.

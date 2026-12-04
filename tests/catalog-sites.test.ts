@@ -208,6 +208,18 @@ describe("publishing a storefront puts its products on sale", () => {
     expect(state.products.find((p) => p.id === product.id)?.status).toBe("draft");
   });
 
+  it("publishes a shipped product in a workspace with more shipping profiles than one save allows", async () => {
+    const { product } = seedPhysicalStore({ status: "draft" });
+    for (let i = 0; i < 12; i++)
+      state.shipping_profiles.push({ id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`, store_id: STORE_ID, name: `Profile ${i}`, created_at: new Date().toISOString() });
+    const result = await publishWith([product.id]).catch((error) => ({ held: error.details?.held ?? [] }));
+    expect(result.held.map((item: { reason: string }) => item.reason).join(" ")).not.toMatch(/Too many shipping profiles/);
+    const { editableStore } = await import("../lib/mcp/stores");
+    const opened = await editableStore(product.id, STORE_ID);
+    expect(opened.document.profiles.length).toBeLessThanOrEqual(1);
+    expect(opened.otherProfiles.length).toBeGreaterThanOrEqual(12);
+  });
+
   it("keeps a product that isn't ready hidden and says what it needs, while the rest go live", async () => {
     const ready = seedProduct({ status: "draft", slug: "ready", name: "Ready", stripe_product_id: null, stripe_price_id: null });
     const unfinished = seedProduct({ status: "draft", slug: "unfinished", name: "Unfinished", storage_path: null, download_filename: null });
