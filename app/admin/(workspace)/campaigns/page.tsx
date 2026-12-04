@@ -15,7 +15,7 @@ export default async function CampaignsPage() {
   let data: { campaigns: EmailCampaign[]; audience: AudienceSummary; products: PickableProduct[] } | null = null;
   try {
     const [campaigns, audience, live] = await Promise.all([listCampaigns(storeId), audienceSummary(storeId), siteProducts(storeId, true).catch(() => [])]);
-    const products = live.filter((p) => !p.draft).map((p) => ({ id: p.id, name: p.name, price: p.price, currency: p.currency, image: p.image, kind: p.kind }));
+    const products = live.filter((p) => !p.draft).map((p) => ({ id: p.id, name: p.name, price: p.price, currency: p.currency, image: p.image, kind: p.kind, brand: p.storefrontId ?? "standalone" }));
     data = { campaigns, audience, products };
   } catch (error) {
     console.error("Email campaigns unavailable", error instanceof Error ? error.message.slice(0, 200) : "");

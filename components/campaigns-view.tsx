@@ -2,7 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Download, ImageOff, Mail, Package, Pencil, Send, Trash2, UserRound, Users } from "lucide-react";
+import { Download, ImageOff, Mail, Package, Pencil, Send, Store, Trash2, UserRound, Users } from "lucide-react";
 import { formatMoney } from "@/lib/store-config";
 import {
   AlertDialog,
@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import type { EmailCampaign } from "@/lib/database.types";
 import {
-  AUDIENCE_LISTS, LIST_LABELS, audienceCount, describeAudience, listCount, overlapCount,
+  AUDIENCE_LISTS, LIST_LABELS, STANDALONE, audienceCount, brandCount, describeAudience, listCount, overlapCount,
   type Audience, type AudienceList, type AudienceSummary,
 } from "@/lib/audience-lists";
 
@@ -32,10 +32,16 @@ const ALL_LISTS: AudienceList[] = [...AUDIENCE_LISTS];
 const blank = {
   id: "", subject: "", body: "", buttonLabel: "", buttonUrl: "", productIds: [] as string[],
   lists: ALL_LISTS, buyersOnly: false,
+  /** Storefront brands to keep to; empty is every brand. */
+  brands: [] as string[],
   /** Until the owner picks lists themselves, they follow the products being showcased. */
   listsChosen: false,
 };
-export type PickableProduct = { id: string; name: string; price: number | null; currency: string; image: string | null; kind?: "digital" | "physical" };
+export type PickableProduct = {
+  id: string; name: string; price: number | null; currency: string; image: string | null; kind?: "digital" | "physical";
+  /** Its storefront, or "standalone" for the workspace's own shop. */
+  brand?: string;
+};
 const LIST_ICONS = { digital: Download, physical: Package, other: UserRound } as const;
 const LIST_HINTS: Record<AudienceList, string> = {
   digital: "Free downloads, digital storefronts, and anyone who bought or bagged a digital product.",
@@ -43,8 +49,9 @@ const LIST_HINTS: Record<AudienceList, string> = {
   other: "Added by hand, or signed up before buying or picking anything.",
 };
 const people = (n: number) => `${n} ${n === 1 ? "person" : "people"}`;
-const audienceOf = (d: { lists: AudienceList[]; buyersOnly: boolean }): Audience | null =>
-  d.lists.length === ALL_LISTS.length && !d.buyersOnly ? null : { lists: d.lists, buyersOnly: d.buyersOnly };
+const audienceOf = (d: { lists: AudienceList[]; buyersOnly: boolean; brands: string[] }): Audience | null =>
+  d.lists.length === ALL_LISTS.length && !d.buyersOnly && !d.brands.length
+    ? null : { lists: d.lists, buyersOnly: d.buyersOnly, ...(d.brands.length ? { brands: d.brands } : {}) };
 const SHOWCASE_MAX = 3;
 
 /** The Email campaigns page (/admin/campaigns): write an email, check it in your inbox, send it to your list. */
@@ -54,6 +61,8 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
   products?: PickableProduct[];
 }) {
   const router = useRouter();
+  // With one brand there is nothing to choose between, so the brand row stays out of the way.
+  const multiBrand = summary.brands.length > 1;
   const [draft, setDraft] = useState(blank);
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -62,18 +71,24 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
   const togglePick = (id: string) => setDraft((d) => {
     const productIds = d.productIds.includes(id) ? d.productIds.filter((x) => x !== id) : d.productIds.length < SHOWCASE_MAX ? [...d.productIds, id] : d.productIds;
     if (d.listsChosen) return { ...d, productIds };
-    // Showcasing digital products suggests the digital list, and so on; the owner can still change it.
-    const kinds = new Set(productIds.map((pid) => products.find((p) => p.id === pid)?.kind).filter(Boolean));
+    // Showcasing a brand's digital products suggests that brand's digital list; the owner can still change it.
+    const picked = productIds.map((pid) => products.find((p) => p.id === pid)).filter((p): p is PickableProduct => !!p);
+    const kinds = new Set(picked.map((p) => p.kind).filter(Boolean));
     const lists = kinds.size ? ALL_LISTS.filter((list) => kinds.has(list as "digital" | "physical")) : ALL_LISTS;
-    return { ...d, productIds, lists };
+    const brands = multiBrand ? [...new Set(picked.map((p) => p.brand).filter((b): b is string => !!b))] : [];
+    return { ...d, productIds, lists, brands };
   });
+  const toggleBrand = (brand: string | null) => setDraft((d) => ({
+    ...d, listsChosen: true,
+    brands: brand === null ? [] : d.brands.includes(brand) ? d.brands.filter((b) => b !== brand) : [...d.brands, brand],
+  }));
   const toggleList = (list: AudienceList) => setDraft((d) => {
     const lists = d.lists.includes(list) ? d.lists.filter((x) => x !== list) : ALL_LISTS.filter((x) => x === list || d.lists.includes(x));
     return lists.length ? { ...d, lists, listsChosen: true } : d;
   });
   const audience = audienceCount(summary, audienceOf(draft));
   const total = summary.total;
-  const overlap = overlapCount(summary);
+  const overlap = overlapCount(summary, draft.brands);
   const ready = draft.subject.trim() && draft.body.trim();
 
   /** Saves the draft and returns it, so test and send always use what's on screen. */
@@ -114,7 +129,7 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
   const edit = (c: EmailCampaign) => {
     setDraft({
       id: c.id, subject: c.subject, body: c.body, buttonLabel: c.button_label ?? "", buttonUrl: c.button_url ?? "", productIds: c.product_ids ?? [],
-      lists: c.audience?.lists ?? ALL_LISTS, buyersOnly: c.audience?.buyersOnly ?? false, listsChosen: true,
+      lists: c.audience?.lists ?? ALL_LISTS, buyersOnly: c.audience?.buyersOnly ?? false, brands: c.audience?.brands ?? [], listsChosen: true,
     });
     document.getElementById("campaign-editor")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -131,6 +146,19 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
       <div className="sl-grid">
         <fieldset className="sl-field sl-wide campaign-lists">
           <legend className="sl-label">Who gets this</legend>
+          {multiBrand && (
+            <div className="campaign-brands" role="group" aria-label="Brands">
+              <button type="button" className="campaign-brand" aria-pressed={!draft.brands.length} onClick={() => toggleBrand(null)}>
+                All brands <small>{summary.total}</small>
+              </button>
+              {summary.brands.map((brand) => (
+                <button key={brand.id} type="button" className="campaign-brand" aria-pressed={draft.brands.includes(brand.id)} onClick={() => toggleBrand(brand.id)}
+                  title={brand.id === STANDALONE ? "Products sold outside any storefront" : `Signed up on, bought from or bagged at ${brand.name}`}>
+                  <Store size={14} aria-hidden="true" />{brand.name} <small>{brandCount(summary, brand.id)}</small>
+                </button>
+              ))}
+            </div>
+          )}
           <div className="campaign-list-options">
             {ALL_LISTS.map((list) => {
               const Icon = LIST_ICONS[list];
@@ -139,7 +167,7 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
                 <button key={list} type="button" className="campaign-list" aria-pressed={on} onClick={() => toggleList(list)}
                   title={on && draft.lists.length === 1 ? "Keep at least one list" : LIST_HINTS[list]}>
                   <span className="campaign-list-icon"><Icon size={17} aria-hidden="true" /></span>
-                  <span className="campaign-list-copy"><strong>{LIST_LABELS[list]}</strong><small>{people(listCount(summary, list))}</small></span>
+                  <span className="campaign-list-copy"><strong>{LIST_LABELS[list]}</strong><small>{people(listCount(summary, list, draft.brands))}</small></span>
                 </button>
               );
             })}
@@ -151,6 +179,7 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
           <small className="sl-hint" aria-live="polite">
             <strong>{people(audience)}</strong> will get this email.
             {overlap > 0 && ` ${people(overlap)} on both product lists get it once.`}
+            {draft.brands.length === 1 && draft.brands[0] !== STANDALONE && ` It comes from ${summary.brands.find((b) => b.id === draft.brands[0])?.name ?? "that brand"}.`}
             {!draft.listsChosen && draft.productIds.length > 0 && " Lists follow the products you showcase until you pick your own."}
           </small>
         </fieldset>
@@ -212,7 +241,7 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
         <thead><tr><th>Subject</th><th>To</th><th>Status</th><th>Reached</th><th><span className="sl-sr">Actions</span></th></tr></thead>
         <tbody>{campaigns.map((c) => <tr key={c.id}>
           <td><strong>{c.subject}</strong><small>Created {when(c.created_at)}</small></td>
-          <td><strong>{describeAudience(c.audience ?? null)}</strong>{c.status === "draft" && <small>{people(audienceCount(summary, c.audience ?? null))} now</small>}</td>
+          <td><strong>{describeAudience(c.audience ?? null, summary.brands)}</strong>{c.status === "draft" && <small>{people(audienceCount(summary, c.audience ?? null))} now</small>}</td>
           <td><strong>{status(c)}</strong></td>
           <td><strong>{c.sent_count}</strong><small>{c.status === "draft" ? "Not sent yet" : `of ${c.recipients}`}</small></td>
           <td className="sl-actions">
@@ -233,7 +262,7 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
           <AlertDialogTitle>{confirm?.kind === "send" ? `Send to ${people(audienceCount(summary, confirm.campaign.audience ?? null))}?` : "Delete this draft?"}</AlertDialogTitle>
           <AlertDialogDescription>
             {confirm?.kind === "send"
-              ? `"${confirm.campaign.subject}" goes to ${describeAudience(confirm.campaign.audience ?? null).toLowerCase()} now and can't be unsent. Send yourself a test first if you haven't.`
+              ? `"${confirm.campaign.subject}" goes out now to ${describeAudience(confirm.campaign.audience ?? null, summary.brands).replace(/^Everyone$/, "everyone")} and can't be unsent. Send yourself a test first if you haven't.`
               : `"${confirm?.campaign.subject}" will be removed. This can't be undone.`}
           </AlertDialogDescription>
         </AlertDialogHeader>

@@ -8,7 +8,7 @@ vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => 
 
 import { POST as campaignsRoute } from "../app/api/admin/campaigns/route";
 import { audienceSummary, parseCampaign } from "../lib/campaigns";
-import { audienceCount, describeAudience, listCount, overlapCount, parseAudience } from "../lib/audience-lists";
+import { audienceCount, brandCount, describeAudience, listCount, overlapCount, parseAudience } from "../lib/audience-lists";
 import { subscribeNewsletter } from "../lib/subscribers";
 import { starterSite } from "../lib/store-site";
 import { STORE_ID } from "../lib/store-config";
@@ -63,6 +63,10 @@ describe("choosing an audience", () => {
     expect(() => parseCampaign({ subject: "Hi", body: "x", audience: { lists: [] } })).toThrow("at least one list");
     expect(describeAudience(null)).toBe("Everyone");
     expect(describeAudience({ lists: ["digital", "physical"], buyersOnly: true })).toBe("Digital + physical, buyers only");
+    const brand = randomUUID();
+    expect(parseAudience({ lists: ["digital", "physical", "other"], brands: [brand.toUpperCase(), brand] })).toEqual({ lists: ["digital", "physical", "other"], buyersOnly: false, brands: [brand] });
+    expect(() => parseAudience({ lists: ["digital"], brands: ["../other-workspace"] })).toThrow("brands");
+    expect(describeAudience({ lists: ["physical"], buyersOnly: false, brands: [brand, "standalone"] }, [{ id: brand, name: "Morrow" }])).toBe("Morrow, Standalone products: physical");
   });
 });
 
@@ -91,6 +95,23 @@ describe("email lists", () => {
     const buyers = await (await campaigns({ action: "save", subject: "Thanks", body: "Restock.", audience: { lists: ["physical"], buyersOnly: true } })).json();
     await campaigns({ action: "send", id: buyers.campaign.id });
     expect((sendBatch.mock.calls[1][0] as { to: string }[]).map((m) => m.to)).toEqual(["carol@example.com"]);
+  });
+
+  it("keeps each brand's people apart, and sends a one-brand campaign under that brand's name", async () => {
+    const { shop } = workspace();
+    const summary = await audienceSummary(STORE_ID);
+    expect(summary.brands).toEqual([{ id: "standalone", name: "Standalone products" }, { id: shop.id, name: "Morrow" }]);
+    expect(brandCount(summary, shop.id)).toBe(3); // bob signed up there, carol bought there, eve bagged there
+    expect(brandCount(summary, "standalone")).toBe(2); // alice's free guide, carol's guide
+    expect(listCount(summary, "digital", [shop.id])).toBe(1); // carol, through her guide; brands narrow lists
+    expect(overlapCount(summary, ["standalone"])).toBe(1);
+
+    const { campaign } = await (await campaigns({ action: "save", subject: "New totes", body: "In stock.", audience: { lists: ["digital", "physical", "other"], brands: [shop.id] } })).json();
+    await campaigns({ action: "send", id: campaign.id });
+    const batch = sendBatch.mock.calls[0][0] as { to: string; from: string; text: string }[];
+    expect(batch.map((m) => m.to).sort()).toEqual(["bob@example.com", "carol@example.com", "eve@example.com"]);
+    expect(batch[0].from).toMatch(/^Morrow </);
+    expect(batch[0].text).toContain("hear from Morrow");
   });
 
   it("says so when nobody on the chosen lists can receive it", async () => {

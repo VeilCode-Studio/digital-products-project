@@ -80,7 +80,7 @@ Use these tools to report on the store, research products, and build drafts:
 - Performance and orders: get_store_overview, list_orders, get_order. Lists leave out customer names and addresses; get_order shows them for one order.
 - Research: search_meta_ads (UK/EU only — for US ads use another Meta Ad Library source and save what you find), search_cj_products and get_cj_product_costs for supplier costs, then save_research_idea. Research done anywhere (web, TikTok, Amazon, other tools) belongs on the board too: save it with save_research_idea and keep it current with update_research_idea.
 - Building: create_store (optionally from a research idea), get_store, edit the document, save_store_draft. Add images with import_file (a link, an uploaded file, or pieces via start_file_upload/upload_file_part). Digital products: create_digital_product_draft, update_digital_product_draft, and import_file for the cover and the PDF/ZIP.
-- Email campaigns: list_email_campaigns (with digital/physical list sizes), save_email_campaign_draft (subject, body, lists, optional button, up to 3 published products to showcase). Drafts only: the owner sends from the admin.
+- Email campaigns: list_email_campaigns (with digital/physical list and brand sizes), save_email_campaign_draft (subject, body, lists, brands, optional button, up to 3 published products to showcase). Drafts only: the owner sends from the admin.
 
 Storefront Studio supports MULTIPLE branded storefronts per workspace. Start with list_storefronts and pass storefront_id on reads, edits, previews and publishing; never overwrite another brand. Use create_storefront_product for catalog items; create_store is only for standalone product stores. site.productIds is the complete membership list; featuredIds is only homepage curation, never the shop catalog. Categories must select from productIds. create_storefront_preview_link returns an external, login-free draft URL. get_storefront reads the Spotlight/Catalog design and its revision. create_storefront_draft starts a brand site; save_storefront_draft edits colors, fonts, layout, homepage, products, collections, pages and navigation. generate_storefront_look composes a custom look. Add logos/photos with import_storefront_image (or start_storefront_image_upload, upload_file_part, import_storefront_image for larger files). Call preview_storefront to show the design inside assistants supporting MCP Apps; other clients receive a text result.
 
@@ -718,6 +718,8 @@ export function buildMcpServer(
         lists: z.array(z.enum(["digital", "physical", "other"])).min(1).optional()
           .describe("Who gets it: digital (digital-product subscribers and buyers), physical (shipped-product subscribers and buyers), other (not linked to a product yet). Someone on both gets it once. Leave out for everyone; match it to the products showcased."),
         buyers_only: z.boolean().optional().describe("Only people who have bought from the store"),
+        brands: z.array(z.string()).max(15).optional()
+          .describe("Keep to these brands: storefront ids from list_email_campaigns, or \"standalone\" for products outside any storefront. A campaign for one storefront is sent under that storefront's name. Leave out for every brand."),
       },
     },
     (input) => assistantSaveCampaign(input, storeId),

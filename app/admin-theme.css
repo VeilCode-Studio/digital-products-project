@@ -610,3 +610,10 @@
 .admin-shell .list-tag.digital { background: var(--ad-wash); color: #1c3fd6; }
 .admin-shell .list-tag.physical { background: #eef7f0; color: #23703c; }
 .admin-shell .list-tag.buyer { background: #fff5e6; color: #8a5300; }
+.admin-shell .campaign-brands { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.admin-shell .campaign-brand { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 12px; border: 1px solid #e3e7ef; border-radius: 999px; background: #fff; color: var(--ad-text); font-size: 13px; font-weight: 550; cursor: pointer; }
+.admin-shell .campaign-brand small { color: #6b7385; font-weight: 500; }
+.admin-shell .campaign-brand[aria-pressed="true"] { border-color: #2b59ff; background: #2b59ff; color: #fff; }
+.admin-shell .campaign-brand[aria-pressed="true"] small { color: rgb(255 255 255 / .8); }
+.admin-shell .campaign-brand:focus-visible { outline: 2px solid #2b59ff; outline-offset: 2px; }
+.admin-shell .list-tag.brand { background: #f4f0fb; color: #5b3b9a; }

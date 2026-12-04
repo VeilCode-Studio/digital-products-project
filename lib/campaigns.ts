@@ -11,7 +11,7 @@ import { siteProducts } from "./site-products";
 import { publicProductUrl } from "./domains";
 import type { EmailCampaign, Order } from "./database.types";
 import type { Checkout } from "./catalog.types";
-import { inAudience, parseAudience, segmentKey, type AudienceSummary, type Segment } from "./audience-lists";
+import { inAudience, parseAudience, segmentKey, STANDALONE, type AudienceSummary, type Brand, type Segment } from "./audience-lists";
 
 // Email campaigns (/admin/campaigns): the owner writes one email and sends it to every subscriber who
 // agreed to marketing emails and hasn't unsubscribed. Each email carries that person's own unsubscribe
@@ -131,6 +131,21 @@ function kindsOf(row: { kind?: string | null; product_id?: string | null; cart_s
   return new Set([kind === "physical" ? "physical" : "digital"]);
 }
 
+/** Which brands an order or a bag belongs to: its storefront, or "standalone" for the workspace's own shop. */
+function brandsOf(row: { product_id?: string | null; cart_snapshot?: Order["cart_snapshot"] }, productBrand: Map<string, string>): string[] {
+  if (row.cart_snapshot?.storefrontId) return [row.cart_snapshot.storefrontId];
+  const ids = row.cart_snapshot?.lines?.map((line) => line.productId) ?? (row.product_id ? [row.product_id] : []);
+  return [...new Set(ids.map((id) => productBrand.get(id) ?? STANDALONE))];
+}
+
+/** The workspace's storefronts, named as their sites name them. */
+export async function workspaceBrands(storeId: string): Promise<Brand[]> {
+  const { data, error } = await getSupabase().from("storefronts").select("id, site_draft, site_published").eq("store_id", storeId).is("deleted_at", null).order("created_at");
+  if (error) throw new HttpError(503, "Your storefronts could not be loaded.");
+  return ((data ?? []) as { id: string; site_draft: { name?: string } | null; site_published: { name?: string } | null }[])
+    .map((row) => ({ id: row.id, name: row.site_published?.name || row.site_draft?.name || "Untitled storefront" }));
+}
+
 /**
  * Everyone who said yes to marketing emails and hasn't unsubscribed since, each with the product lists
  * they are on (lib/audience-lists.ts). Orders and bag reminders only sort subscribers into lists: they
@@ -148,33 +163,43 @@ async function audience(storeId: string): Promise<Recipient[]> {
       .eq("store_id", storeId).not("reminder_email", "is", null).order("created_at").range(from, to), "Your shoppers' bags could not be loaded."),
   ]);
   const productKinds = new Map(products.map((p) => [p.id, p.kind]));
+  const productBrand = new Map(products.map((p) => [p.id, p.storefront_id ?? STANDALONE]));
   const storefrontKinds = new Map<string, Kinds>();
   for (const p of products) if (p.storefront_id) {
     const kinds = storefrontKinds.get(p.storefront_id) ?? new Set();
     kinds.add(p.kind === "physical" ? "physical" : "digital");
     storefrontKinds.set(p.storefront_id, kinds);
   }
-  const byEmail = new Map<string, { kinds: Kinds; buyer: boolean }>();
-  const note = (email: string | null | undefined, kinds: Kinds, bought: boolean) => {
+  const byEmail = new Map<string, { kinds: Kinds; buyer: boolean; brands: Set<string> }>();
+  const note = (email: string | null | undefined, kinds: Kinds, brands: string[], bought: boolean) => {
     if (!email) return;
     const key = email.trim().toLowerCase();
-    const entry = byEmail.get(key) ?? { kinds: new Set(), buyer: false };
+    const entry = byEmail.get(key) ?? { kinds: new Set(), buyer: false, brands: new Set() };
     kinds.forEach((kind) => entry.kinds.add(kind));
+    brands.forEach((brand) => entry.brands.add(brand));
     entry.buyer ||= bought;
     byEmail.set(key, entry);
   };
-  for (const order of orders) note(order.email, kindsOf(order, productKinds), true);
-  for (const bag of bags) note(bag.reminder_email ?? bag.recovery_email, kindsOf(bag, productKinds), false);
+  for (const order of orders) note(order.email, kindsOf(order, productKinds), brandsOf(order, productBrand), true);
+  for (const bag of bags) note(bag.reminder_email ?? bag.recovery_email, kindsOf(bag, productKinds), brandsOf(bag, productBrand), false);
 
   return people.map((person) => {
     const kinds: Kinds = new Set();
-    if (person.source === "free-download" && person.gift_product_id) kinds.add(productKinds.get(person.gift_product_id) === "physical" ? "physical" : "digital");
-    if (person.storefront_id) storefrontKinds.get(person.storefront_id)?.forEach((kind) => kinds.add(kind));
+    const brands = new Set<string>();
+    if (person.source === "free-download" && person.gift_product_id) {
+      kinds.add(productKinds.get(person.gift_product_id) === "physical" ? "physical" : "digital");
+      brands.add(productBrand.get(person.gift_product_id) ?? STANDALONE);
+    }
+    if (person.storefront_id) {
+      storefrontKinds.get(person.storefront_id)?.forEach((kind) => kinds.add(kind));
+      brands.add(person.storefront_id);
+    }
     const history = byEmail.get(person.email);
     history?.kinds.forEach((kind) => kinds.add(kind));
+    history?.brands.forEach((brand) => brands.add(brand));
     return {
       id: person.id, email: person.email, unsubscribe_token: person.unsubscribe_token,
-      segment: { digital: kinds.has("digital"), physical: kinds.has("physical"), buyer: !!history?.buyer },
+      segment: { digital: kinds.has("digital"), physical: kinds.has("physical"), buyer: !!history?.buyer, brands: [...brands].sort() },
     };
   });
 }
@@ -186,10 +211,25 @@ export async function subscriberSegments(storeId: string) {
 
 /** How the list splits into product lists, for the campaign editor to count any choice of audience. */
 export async function audienceSummary(storeId: string): Promise<AudienceSummary> {
-  const people = await audience(storeId);
+  const [people, storefronts, loose] = await Promise.all([
+    audience(storeId), workspaceBrands(storeId),
+    getSupabase().from("products").select("id").eq("store_id", storeId).is("storefront_id", null).is("deleted_at", null).limit(1),
+  ]);
   const combos: Record<string, number> = {};
   for (const person of people) combos[segmentKey(person.segment)] = (combos[segmentKey(person.segment)] ?? 0) + 1;
-  return { total: people.length, combos };
+  // Standalone products are a brand to choose when the workspace sells any, or someone is tied to one.
+  const standalone = !!loose.data?.length || people.some((person) => person.segment.brands.includes(STANDALONE));
+  return { total: people.length, combos, brands: [...(standalone ? [{ id: STANDALONE, name: "Standalone products" }] : []), ...storefronts] };
+}
+
+/**
+ * Who an email comes from: a campaign for one storefront goes out under that brand's name, so its
+ * customers never hear from the workspace instead. Anything wider uses the workspace's name.
+ */
+async function senderFor(campaign: EmailCampaign, storeName: string, storeId: string) {
+  const only = campaign.audience?.brands?.length === 1 ? campaign.audience.brands[0] : null;
+  if (!only || only === STANDALONE) return storeName;
+  return (await workspaceBrands(storeId)).find((brand) => brand.id === only)?.name ?? storeName;
 }
 
 async function findCampaign(id: unknown, storeId: string) {
@@ -238,9 +278,10 @@ export async function sendTestCampaign(id: unknown, to: unknown, storeId: string
   const { resend, deployment } = mailer();
   if (!deployment.production && !emailAllowed(to, deployment.emailAllowlist)) throw new HttpError(403, "Test emails outside production only go to addresses on the email allowlist.");
   const store = await getStore(storeId);
-  const message = buildCampaignEmail(campaign, store.name, unsubscribeUrl("test"), await showcaseProducts(campaign.product_ids ?? [], storeId));
+  const name = await senderFor(campaign, store.name, storeId);
+  const message = buildCampaignEmail(campaign, name, unsubscribeUrl("test"), await showcaseProducts(campaign.product_ids ?? [], storeId));
   const { error } = await resend.emails.send({
-    from: `${senderName(store.name)} <orders@mail.veilcode.studio>`, replyTo: store.support_email || "support@veilcode.studio", to: to.trim(),
+    from: `${senderName(name)} <orders@mail.veilcode.studio>`, replyTo: store.support_email || "support@veilcode.studio", to: to.trim(),
     ...message, subject: tag(`[Test] ${message.subject}`, deployment),
   }, { signal: AbortSignal.timeout(15_000) });
   if (error) throw new HttpError(502, "The test email couldn't be sent. Please try again in a minute.");
@@ -271,13 +312,14 @@ export async function sendCampaign(id: unknown, storeId: string) {
       : "Nobody can receive this yet. Subscribers appear here once they confirm they want your emails.");
   await db.from("email_campaigns").update({ status: "sending", recipients: eligible.length, updated_at: new Date().toISOString() }).eq("id", campaign.id).eq("store_id", storeId);
   const [store, products] = await Promise.all([getStore(storeId), showcaseProducts(campaign.product_ids ?? [], storeId)]);
-  const from = `${senderName(store.name)} <orders@mail.veilcode.studio>`;
+  const name = await senderFor(campaign, store.name, storeId);
+  const from = `${senderName(name)} <orders@mail.veilcode.studio>`;
   const app = getEnv().APP_URL;
   let sentNow = 0;
   for (let start = 0; start < Math.min(waiting.length, PER_REQUEST); start += BATCH) {
     const group = waiting.slice(start, Math.min(start + BATCH, PER_REQUEST));
     const { error } = await resend.batch.send(group.map((person) => {
-      const message = buildCampaignEmail(campaign, store.name, unsubscribeUrl(person.unsubscribe_token), products);
+      const message = buildCampaignEmail(campaign, name, unsubscribeUrl(person.unsubscribe_token), products);
       const oneClick = new URL("/api/unsubscribe", app);
       oneClick.searchParams.set("token", person.unsubscribe_token);
       return {

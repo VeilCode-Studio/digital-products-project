@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Email lists per brand", area: "Grow", added: "2026-12-05", href: "/admin/campaigns",
+    summary: "Each storefront is its own brand on your list: subscribers belong to the storefronts they signed up on, bought from or bagged at. A campaign can keep to one or more brands, and one sent to a single brand comes from that brand's name." },
   { name: "Email lists for digital and physical products", area: "Grow", added: "2026-12-05", href: "/admin/campaigns",
     summary: "Subscribers are sorted onto a digital and a physical list by how they signed up and what they bought or bagged; people tied to both are on both. Each campaign picks its lists, with live counts and a buyers-only option, and anyone on two lists gets it once." },
   { name: "Draft email campaigns from your assistant", area: "Grow", added: "2026-12-05", href: "/admin/campaigns",
