@@ -191,7 +191,16 @@ const PREVIEW_DRAFT_MS = 86_400_000;
  */
 export async function getStorefront(
   slug: string,
-  { preview = false, unsaved = false } = {},
+  {
+    preview = false,
+    unsaved = false,
+    sharedStorefrontId,
+  }: {
+    preview?: boolean;
+    unsaved?: boolean;
+    /** A storefront whose shared draft preview link the caller has already checked: its drafts may show. */
+    sharedStorefrontId?: string;
+  } = {},
   storeId = STORE_ID,
 ): Promise<Storefront | null> {
   if (!/^[a-z0-9-]{1,80}$/.test(slug) || !STORE_UUID.test(storeId)) return null;
@@ -207,14 +216,16 @@ export async function getStorefront(
   if (!saved) return null;
   const user = preview ? await ownerUser() : null;
   const owner = user && (await workspaceForUser(user.id)).storeId === storeId;
+  const shared =
+    !!sharedStorefrontId && saved.storefront_id === sharedStorefrontId;
   const draft = saved.status !== "published" || (unsaved && !!owner);
-  if (saved.status !== "published" && !owner) return null;
+  if (saved.status !== "published" && !owner && !shared) return null;
   if (saved.deleted_at) return null;
   if (saved.storefront_id) {
     const { requireCatalogFeature } = await import("./platform-features");
     await requireCatalogFeature(saved.storefront_id);
   }
-  if (!owner && saved.storefront_id) {
+  if (!owner && !shared && saved.storefront_id) {
     const { productChannelAvailable } = await import("./catalog");
     if (!(await productChannelAvailable(saved))) return null;
   }

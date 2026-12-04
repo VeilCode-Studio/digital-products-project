@@ -122,6 +122,12 @@
 .se-string-list { display: grid; gap: 8px; margin: 8px 0 0; padding: 0; list-style: none; }
 .se-string-list li { display: flex; align-items: center; gap: 6px; }
 .se-string-list input:not([type="hidden"]) { margin: 0; padding: 10px 12px; }
+.se-product-picks { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.se-product-picks li { display: flex; align-items: center; gap: 6px; padding: 8px 8px 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: white; }
+.se-pick-order { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 999px; background: var(--blue-wash); color: var(--accent); font-size: 11px; font-weight: 600; }
+.se-pick-name { display: grid; flex: 1; min-width: 0; font-size: 13px; font-weight: 550; overflow-wrap: anywhere; }
+.se-pick-name small { color: var(--muted); font-size: 11px; font-weight: 400; }
+.se-pick-add { width: 100%; margin-top: 8px; padding: 10px 12px; border: 1px dashed #bdc9e6; border-radius: 8px; background: #fafbff; color: var(--accent); font-size: 12px; font-weight: 550; }
 .se-icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 4px; max-width: 420px; margin-top: 8px; }
 .se-icon-grid button { display: grid; place-items: center; aspect-ratio: 1; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: white; color: var(--muted); }
 .se-icon-grid button:hover { color: var(--foreground); border-color: #bdc9e6; }

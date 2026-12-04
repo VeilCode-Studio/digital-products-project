@@ -2,8 +2,8 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
-import { STORE_ID } from "./store-config";
-import { getCatalogProduct } from "./catalog";
+import { formatMoney, STORE_ID } from "./store-config";
+import { getCatalogProduct, listProducts } from "./catalog";
 import { assertStorefrontProductTarget } from "./storefronts";
 import { requireCatalogFeature } from "./platform-features";
 import {
@@ -97,6 +97,8 @@ export type StoreEditorData = {
   tiktokServerPixels: string[];
   /** The same for Meta pixels (Conversions API). */
   metaServerPixels: string[];
+  /** Products the Related products section can suggest: the same storefront's, or the other standalone stores'. */
+  relatedChoices: { id: string; name: string; kind: "digital" | "physical"; published: boolean; price: string | null }[];
 };
 
 const conflict = () =>
@@ -164,13 +166,30 @@ export async function listStoreMedia(
     });
 }
 
+/** Every other product in the same catalog, with its lowest price, for the Related products picker. */
+async function relatedProductChoices(product: { id: string; storefront_id?: string | null }, storeId: string): Promise<StoreEditorData["relatedChoices"]> {
+  const [all, prices] = await Promise.all([
+    listProducts(false, undefined, storeId),
+    getSupabase().from("product_variants").select("product_id, price_amount").eq("store_id", storeId).eq("active", true),
+  ]);
+  if (prices.error) throw new Error("Could not load the store editor");
+  const lowest = new Map<string, number>();
+  for (const row of prices.data ?? []) lowest.set(row.product_id, Math.min(row.price_amount, lowest.get(row.product_id) ?? Infinity));
+  return all
+    .filter((other) => other.id !== product.id && (other.storefront_id ?? null) === (product.storefront_id ?? null))
+    .map((other) => {
+      const amount = other.kind === "digital" ? other.price_amount : lowest.get(other.id) ?? null;
+      return { id: other.id, name: other.name, kind: other.kind, published: other.status === "published", price: amount === null ? null : formatMoney(amount, other.currency) };
+    });
+}
+
 export async function loadStoreEditor(
   id: string,
   storeId = STORE_ID,
 ): Promise<StoreEditorData> {
   const product = await loadPhysical(id, storeId);
   const db = getSupabase();
-  const [variants, profiles, rates, products, media] = await Promise.all([
+  const [variants, profiles, rates, products, media, related] = await Promise.all([
     db
       .from("product_variants")
       .select("*")
@@ -193,6 +212,7 @@ export async function loadStoreEditor(
       .eq("store_id", storeId)
       .eq("kind", "physical"),
     listStoreMedia(product.id, storeId),
+    relatedProductChoices(product, storeId),
   ]);
   if (variants.error || profiles.error || rates.error || products.error)
     throw new Error("Could not load the store editor");
@@ -288,6 +308,7 @@ export async function loadStoreEditor(
     mediaBase: storefrontMediaBase(),
     tiktokServerPixels: storeId === STORE_ID ? pixelsWithServerEvents() : [],
     metaServerPixels: storeId === STORE_ID ? metaPixelsWithServerEvents() : [],
+    relatedChoices: related,
   };
 }
 

@@ -1281,6 +1281,26 @@ export function SiteBuilder({
                     look({ footerLayout: footerLayout === "columns" ? undefined : (footerLayout as SiteLook["footerLayout"]) })
                   }
                 />
+                {site.mode === "catalog" && (
+                  <>
+                    <Segmented
+                      label="Collection buttons"
+                      value={site.look.pills ?? "scroll"}
+                      items={[
+                        ["scroll", "One line, swipe"],
+                        ["wrap-phone", "Wrap on phones"],
+                        ["wrap", "Wrap everywhere"],
+                      ]}
+                      onChange={(pills) =>
+                        look({ pills: pills === "scroll" ? undefined : (pills as SiteLook["pills"]) })
+                      }
+                    />
+                    <p className="builder-hint">
+                      The All, Tops, Bottoms… buttons on your shop and collection pages. Wrapping shows every
+                      collection at once instead of hiding some off the edge.
+                    </p>
+                  </>
+                )}
                 <Choice
                   label="Heading style"
                   value={site.look.font}

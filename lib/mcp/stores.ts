@@ -66,6 +66,7 @@ export const STORE_GUIDE = `How a store document works (save it back whole with 
   how_it_works { title, steps: [{ title, text }] } · comparison { title, ourLabel, theirLabel, rows: [{ feature, ours, theirs }] }
   size_guide { title, note, columns: string[], rows: string[][] } · specs { title, rows: [{ label, value }] }
   reviews { title, items: [{ name, location, rating (1-5), title, text, media (image or null) }] } (only genuine customer reviews, word for word: never write, invent or edit reviews) · guarantee { title, text } · faq { title, items: [{ question, answer }] } · final_cta { headline, text }
+  related { title, source: "auto"|"picked", productIds: string[] (up to 8 product ids from the same storefront, or from the workspace's other standalone stores, used when source is "picked"), count (2-8, for "auto"), layout: "grid"|"row" } (once per page; "auto" shows products from the same storefront collection first; only published products ever show to shoppers)
   Media = { path, kind: "image"|"video", alt, poster: null } using paths from this store's media (add files with import_file). tone: "plain"|"soft"|"accent".
   icon: ${ICONS.join(", ")}.
 - variants: [{ id (uuid), options: { "Color": "Black" }, sku, price_amount (cents), compare_at_amount (cents or null), image_path, active, supplier_url, supplier_sku }]. New variants need a new uuid.

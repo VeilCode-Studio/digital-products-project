@@ -2709,3 +2709,10 @@ a.template-place-row:hover {
     gap: 6px;
   }
 }
+/* The phone preview wraps the collection buttons when the owner chose "Wrap on phones". */
+@container (max-width: 550px) {
+  .builder-preview-stage .catalog-site[data-pills="wrap-phone"] .catalog-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}

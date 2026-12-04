@@ -1,4 +1,10 @@
-import { getStore } from "@/lib/catalog";
+import { getSharedDigitalProduct, getStore } from "@/lib/catalog";
+import type { CatalogProduct } from "@/lib/catalog.types";
+import { getStorefront } from "@/lib/storefront";
+import { pickRelated } from "@/lib/related-picks";
+import { formatMoney } from "@/lib/store-config";
+import { heroOf, PhysicalProductView, wantsRelated } from "@/components/storefront/physical-product-view";
+import { DigitalProductView, type RelatedTileData } from "@/components/site/digital-product-view";
 import { legalDocument, LEGAL_KINDS, LEGAL_UPDATED, type LegalKind } from "@/lib/site-legal";
 import { notFound } from "next/navigation";
 import Image from "next/image";
@@ -8,7 +14,7 @@ import { assistantSitePreview } from "@/lib/mcp/storefronts";
 import { SiteFrame, SiteHome, SiteShop } from "@/components/catalog/site-view";
 import { SiteContentPage, SiteLegalPage } from "@/components/catalog/site-pages";
 import { StoreCartProvider } from "@/components/catalog/store-cart";
-import { siteVariables } from "@/lib/store-site";
+import { productsForSite, siteVariables, type SiteCollection, type SiteProduct } from "@/lib/store-site";
 import { PreviewBuyBox } from "@/components/catalog/product-extras";
 import { storeFontVariables } from "@/app/s/[slug]/fonts";
 import "@/components/catalog/catalog-site.css";
@@ -58,6 +64,32 @@ export default async function SharedStorefrontPreview({
             (p.kind === "physical" ? "s" : "p") === path[0],
         )
       : undefined;
+  // Product pages are the real ones shoppers will get, with the bag as a demo and checkout off.
+  const visible = productsForSite(site, products);
+  let productView: React.ReactNode = null;
+  if (product?.kind === "physical") {
+    const store = await getStorefront(
+      product.slug,
+      { sharedStorefrontId: grant.storefront_id ?? undefined },
+      grant.store_id,
+    ).catch(() => null);
+    if (store && heroOf(store) && store.variants.length)
+      productView = await PhysicalProductView({
+        store,
+        sharedPreview: true,
+        related: wantsRelated(store) ? { products: visible, collections: site.collections } : null,
+      });
+  } else if (product && grant.storefront_id) {
+    const row = await getSharedDigitalProduct(grant.store_id, grant.storefront_id, product.slug).catch(() => null);
+    if (row)
+      productView = await DigitalProductView({
+        product: row,
+        sharedPreview: true,
+        sharedCover: product.image,
+        privacyHref: `${base}/privacy`,
+        related: previewDigitalRelated(row, visible, site.collections),
+      });
+  }
   if (
     path.length &&
     !legal &&
@@ -111,6 +143,8 @@ export default async function SharedStorefrontPreview({
             preview
             mediaUrls={data.imageUrls}
           />
+        ) : productView ? (
+          productView
         ) : product ? (
           <main className="catalog-preview-product">
             <Link href={`${base}/shop`}>← All products</Link>
@@ -153,4 +187,25 @@ export default async function SharedStorefrontPreview({
       </div>
     </div>
   );
+}
+
+/** Suggestions under a digital product in the preview: the owner's picks, or the same collection's products. */
+function previewDigitalRelated(
+  product: CatalogProduct,
+  visible: SiteProduct[],
+  collections: SiteCollection[],
+): RelatedTileData[] {
+  const candidates = visible.filter((entry) => entry.kind === "digital" && entry.price !== null);
+  const picks = product.related_ids ?? [];
+  const chosen = picks.length
+    ? pickRelated(product.id, candidates, { source: "picked", productIds: picks, count: picks.length })
+    : pickRelated(product.id, candidates, { source: "auto", productIds: [], count: 4 }, collections);
+  return chosen.map((entry) => ({
+    id: entry.id,
+    name: entry.name,
+    tagline: entry.tagline,
+    href: entry.href,
+    image: entry.image,
+    price: entry.price === null ? null : formatMoney(entry.price, entry.currency),
+  }));
 }

@@ -16,10 +16,12 @@ type NavItem = { href: string; label: string };
  * The themed shell shared by a store's page, its policies and its order confirmation: brand header,
  * optional section links, and a footer that always links every policy page.
  */
-export function StoreFrame({ store, children, nav = [], announcement, countdownEndsAt, onStorePage = false }: {
+export function StoreFrame({ store, children, nav = [], announcement, countdownEndsAt, onStorePage = false, sharedPreview = false }: {
   store: Storefront; children: React.ReactNode; nav?: NavItem[]; announcement?: string;
   /** Adds a live countdown to the announcement bar (lib/store-page.ts). */
   countdownEndsAt?: string | null; onStorePage?: boolean;
+  /** A shared draft preview link, which carries its own banner. */
+  sharedPreview?: boolean;
 }) {
   // A draft is only visible in the owner's preview; keep its links in preview too.
   const query = store.product.draft ? "?preview=1" : "";
@@ -27,7 +29,7 @@ export function StoreFrame({ store, children, nav = [], announcement, countdownE
   const policyBase = `${productPath({ ...store.product, kind: "physical" })}/policies`;
   return (
     <div className={`st ${storeFontVariables}`} data-theme={store.brand.look ? "custom" : store.theme} data-dark={(!store.brand.look && THEME_TOKENS[store.theme].dark) || undefined} style={themeVariables(store.theme, store.brand) as React.CSSProperties}>
-      {store.product.draft && <p className="st-draft" role="note">Draft preview · only you can see this page</p>}
+      {store.product.draft && !sharedPreview && <p className="st-draft" role="note">Draft preview · only you can see this page</p>}
       {announcement && <p className="st-announcement">{countdownEndsAt
         ? <Countdown endsAt={countdownEndsAt} className="st-countdown"><span>{announcement}</span></Countdown>
         : announcement}</p>}

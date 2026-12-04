@@ -1,20 +1,21 @@
 import type { Metadata } from "next";
-import { shopperApps } from "@/lib/workspace-apps";
 import { STORE_ID } from "@/lib/store-config";
 import { productPath } from "@/lib/storefront-paths";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { getStorefront, type Storefront } from "@/lib/storefront";
-import { ProductHero } from "@/components/storefront/product-hero";
-import { reviewSummary, StoreSection } from "@/components/storefront/sections";
 import { StoreFrame } from "@/components/storefront/store-frame";
-import { AdEvent } from "@/components/storefront/tiktok";
+import { heroOf, PhysicalProductView, wantsRelated, type RelatedCatalog } from "@/components/storefront/physical-product-view";
 import { previewPath, signInForPreview } from "@/lib/preview-access";
-import { JsonLd } from "@/components/site/json-ld";
-import { physicalProductLd } from "@/lib/seo";
 import { publicProductUrl } from "@/lib/domains";
-import { approvedReviews, type PublicReview } from "@/lib/reviews";
-import type { Section } from "@/lib/store-page";
+import { getEnv } from "@/lib/env";
+import { siteProducts } from "@/lib/site-products";
+import { siteBaseForRequest } from "@/lib/site-domains";
+import { requestedPublishedSite } from "@/lib/storefront-request";
+import { productsForSite } from "@/lib/store-site";
+import { getStorefrontRecord } from "@/lib/storefronts";
+import { ownerUser } from "@/lib/auth";
+import { workspaceForUser } from "@/lib/workspace";
 import "./storefront.css";
 
 export const dynamic = "force-dynamic";
@@ -26,11 +27,6 @@ const loadStore = cache((slug: string, preview: boolean, unsaved: boolean, store
 async function load({ params, searchParams }: Params) {
   const [{ slug, storeId = STORE_ID }, query] = await Promise.all([params, searchParams]);
   return { store: await loadStore(slug, query.preview === "1", query.preview === "1" && query.draft === "1", storeId), query };
-}
-
-function heroOf(store: Storefront) {
-  const hero = store.page.sections.find((section) => section.type === "hero" && section.enabled);
-  return hero?.type === "hero" ? hero : null;
 }
 
 export async function generateMetadata(props: Params): Promise<Metadata> {
@@ -46,28 +42,6 @@ export async function generateMetadata(props: Params): Promise<Metadata> {
     openGraph: { title, description: store.product.tagline || undefined, url: canonical, images: image ? [{ url: store.mediaBase + image.path, alt: image.alt }] : undefined },
     ...(store.product.draft ? { robots: { index: false, follow: false } } : {}),
   };
-}
-
-function money(amount: number, currency: string) {
-  return new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: amount % 100 ? 2 : 0 }).format(amount / 100);
-}
-
-/**
- * Approved buyer reviews (lib/reviews.ts) go first in the store's reviews section, labelled as verified.
- * A store without a reviews section gets one, placed before the FAQ or closing call to action.
- */
-function withVerifiedReviews(sections: Section[], verified: PublicReview[]): Section[] {
-  if (!verified.length) return sections;
-  const items = verified.map((review) => ({ name: review.display_name, location: "Verified buyer", rating: review.rating, title: review.title ?? "", text: review.body ?? "", media: null }));
-  const index = sections.findIndex((section) => section.type === "reviews");
-  if (index >= 0) {
-    const existing = sections[index];
-    if (existing.type !== "reviews") return sections;
-    return sections.map((section, at) => at === index ? { ...existing, data: { ...existing.data, items: [...items, ...existing.data.items] } } : section);
-  }
-  const before = sections.findIndex((section) => section.type === "faq" || section.type === "final_cta");
-  const added: Section = { id: "verified-reviews", type: "reviews", enabled: true, data: { title: "What customers say", items } };
-  return before >= 0 ? [...sections.slice(0, before), added, ...sections.slice(before)] : [...sections, added];
 }
 
 export default async function StorePage(props: Params) {
@@ -94,39 +68,45 @@ export default async function StorePage(props: Params) {
     );
   }
 
-  const ratings = store.product.draft ? null : await approvedReviews(store.product.id, store.product.store_id).catch(() => null);
-  const sections = withVerifiedReviews(store.page.sections.filter((section) => section.enabled), ratings?.reviews ?? []);
-  const announcement = sections.find((section) => section.type === "announcement");
-  const lowest = Math.min(...store.variants.map((variant) => variant.price));
-  const variesInPrice = store.variants.some((variant) => variant.price !== lowest);
-  const priceLabel = `${variesInPrice ? "from " : ""}${money(lowest, store.product.currency)}`;
-  const ctx = { mediaBase: store.mediaBase, productName: store.product.name, currency: store.product.currency, shipping: store.shipping, priceLabel };
-  const has = (type: string) => sections.some((section) => section.type === type);
-  const reviews = sections.find((section) => section.type === "reviews");
-  const rating = reviews?.type === "reviews" && reviews.data.items.length ? reviewSummary(reviews.data.items) : null;
-  const nav = [
-    has("features") || has("benefits") ? { href: `#${sections.find((section) => section.type === "features" || section.type === "benefits")!.id}`, label: "Features" } : null,
-    has("specs") ? { href: `#${sections.find((section) => section.type === "specs")!.id}`, label: "Details" } : null,
-    has("guarantee") ? { href: `#${sections.find((section) => section.type === "guarantee")!.id}`, label: "Shipping" } : null,
-    rating ? { href: "#reviews", label: "Reviews" } : null,
-    has("faq") ? { href: `#${sections.find((section) => section.type === "faq")!.id}`, label: "FAQ" } : null,
-  ].filter((item): item is { href: string; label: string } => item !== null);
+  // Called directly so the page arrives fully rendered (a nested async component would stream instead).
+  return await PhysicalProductView({ store, cancelled: query.checkout === "cancelled", related: wantsRelated(store) ? await liveRelatedCatalog(store, query.preview === "1") : null });
+}
 
-  return (
-    <StoreFrame store={store} nav={nav} announcement={announcement?.type === "announcement" ? announcement.data.text : undefined} countdownEndsAt={announcement?.type === "announcement" && (await shopperApps(store.product.store_id ?? STORE_ID)).includes("countdown") ? announcement.data.endsAt : null} onStorePage>
-      {(store.brand.tiktokPixelId || store.brand.metaPixelId) && <AdEvent event="ViewContent" params={{
-        content_type: "product", content_id: store.product.id, content_name: store.product.name, currency: store.product.currency.toUpperCase(), value: lowest / 100,
-      }} />}
-      {!store.product.draft && <JsonLd data={physicalProductLd(store, hero.data.media.filter((item) => item.kind === "image").map((item) => store.mediaBase + item.path).slice(0, 6), ratings, await publicProductUrl({ ...store.product, kind: "physical" }))} />}
-      <main id="top">
-        {query.checkout === "cancelled" && <p className="st-shell st-notice" role="status">Checkout was cancelled and you haven&apos;t been charged.</p>}
-        {sections.map((section) => section.type === "hero"
-          ? <ProductHero key={section.id} productId={store.product.id} name={store.product.name} tagline={store.product.tagline}
-              headline={section.data.headline} subheadline={section.data.subheadline} media={section.data.media}
-              highlights={section.data.highlights} badges={section.data.badges} offers={section.data.offers} rating={rating} variants={store.variants} options={store.options}
-              shipping={store.shipping} currency={store.product.currency} mediaBase={store.mediaBase} draft={store.product.draft} />
-          : <StoreSection key={section.id} section={section} ctx={ctx} />)}
-      </main>
-    </StoreFrame>
-  );
+/**
+ * What a Related products section may suggest. A storefront product suggests published products from the
+ * same storefront, with its collections; a standalone store suggests the workspace's other standalone stores.
+ */
+async function liveRelatedCatalog(store: Storefront, previewing: boolean): Promise<RelatedCatalog | null> {
+  const storeId = store.product.store_id ?? STORE_ID;
+  try {
+    if (store.product.storefront_id) {
+      const site = await requestedPublishedSite(storeId);
+      if (!site || site.id !== store.product.storefront_id)
+        return previewing ? await ownerDraftCatalog(storeId, store.product.storefront_id) : null;
+      const products = productsForSite(site, await siteProducts(storeId, true, await siteBaseForRequest(storeId), site));
+      return { products: products.filter((product) => !product.draft), collections: site.collections };
+    }
+    const origin = getEnv().APP_URL;
+    const products = (await siteProducts(storeId, true)).filter((product) => !product.draft && !product.storefrontId)
+      .map((product) => ({ ...product, href: origin + productPath({ store_id: storeId, kind: product.kind, slug: product.slug }) }));
+    return { products, collections: [] };
+  } catch (cause) {
+    // Suggestions are extra: a failure to load them never takes the product page down.
+    console.error("Related products unavailable", { productId: store.product.id, cause: cause instanceof Error ? cause.message : cause });
+    return null;
+  }
+}
+
+/**
+ * The owner previewing a product of a storefront that isn't published yet sees suggestions from the draft
+ * storefront, drafts included, so the section can be designed before launch. Nobody else gets this.
+ */
+async function ownerDraftCatalog(storeId: string, storefrontId: string): Promise<RelatedCatalog | null> {
+  const user = await ownerUser();
+  if (!user || (await workspaceForUser(user.id)).storeId !== storeId) return null;
+  const site = (await getStorefrontRecord(storeId, storefrontId))?.site_draft;
+  if (!site) return null;
+  const products = productsForSite(site, await siteProducts(storeId, false, `/sites/${storefrontId}`, site))
+    .map((product) => ({ ...product, href: `${product.href}?preview=1` }));
+  return { products, collections: site.collections };
 }

@@ -339,9 +339,10 @@ export function StoreSection({ section, ctx }: { section: Section; ctx: Context 
         </section>
       );
     }
-    // The hero and announcement bar are placed by the page itself.
+    // The hero, announcement bar and related products are placed by the page itself.
     case "hero":
     case "announcement":
+    case "related":
       return null;
   }
 }

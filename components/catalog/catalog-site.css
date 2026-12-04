@@ -1032,6 +1032,17 @@ body:has(.environment-banner) .catalog-header {
   border-color: var(--site-text);
   color: var(--site-bg);
 }
+/* The owner can let the collection buttons wrap onto more lines: everywhere, or on phones only. */
+.catalog-site[data-pills="wrap"] .catalog-tabs {
+  flex-wrap: wrap;
+  overflow-x: visible;
+}
+@media (max-width: 760px) {
+  .catalog-site[data-pills="wrap-phone"] .catalog-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
 .catalog-shop-toolbar {
   display: flex;
   align-items: center;

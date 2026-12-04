@@ -229,7 +229,9 @@ export function ProductEditor({
               <h2>Pairs well with</h2>
               <p>
                 Suggest up to four other products below this one&apos;s page.
-                Leave it empty to keep the page on this product alone.
+                {(product?.storefront_id ?? storefrontId)
+                  ? " Leave it empty and your storefront suggests products from the same collection by itself."
+                  : " Leave it empty to keep the page on this product alone."}
               </p>
             </div>
           </div>

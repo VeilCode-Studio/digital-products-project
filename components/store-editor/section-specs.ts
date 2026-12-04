@@ -6,7 +6,8 @@ import type { AppKey } from "@/lib/apps";
 
 type Accept = readonly ("image" | "video")[];
 /** app: the field belongs to an app (lib/apps.ts) and shows only once the workspace installs it. */
-type Base = { key: string; label: string; help?: string; app?: AppKey };
+/** when: the field shows only while another field of the same section has this value. */
+type Base = { key: string; label: string; help?: string; app?: AppKey; when?: { key: string; value: string } };
 export type FieldSpec = Base & (
   | { kind: "text"; max: number; required?: boolean; placeholder?: string }
   | { kind: "datetime" }
@@ -21,6 +22,7 @@ export type FieldSpec = Base & (
   | { kind: "number"; min: number; max: number; suffix?: string; required?: boolean }
   | { kind: "rating" }
   | { kind: "table" }
+  | { kind: "products"; max: number }
 );
 
 const IMAGE = ["image"] as const;
@@ -167,6 +169,15 @@ export const SECTION_SPECS: Record<SectionType, { description: string; fields: F
     { kind: "text", key: "headline", label: "Headline", max: 120, required: true },
     { kind: "textarea", key: "text", label: "Text", max: 300, rows: 2 },
   ] },
+  related: { description: "Other products from your store, with Add to bag on storefronts. Only published products show.", fields: [
+    { kind: "text", key: "title", label: "Title", max: 100, placeholder: "You might also like" },
+    { kind: "choice", key: "source", label: "Products", options: [{ value: "auto", label: "Automatic" }, { value: "picked", label: "Pick them yourself" }],
+      help: "Automatic shows products from the same collection first, then the rest of your catalog." },
+    { kind: "products", key: "productIds", label: "Your picks", max: 8, when: { key: "source", value: "picked" },
+      help: "Shown in this order. Drafts and products you unpublish are skipped until they're live." },
+    { kind: "number", key: "count", label: "How many to show", min: 2, max: 8, when: { key: "source", value: "auto" } },
+    { kind: "choice", key: "layout", label: "Layout", options: [{ value: "grid", label: "Grid" }, { value: "row", label: "Row that swipes sideways" }] },
+  ] },
 };
 
 /** Starting content for a newly added section. */
@@ -189,11 +200,12 @@ export function newSectionData(type: SectionType): Section["data"] {
     case "guarantee": return { title: "Shipping and returns", text: "" };
     case "faq": return { title: "Questions, answered", items: [] };
     case "final_cta": return { headline: "Ready when you are", text: "" };
+    case "related": return { title: "You might also like", source: "auto", productIds: [], count: 4, layout: "grid" };
   }
 }
 
 /** Sections that may appear only once (mirrors lib/store-page.ts). */
-export const SINGLE_SECTIONS: SectionType[] = ["announcement", "hero", "reviews", "size_guide", "final_cta"];
+export const SINGLE_SECTIONS: SectionType[] = ["announcement", "hero", "reviews", "size_guide", "final_cta", "related"];
 
 const LABELS: Record<string, string> = { media: "Media", path: "File", alt: "Description", poster: "Poster", kind: "Type" };
 

@@ -3,6 +3,7 @@
 // saving or rendering: unknown fields are dropped, every string is length-limited plain text
 // (rendered as text, never HTML), and media must live in this product's storefront folder.
 import { parseCountdownEnd } from "./countdown-time";
+import { RELATED_MAX, RELATED_MIN, RELATED_SOURCES, type RelatedSource } from "./related-picks";
 
 export const STORE_PAGE_VERSION = 1;
 
@@ -49,6 +50,8 @@ type SectionData = {
   guarantee: { title: string; text: string };
   faq: { title: string; items: { question: string; answer: string }[] };
   final_cta: { headline: string; text: string };
+  /** Other products from the store: picked by the owner, or chosen automatically from the same collection. */
+  related: { title: string; source: RelatedSource; productIds: string[]; count: number; layout: "grid" | "row" };
 };
 export type SectionType = keyof SectionData;
 export type Section = { [T in SectionType]: { id: string; type: T; enabled: boolean; data: SectionData[T] } }[SectionType];
@@ -59,10 +62,10 @@ export const SECTION_LABELS: Record<SectionType, string> = {
   features: "Feature blocks", image_banner: "Image banner", bento: "Bento or masonry grid", statement: "Statement or quote",
   video_strip: "Video strip", how_it_works: "How it works", comparison: "Comparison", size_guide: "Size guide",
   specs: "Specs or ingredients", reviews: "Customer reviews", guarantee: "Guarantee and shipping", faq: "FAQ",
-  final_cta: "Final call to action",
+  final_cta: "Final call to action", related: "Related products",
 };
 /** Sections that may appear at most once, and the hero, which every page needs. */
-const SINGLE: SectionType[] = ["announcement", "hero", "reviews", "size_guide", "final_cta"];
+const SINGLE: SectionType[] = ["announcement", "hero", "reviews", "size_guide", "final_cta", "related"];
 const MAX_SECTIONS = 24;
 
 export class StorePageError extends Error {}
@@ -238,6 +241,18 @@ function parseData(type: SectionType, raw: Record<string, unknown>, path: string
       }),
     };
     case "final_cta": return { headline: text(raw.headline, `${path}.headline`, 120, true), text: text(raw.text, `${path}.text`, 300) };
+    case "related": {
+      const ids = list(raw.productIds, `${path}.productIds`, RELATED_MAX, (entry, p) => {
+        const id = text(entry, p, 80, true);
+        if (!/^[A-Za-z0-9-]+$/.test(id)) fail(p, "is not a product from this store");
+        return id;
+      });
+      return {
+        title: text(raw.title, `${path}.title`, 100), source: choice(raw.source, RELATED_SOURCES, "auto"),
+        productIds: [...new Set(ids)], count: raw.count === undefined ? 4 : whole(raw.count, `${path}.count`, RELATED_MIN, RELATED_MAX),
+        layout: choice(raw.layout, ["grid", "row"] as const, "grid"),
+      };
+    }
   }
 }
 

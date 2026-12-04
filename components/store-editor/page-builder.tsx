@@ -12,6 +12,41 @@ import { APPS, type AppKey } from "@/lib/apps";
 
 /** The workspace's installed apps, for fields that belong to one. Null shows every field. */
 export const EditorApps = createContext<readonly AppKey[] | null>(null);
+/** Products this page can suggest in its Related products section (lib/manage-stores.ts). */
+export type ProductChoice = { id: string; name: string; kind: "digital" | "physical"; published: boolean; price: string | null };
+export const EditorProducts = createContext<readonly ProductChoice[]>([]);
+
+/** The owner's picks in order, with move and remove, and a menu of the products not yet picked. */
+function ProductPicker({ label, help, max, value, onChange }: { label: string; help?: string; max: number; value: string[]; onChange: (ids: string[]) => void }) {
+  const choices = useContext(EditorProducts);
+  const byId = new Map(choices.map((choice) => [choice.id, choice]));
+  const rest = choices.filter((choice) => !value.includes(choice.id));
+  const move = (from: number, to: number) => { const next = [...value]; next.splice(to, 0, ...next.splice(from, 1)); onChange(next); };
+  return <div className="se-field">
+    <span className="se-label"><span className="se-label-text">{label}</span><span className="optional">{value.length} of {max}</span></span>
+    {help && <span className="field-help se-help-top">{help}</span>}
+    {value.length > 0 && <ol className="se-product-picks">
+      {value.map((id, index) => {
+        const choice = byId.get(id);
+        return <li key={id}>
+          <span className="se-pick-order" aria-hidden>{index + 1}</span>
+          <span className="se-pick-name">{choice?.name ?? "A product that was deleted"}
+            <small>{choice ? [choice.kind === "physical" ? "Shipped" : "Digital", choice.price, choice.published ? null : "Draft: hidden until published"].filter(Boolean).join(" · ") : "Remove it, it won't show"}</small>
+          </span>
+          <button type="button" className="se-icon-button" aria-label={`Move ${choice?.name ?? "product"} up`} disabled={index === 0} onClick={() => move(index, index - 1)}><ArrowUp size={14} aria-hidden /></button>
+          <button type="button" className="se-icon-button" aria-label={`Move ${choice?.name ?? "product"} down`} disabled={index === value.length - 1} onClick={() => move(index, index + 1)}><ArrowDown size={14} aria-hidden /></button>
+          <button type="button" className="se-icon-button danger" aria-label={`Remove ${choice?.name ?? "product"}`} onClick={() => onChange(value.filter((entry) => entry !== id))}><X size={14} aria-hidden /></button>
+        </li>;
+      })}
+    </ol>}
+    {!choices.length ? <p className="field-help">Add more products to your store to suggest them here.</p>
+      : value.length < max && rest.length > 0 && <select className="se-pick-add" aria-label={`Add to ${label.toLowerCase()}`} value=""
+        onChange={(event) => { if (event.target.value) onChange([...value, event.target.value]); }}>
+        <option value="">Add a product…</option>
+        {rest.map((choice) => <option key={choice.id} value={choice.id}>{choice.name}{choice.published ? "" : " (draft)"}</option>)}
+      </select>}
+  </div>;
+}
 
 type Data = Record<string, unknown>;
 type Update<T> = (update: (value: T) => T) => void;
@@ -83,6 +118,7 @@ export function SpecFields({ fields, value, onChange }: { fields: FieldSpec[]; v
   const apps = useContext(EditorApps);
   return <>
     {fields.map((spec) => {
+      if (spec.when && (str(value[spec.when.key]) || firstOption(fields, spec.when.key)) !== spec.when.value) return null;
       if (spec.app && apps && !apps.includes(spec.app))
         return <p key={spec.key} className="se-app-note"><strong>{spec.label}</strong> comes with the {APPS[spec.app].name} app. Install it from <Link href="/admin/apps">Apps</Link> to use it.</p>;
       switch (spec.kind) {
@@ -97,6 +133,7 @@ export function SpecFields({ fields, value, onChange }: { fields: FieldSpec[]; v
         case "list": return <ItemList key={spec.key} spec={spec} items={arr<Data>(value[spec.key])} onChange={(next) => set(spec.key, next)} />;
         case "table": return <SizeTable key={spec.key} data={value} onChange={onChange} />;
         case "number": return <NumberField key={spec.key} label={spec.label} help={spec.help} required={spec.required} min={spec.min} max={spec.max} suffix={spec.suffix} value={value[spec.key]} onChange={(next) => set(spec.key, next)} />;
+        case "products": return <ProductPicker key={spec.key} label={spec.label} help={spec.help} max={spec.max} value={arr<string>(value[spec.key])} onChange={(next) => set(spec.key, next)} />;
         case "rating": return <RatingField key={spec.key} label={spec.label} value={value[spec.key]} onChange={(next) => set(spec.key, next)} />;
         case "toggle": return spec === toggles[0] ? <div key={spec.key} className="se-toggle-row">
           {toggles.map((toggle) => <Switch key={toggle.key} label={toggle.label} checked={value[toggle.key] === true} onChange={(next) => set(toggle.key, next)} />)}
@@ -106,7 +143,14 @@ export function SpecFields({ fields, value, onChange }: { fields: FieldSpec[]; v
   </>;
 }
 
+/** A choice field's value before the owner picks one: its first option. */
+function firstOption(fields: FieldSpec[], key: string) {
+  const field = fields.find((entry) => entry.key === key);
+  return field?.kind === "choice" ? field.options[0].value : "";
+}
+
 function summary(section: Section) {
+  if (section.type === "related") return section.data.source === "picked" ? `${section.data.productIds.length} picked` : `Automatic · ${section.data.count}`;
   const data = section.data as Data;
   for (const key of ["headline", "title", "text", "quote"]) if (str(data[key])) return str(data[key]);
   for (const key of ["items", "tiles", "steps", "rows", "videos", "media"]) if (Array.isArray(data[key])) return `${(data[key] as unknown[]).length} ${key === "media" ? "media" : key}`;

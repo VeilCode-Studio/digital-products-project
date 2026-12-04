@@ -60,6 +60,9 @@ function StarRow({ rating }: { rating: number }) {
 
 export function ProductHero(props: Props) {
   const siteCart=useStoreCart();
+  // Inside a storefront the buy button fills the bag. A shared draft preview has a demo bag (checkout off);
+  // the owner's own draft preview keeps the direct test checkout.
+  const inBag = !!siteCart && (!props.draft || siteCart.demo);
   const { variants, options, currency, shipping } = props;
   const [selected, setSelected] = useState<Record<string, string>>(() => variants[0]?.options ?? {});
   const [quantity, setQuantity] = useState(1);
@@ -144,7 +147,7 @@ export function ProductHero(props: Props) {
 
   async function buy() {
     if (!variant || pending) return;
-    if (siteCart && !props.draft) { siteCart.addById(props.productId,variant.id,quantity); return; }
+    if (inBag) { siteCart.addById(props.productId,variant.id,quantity); return; }
     setPending(true);
     setError("");
     const key = `${variant.id}:${quantity}`;
@@ -180,7 +183,7 @@ export function ProductHero(props: Props) {
   const total = unit * quantity;
   // The next bundle tier the shopper could reach, for the cart's nudge.
   const nextOffer = [...props.offers].sort((a, b) => a.quantity - b.quantity).find((tier) => tier.quantity > quantity && tier.percentOff > (offer?.percentOff ?? 0)) ?? null;
-  const label = siteCart && !props.draft ? "Add to bag" : props.draft ? "Buy now (test)" : "Buy now";
+  const label = inBag ? "Add to bag" : props.draft ? "Buy now (test)" : "Buy now";
   // The total sits in its own keyed span so it replays a small pop whenever quantity or variant changes it.
   const cta = pending ? "Opening secure checkout…" : !variant ? "Unavailable"
     : <>{label}<span className="st-cta-total" key={total}>{money(total, currency)}</span></>;

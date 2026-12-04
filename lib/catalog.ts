@@ -151,6 +151,28 @@ export async function getDigitalPage(
   await requireCatalogFeature(data?.storefront_id);
   return data;
 }
+/**
+ * A digital product of a storefront, draft or not, for that storefront's shared draft preview link.
+ * Callers must have checked the link (lib/storefront-previews.ts) before asking.
+ */
+export async function getSharedDigitalProduct(
+  storeId: string,
+  storefrontId: string,
+  slug: string,
+) {
+  if (!STORE_UUID.test(storeId) || !STORE_UUID.test(storefrontId)) return null;
+  const { data, error } = await getSupabase()
+    .from("products")
+    .select("*")
+    .eq("store_id", storeId)
+    .eq("storefront_id", storefrontId)
+    .eq("slug", slug)
+    .eq("kind", "digital")
+    .is("deleted_at", null)
+    .maybeSingle<CatalogProduct>();
+  if (error) throw new Error("Could not load product");
+  return data;
+}
 export function snapshotProduct(product: CatalogProduct): DeliveryProduct {
   if (!product.storage_path || !product.download_filename)
     throw new Error("Upload a download before publishing");

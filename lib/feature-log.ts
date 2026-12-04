@@ -14,6 +14,14 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Related products on product pages", area: "Sell", added: "2026-12-04", href: "/admin/site",
+    summary: "Add a You might also like block to any shipped product's page: pick the products yourself or let it show the same collection's, in a grid or a swipeable row, with Add to bag on storefronts." },
+  { name: "Real product pages in preview links", area: "Build", added: "2026-12-04", href: "/admin/site",
+    summary: "Private preview links now open each product's full page, with its photo gallery, page blocks and suggestions, while checkout stays off." },
+  { name: "Wrapping collection buttons", area: "Build", added: "2026-12-04", href: "/admin/site",
+    summary: "Let the All, Tops, Bottoms buttons on your shop and collection pages wrap onto more lines on phones or on every screen, instead of swiping sideways." },
+  { name: "Automatic suggestions for digital products", area: "Grow", added: "2026-12-04", href: "/admin/site",
+    summary: "A digital product in a storefront with no picks of its own now suggests products from the same collection under its page." },
   { name: "Video on homepage blocks", area: "Build", added: "2026-12-03", href: "/admin/site",
     summary: "Play a short silent looping video in your welcome banner, colour banner or photo-with-text block, with your photo shown while it loads." },
   { name: "Header and footer layouts", area: "Build", added: "2026-12-03", href: "/admin/site",

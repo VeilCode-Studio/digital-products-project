@@ -64,12 +64,16 @@ export type SiteLook = {
   /** False lets the header scroll away with the page; absent keeps it pinned. */
   stickyHeader?: false;
   footerLayout?: (typeof FOOTER_LAYOUTS)[number];
+  /** The collection buttons (All, Tops, ...): absent keeps one line that swipes sideways. */
+  pills?: Exclude<(typeof PILL_LAYOUTS)[number], "scroll">;
 };
 export const SITE_HEADERS = ["bar", "floating"] as const;
 export const SITE_HEROES = ["split", "full", "framed"] as const;
 export const SITE_CASES = ["normal", "lower", "upper"] as const;
 export const HEADER_LAYOUTS = ["classic", "left", "centered", "minimal"] as const;
 export const FOOTER_LAYOUTS = ["columns", "centered", "minimal", "statement"] as const;
+/** One line that swipes sideways, wrapping onto more lines on phones only, or wrapping on every screen. */
+export const PILL_LAYOUTS = ["scroll", "wrap-phone", "wrap"] as const;
 /** Social profiles a store can link from its footer and menu, with the web addresses each accepts. */
 export const SOCIAL_NETWORKS = {
   instagram: { label: "Instagram", hosts: ["instagram.com"] },
@@ -398,6 +402,7 @@ export function parseSiteLook(value: unknown): SiteLook {
     ...(r.headerLayout !== undefined && r.headerLayout !== "classic" && { headerLayout: r.headerLayout }),
     ...(r.stickyHeader === false && { stickyHeader: false as const }),
     ...(r.footerLayout !== undefined && r.footerLayout !== "columns" && { footerLayout: r.footerLayout }),
+    ...(r.pills !== undefined && r.pills !== "scroll" && { pills: r.pills }),
   };
   if (
     !SITE_FONTS.includes(r.font as never) ||
@@ -414,6 +419,7 @@ export function parseSiteLook(value: unknown): SiteLook {
     (r.headingCase !== undefined && !SITE_CASES.includes(r.headingCase as never)) ||
     (r.headerLayout !== undefined && !HEADER_LAYOUTS.includes(r.headerLayout as never)) ||
     (r.footerLayout !== undefined && !FOOTER_LAYOUTS.includes(r.footerLayout as never)) ||
+    (r.pills !== undefined && !PILL_LAYOUTS.includes(r.pills as never)) ||
     (r.stickyHeader !== undefined && typeof r.stickyHeader !== "boolean")
   )
     fail("Choose valid type, layout and corner settings.");

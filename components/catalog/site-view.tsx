@@ -84,6 +84,7 @@ export function SiteFrame({
         data-header-layout={site.look.headerLayout ?? "classic"}
         data-sticky={site.look.stickyHeader === false ? "off" : undefined}
         data-footer={site.look.footerLayout ?? "columns"}
+        data-pills={site.look.pills ?? "scroll"}
         style={siteVariables(site.look) as React.CSSProperties}
       >
         {site.announcement && (

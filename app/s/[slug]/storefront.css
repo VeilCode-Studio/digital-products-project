@@ -327,6 +327,21 @@
 .st-video video { width: 100%; aspect-ratio: 9 / 16; object-fit: cover; border-radius: var(--st-radius); background: var(--st-surface); }
 .st-video figcaption { margin-top: 10px; color: var(--st-muted); font-size: 14px; text-align: center; }
 
+/* Related products: a grid, or a row that swipes sideways. Storefront cards come from catalog-site.css. */
+.st-related-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px 18px; margin: 0; padding: 0; list-style: none; }
+.st-related-list[data-count="2"] { grid-template-columns: repeat(2, minmax(0, 280px)); justify-content: center; }
+.st-related-list[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.st-related.layout-row .st-related-list { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 4px; }
+.st-related.layout-row .st-related-list > * { flex: 0 0 clamp(200px, 23%, 290px); scroll-snap-align: start; }
+.st-related.layout-row .st-related-list::-webkit-scrollbar { display: none; }
+@supports (scrollbar-width: none) { .st-related.layout-row .st-related-list { scrollbar-width: none; } }
+.st-related-card { display: grid; gap: 6px; color: inherit; text-decoration: none; }
+.st-related-image { position: relative; display: grid; place-items: center; aspect-ratio: 4 / 5; overflow: hidden; border-radius: var(--st-radius); background: var(--st-surface); color: var(--st-muted); }
+.st-related-image img { object-fit: cover; transition: transform .5s ease; }
+.st-related-card:hover .st-related-image img { transform: scale(1.04); }
+.st-related-name { margin-top: 6px; font-weight: 600; line-height: 1.35; }
+.st-related-price { color: var(--st-muted); font-size: 15px; }
+
 /* How it works */
 .st-step-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .st-step-list li { display: grid; gap: 10px; align-content: start; padding-top: 22px; border-top: 1.5px solid var(--st-border); }
@@ -472,6 +487,8 @@
 /* ---- Responsive ---- */
 @media (max-width: 960px) {
   .st { --st-header-h: 60px; }
+  .st-related-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .st-related.layout-row .st-related-list > * { flex-basis: 40%; }
   .st-nav { display: none; }
   /* With the section links hidden, the shop button goes back to the right edge. */
   .st-nav + .st-button { margin-left: auto; }
@@ -497,6 +514,8 @@
   .st-rates span:nth-child(2) { grid-row: 2; font-size: 13px; }
 }
 @media (max-width: 520px) {
+  .st-related-list, .st-related-list[data-count="3"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .st-related.layout-row .st-related-list > * { flex-basis: 68%; }
   .st-buy-row { flex-direction: column; }
   .st-qty { align-self: flex-start; }
   .st-sticky-thumb { display: none; }

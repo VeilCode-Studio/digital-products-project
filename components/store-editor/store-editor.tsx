@@ -31,7 +31,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { MediaLibrary, MediaProvider } from "./media";
-import { EditorApps, PageBuilder } from "./page-builder";
+import { EditorApps, EditorProducts, PageBuilder } from "./page-builder";
 import type { AppKey } from "@/lib/apps";
 import { ProductTab } from "./product-tab";
 import { BrandTab } from "./brand-tab";
@@ -637,6 +637,7 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
                   </div>
                 </div>
                 <EditorApps.Provider value={apps}>
+                <EditorProducts.Provider value={data.relatedChoices ?? []}>
                 <PageBuilder
                   page={draft.page}
                   problem={
@@ -655,6 +656,7 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
                     }))
                   }
                 />
+                </EditorProducts.Provider>
                 </EditorApps.Provider>
               </section>
             )}
