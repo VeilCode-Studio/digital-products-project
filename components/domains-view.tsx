@@ -533,7 +533,7 @@ export function DomainsView({
               )}
               <Button
                 type="button"
-                className="button secondary"
+                className="button secondary action-delete"
                 disabled={!!pending || !ready}
                 onClick={() => setRemove(domain)}
               >

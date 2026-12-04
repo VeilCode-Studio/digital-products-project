@@ -54,7 +54,9 @@ describe("email campaigns", () => {
     const email = buildCampaignEmail({ subject: "New", body: "Hello <b>you</b>\n\nSecond", button_label: "Shop", button_url: "https://shop.example/?a=1&b=2" }, "Avelune", "https://u.example/x");
     expect(email.html).toContain("Hello &lt;b&gt;you&lt;/b&gt;");
     expect(email.html).toContain("https://shop.example/?a=1&amp;b=2");
-    expect(email.html.match(/<p>/g)?.length).toBeGreaterThanOrEqual(3);
+    expect(email.html.match(/<p>/g)?.length).toBe(2);
+    // The button's colour sits on a table cell, so inboxes that drop link padding still show a button.
+    expect(email.html).toMatch(/<td align="center" bgcolor="#111111"[^>]*><a href="https:\/\/shop\.example\/\?a=1&amp;b=2"[^>]*>Shop<\/a><\/td>/);
     expect(email.text).toContain("Unsubscribe: https://u.example/x");
   });
 

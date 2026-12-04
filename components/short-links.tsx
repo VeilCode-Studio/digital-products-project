@@ -131,7 +131,7 @@ export function ShortLinks({ links, products, base }: { links: LinkRow[]; produc
             <td><strong>{link.orders}</strong><small>{link.orders && link.currency ? formatMoney(link.revenue, link.currency) : "No sales yet"}</small></td>
             <td className="sl-actions">
               <button type="button" className="button secondary small" onClick={() => toggle(link)} disabled={pending === link.id}>{link.active ? "Pause" : "Turn on"}</button>
-              <button type="button" className="sl-icon" onClick={() => setConfirm(link)} aria-label={`Delete /${link.slug}`}><Trash2 size={16} /></button>
+              <button type="button" className="sl-icon action-delete" onClick={() => setConfirm(link)} aria-label={`Delete /${link.slug}`}><Trash2 size={16} /></button>
             </td>
           </tr>;
         })}</tbody>

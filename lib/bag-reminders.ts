@@ -11,6 +11,7 @@ import { HttpError } from "./http";
 import { STORE_UUID } from "./storefront-paths";
 import type { Checkout } from "./catalog.types";
 import type { CartSelection } from "./cart-types";
+import { emailButton } from "./email-button";
 
 // Bag reminders: in a storefront's bag, a shopper can leave their email for one reminder if they don't
 // finish checking out. Stripe tells us when an unpaid checkout expires (24 hours after it opened); we
@@ -58,7 +59,7 @@ export function buildReminderEmail(checkout: Pick<Checkout, "cart_snapshot" | "c
 <p>Your bag at <strong>${escape(brand)}</strong> is still waiting for you:</p>
 <ul>${lines.map((l) => `<li>${escape(l)}</li>`).join("")}</ul>
 <p>Subtotal: <strong>${escape(total)}</strong></p>
-<p><a style="display:inline-block;background:#171717;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600" href="${escape(link)}">Return to your bag</a></p>
+${emailButton("Return to your bag", link)}
 <p style="font-size:12px;color:#737373">You asked for this one reminder when you left your email in the bag. We won't email this address again about it.</p>
 </div>`,
     text: `Your bag at ${brand} is still waiting for you:

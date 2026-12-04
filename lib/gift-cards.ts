@@ -15,6 +15,7 @@ import { publicSiteUrl } from "./site-domains";
 import { STORE_UUID } from "./storefront-paths";
 import { validEmail } from "./subscribers";
 import type { PaymentConnection } from "./payment.types";
+import { emailButton } from "./email-button";
 
 // Gift cards. Each live card is a single-use Stripe promotion code worth the card's balance, in the
 // account that takes the store's payments, so shoppers type it at the normal checkout like any code.
@@ -75,7 +76,7 @@ async function sendGiftEmail(card: GiftCard, storeName: string, shopUrl: string,
 ${card.message ? `<blockquote style="margin:16px 0;padding:12px 16px;border-left:3px solid #171717;background:#f6f6f6">${escape(card.message)}</blockquote>` : ""}
 <p style="margin:24px 0;padding:18px;border:1px dashed #a3a3a3;border-radius:12px;text-align:center"><span style="display:block;font-size:12px;color:#737373">Your gift card code</span><strong style="font-size:24px;letter-spacing:2px">${escape(card.code)}</strong></p>
 <p>Type the code in the promotion code box at checkout. Whatever you don't spend stays on the same code for next time.</p>
-<p><a style="display:inline-block;background:#171717;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600" href="${escape(shopUrl)}">Start shopping</a></p>
+${emailButton("Start shopping", shopUrl)}
 </div>`;
   const text = `Hi${card.recipient_name ? ` ${card.recipient_name}` : ""},
 

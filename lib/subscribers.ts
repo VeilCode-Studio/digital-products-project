@@ -10,6 +10,7 @@ import { HttpError } from "./http";
 import { STORE_ID } from "./store-config";
 import { hashToken, issueToken, MAX_DOWNLOADS, TOKEN_LIFETIME_DAYS } from "./tokens";
 import type { CatalogProduct } from "./catalog.types";
+import { emailButton } from "./email-button";
 
 // The email list. A visitor leaves an email for a free download the owner picks (stores.gift_product_id);
 // the download link arrives by email, so every address on the list is real. Marketing emails are a
@@ -72,7 +73,7 @@ function buildGiftEmail(gift: Gift, downloadUrl: string, unsubscribeUrl: string 
     subject: `Your free download: ${gift.shortName}`,
     html: `<div style="font-family:system-ui,sans-serif;color:#171717;line-height:1.6;max-width:560px">
 <p>Here's <strong>${escape(gift.shortName)}</strong>, as promised.</p>
-<p><a style="display:inline-block;background:#2B59FF;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600" href="${escape(downloadUrl)}">Download ${escape(gift.shortName)}</a></p>
+${emailButton(`Download ${gift.shortName}`, downloadUrl)}
 <p>${limit}</p>
 <p>Questions? Just reply to this email.</p>
 <p>${seller ? escape(seller) : "Frank<br>PodStore"}</p>
@@ -225,7 +226,7 @@ function buildConfirmEmail(storeName: string, confirmUrl: string) {
     subject: `Confirm your subscription to ${storeName}`,
     html: `<div style="font-family:system-ui,sans-serif;color:#171717;line-height:1.6;max-width:560px">
 <p>Someone (hopefully you) asked to get emails from <strong>${escape(storeName)}</strong> about new products and offers.</p>
-<p><a style="display:inline-block;background:#171717;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600" href="${escape(confirmUrl)}">Yes, subscribe me</a></p>
+${emailButton("Yes, subscribe me", confirmUrl)}
 <p>This link works for ${CONFIRM_LIFETIME_DAYS} days. If you didn't ask for this, ignore this email and you won't hear from us.</p>
 <p>${escape(storeName)}</p>
 </div>`,

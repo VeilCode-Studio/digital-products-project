@@ -3,6 +3,7 @@ import { Resend } from "resend";
 import { getDeployment, getEnv } from "./env";
 import { emailAllowed } from "./deployment-rules";
 import type { Order } from "./orders";
+import { emailButton } from "./email-button";
 
 // Order confirmation for physical stores. Each store sends under its own brand name, from the
 // platform's verified domain, with replies going to the brand's support address.
@@ -96,7 +97,7 @@ export function buildTrackingEmail(order: Order) {
 <p>Your ${escapeHtml(brand)} order is on its way.</p>
 <p style="margin:0;color:#333">${items.map(escapeHtml).join("<br>")}</p>
 <p style="margin:20px 0 6px;color:#555">${escapeHtml(`${carrier}Tracking number ${order.tracking_number}`)}</p>
-<p style="margin:0 0 20px"><a href="${escapeHtml(link)}" style="display:inline-block;padding:12px 20px;border-radius:8px;background:#171717;color:#fff;text-decoration:none;font-weight:600">Track your order</a></p>
+${emailButton("Track your order", link)}
 <p style="color:#555">${escapeHtml(estimate)}</p>
 <p>Questions about your delivery? Just reply to this email.</p>
 <p style="color:#777;font-size:13px">Order reference ${escapeHtml(reference)}</p>
@@ -163,7 +164,6 @@ function firstNameOf(order: Order) {
 function itemLines(order: Order) {
   return order.physical_snapshot!.items.map((item) => `${item.quantity} × ${item.variantLabel ? `${item.name} (${item.variantLabel})` : item.name}`);
 }
-const BUTTON = "display:inline-block;padding:12px 20px;border-radius:8px;background:#171717;color:#fff;text-decoration:none;font-weight:600";
 const WRAP = "font-family:system-ui,-apple-system,sans-serif;color:#171717;line-height:1.6;max-width:560px";
 
 export type DelayNoticeInput = { shipBy: string; previousShipBy: string; reason: string; cancelUrl: string; needsConsent: boolean };
@@ -197,7 +197,7 @@ ${input.reason ? `<p style="padding:12px 14px;border-left:3px solid #d4d4d4;colo
 <p style="margin:0;color:#333">${items.map(escapeHtml).join("<br>")}</p>
 <p style="margin-top:20px">${escapeHtml(wait)}</p>
 <p>${escapeHtml(refund)}</p>
-<p style="margin:0 0 20px"><a href="${escapeHtml(input.cancelUrl)}" style="${BUTTON}">Cancel my order for a full refund</a></p>
+${emailButton("Cancel my order for a full refund", input.cancelUrl)}
 <p>Questions? Just reply to this email.</p>
 <p style="color:#777;font-size:13px">${escapeHtml(footnote)}</p>
 <p>${escapeHtml(brand)}</p>
@@ -262,7 +262,7 @@ export async function sendOwnerCancellationAlert(order: Order, ownerEmail: strin
     from: "PodStore <orders@mail.veilcode.studio>",
     to: ownerEmail,
     subject: deployment.production ? subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${subject}`,
-    html: `<div style="${WRAP}">${lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}<p><a href="${escapeHtml(link)}" style="${BUTTON}">Open Fulfilment</a></p></div>`,
+    html: `<div style="${WRAP}">${lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}${emailButton("Open Fulfilment", link)}</div>`,
     text: `${lines.join("\n\n")}\n\nOpen Fulfilment: ${link}`,
   }, { idempotencyKey: `owner-cancelled-${order.stripe_session_id}`, signal: AbortSignal.timeout(15_000) });
   if (error || !data) throw new Error("Owner alert was not accepted by Resend");

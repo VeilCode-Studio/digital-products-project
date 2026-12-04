@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Product photos and buttons that show in every inbox", area: "Grow", added: "2026-12-05", href: "/admin/campaigns",
+    summary: "Email product photos are sent as small, fast JPEGs instead of the original uploads, and every email button (campaigns, bag reminders, gift cards, order updates, sign-up confirmations) is built so Gmail, Outlook and dark mode keep it solid and readable." },
   { name: "Email lists per brand", area: "Grow", added: "2026-12-05", href: "/admin/campaigns",
     summary: "Each storefront is its own brand on your list: subscribers belong to the storefronts they signed up on, bought from or bagged at. A campaign can keep to one or more brands, and one sent to a single brand comes from that brand's name." },
   { name: "Email lists for digital and physical products", area: "Grow", added: "2026-12-05", href: "/admin/campaigns",

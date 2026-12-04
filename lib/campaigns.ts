@@ -9,6 +9,8 @@ import { HttpError } from "./http";
 import { unsubscribeUrl, validEmail } from "./subscribers";
 import { siteProducts } from "./site-products";
 import { publicProductUrl } from "./domains";
+import { emailImageUrl } from "./email-images";
+import { emailButton } from "./email-button";
 import type { EmailCampaign, Order } from "./database.types";
 import type { Checkout } from "./catalog.types";
 import { inAudience, parseAudience, segmentKey, STANDALONE, type AudienceSummary, type Brand, type Segment } from "./audience-lists";
@@ -74,7 +76,8 @@ export async function showcaseProducts(ids: string[], storeId: string): Promise<
   const picked = ids.flatMap((id) => all.filter((p) => p.id === id && !p.draft));
   return Promise.all(picked.map(async (p) => ({
     id: p.id, name: p.name, tagline: p.tagline, price: p.price, currency: p.currency,
-    image: p.image ? new URL(p.image, app).toString() : null,
+    // A small JPEG made for inboxes, never the original upload (lib/email-images.ts).
+    image: p.image ? emailImageUrl(p.id, new URL(p.image, app).toString()) : null,
     url: await publicProductUrl({ id: p.id, slug: p.slug, kind: p.kind, store_id: storeId, storefront_id: p.storefrontId ?? null }),
   })));
 }
@@ -89,13 +92,13 @@ export function buildCampaignEmail(
   const paragraphs = campaign.body.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
   // Tables, not flexbox: email apps (Outlook especially) only lay out tables reliably.
   const showcase = products.map((p) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;border:1px solid #e5e5e5;border-radius:12px;border-collapse:separate">
-<tr>${p.image ? `<td width="140" style="padding:12px;vertical-align:top"><a href="${escape(p.url)}"><img src="${escape(p.image)}" alt="${escape(p.name)}" width="116" style="display:block;width:116px;height:auto;border-radius:8px;border:0"></a></td>` : ""}
+<tr>${p.image ? `<td width="164" style="padding:12px;vertical-align:top"><a href="${escape(p.url)}"><img src="${escape(p.image)}" alt="${escape(p.name)}" width="140" style="display:block;width:140px;max-width:140px;height:auto;border-radius:8px;border:0;outline:none"></a></td>` : ""}
 <td style="padding:14px 16px;vertical-align:top"><p style="margin:0;font-size:16px;font-weight:700">${escape(p.name)}</p>${p.tagline ? `<p style="margin:4px 0 0;font-size:14px;color:#525252">${escape(p.tagline)}</p>` : ""}${p.price != null ? `<p style="margin:8px 0 0;font-size:15px;font-weight:700">${escape(money(p.price, p.currency))}</p>` : ""}
-<p style="margin:12px 0 0"><a style="display:inline-block;background:#171717;color:#fff;padding:9px 16px;border-radius:999px;text-decoration:none;font-size:14px;font-weight:600" href="${escape(p.url)}">Shop now</a></p></td></tr></table>`).join("\n");
+${emailButton("Shop now", p.url, { size: "small", margin: "12px 0 0" })}</td></tr></table>`).join("\n");
   const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#171717;max-width:560px">
 ${paragraphs.map((p) => `<p>${escape(p).replace(/\n/g, "<br>")}</p>`).join("\n")}
 ${showcase}
-${campaign.button_label && campaign.button_url ? `<p><a style="display:inline-block;background:#171717;color:#fff;padding:12px 20px;border-radius:999px;text-decoration:none;font-weight:600" href="${escape(campaign.button_url)}">${escape(campaign.button_label)}</a></p>` : ""}
+${campaign.button_label && campaign.button_url ? emailButton(campaign.button_label, campaign.button_url) : ""}
 <p style="font-size:12px;color:#737373;margin-top:32px">You're getting this because you asked to hear from ${escape(storeName)} about new products and offers. <a style="color:#737373" href="${escape(unsubscribe)}">Unsubscribe</a></p>
 </div>`;
   const productText = products.map((p) => `\n\n${p.name}${p.price != null ? ` (${money(p.price, p.currency)})` : ""}${p.tagline ? `\n${p.tagline}` : ""}\nShop now: ${p.url}`).join("");
