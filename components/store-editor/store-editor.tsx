@@ -17,6 +17,7 @@ import {
   Paintbrush,
   RefreshCw,
   Rocket,
+  Save,
   ScrollText,
   Sparkles,
   Truck,
@@ -246,7 +247,9 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
   const choose = useCallback((next: TabId) => {
     setTab(next);
     window.history.replaceState(null, "", `#${next}`);
-    panel.current?.scrollTo({ top: 0 });
+    // The new step's settings start at the top of the panel: bring it back if the page scrolled past it.
+    const top = panel.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) panel.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, []);
   /** A step chosen in the sidebar: open it, and show its part of the page. */
   const openStep = useCallback((next: TabId) => {
@@ -486,86 +489,50 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
       used={used}
       cjUrl={cjUrl}
     >
-      <div className="se se-studio">
-        <header className="ss-top" ref={heading}>
-          <div className="ss-top-title">
-            <Link
-              href={
-                data.product.storefrontId
-                  ? `/admin/site/${data.product.storefrontId}`
-                  : "/admin/stores"
-              }
-              className="se-icon-button ss-back"
-              aria-label={
-                data.product.storefrontId
-                  ? "Back to storefront catalog"
-                  : "All single-product stores"
-              }
-              title={
-                data.product.storefrontId
-                  ? "Back to storefront catalog"
-                  : "All single-product stores"
-              }
-            >
-              <ArrowLeft size={16} aria-hidden />
-            </Link>
-            <div>
-              <span className="ss-eyebrow">
-                {data.product.storefrontId ? "Storefront product" : "Single-product store"}
+      <div className="se se-studio site-builder">
+        <Link
+          href={
+            data.product.storefrontId
+              ? `/admin/site/${data.product.storefrontId}`
+              : "/admin/stores"
+          }
+          className="back-link ss-back"
+        >
+          <ArrowLeft size={15} aria-hidden />
+          {data.product.storefrontId
+            ? "Back to storefront catalog"
+            : "All single-product stores"}
+        </Link>
+        <header className="builder-top" ref={heading}>
+          <div>
+            <span className="eyebrow">
+              {data.product.storefrontId ? "STOREFRONT PRODUCT STUDIO" : "YOUR STORE STUDIO"}
+            </span>
+            <h1>
+              {draft.name || "Untitled store"}{" "}
+              <span className={`badge ${published ? "published" : "draft"}`}>
+                {published ? "Live" : "Draft"}
               </span>
-              <h1>
-                {draft.name || "Untitled store"}{" "}
-                <span className={`badge ${published ? "published" : "draft"}`}>
-                  {published ? "Live" : "Draft"}
-                </span>
-              </h1>
-            </div>
+            </h1>
+            <p>One product, one page. Every detail, your way.</p>
           </div>
-          <div className="ss-top-actions">
-            <span className="ss-save-state" aria-live="polite">
+          <div>
+            <span className="builder-save-state" aria-live="polite">
               {saving
                 ? "Saving…"
                 : dirty
                   ? published
                     ? "Unsaved · saving updates the live store"
                     : "Unsaved changes"
-                  : "All changes saved"}
+                  : published
+                    ? "Live · all changes saved"
+                    : "Draft · all changes saved"}
             </span>
-            <Button
-              nativeButton={false}
-              render={
-                <Link
-                  href={`/admin/domains?product=${encodeURIComponent(data.product.storefrontId ? "storefront:" + data.product.storefrontId : productId)}`}
-                />
-              }
-              variant="outline"
-              className="button secondary small"
-            >
-              <Globe size={15} aria-hidden />
-              Domains
-            </Button>
-            {published && (
-              <Button
-                nativeButton={false}
-                render={
-                  <a
-                    href={livePath}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  />
-                }
-                variant="outline"
-                className="button secondary small"
-              >
-                Visit store
-                <ArrowUpRight size={15} aria-hidden />
-              </Button>
-            )}
             {dirty && (
               <Button
                 type="button"
                 variant="outline"
-                className="button secondary small"
+                className="button secondary"
                 disabled={!!saving}
                 onClick={() => setConfirm("discard")}
               >
@@ -574,20 +541,41 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
             )}
             <Button
               type="button"
-              className="button primary small"
+              variant="outline"
+              className="button secondary"
               disabled={!dirty || !!saving}
               onClick={() => save()}
             >
-              {saving === "save" ? (
-                "Saving…"
-              ) : dirty ? (
-                "Save"
-              ) : (
-                <>
-                  <Check size={15} aria-hidden />
-                  Saved
-                </>
-              )}
+              {dirty ? <Save size={15} aria-hidden /> : <Check size={15} aria-hidden />}
+              {saving === "save" ? "Saving…" : dirty ? "Save changes" : "Saved"}
+            </Button>
+            <Button
+              nativeButton={false}
+              render={
+                <Link
+                  href={`/admin/domains?product=${encodeURIComponent(data.product.storefrontId ? "storefront:" + data.product.storefrontId : productId)}`}
+                />
+              }
+              variant="outline"
+              className="button secondary"
+            >
+              <Globe size={15} aria-hidden />
+              Domains
+            </Button>
+            <Button
+              nativeButton={false}
+              render={
+                <a
+                  href={published && !dirty ? livePath : previewPath}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                />
+              }
+              variant="outline"
+              className="button secondary"
+            >
+              {published && !dirty ? "Visit store" : "Preview"}
+              <ArrowUpRight size={15} aria-hidden />
             </Button>
           </div>
         </header>
@@ -662,33 +650,32 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
           </div>
         )}
 
-        <div className="ss-workspace">
-          <aside className="ss-controls">
-            <nav className="ss-steps" aria-label="Store editor">
+        <div className="builder-workspace">
+          <aside className="builder-controls">
+            <nav aria-label="Store editor">
               {TABS.filter(
                 (entry) => !data.product.storefrontId || entry.id !== "brand",
-              ).map(({ id, label, icon: Icon }) => (
-                <button
+              ).map(({ id, label, icon: Icon }, index) => (
+                <Button
                   key={id}
-                  type="button"
-                  aria-current={tab === id ? "step" : undefined}
+                  variant="ghost"
                   className={tab === id ? "is-active" : ""}
+                  aria-current={tab === id ? "step" : undefined}
                   onClick={() => openStep(id)}
                 >
-                  <Icon size={15} aria-hidden />
+                  <Icon size={16} />
                   <span>{label}</span>
                   {tabHasProblem(id) && (
                     <span className="se-dot" aria-label="needs attention" />
                   )}
-                  {id === "publish" && !published && (
-                    <span
-                      className="se-tab-count"
-                      aria-label={`${readiness.length} to do`}
-                    >
-                      {readiness.length || <Check size={11} aria-hidden />}
+                  {id === "publish" && !published && readiness.length > 0 ? (
+                    <span className="se-tab-count" aria-label={`${readiness.length} to do`}>
+                      {readiness.length}
                     </span>
+                  ) : (
+                    <small>{String(index + 1).padStart(2, "0")}</small>
                   )}
-                </button>
+                </Button>
               ))}
             </nav>
             <div className="ss-panel" ref={panel}>
@@ -949,7 +936,7 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
 
           <StudioPreview
             src={framePath}
-            openHref={previewPath}
+            title={draft.name || "Your store"}
             refresh={livePreview.version + previewVersion}
             focus={focus}
             onEdit={editFromPreview}

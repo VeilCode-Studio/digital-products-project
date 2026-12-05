@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, Monitor, RefreshCw, Smartphone } from "lucide-react";
+import { Monitor, Smartphone } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { STUDIO_SOURCE, type StudioMessage, type StudioTarget } from "@/components/storefront/studio-bridge";
 
 /** The widths the page is drawn at; the frame is scaled down to fit the space it has. */
@@ -8,13 +9,14 @@ const DEVICES = { desktop: { width: 1280, label: "Desktop" }, phone: { width: 39
 type Device = keyof typeof DEVICES;
 
 /**
- * The store editor's live preview: the real store page in a frame, drawn at desktop or phone width and
- * scaled to fit. Clicking the page opens what edits it (components/storefront/studio-bridge.tsx).
+ * The store editor's live preview, laid out like the storefront studio's (app/admin/site-builder.css):
+ * the real store page in a frame, drawn at desktop or phone width and scaled to fit. Clicking the page
+ * opens what edits it (components/storefront/studio-bridge.tsx).
  */
-export function StudioPreview({ src, openHref, refresh, focus, onEdit, note }: {
+export function StudioPreview({ src, title, refresh, focus, onEdit, note }: {
   src: string;
-  /** The same page in a new tab. */
-  openHref: string;
+  /** Shown in the browser bar above the page. */
+  title: string;
   /** Changes whenever the page should redraw with the latest draft. */
   refresh: number;
   /** Scrolls the page to what the owner just opened in the editor. */
@@ -25,21 +27,20 @@ export function StudioPreview({ src, openHref, refresh, focus, onEdit, note }: {
   const [device, setDevice] = useState<Device>("desktop");
   const [ready, setReady] = useState(false);
   const [space, setSpace] = useState({ width: 0, height: 0 });
-  const [reloads, setReloads] = useState(0);
-  const stage = useRef<HTMLDivElement>(null);
+  const area = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLIFrameElement>(null);
   const onEditRef = useRef(onEdit);
   useEffect(() => { onEditRef.current = onEdit; }, [onEdit]);
 
   useEffect(() => {
-    const element = stage.current;
+    const element = area.current;
     if (!element) return;
     const observer = new ResizeObserver(([entry]) => setSpace({ width: entry.contentRect.width, height: entry.contentRect.height }));
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
 
-  // A new page (another address, or a reload) says when it's ready again.
+  // A new page (another address) says when it's ready again.
   const [loaded, setLoaded] = useState(src);
   if (loaded !== src) { setLoaded(src); setReady(false); }
 
@@ -66,43 +67,42 @@ export function StudioPreview({ src, openHref, refresh, focus, onEdit, note }: {
   }, [focus, ready]);
 
   const { width } = DEVICES[device];
-  const scale = space.width ? Math.min(1, (space.width - (device === "phone" ? 28 : 0)) / width) : 1;
-  const height = device === "phone" ? Math.min(844, space.height / scale - 28) : space.height / scale;
+  const scale = space.width ? Math.min(1, space.width / width) : 1;
 
   return (
-    <section className="ss-preview" aria-label="Live store preview">
-      <div className="ss-preview-bar">
-        <span className="ss-preview-live"><i aria-hidden />Live preview<small>Click anything to edit it</small></span>
-        <div className="ss-preview-tools">
-          <div className="ss-devices" role="group" aria-label="Preview size">
-            {(Object.keys(DEVICES) as Device[]).map((key) => (
-              <button key={key} type="button" aria-pressed={device === key} aria-label={`${DEVICES[key].label} preview`} title={`${DEVICES[key].label} preview`} onClick={() => setDevice(key)}>
-                {key === "desktop" ? <Monitor size={16} aria-hidden /> : <Smartphone size={16} aria-hidden />}
-              </button>
-            ))}
-          </div>
-          <button type="button" className="se-icon-button" aria-label="Reload preview" title="Reload preview" onClick={() => { setReady(false); setReloads((count) => count + 1); }}>
-            <RefreshCw size={14} aria-hidden />
-          </button>
-          <a className="se-icon-button" href={openHref} target="_blank" rel="noopener noreferrer" aria-label="Open the preview in a new tab" title="Open in a new tab">
-            <ArrowUpRight size={15} aria-hidden />
-          </a>
+    <section className="builder-preview" aria-label="Live store preview">
+      <div className="builder-preview-bar">
+        <span>
+          <i />
+          Live preview<small>Click anything to edit it</small>
+        </span>
+        <div>
+          {(Object.keys(DEVICES) as Device[]).map((key) => (
+            <Button key={key} variant="ghost" size="icon" aria-label={`${DEVICES[key].label} preview`} aria-pressed={device === key} onClick={() => setDevice(key)}>
+              {key === "desktop" ? <Monitor size={17} /> : <Smartphone size={17} />}
+            </Button>
+          ))}
         </div>
       </div>
-      <div ref={stage} className={`ss-stage is-${device}`}>
-        {space.width > 0 && (
-          <div className="ss-device" style={{ width: width * scale, height: height * scale }}>
+      <div className={`builder-preview-stage ss-frame-stage ${device === "phone" ? "is-phone" : ""}`}>
+        <div className="builder-preview-browser">
+          <i />
+          <i />
+          <i />
+          <span>{title}</span>
+        </div>
+        <div ref={area} className="ss-frame-area">
+          {space.width > 0 && (
             <iframe
-              key={`${src}#${reloads}`}
               ref={frame}
               src={src}
               title={`Store preview at ${DEVICES[device].label.toLowerCase()} size`}
-              style={{ width, height, transform: `scale(${scale})` }}
+              style={{ width, height: space.height / scale, transform: `scale(${scale})` }}
             />
-          </div>
-        )}
+          )}
+        </div>
       </div>
-      <p className="ss-preview-note" aria-live="polite">{note}</p>
+      <p className="builder-preview-caption" aria-live="polite">{note}</p>
     </section>
   );
 }

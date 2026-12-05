@@ -13,6 +13,7 @@ import { NavSection } from "@/components/admin-nav";
 import { ProductEditor } from "@/components/product-editor";
 import { StoreEditor } from "@/components/store-editor/store-editor";
 import { getDownloadAvailability } from "@/lib/product-files";
+import "../../../site-builder.css";
 import "../../../store-editor.css";
 
 export const dynamic = "force-dynamic";

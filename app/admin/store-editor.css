@@ -16,31 +16,19 @@
 .se-error > svg { flex: none; }
 .se-error > span { flex: 1; min-width: 200px; }
 
-/* Layout: the visual editor. Steps and their settings on the left, the live page on the right. */
-/* Below the admin top bar (66px), and the environment banner where there is one. */
-.se-studio { --ss-top: calc(var(--env-banner, 0px) + 82px); }
-.ss-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin: -12px 0 20px; scroll-margin-top: 80px; }
-.ss-top-title { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 320px; }
-.ss-top-title > div { min-width: 0; }
-.ss-back { width: 38px; height: 38px; border-color: var(--line); background: white; }
-.ss-eyebrow { display: block; color: var(--muted); font-size: 10px; font-weight: 650; letter-spacing: .12em; text-transform: uppercase; }
-.ss-top h1 { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 2px 0 0; font-size: 22px; font-weight: 550; letter-spacing: -.04em; line-height: 1.2; overflow-wrap: anywhere; }
-.ss-top h1 .badge { letter-spacing: 0; }
-.ss-top-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-left: auto; }
-.ss-top-actions .button { height: 38px; min-height: 38px; margin: 0; padding: 0 14px; }
-.ss-save-state { margin-right: 6px; color: var(--muted); font-size: 11px; white-space: nowrap; }
-
-.ss-workspace { display: grid; grid-template-columns: minmax(340px, 430px) minmax(0, 1fr); align-items: start; gap: 22px; }
-.ss-controls { position: sticky; top: var(--ss-top); display: flex; flex-direction: column; max-height: calc(100dvh - var(--ss-top) - 18px); min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 16px; background: white; box-shadow: 0 6px 25px #1d2e5008; }
-.ss-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; flex: none; padding: 10px; border-bottom: 1px solid var(--line); background: #fcfcfe; }
-.ss-steps button { position: relative; display: flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 550; text-align: left; }
-.ss-steps button > span:first-of-type { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ss-steps button:hover { background: white; color: var(--foreground); }
-.ss-steps button.is-active { background: var(--blue-wash); color: var(--accent); }
-.ss-steps button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.ss-panel { flex: 1; min-height: 0; padding: 22px 20px 28px; overflow-y: auto; overscroll-behavior: contain; }
-@supports (scrollbar-width: thin) { .ss-panel { scrollbar-width: thin; scrollbar-color: #d6dce6 transparent; } }
-/* The steps' cards sit flat in the narrow column, divided by rules. */
+/* Layout: the visual editor, laid out by the storefront studio's own styles (app/admin/site-builder.css:
+   .builder-top, .builder-workspace, .builder-controls, .builder-preview). Only what differs is here. */
+.se-studio .ss-back { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 12px; text-decoration: none; }
+.se-studio .builder-top h1 { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; overflow-wrap: anywhere; }
+.se-studio .builder-top h1 .badge { font-size: 11px; letter-spacing: 0; }
+.se-studio .builder-top p { font-size: 13px; }
+.se-studio .builder-controls > nav button { position: relative; }
+.se-studio .builder-controls > nav button > span:not([class]) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.se-studio .builder-controls > nav .se-dot { margin-left: auto; }
+.se-studio .builder-controls > nav .se-tab-count { margin-left: auto; }
+.se-studio .builder-controls > nav .se-dot + small, .se-studio .builder-controls > nav .se-dot + .se-tab-count { margin-left: 6px; }
+/* Each step's settings, padded like the studio's panel; their cards sit flat, divided by rules. */
+.ss-panel { min-width: 0; padding: 26px 23px; scroll-margin-top: 90px; }
 .se-studio .ss-panel .workspace-panel { margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .se-studio .ss-panel .workspace-panel + .workspace-panel { margin-top: 26px; padding-top: 26px; border-top: 1px solid var(--line); }
 .se-studio .ss-panel .form-section-heading { margin-bottom: 20px; }
@@ -49,34 +37,14 @@
 .se-studio .ss-panel .se-grid-3 > :nth-child(3):last-child { grid-column: 1 / -1; }
 .se-studio .ss-panel .se-section-body { padding: 6px 14px 18px; }
 .se-studio .ss-panel .se-item-body { padding: 12px 12px 16px; }
-
-.ss-preview { position: sticky; top: var(--ss-top); min-width: 0; }
-.ss-preview-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 2px 12px; color: var(--muted); font-size: 12px; }
-.ss-preview-live { display: inline-flex; align-items: center; gap: 8px; font-weight: 550; }
-.ss-preview-live i { width: 6px; height: 6px; border-radius: 50%; background: #2f9e6d; box-shadow: 0 0 0 4px #2f9e6d1a; }
-.ss-preview-live small { color: #98a1b3; font-size: 11px; font-weight: 400; }
-.ss-preview-tools { display: flex; align-items: center; gap: 4px; }
-.ss-devices { display: flex; gap: 2px; margin-right: 4px; padding: 3px; border: 1px solid var(--line); border-radius: 9px; background: white; }
-.ss-devices button { display: grid; place-items: center; width: 32px; height: 28px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: #a1aabc; }
-.ss-devices button[aria-pressed="true"] { background: var(--blue-wash); color: var(--accent); }
-.ss-stage { display: flex; justify-content: center; align-items: flex-start; height: calc(100dvh - var(--ss-top) - 76px); min-height: 420px; }
-.ss-device { overflow: hidden; border: 1px solid #dce1e9; border-radius: 12px; background: white; box-shadow: 0 16px 50px #2838550f; }
-.ss-device iframe { display: block; border: 0; background: white; transform-origin: 0 0; }
-.ss-stage.is-phone .ss-device { box-sizing: content-box; border: 7px solid #1f2637; border-radius: 30px; box-shadow: 0 14px 40px #1e283624; }
-.se-studio .ss-preview-note { margin-top: 10px; color: var(--muted); font-size: 11px; text-align: center; }
 .se-studio .se-assistant { margin-top: 22px; }
-
-@media (max-width: 1100px) {
-  .ss-workspace { grid-template-columns: minmax(310px, 360px) minmax(0, 1fr); gap: 16px; }
-  .ss-preview-live small { display: none; }
-}
-@media (max-width: 900px) {
-  .ss-workspace { grid-template-columns: minmax(0, 1fr); }
-  .ss-controls, .ss-preview { position: static; max-height: none; }
-  .ss-panel { overflow: visible; }
-  .ss-steps { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
-  .ss-stage { height: min(78dvh, 760px); }
-}
+/* The preview holds a framed page, so the stage has a fixed height and the page scrolls inside it. */
+.se-studio .ss-frame-stage { display: flex; flex-direction: column; height: calc(100dvh - 175px); min-height: 420px; max-height: none; overflow: hidden; }
+.ss-frame-area { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+.ss-frame-area iframe { display: block; border: 0; background: white; transform-origin: 0 0; }
+@media (max-width: 1200px) { .ss-panel { padding: 24px 20px; } }
+@media (max-width: 900px) { .se-studio .ss-frame-stage { height: 750px; } }
+@media (max-width: 600px) { .ss-panel { padding: 24px 18px; } .se-studio .ss-frame-stage { height: 650px; } }
 
 /* Save bar */
 
@@ -334,9 +302,6 @@
   .se-rate-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
-  .ss-top-actions { width: 100%; justify-content: stretch; }
-  .ss-top-actions .button { flex: 1; min-width: 0; padding: 0 8px; font-size: 12px; }
-  .ss-save-state { flex-basis: 100%; }
   .se-grid-2, .se-grid-3 { grid-template-columns: minmax(0, 1fr); }
   .se-grid-3 > :last-child { grid-column: auto; }
   .se-section-head { flex-wrap: wrap; padding: 4px; }
