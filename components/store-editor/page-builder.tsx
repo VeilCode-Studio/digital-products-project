@@ -166,8 +166,10 @@ function newId(type: SectionType, sections: Section[]) {
 }
 
 /** The store page's sections in order: open one to edit it, switch it off, move or remove it. */
-export function PageBuilder({ page, onChange, problem, reveal }: {
+export function PageBuilder({ page, onChange, problem, reveal, onOpen }: {
   page: StorePage; onChange: Update<StorePage>; problem: { section: number; text: string } | null; reveal: { section: number; at: number } | null;
+  /** A section the owner opened here, so the preview can show it. */
+  onOpen?: (id: string) => void;
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -208,7 +210,7 @@ export function PageBuilder({ page, onChange, problem, reveal }: {
       sections.splice(type === "announcement" ? 0 : at, 0, { id, type, enabled: true, data: newSectionData(type) } as Section);
       return { ...current, sections };
     });
-    setAdding(false); setOpen(id);
+    setAdding(false); setOpen(id); onOpen?.(id);
     requestAnimationFrame(() => document.getElementById(`se-section-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
   };
 
@@ -220,7 +222,7 @@ export function PageBuilder({ page, onChange, problem, reveal }: {
         const error = problem?.section === index ? problem.text : null;
         return <li key={section.id} id={`se-section-${section.id}`} className={`se-section${isOpen ? " is-open" : ""}${section.enabled ? "" : " is-off"}${error ? " has-error" : ""}`}>
           <div className="se-section-head">
-            <button type="button" className="se-section-toggle" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : section.id)}>
+            <button type="button" className="se-section-toggle" aria-expanded={isOpen} onClick={() => { setOpen(isOpen ? null : section.id); if (!isOpen && section.enabled) onOpen?.(section.id); }}>
               <span className="se-section-name">{SECTION_LABELS[section.type]}{error && <span className="se-dot" aria-label="Needs attention" />}</span>
               <span className="se-section-summary">{section.enabled ? summary(section) || SECTION_SPECS[section.type].description : "Hidden"}</span>
               <ChevronDown size={16} aria-hidden />

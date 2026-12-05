@@ -12,7 +12,8 @@ import { publicProductUrl } from "@/lib/domains";
 import { approvedReviews, type PublicReview } from "@/lib/reviews";
 import { pickRelated } from "@/lib/related-picks";
 import type { SiteCollection, SiteProduct } from "@/lib/store-site";
-import type { Section } from "@/lib/store-page";
+import { SECTION_LABELS, type Section } from "@/lib/store-page";
+import { StudioBridge } from "./studio-bridge";
 import "@/app/s/[slug]/storefront.css";
 
 /** Products a Related products section may choose from, and the storefront's collections. */
@@ -54,11 +55,13 @@ function withVerifiedReviews(sections: Section[], verified: PublicReview[]): Sec
  * A physical product's page: the live store page, the owner's preview, and a shared draft preview link
  * (sharedPreview: no ads measurement or search data, and the bag stays a demo) all render this.
  */
-export async function PhysicalProductView({ store, cancelled = false, sharedPreview = false, related = null }: {
+export async function PhysicalProductView({ store, cancelled = false, sharedPreview = false, related = null, studio = false }: {
   store: Storefront & { variants: Storefront["variants"] };
   cancelled?: boolean;
   sharedPreview?: boolean;
   related?: RelatedCatalog | null;
+  /** Inside the store editor: clicking the page opens what edits it (components/storefront/studio-bridge.tsx). */
+  studio?: boolean;
 }) {
   const hero = heroOf(store)!;
   const ratings = store.product.draft ? null : await approvedReviews(store.product.id, store.product.store_id).catch(() => null);
@@ -98,6 +101,7 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
                 products={related ? pickRelated(store.product.id, related.products, section.data, related.collections) : []} />
             : <StoreSection key={section.id} section={section} ctx={ctx} />)}
       </main>
+      {studio && <StudioBridge sections={store.page.sections.filter((section) => section.enabled).map((section) => ({ id: section.id, type: section.type, label: SECTION_LABELS[section.type] }))} />}
     </StoreFrame>
   );
 }

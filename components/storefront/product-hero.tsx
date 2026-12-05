@@ -202,9 +202,9 @@ export function ProductHero(props: Props) {
     : <>{label}<span className="st-cta-total" key={total}>{money(total, currency)}</span></>;
 
   return (
-    <section className="st-hero" id="buy" aria-label={props.name}>
+    <section className="st-hero" id="buy" aria-label={props.name} data-edit="type:hero">
       <div className="st-shell st-hero-grid">
-        <div className="st-gallery">
+        <div className="st-gallery" data-edit="media">
           <div className="st-gallery-main">
             <div className="st-gallery-track" ref={trackRef} onScroll={(event) => {
               const track = event.currentTarget;
@@ -240,11 +240,11 @@ export function ProductHero(props: Props) {
         </div>
 
         <div className="st-buybox" ref={buyRef}>
-          {props.tagline && <p className="st-eyebrow">{props.tagline}</p>}
-          <h1 className="st-title">{props.name}</h1>
+          {props.tagline && <p className="st-eyebrow" data-edit="product">{props.tagline}</p>}
+          <h1 className="st-title" data-edit="product">{props.name}</h1>
           {props.rating && <a className="st-rating-link" href="#reviews"><StarRow rating={props.rating.average} /><span>{props.rating.average.toFixed(1)} · {props.rating.count} review{props.rating.count === 1 ? "" : "s"}</span></a>}
           {props.headline && <p className="st-hero-headline">{props.headline}</p>}
-          <div className="st-price-row">
+          <div className="st-price-row" data-edit="product">
             <span className="st-price">{variant ? "" : "From "}{money(price, currency)}</span>
             {compareAt && <span className="st-compare"><span className="sr-only">Previously </span><s>{money(compareAt, currency)}</s></span>}
             {saving > 0 && <span className="st-save">You save {money(compareAt! - price, currency)}</span>}
@@ -306,7 +306,7 @@ export function ProductHero(props: Props) {
           {error && <p className="st-error" role="alert">{error}</p>}
 
           {cheapestShipping && (
-            <div className="st-delivery">
+            <div className="st-delivery" data-edit="shipping">
               <Truck size={20} strokeWidth={1.75} aria-hidden />
               <div>
                 <strong>{freeShipping ? "Free shipping" : `Shipping from ${money(cheapestShipping.amount, currency)}`} to the US</strong>

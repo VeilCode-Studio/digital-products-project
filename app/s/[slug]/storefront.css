@@ -670,3 +670,10 @@ body > .environment-banner { position: relative; }
 .st-choices > * { min-width: 0; max-width: 100%; }
 .st-choices-status { margin: 0; font-weight: 600; }
 .st-choices .st-button { justify-self: start; white-space: normal; text-align: center; line-height: 1.3; padding-block: 10px; }
+
+/* The store editor's preview (components/storefront/studio-bridge.tsx): what a click will edit. */
+.st-studio-box { position: absolute; z-index: 60; pointer-events: none; border: 2px solid #2b59ff; border-radius: 6px; box-shadow: 0 0 0 4px #2b59ff1f; transition: top .12s, left .12s, width .12s, height .12s; }
+.st-studio-box > span { position: absolute; top: 6px; left: 6px; padding: 4px 9px; border-radius: 6px; background: #2b59ff; color: #fff; font: 600 12px/1.4 system-ui, sans-serif; white-space: nowrap; }
+.st-studio-box.is-flash { border-color: #2b59ff; background: #2b59ff14; animation: st-studio-flash 1.4s ease-out forwards; }
+@keyframes st-studio-flash { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .st-studio-box { transition: none; } .st-studio-box.is-flash { animation: none; } }

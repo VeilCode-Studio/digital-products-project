@@ -69,7 +69,7 @@ export default async function StorePage(props: Params) {
   }
 
   // Called directly so the page arrives fully rendered (a nested async component would stream instead).
-  return await PhysicalProductView({ store, cancelled: query.checkout === "cancelled", related: wantsRelated(store) ? await liveRelatedCatalog(store, query.preview === "1") : null });
+  return await PhysicalProductView({ store, cancelled: query.checkout === "cancelled", studio: query.preview === "1" && query.studio === "1", related: wantsRelated(store) ? await liveRelatedCatalog(store, query.preview === "1") : null });
 }
 
 /**

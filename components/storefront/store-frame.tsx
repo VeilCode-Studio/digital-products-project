@@ -30,10 +30,10 @@ export function StoreFrame({ store, children, nav = [], announcement, countdownE
   return (
     <div className={`st ${storeFontVariables}`} data-theme={store.brand.look ? "custom" : store.theme} data-dark={(!store.brand.look && THEME_TOKENS[store.theme].dark) || undefined} style={themeVariables(store.theme, store.brand) as React.CSSProperties}>
       {store.product.draft && !sharedPreview && <p className="st-draft" role="note">Draft preview · only you can see this page</p>}
-      {announcement && <p className="st-announcement">{countdownEndsAt
+      {announcement && <p className="st-announcement" data-edit="type:announcement">{countdownEndsAt
         ? <Countdown endsAt={countdownEndsAt} className="st-countdown"><span>{announcement}</span></Countdown>
         : announcement}</p>}
-      <header className="st-header">
+      <header className="st-header" data-edit="brand">
         <div className="st-shell st-header-inner">
           <a className="st-logo" href={onStorePage ? "#top" : home} aria-label={`${store.brand.name} home`}>
             {store.brand.logo
@@ -45,7 +45,7 @@ export function StoreFrame({ store, children, nav = [], announcement, countdownE
         </div>
       </header>
       {children}
-      <footer className="st-footer">
+      <footer className="st-footer" data-edit="brand">
         <div className="st-shell st-footer-inner">
           <div>
             <p className="st-footer-brand">{store.brand.name}</p>
@@ -55,7 +55,7 @@ export function StoreFrame({ store, children, nav = [], announcement, countdownE
           <p className="st-footer-copy">© {new Date().getFullYear()} {store.brand.name}</p>
         </div>
         {store.policies && (
-          <nav className="st-shell st-footer-policies" aria-label="Store policies">
+          <nav className="st-shell st-footer-policies" aria-label="Store policies" data-edit="policies">
             {POLICY_KINDS.map((kind) => <a key={kind} href={`${policyBase}/${kind}${query}`}>{POLICY_TITLES[kind]}</a>)}
             {(store.brand.tiktokPixelId || store.brand.metaPixelId) && <a href={`${policyBase}/privacy${query}#choices`}>Your privacy choices</a>}
           </nav>

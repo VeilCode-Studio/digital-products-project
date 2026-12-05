@@ -11,12 +11,19 @@ import {
   EyeOff,
   Globe,
   History,
+  Image as ImageIcon,
+  LayoutTemplate,
+  Package,
+  Paintbrush,
   RefreshCw,
   Rocket,
-  Smartphone,
+  ScrollText,
   Sparkles,
-  Store,
+  Truck,
+  type LucideIcon,
 } from "lucide-react";
+import { StudioPreview } from "./studio-preview";
+import type { StudioTarget } from "@/components/storefront/studio-bridge";
 import { STORE_ID } from "@/lib/store-config";
 import { Button } from "@/components/ui/button";
 import type { StoreEditorData } from "@/lib/manage-stores";
@@ -48,15 +55,17 @@ import {
   type TabId,
 } from "./draft";
 
-const TABS: { id: TabId; label: string }[] = [
-  { id: "product", label: "Product" },
-  { id: "page", label: "Page" },
-  { id: "brand", label: "Brand" },
-  { id: "shipping", label: "Shipping" },
-  { id: "policies", label: "Policies" },
-  { id: "media", label: "Media" },
-  { id: "publish", label: "Publish" },
+const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
+  { id: "product", label: "Product", icon: Package },
+  { id: "page", label: "Page sections", icon: LayoutTemplate },
+  { id: "media", label: "Photos", icon: ImageIcon },
+  { id: "brand", label: "Brand", icon: Paintbrush },
+  { id: "shipping", label: "Shipping", icon: Truck },
+  { id: "policies", label: "Policies", icon: ScrollText },
+  { id: "publish", label: "Publish", icon: Rocket },
 ];
+/** Where the preview scrolls when a step opens. */
+const STEP_FOCUS: Partial<Record<TabId, StudioTarget>> = { product: "product", media: "media", brand: "brand", shipping: "shipping", policies: "policies" };
 const CHECKS: { tab: TabId; label: string }[] = [
   { tab: "page", label: "A hero with at least one product image" },
   { tab: "product", label: "At least one variant for sale, with a price" },
@@ -174,7 +183,12 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
     version: number;
     state: "idle" | "sending" | "blocked";
   }>({ version: 0, state: "idle" });
-  const heading = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  // What the preview scrolls to: the step or section the owner just opened.
+  const [focus, setFocus] = useState<{ target: StudioTarget; at: number } | null>(null);
+  // Whether this visit has sent the preview a draft (then a discard must send the saved store back).
+  const sentPreview = useRef(false);
 
   const update = useCallback(
     (change: (draft: Draft) => Draft) => setDraft(change),
@@ -225,10 +239,40 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the hash is only readable after hydration
     if (TABS.some((entry) => entry.id === requested)) setTab(requested);
   }, []);
-  const choose = (next: TabId) => {
+  const choose = useCallback((next: TabId) => {
     setTab(next);
     window.history.replaceState(null, "", `#${next}`);
-  };
+    panel.current?.scrollTo({ top: 0 });
+  }, []);
+  /** A step chosen in the sidebar: open it, and show its part of the page. */
+  const openStep = useCallback((next: TabId) => {
+    choose(next);
+    const target = STEP_FOCUS[next];
+    if (target) setFocus({ target, at: Date.now() });
+  }, [choose]);
+  /** A click in the preview opens what edits it. */
+  const sections = draft.page.sections;
+  const storefrontId = data.product.storefrontId;
+  const editFromPreview = useCallback((target: StudioTarget) => {
+    setError(null);
+    if (target.startsWith("section:")) {
+      const index = sections.findIndex((section) => section.id === target.slice(8));
+      if (index < 0) return;
+      choose("page");
+      setReveal({ section: index, at: Date.now() });
+      return;
+    }
+    if (target === "brand" && storefrontId) {
+      toast("This product uses its storefront's brand", {
+        description: "Change the name, logo and colours in the storefront studio.",
+        // A new tab, so unsaved edits here stay put.
+        action: { label: "Open studio", onClick: () => window.open(`/admin/site/${storefrontId}`, "_blank", "noopener") },
+      });
+      return;
+    }
+    choose(target as TabId);
+  }, [sections, storefrontId, choose]);
+  const focusSection = useCallback((id: string) => setFocus({ target: `section:${id}`, at: Date.now() }), []);
 
   // Offer to bring back a draft this browser kept from an earlier visit.
   useEffect(() => {
@@ -257,7 +301,8 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
 
   // Live preview: a moment after the owner stops editing, send the draft and reload the phone preview.
   useEffect(() => {
-    if (!dirty) return;
+    // Unchanged and never sent: the frame already shows the saved store.
+    if (!dirty && !sentPreview.current) return;
     // A draft that wouldn't save isn't sent; the note under the preview says why (derived below).
     if (problems.length) return;
     const controller = new AbortController();
@@ -274,6 +319,7 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
           body: JSON.stringify(body),
           signal: controller.signal,
         });
+        if (response.ok) sentPreview.current = true;
         setLivePreview((current) => ({
           version: response.ok ? current.version + 1 : current.version,
           state: response.ok ? "idle" : "blocked",
@@ -409,10 +455,8 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
   }, [dirty, save]);
 
   const previewPath = `/s/${saved.slug}?preview=1`;
-  const framePath =
-    dirty && livePreview.version > 0
-      ? `${previewPath}&draft=1&v=${livePreview.version}`
-      : `${previewPath}&v=${previewVersion}`;
+  // Once this visit has sent a draft, the frame shows the latest one; edits then redraw it in place.
+  const framePath = `${previewPath}&studio=1${livePreview.version > 0 ? "&draft=1" : ""}`;
   const tabHasProblem = (id: TabId) =>
     problems.some((problem) => problem.tab === id);
   const ready = !readiness.length && !problems.length;
@@ -434,44 +478,51 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
       used={used}
       cjUrl={cjUrl}
     >
-      <div className="se">
-        <Link
-          href={
-            data.product.storefrontId
-              ? `/admin/site/${data.product.storefrontId}`
-              : "/admin/stores"
-          }
-          className="back-link se-back"
-        >
-          <ArrowLeft size={15} aria-hidden />
-          {data.product.storefrontId
-            ? "Back to storefront catalog"
-            : "All single-product stores"}
-        </Link>
-        <div className="se-head" ref={heading}>
-          <div className="se-head-title">
-            <span className="se-head-icon">
-              <Store size={20} aria-hidden />
-            </span>
+      <div className="se se-studio">
+        <header className="ss-top" ref={heading}>
+          <div className="ss-top-title">
+            <Link
+              href={
+                data.product.storefrontId
+                  ? `/admin/site/${data.product.storefrontId}`
+                  : "/admin/stores"
+              }
+              className="se-icon-button ss-back"
+              aria-label={
+                data.product.storefrontId
+                  ? "Back to storefront catalog"
+                  : "All single-product stores"
+              }
+              title={
+                data.product.storefrontId
+                  ? "Back to storefront catalog"
+                  : "All single-product stores"
+              }
+            >
+              <ArrowLeft size={16} aria-hidden />
+            </Link>
             <div>
+              <span className="ss-eyebrow">
+                {data.product.storefrontId ? "Storefront product" : "Single-product store"}
+              </span>
               <h1>
                 {draft.name || "Untitled store"}{" "}
                 <span className={`badge ${published ? "published" : "draft"}`}>
                   {published ? "Live" : "Draft"}
                 </span>
               </h1>
-              <a
-                href={previewPath}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="se-head-url"
-              >
-                /s/{saved.slug}
-                <ArrowUpRight size={13} aria-hidden />
-              </a>
             </div>
           </div>
-          <div className="se-head-actions">
+          <div className="ss-top-actions">
+            <span className="ss-save-state" aria-live="polite">
+              {saving
+                ? "Saving…"
+                : dirty
+                  ? published
+                    ? "Unsaved · saving updates the live store"
+                    : "Unsaved changes"
+                  : "All changes saved"}
+            </span>
             <Button
               nativeButton={false}
               render={
@@ -485,21 +536,34 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
               <Globe size={15} aria-hidden />
               Domains
             </Button>
-            <Button
-              nativeButton={false}
-              render={
-                <a
-                  href={previewPath}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                />
-              }
-              variant="outline"
-              className="button secondary small"
-            >
-              <Smartphone size={15} aria-hidden />
-              Preview
-            </Button>
+            {published && (
+              <Button
+                nativeButton={false}
+                render={
+                  <a
+                    href={`/s/${saved.slug}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  />
+                }
+                variant="outline"
+                className="button secondary small"
+              >
+                Visit store
+                <ArrowUpRight size={15} aria-hidden />
+              </Button>
+            )}
+            {dirty && (
+              <Button
+                type="button"
+                variant="outline"
+                className="button secondary small"
+                disabled={!!saving}
+                onClick={() => setConfirm("discard")}
+              >
+                Discard
+              </Button>
+            )}
             <Button
               type="button"
               className="button primary small"
@@ -518,34 +582,7 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
               )}
             </Button>
           </div>
-        </div>
-
-        <nav className="se-tabs" aria-label="Store editor">
-          {TABS.filter(
-            (entry) => !data.product.storefrontId || entry.id !== "brand",
-          ).map((entry) => (
-            <button
-              key={entry.id}
-              type="button"
-              aria-current={tab === entry.id ? "page" : undefined}
-              className={tab === entry.id ? "is-active" : ""}
-              onClick={() => choose(entry.id)}
-            >
-              {entry.label}
-              {tabHasProblem(entry.id) && (
-                <span className="se-dot" aria-label="needs attention" />
-              )}
-              {entry.id === "publish" && !published && (
-                <span
-                  className="se-tab-count"
-                  aria-label={`${readiness.length} to do`}
-                >
-                  {readiness.length || <Check size={11} aria-hidden />}
-                </span>
-              )}
-            </button>
-          ))}
-        </nav>
+        </header>
 
         {restorable && (
           <div className="se-restore" role="status">
@@ -617,8 +654,36 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
           </div>
         )}
 
-        <div className="se-body">
-          <div className="se-main">
+        <div className="ss-workspace">
+          <aside className="ss-controls">
+            <nav className="ss-steps" aria-label="Store editor">
+              {TABS.filter(
+                (entry) => !data.product.storefrontId || entry.id !== "brand",
+              ).map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-current={tab === id ? "step" : undefined}
+                  className={tab === id ? "is-active" : ""}
+                  onClick={() => openStep(id)}
+                >
+                  <Icon size={15} aria-hidden />
+                  <span>{label}</span>
+                  {tabHasProblem(id) && (
+                    <span className="se-dot" aria-label="needs attention" />
+                  )}
+                  {id === "publish" && !published && (
+                    <span
+                      className="se-tab-count"
+                      aria-label={`${readiness.length} to do`}
+                    >
+                      {readiness.length || <Check size={11} aria-hidden />}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </nav>
+            <div className="ss-panel" ref={panel}>
             {tab === "product" && (
               <ProductTab
                 draft={draft}
@@ -652,6 +717,7 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
                       : null
                   }
                   reveal={reveal}
+                  onOpen={focusSection}
                   onChange={(change) =>
                     update((current) => ({
                       ...current,
@@ -864,86 +930,38 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
                     </span>
                   </div>
                 )}
+                <div className="se-assistant">
+                  <Sparkles size={15} aria-hidden />
+                  <p>
+                    Claude, ChatGPT or Codex can draft this store for you: copy,
+                    sections, reviews you received, images.{" "}
+                    <Link href="/admin/connections">Connect an assistant</Link>,
+                    then ask it to edit <strong>/s/{saved.slug}</strong>. It saves a
+                    draft; you review and publish.
+                  </p>
+                </div>
               </section>
             )}
-          </div>
+            </div>
+          </aside>
 
-          <aside className="se-preview" aria-label="Phone preview">
-            <div className="se-preview-head">
-              <span>Phone preview</span>
-              <button
-                type="button"
-                className="se-icon-button"
-                aria-label="Reload preview"
-                onClick={() => setPreviewVersion((version) => version + 1)}
-              >
-                <RefreshCw size={14} aria-hidden />
-              </button>
-            </div>
-            <div className="se-phone">
-              <iframe
-                key={framePath}
-                src={framePath}
-                title="Store preview at phone size"
-                loading="lazy"
-              />
-            </div>
-            <p className="se-preview-note" aria-live="polite">
-              {!dirty
-                ? "Up to date."
+          <StudioPreview
+            src={framePath}
+            openHref={previewPath}
+            refresh={livePreview.version + previewVersion}
+            focus={focus}
+            onEdit={editFromPreview}
+            note={
+              !dirty
+                ? "Up to date. Drafts stay private until you publish."
                 : problems.length || livePreview.state === "blocked"
                   ? "Fix the highlighted problem to see your latest changes here."
                   : livePreview.state === "sending"
                     ? "Updating…"
-                    : livePreview.version > 0
-                      ? "Showing your unsaved changes. Only you can see them."
-                      : "Your changes show here a moment after you stop typing."}
-            </p>
-            <div className="se-assistant">
-              <Sparkles size={15} aria-hidden />
-              <p>
-                Claude, ChatGPT or Codex can draft this store for you: copy,
-                sections, reviews you received, images.{" "}
-                <Link href="/admin/connections">Connect an assistant</Link>,
-                then ask it to edit <strong>/s/{saved.slug}</strong>. It saves a
-                draft; you review and publish.
-              </p>
-            </div>
-          </aside>
+                    : "Showing your unsaved changes. Only you can see them."
+            }
+          />
         </div>
-
-        {(dirty || saving) && (
-          <div
-            className="se-savebar"
-            role="region"
-            aria-label="Unsaved changes"
-          >
-            <span>
-              <span className="se-dot" aria-hidden />
-              {published
-                ? "Unsaved changes · saving updates the live store"
-                : "Unsaved changes"}
-            </span>
-            <div>
-              <button
-                type="button"
-                className="button secondary small"
-                disabled={!!saving}
-                onClick={() => setConfirm("discard")}
-              >
-                Discard
-              </button>
-              <button
-                type="button"
-                className="button primary small"
-                disabled={!!saving}
-                onClick={() => save()}
-              >
-                {saving ? "Saving…" : "Save changes"}
-              </button>
-            </div>
-          </div>
-        )}
 
         <ConfirmDialog
           open={confirm === "discard"}
