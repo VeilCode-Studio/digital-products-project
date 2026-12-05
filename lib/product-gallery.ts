@@ -28,3 +28,32 @@ export function applyToGallery(gallery: Media[], files: Pick<StoreMediaFile, "pa
   }
   return { gallery: next, skipped };
 }
+
+/** The gallery with each colour link changed by `change`; returning null unlinks the photo. */
+export function relinkGallery(gallery: Media[], change: (link: Link) => Link | null): Media[] {
+  return gallery.map((entry) => {
+    if (!entry.forOption) return entry;
+    const link = change(entry.forOption);
+    if (link === entry.forOption) return entry;
+    const plain: Media = { path: entry.path, kind: entry.kind, alt: entry.alt, poster: entry.poster };
+    return link ? { ...plain, forOption: link } : plain;
+  });
+}
+
+/**
+ * Gallery photos linked to something the product doesn't offer, in words an owner can act on:
+ * an option without a name yet, or a colour or option that has since been removed.
+ */
+export function galleryLinkProblems(gallery: Media[], options: { name: string; values: string[] }[]) {
+  const unnamed: string[] = [];
+  const stale: string[] = [];
+  gallery.forEach((entry, index) => {
+    const link = entry.forOption;
+    if (!link) return;
+    const photo = index === 0 ? "The main photo" : `Gallery photo ${index + 1}`;
+    if (!link.name.trim()) { unnamed.push(`${photo} is linked to “${link.value}”, but that option has no name yet. Name it (for example “Colour”) under Options on the Product tab.`); return; }
+    const option = options.find((candidate) => candidate.name.trim() === link.name);
+    if (!option?.values.includes(link.value)) stale.push(`${photo} is linked to ${link.name}: ${link.value}, which this product no longer offers. Select it in the Media tab to link it to another choice, or to every colour.`);
+  });
+  return { unnamed, stale };
+}

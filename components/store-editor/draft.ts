@@ -7,6 +7,7 @@ import { POLICY_KINDS, readinessTab, storeReadinessProblems, type PolicyKind } f
 import { combinationKey, combinations, moneyInput, parseMoney, parseShippingProfile, parseVariants, StoreInputError, type ProfileInput, type VariantInput } from "@/lib/store-input";
 import type { StoreEditorData } from "@/lib/manage-stores";
 import { describePageError } from "./section-specs";
+import { galleryLinkProblems, relinkGallery } from "@/lib/product-gallery";
 
 export type OptionDraft = { name: string; values: string[] };
 export type VariantDraft = {
@@ -136,6 +137,16 @@ export function policiesInput(policies: PoliciesDraft) {
 
 export type Problem = { tab: TabId; text: string; section?: number };
 
+type GalleryLink = { name: string; value: string };
+/** The page with its gallery's colour links changed: kept in step as options are renamed or removed. */
+export function relinkPage(page: StorePage, change: (link: GalleryLink) => GalleryLink | null): StorePage {
+  return {
+    ...page,
+    sections: page.sections.map((section) => section.type === "hero" && section.data.media.some((entry) => entry.forOption)
+      ? { ...section, data: { ...section.data, media: relinkGallery(section.data.media, change) } } : section),
+  };
+}
+
 /** Problems that stop a save, each tied to the tab where it can be fixed. */
 export function saveProblems(draft: Draft, storeId: string, productId: string, changedProfiles: ProfileDraft[]): Problem[] {
   const problems: Problem[] = [];
@@ -143,6 +154,12 @@ export function saveProblems(draft: Draft, storeId: string, productId: string, c
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(draft.slug) || draft.slug.length > 80) problems.push({ tab: "product", text: "The store URL can use lowercase letters, numbers and single hyphens." });
   try { parseVariants(variantInputs(draft), storeId, productId); } catch (error) {
     if (error instanceof StoreInputError) problems.push({ tab: "product", text: error.message }); else throw error;
+  }
+  const hero = draft.page.sections.find((section) => section.type === "hero");
+  if (hero?.type === "hero") {
+    const links = galleryLinkProblems(hero.data.media, draft.options);
+    if (links.unnamed.length) problems.push({ tab: "product", text: links.unnamed[0] });
+    if (links.stale.length) problems.push({ tab: "media", text: links.stale[0] });
   }
   try { parseStorePage(draft.page, storeId, productId); } catch (error) {
     if (!(error instanceof StorePageError)) throw error;

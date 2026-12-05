@@ -30,7 +30,10 @@ export function MediaGallery({ gallery, options, max, onChange, onAddOptions }: 
 }) {
   const [selected, setSelected] = useState<StoreMediaFile[]>([]);
   const [link, setLink] = useState(NO_LINK);
-  const links = options.flatMap((option) => option.values.filter(Boolean).map((value) => ({ value: encode({ name: option.name, value }), label: `${option.name}: ${value}` })));
+  // Only named options can be linked: a link to "Brown" of an option without a name would mean nothing to shoppers.
+  const named = options.filter((option) => option.name.trim());
+  const unnamed = options.find((option) => !option.name.trim() && option.values.some(Boolean));
+  const links = named.flatMap((option) => option.values.filter(Boolean).map((value) => ({ value: encode({ name: option.name.trim(), value }), label: `${option.name.trim()}: ${value}` })));
   const linkItems = [{ value: NO_LINK, label: "Every colour (not linked)" }, ...links];
   const inGallery = (path: string) => gallery?.findIndex((entry) => entry.path === path) ?? -1;
   const someIn = selected.some((file) => inGallery(file.path) >= 0);
@@ -79,8 +82,10 @@ export function MediaGallery({ gallery, options, max, onChange, onAddOptions }: 
       </Select>}
       {!links.length && <span className="se-gallery-bar-hint">
         <Link2 size={14} aria-hidden />
-        To show photos for a colour, first give the product a Colour option.
-        {onAddOptions && <button type="button" className="se-text-button" onClick={onAddOptions}>Add options</button>}
+        {unnamed
+          ? <>To link photos to {unnamed.values.filter(Boolean).slice(0, 2).join(" or ")}, first name that option (for example “Colour”).</>
+          : <>To show photos for a colour, first give the product a Colour option.</>}
+        {onAddOptions && <button type="button" className="se-text-button" onClick={onAddOptions}>{unnamed ? "Name it" : "Add options"}</button>}
       </span>}
       <span className="se-gallery-bar-actions">
         {someIn && <button type="button" className="button secondary small action-delete" onClick={remove}>Remove from gallery</button>}

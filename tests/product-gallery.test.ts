@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyToGallery, galleryFor } from "../lib/product-gallery";
+import { applyToGallery, galleryFor, galleryLinkProblems, relinkGallery } from "../lib/product-gallery";
 import { parseStorePage, StorePageError, type Media } from "../lib/store-page";
 
 const STORE = "c9fdc8a4-3d95-4d43-97f2-b650386179d2";
@@ -42,5 +42,29 @@ describe("a product gallery linked to colours", () => {
     const plain = parseStorePage(heroWith([{ path: `${prefix}media/a.webp`, kind: "image", alt: "" }]), STORE, PRODUCT);
     expect((plain.sections[0].data as { media: Media[] }).media[0]).not.toHaveProperty("forOption");
     expect(() => parseStorePage(heroWith([{ path: `${prefix}media/a.webp`, kind: "image", alt: "", forOption: { name: "Color", value: "x".repeat(61) } }]), STORE, PRODUCT)).toThrow(StorePageError);
+  });
+});
+
+describe("keeping colour links meaningful", () => {
+  it("names the problem when a photo is linked to an unnamed option or a choice that's gone", () => {
+    const gallery: Media[] = [photo("flat"), { ...photo("brown"), forOption: { name: "", value: "Brown" } }, photo("red", "Red")];
+    const { unnamed, stale } = galleryLinkProblems(gallery, [{ name: "", values: ["Brown"] }]);
+    expect(unnamed).toEqual(["Gallery photo 2 is linked to “Brown”, but that option has no name yet. Name it (for example “Colour”) under Options on the Product tab."]);
+    expect(stale[0]).toMatch(/^Gallery photo 3 is linked to Color: Red, which this product no longer offers/);
+    expect(galleryLinkProblems(gallery.slice(2), [{ name: "Color", values: ["Red"] }])).toEqual({ unnamed: [], stale: [] });
+  });
+
+  it("follows an option's new name, and unlinks photos when a choice is removed", () => {
+    const gallery = [photo("red", "Red"), photo("black", "Black"), photo("flat")];
+    const renamed = relinkGallery(gallery, (link) => link.name === "Color" ? { ...link, name: "Colour" } : link);
+    expect(renamed.map((entry) => entry.forOption?.name)).toEqual(["Colour", "Colour", undefined]);
+    const pruned = relinkGallery(renamed, (link) => link.value === "Black" ? null : link);
+    expect(pruned[1]).not.toHaveProperty("forOption");
+    expect(pruned[0].forOption).toEqual({ name: "Colour", value: "Red" });
+  });
+
+  it("doesn't refuse a page over a half-made link", () => {
+    const parsed = parseStorePage(heroWith([{ path: `${prefix}media/a.webp`, kind: "image", alt: "", forOption: { name: "", value: "Brown" } }]), STORE, PRODUCT);
+    expect((parsed.sections[0].data as { media: Media[] }).media[0]).not.toHaveProperty("forOption");
   });
 });

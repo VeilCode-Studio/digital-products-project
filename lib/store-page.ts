@@ -124,7 +124,9 @@ function media(value: unknown, path: string, prefix: string, kinds: Media["kind"
   // A poster is the still shown before a video loads, and for visitors who turned off motion.
   const poster = kind === "video" && raw.poster ? storeFile(raw.poster, `${path}.poster`, prefix, "image") : null;
   const link = raw.forOption && typeof raw.forOption === "object" ? raw.forOption as Record<string, unknown> : null;
-  const forOption = link ? { name: text(link.name, `${path}.forOption.name`, 40, true), value: text(link.value, `${path}.forOption.value`, 60, true) } : null;
+  // A link to a colour (or any option value). A half-made one, without a name or value, links nothing.
+  const named = link ? { name: text(link.name, `${path}.forOption.name`, 40), value: text(link.value, `${path}.forOption.value`, 60) } : null;
+  const forOption = named?.name && named.value ? named : null;
   return { path: mediaPath, kind, alt: text(raw.alt, `${path}.alt`, 160), poster, ...(forOption ? { forOption } : {}) };
 }
 

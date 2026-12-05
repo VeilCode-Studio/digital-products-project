@@ -4,7 +4,7 @@ import { Lock, Plus, Tag, X } from "lucide-react";
 import { describeVariant, MAX_OPTIONS, MAX_VARIANTS, parseMoney, slugify } from "@/lib/store-input";
 import { ImagePathField } from "./media";
 import { Switch, TextField } from "./fields";
-import { blankVariant, regenerateVariants, type Draft, type OptionDraft, type VariantDraft } from "./draft";
+import { blankVariant, regenerateVariants, relinkPage, type Draft, type OptionDraft, type VariantDraft } from "./draft";
 
 type Props = { draft: Draft; update: (update: (draft: Draft) => Draft) => void; published: boolean; savedSlug: string };
 
@@ -74,12 +74,18 @@ export function ProductTab({ draft, update, published, savedSlug }: Props) {
             const previous = current.options[index].name;
             return {
               ...current, options: current.options.map((entry, position) => position === index ? { ...entry, name } : entry),
+              // Gallery photos linked to this option follow its new name.
+              page: relinkPage(current.page, (link) => link.name === previous ? { ...link, name } : link),
               variants: current.variants.map((variant) => previous in variant.options
                 ? { ...variant, options: Object.fromEntries(Object.entries(variant.options).map(([key, value]) => [key === previous ? name : key, value])) } : variant),
             };
           })}
           onAdd={(value) => setOptions((options) => options.map((entry, position) => position === index ? { ...entry, values: [...entry.values, value] } : entry))}
-          onRemoveValue={(value) => setOptions((options) => options.map((entry, position) => position === index ? { ...entry, values: entry.values.filter((existing) => existing !== value) } : entry))}
+          onRemoveValue={(value) => {
+            setOptions((options) => options.map((entry, position) => position === index ? { ...entry, values: entry.values.filter((existing) => existing !== value) } : entry));
+            // Photos linked to a removed choice go back to showing for every choice.
+            update((current) => ({ ...current, page: relinkPage(current.page, (link) => link.name === option.name && link.value === value ? null : link) }));
+          }}
           onRemove={() => update((current) => {
             const name = current.options[index].name;
             const options = current.options.filter((_, position) => position !== index);
@@ -87,7 +93,7 @@ export function ProductTab({ draft, update, published, savedSlug }: Props) {
             // Variants that only differed by this option merge into the first of them.
             const variants = current.variants.map((variant) => ({ ...variant, options: Object.fromEntries(Object.entries(variant.options).filter(([key]) => key !== name)) }))
               .filter((variant) => { const key = JSON.stringify(variant.options); if (seen.has(key)) return false; seen.add(key); return true; });
-            return { ...current, options, variants: regenerateVariants(options, variants) };
+            return { ...current, options, variants: regenerateVariants(options, variants), page: relinkPage(current.page, (link) => link.name === name ? null : link) };
           })} />)}
       </ul>}
       {draft.options.length < MAX_OPTIONS && <button type="button" className="se-add" onClick={() => setOptions((options) => [...options, { name: "", values: [] }], false)}>

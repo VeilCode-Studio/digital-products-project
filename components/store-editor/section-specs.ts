@@ -207,7 +207,7 @@ export function newSectionData(type: SectionType): Section["data"] {
 /** Sections that may appear only once (mirrors lib/store-page.ts). */
 export const SINGLE_SECTIONS: SectionType[] = ["announcement", "hero", "reviews", "size_guide", "final_cta", "related"];
 
-const LABELS: Record<string, string> = { media: "Media", path: "File", alt: "Description", poster: "Poster", kind: "Type" };
+const LABELS: Record<string, string> = { media: "Media", path: "File", alt: "Description", poster: "Poster", kind: "Type", forOption: "Colour link", name: "Option", value: "Choice" };
 
 /**
  * Turns a validation message such as "page.sections[2].data.items[0].title: is required" into
