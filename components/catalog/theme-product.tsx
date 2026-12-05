@@ -17,8 +17,15 @@ export function ThemeProductPage({ product, sample, storeName, base }: {
   storeName: string;
   base: string;
 }) {
-  const images = product.images?.length ? product.images : product.image ? [product.image] : [];
+  const ownImages = product.images?.length ? product.images : product.image ? [product.image] : [];
+  // An option's own photo joins the gallery if it isn't one of the product's photos already.
+  const extra = product.variants.flatMap((v) => (v.image && !ownImages.includes(v.image) ? [v.image] : []));
+  const images = [...ownImages, ...new Set(extra)];
   const [shown, setShown] = useState(0);
+  const showVariant = (variant: SiteProduct["variants"][number]) => {
+    const at = variant.image ? images.indexOf(variant.image) : -1;
+    if (at >= 0) setShown(at);
+  };
   return (
     <main className="theme-product">
       <Link className="theme-product-back" href={`${base}/shop`}>
@@ -51,7 +58,7 @@ export function ThemeProductPage({ product, sample, storeName, base }: {
           <span className="catalog-eyebrow">{storeName}</span>
           <h1>{product.name}</h1>
           <p>{product.tagline}</p>
-          <PreviewBuyBox product={product} />
+          <PreviewBuyBox product={product} onVariant={showVariant} />
           {sample.highlights.length > 0 && (
             <ul className="theme-product-highlights">
               {sample.highlights.map((line) => <li key={line}>{line}</li>)}

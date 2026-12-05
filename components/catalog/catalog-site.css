@@ -2824,6 +2824,11 @@ body:has(.environment-banner) .catalog-header {
   --tone-ink: var(--site-bg);
   background: var(--tone-bg);
 }
+/* A coloured block keeps its sections' outer spacing inside the colour, instead of letting it collapse
+   through to the page (which left text such as a values block's title touching the block's edge). */
+.catalog-block:is(.tone-soft, .tone-accent, .tone-dark) > .catalog-block-inner {
+  display: flow-root;
+}
 /* The swap happens one level down, so the colours above are read before they're replaced. */
 .catalog-block.tone-accent > .catalog-block-inner,
 .catalog-block.tone-dark > .catalog-block-inner {

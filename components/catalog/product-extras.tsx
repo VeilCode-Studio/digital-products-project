@@ -138,7 +138,11 @@ export function NewsletterForm({ preview = false }: { preview?: boolean }) {
 }
 
 /** Options, price and Add to bag for a product in a draft preview. The bag works; checkout stays off. */
-export function PreviewBuyBox({ product }: { product: SiteProduct }) {
+export function PreviewBuyBox({ product, onVariant }: {
+  product: SiteProduct;
+  /** Told when the shopper picks an option, so the page can show that option's photo. */
+  onVariant?: (variant: SiteProduct["variants"][number]) => void;
+}) {
   const cart = useStoreCart();
   const [variantId, setVariantId] = useState(product.variants[0]?.id);
   const variant = product.variants.find((v) => v.id === variantId);
@@ -156,7 +160,10 @@ export function PreviewBuyBox({ product }: { product: SiteProduct }) {
                 type="button"
                 aria-pressed={v.id === variantId}
                 className={v.id === variantId ? "is-on" : undefined}
-                onClick={() => setVariantId(v.id)}
+                onClick={() => {
+                  setVariantId(v.id);
+                  onVariant?.(v);
+                }}
               >
                 {v.label}
               </button>
