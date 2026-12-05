@@ -74,6 +74,8 @@ export type StoreEditorProfile = ProfileInput & {
 };
 export type StoreEditorData = {
   product: {
+    /** The workspace: its store pages live under its own path (lib/storefront-paths.ts). */
+    storeId?: string;
     storefrontId?: string | null;
     id: string;
     slug: string;
@@ -262,6 +264,7 @@ export async function loadStoreEditor(
   return {
     product: {
       id: product.id,
+      storeId,
       storefrontId: product.storefront_id,
       slug: product.slug,
       name: product.name,

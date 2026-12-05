@@ -25,6 +25,7 @@ import {
 import { StudioPreview } from "./studio-preview";
 import type { StudioTarget } from "@/components/storefront/studio-bridge";
 import { STORE_ID } from "@/lib/store-config";
+import { productPath, storePath } from "@/lib/storefront-paths";
 import { Button } from "@/components/ui/button";
 import type { StoreEditorData } from "@/lib/manage-stores";
 import {
@@ -416,7 +417,7 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
           {
             description:
               status === "published"
-                ? `Visitors see these changes at /s/${result.slug}.`
+                ? "Visitors see these changes straight away."
                 : "Only you can see this draft.",
           },
         );
@@ -454,7 +455,11 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
     return () => window.removeEventListener("keydown", onKey);
   }, [dirty, save]);
 
-  const previewPath = `/s/${saved.slug}?preview=1`;
+  // The page in this workspace's own namespace (the studio previews it outside any storefront frame).
+  const pagePath = `${storePath(data.product.storeId ?? STORE_ID)}/s/${encodeURIComponent(saved.slug)}`;
+  // Where shoppers find it: inside its storefront, when it belongs to one.
+  const livePath = productPath({ store_id: data.product.storeId ?? STORE_ID, storefront_id: data.product.storefrontId, kind: "physical", slug: saved.slug });
+  const previewPath = `${pagePath}?preview=1`;
   // Once this visit has sent a draft, the frame shows the latest one; edits then redraw it in place.
   const framePath = `${previewPath}&studio=1${livePreview.version > 0 ? "&draft=1" : ""}`;
   const tabHasProblem = (id: TabId) =>
@@ -541,7 +546,7 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
                 nativeButton={false}
                 render={
                   <a
-                    href={`/s/${saved.slug}`}
+                    href={livePath}
                     target="_blank"
                     rel="noopener noreferrer"
                   />
@@ -744,7 +749,7 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
               <PoliciesTab
                 draft={draft}
                 update={update}
-                previewBase={`/s/${saved.slug}`}
+                previewBase={pagePath}
               />
             )}
             {tab === "media" && (
@@ -872,14 +877,14 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
                       <span>
                         Live at{" "}
                         <a
-                          href={`/s/${saved.slug}`}
+                          href={livePath}
                           target="_blank"
                           rel="noopener noreferrer"
                         >
                           {typeof window === "undefined"
                             ? ""
                             : window.location.host}
-                          /s/{saved.slug}
+                          {livePath}
                         </a>
                       </span>
                       <button
@@ -887,7 +892,7 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
                         className="se-text-button"
                         onClick={async () => {
                           await navigator.clipboard.writeText(
-                            `${window.location.origin}/s/${saved.slug}`,
+                            `${window.location.origin}${livePath}`,
                           );
                           toast.success("Link copied");
                         }}
@@ -936,7 +941,7 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
                     Claude, ChatGPT or Codex can draft this store for you: copy,
                     sections, reviews you received, images.{" "}
                     <Link href="/admin/connections">Connect an assistant</Link>,
-                    then ask it to edit <strong>/s/{saved.slug}</strong>. It saves a
+                    then ask it to edit <strong>{livePath}</strong>. It saves a
                     draft; you review and publish.
                   </p>
                 </div>
