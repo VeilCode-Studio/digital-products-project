@@ -1623,11 +1623,19 @@ export function SiteBuilder({
               <>
                 <span className="builder-kicker">08 / Found on Google</span>
                 <h2>How shoppers find you.</h2>
-                <p>
-                  Every page already has a title and description made from
-                  its name and words. Write your own where you can say it
-                  better; the preview shows roughly how Google lists it.
-                </p>
+                {hasApp("seo") ? (
+                  <p>
+                    Every page already has a title and description made from
+                    its name and words. Write your own where you can say it
+                    better; the preview shows roughly how Google lists it.
+                  </p>
+                ) : (
+                  <p>
+                    Your storefront is already search-ready: every page gets a
+                    title and description made from its name and words, plus
+                    product details for Google and a sitemap.
+                  </p>
+                )}
                 {hasApp("seo") ? (
                   <>
                     <SearchChecklist issues={searchIssues} onOpen={openSearchPage} />
@@ -1686,14 +1694,7 @@ export function SiteBuilder({
                     />
                   </>
                 ) : (
-                  <>
-                    <p className="builder-hint">
-                      Your storefront is already search-ready: titles,
-                      descriptions, product details for Google and a sitemap
-                      are made for you automatically.
-                    </p>
-                    <AppOffer app="seo" />
-                  </>
+                  <AppOffer app="seo" />
                 )}
               </>
             )}

@@ -24,6 +24,7 @@ export function SearchTab({ draft, update, url, apps }: {
     description: snippet(draft.tagline || (hero?.type === "hero" ? hero.data.subheadline : "")),
   };
   const seo = draft.page.seo;
+  const locked = !!apps && !apps.includes("seo");
   const photosWithoutAlt = media.filter((item) => item.kind === "image" && !item.alt.trim()).length;
   const issues = seoChecks([{
     label: "This page",
@@ -60,15 +61,16 @@ export function SearchTab({ draft, update, url, apps }: {
         <div>
           <h2>Search & sharing</h2>
           <p>
-            Your page already has a title and description made from the product&apos;s
-            name and tagline. Write your own where you can say it better.
+            {locked
+              ? "This page is already search-ready: Google gets a title and description made from the product's name and tagline."
+              : "Your page already has a title and description made from the product's name and tagline. Write your own where you can say it better."}
           </p>
         </div>
       </div>
-      {apps && !apps.includes("seo") ? (
+      {locked ? (
         <div className="builder-app-offer">
           <p>
-            This page is already search-ready with automatic text. <strong>{APPS.seo.name}</strong> is an app: {APPS.seo.tagline}
+            <strong>{APPS.seo.name}</strong> is an app. {APPS.seo.tagline}
           </p>
           <InstallAppButton app="seo" />
         </div>
