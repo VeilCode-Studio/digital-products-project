@@ -16,6 +16,12 @@ export const metadata: Metadata = {
   robots: production ? { index: true, follow: true } : { index: false, follow: false },
   referrer: "no-referrer",
   metadataBase,
+  // PodStore's own icons, set here rather than as app/ icon files: file icons would win over every brand's
+  // own icon, which storefronts and single-product stores set in their layouts (lib/site-icons.ts).
+  icons: {
+    icon: [{ url: "/favicon.ico", sizes: "any" }, { url: "/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180" }],
+  },
   openGraph: { siteName: "PodStore", type: "website", locale: "en_US" },
   twitter: { card: "summary_large_image" },
 };

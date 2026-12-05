@@ -175,6 +175,8 @@ export type StoreSite = {
   name: string;
   description: string;
   logoPath: string | null;
+  /** The browser-tab icon; without one the logo is used, then a monogram (lib/site-icons.ts). */
+  faviconPath?: string | null;
   heroImagePath: string | null;
   announcement: string;
   featuredIds: string[];
@@ -533,6 +535,7 @@ export function parseStoreSite(value: unknown): StoreSite {
       ],
     ),
     logoPath: media(r.logoPath),
+    ...(r.faviconPath ? { faviconPath: media(r.faviconPath) } : {}),
     heroImagePath: media(r.heroImagePath),
     name: text(r.name, 80, "Store name", true),
     description: text(r.description, 500, "Store description"),

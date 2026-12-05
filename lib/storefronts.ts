@@ -171,6 +171,7 @@ export async function publishedSite(
 export function siteImagePaths(site: StoreSite) {
   return [
     site.logoPath,
+    site.faviconPath,
     site.heroImagePath,
     ...site.sections.filter((s) => s.enabled).flatMap((s) => [s.imagePath, s.videoPath, ...(s.items ?? []).map((item) => item.imagePath)]),
     ...site.collections.map((c) => c.imagePath),
@@ -221,6 +222,7 @@ export async function saveStoreSite(
   if (
     [
       site.logoPath,
+      site.faviconPath,
       site.heroImagePath,
       ...site.sections.map((section) => section.imagePath),
       ...site.collections.map((collection) => collection.imagePath),

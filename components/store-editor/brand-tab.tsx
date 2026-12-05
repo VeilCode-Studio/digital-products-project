@@ -47,6 +47,7 @@ export function BrandTab({ draft, update, serverPixels = [], metaServerPixels = 
       <div className="form-section-heading"><span className="step-number">Aa</span><div><h2>Brand</h2><p>How the store introduces itself, in the header, emails and on card statements.</p></div></div>
       <TextField label="Brand name" max={40} value={draft.brand.name} placeholder={draft.name.slice(0, 40)} help="Leave empty to use the product name." onChange={(name) => setBrand({ name })} />
       <ImagePathField label="Logo" value={draft.brand.logoPath} onChange={(logoPath) => setBrand({ logoPath })} help="Optional. A PNG or WebP with a transparent background, at least 320 px wide. Without one, the brand name is shown." />
+      <ImagePathField label="Browser tab icon" value={draft.brand.faviconPath ?? null} onChange={(faviconPath) => setBrand({ faviconPath })} help="Optional. The small icon in browser tabs and bookmarks: a square image, at least 180 × 180 px. Without one, your logo is used; without a logo, the first letter of your brand name on your accent colour." />
       <div className="se-field">
         <span className="se-label"><label className="se-label-text" htmlFor="se-accent">Accent colour</label></span>
         <div className="se-inline">

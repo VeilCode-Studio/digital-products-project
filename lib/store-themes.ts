@@ -45,6 +45,8 @@ export const THEME_TOKENS: Record<ThemeId, ThemeTokens> = {
 export type Brand = {
   look?: SiteLook | null;
   name: string; logoPath: string | null; accent: string | null; supportEmail: string | null;
+  /** The browser-tab icon; without one the logo is used, then a monogram (lib/site-icons.ts). */
+  faviconPath?: string | null;
   /** TikTok pixel for ads measurement; see lib/tiktok.ts. */
   tiktokPixelId: string | null;
   /** Meta (Facebook/Instagram) pixel for ads measurement; see lib/meta.ts. */
@@ -62,6 +64,10 @@ export function parseBrand(value: unknown, storeId: string, productId: string): 
   if (logoPath && (!logoPath.startsWith(`${storeId}/${productId}/`) || !/^[A-Za-z0-9/_.-]+$/.test(logoPath) || logoPath.includes(".."))) {
     throw new BrandError("The logo must be uploaded to this store.");
   }
+  const faviconPath = typeof raw.faviconPath === "string" && raw.faviconPath ? raw.faviconPath : null;
+  if (faviconPath && (!faviconPath.startsWith(`${storeId}/${productId}/`) || !/^[A-Za-z0-9/_.-]+$/.test(faviconPath) || faviconPath.includes(".."))) {
+    throw new BrandError("The tab icon must be uploaded to this store.");
+  }
   const accent = typeof raw.accent === "string" && raw.accent ? raw.accent.toLowerCase() : null;
   if (accent && !/^#[0-9a-f]{6}$/.test(accent)) throw new BrandError("Accent colour must be a hex colour like #7c5cff.");
   const supportEmail = typeof raw.supportEmail === "string" && raw.supportEmail.trim() ? raw.supportEmail.trim() : null;
@@ -75,7 +81,7 @@ export function parseBrand(value: unknown, storeId: string, productId: string): 
     try { look = parseSiteLook(raw.look); }
     catch (error) { throw new BrandError(error instanceof Error ? error.message : "Choose a valid custom look."); }
   }
-  return { name, logoPath, accent, supportEmail, tiktokPixelId, metaPixelId, ...(look ? { look } : {}) };
+  return { name, logoPath, ...(faviconPath ? { faviconPath } : {}), accent, supportEmail, tiktokPixelId, metaPixelId, ...(look ? { look } : {}) };
 }
 
 /** The ad platforms a store measures with, in the words policies and notices use. */

@@ -22,7 +22,7 @@ export type PoliciesDraft = {
 };
 export type Draft = {
   name: string; slug: string; tagline: string; status: "draft" | "published"; theme: ThemeId;
-  brand: { name: string; logoPath: string | null; accent: string | null; supportEmail: string; tiktokPixelId: string; metaPixelId: string; look?: import("@/lib/store-site").SiteLook | null };
+  brand: { name: string; logoPath: string | null; faviconPath?: string | null; accent: string | null; supportEmail: string; tiktokPixelId: string; metaPixelId: string; look?: import("@/lib/store-site").SiteLook | null };
   page: StorePage; options: OptionDraft[]; variants: VariantDraft[];
   shippingProfileId: string | null; profiles: ProfileDraft[]; policies: PoliciesDraft;
 };
@@ -56,7 +56,7 @@ export function toDraft(data: StoreEditorData): Draft {
   const extra = (raw.extra && typeof raw.extra === "object" ? raw.extra : {}) as Record<string, unknown>;
   return {
     name: product.name, slug: product.slug, tagline: product.tagline, status: product.status, theme: product.theme,
-    brand: { name: product.brand.name, logoPath: product.brand.logoPath, accent: product.brand.accent, supportEmail: product.brand.supportEmail ?? "", tiktokPixelId: product.brand.tiktokPixelId ?? "", metaPixelId: product.brand.metaPixelId ?? "", ...(product.brand.look ? {look:product.brand.look} : {}) },
+    brand: { name: product.brand.name, logoPath: product.brand.logoPath, faviconPath: product.brand.faviconPath ?? null, accent: product.brand.accent, supportEmail: product.brand.supportEmail ?? "", tiktokPixelId: product.brand.tiktokPixelId ?? "", metaPixelId: product.brand.metaPixelId ?? "", ...(product.brand.look ? {look:product.brand.look} : {}) },
     page: product.page,
     options: optionsFromVariants(data.variants),
     variants: data.variants.map((variant) => ({

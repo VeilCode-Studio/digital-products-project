@@ -454,6 +454,18 @@ export function SiteBuilder({
                   value={site.logoPath}
                   onChange={(logoPath) => change({ logoPath })}
                 />
+                <SiteImagePicker
+                  label="Browser tab icon"
+                  onPendingChange={imageBusy}
+                  value={site.faviconPath ?? null}
+                  onChange={(faviconPath) => change({ faviconPath })}
+                />
+                <p className="builder-hint">
+                  The small icon in browser tabs and bookmarks. Use a square
+                  image, at least 180 × 180 px. Without one, your logo is
+                  used; without a logo, the first letter of your store name
+                  on your accent colour.
+                </p>
                 <label>
                   Describe your brand
                   <Textarea

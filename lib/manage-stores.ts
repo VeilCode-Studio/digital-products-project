@@ -590,6 +590,8 @@ export async function saveStore(
       product.id,
       "Logo",
     );
+    if (brand.faviconPath)
+      brand.faviconPath = storeImagePath(brand.faviconPath, storeId, product.id, "Tab icon");
     page = parseStorePage(raw.page, storeId, product.id);
     variants = parseVariants(raw.variants, storeId, product.id);
     const submitted = raw.profiles ?? [];
@@ -772,6 +774,8 @@ export async function saveStorePreview(
       product.id,
       "Logo",
     );
+    if (brand.faviconPath)
+      brand.faviconPath = storeImagePath(brand.faviconPath, storeId, product.id, "Tab icon");
     const page = parseStorePage(raw.page, storeId, product.id);
     const variants = parseVariants(raw.variants, storeId, product.id).filter(
       (variant) => variant.active,

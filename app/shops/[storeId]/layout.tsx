@@ -6,7 +6,9 @@ import { getStore } from "@/lib/catalog";
 import { notFound } from "next/navigation";
 import { siteBaseForRequest } from "@/lib/site-domains";
 import { STORE_UUID } from "@/lib/storefront-paths";
+import { iconMetadata, shopIconSource, siteIconSource } from "@/lib/site-icons";
 import {
+  requestedStorefrontId,
   requestedPublishedSite,
   requestSiteProducts as siteProducts,
 } from "@/lib/storefront-request";
@@ -25,6 +27,7 @@ export async function generateMetadata({
   const store = await getStore(storeId).catch(() => null);
   if (!store) notFound();
   const site = await requestedPublishedSite(storeId);
+  const storefrontId = site?.id ?? (await requestedStorefrontId());
   return {
     title: {
       default: site?.name ?? store.name,
@@ -32,6 +35,10 @@ export async function generateMetadata({
     },
     description: site?.description || store.tagline || `Shop ${store.name}.`,
     openGraph: { siteName: site?.name ?? store.name, type: "website" },
+    // The brand's own tab icon, never PodStore's; a workspace without a storefront gets its monogram.
+    icons: site && storefrontId
+      ? iconMetadata("site", storefrontId, siteIconSource(site))
+      : iconMetadata("shop", storeId, shopIconSource(store.name)),
   };
 }
 export default async function ShopLayout({

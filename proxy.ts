@@ -40,6 +40,13 @@ async function storefrontOwnsPath(
   return !!data;
 }
 
+/** A custom domain's /favicon.ico, served by the brand icon route (lib/site-icons.ts). */
+function favicon(request: NextRequest, brand: string) {
+  const url = request.nextUrl.clone();
+  url.pathname = `/api/site-icon/${brand}/latest/32`;
+  return NextResponse.rewrite(url);
+}
+
 /** Keeps the owner signed in: renews the hour-long session before it runs out. Pages still check access themselves. */
 export async function proxy(request: NextRequest) {
   const gated = featureForPath(request.nextUrl.pathname);
@@ -192,6 +199,9 @@ export async function proxy(request: NextRequest) {
         if (wholeStore) {
           const path = request.nextUrl.pathname,
             base = `/shops/${wholeStore.storeId}`;
+          // Browsers ask a domain for /favicon.ico by themselves: answer with the brand's icon, not PodStore's.
+          if (path === "/favicon.ico")
+            return favicon(request, `site/${wholeStore.storefrontId}`);
           if (
             !(await storefrontOwnsPath(
               wholeStore.storeId,
@@ -233,6 +243,13 @@ export async function proxy(request: NextRequest) {
         if (!product)
           return new NextResponse("Store not found", { status: 404 });
         const path = request.nextUrl.pathname;
+        if (path === "/favicon.ico")
+          return favicon(
+            request,
+            product.kind === "physical" && !product.storefront_id
+              ? `store/${product.id}`
+              : `shop/${product.store_id}`,
+          );
         if (path.startsWith("/admin"))
           return NextResponse.redirect(new URL("/admin", getEnv().APP_URL));
         const base = storefrontPath(product);
@@ -336,7 +353,7 @@ export const config = {
   matcher: [
     {
       source:
-        "/((?!_next/static|_next/image|brand/|favicon.ico|icon.svg|apple-icon.png).*)",
+        "/((?!_next/static|_next/image|brand/|icon.svg|apple-icon.png).*)",
     },
   ],
 };

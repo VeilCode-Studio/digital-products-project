@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Each brand's own browser-tab icon", area: "Build", added: "2026-12-05", href: "/admin/site",
+    summary: "Storefronts and single-product stores show their own favicon instead of PodStore's: an uploaded tab icon, else the logo, else the first letter of the brand name on its accent colour. Custom domains answer /favicon.ico with it too." },
   { name: "Folding sidebar", area: "Platform", added: "2026-12-05", href: "/admin",
     summary: "Fold the workspace sidebar to an icon rail for more room, from the button beside Studio workspace or with Ctrl + . — it stays the way you left it." },
   { name: "Clearer campaign results", area: "Grow", added: "2026-12-05", href: "/admin/campaigns",
