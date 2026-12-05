@@ -364,3 +364,8 @@
 .se-app-note { margin: 0; padding: 10px 12px; border: 1px dashed #c9d2e3; border-radius: 10px; background: #f8faff; color: #4d5566; font-size: 13px; line-height: 1.5; }
 .se-app-note strong { color: #20232b; }
 .se-app-note a { color: #2b59ff; font-weight: 600; }
+
+/* Shipping profile: the picker and its New profile button share one height. */
+.se-inline .se-profile-trigger { flex: 1; min-width: 0; width: auto; height: 44px; padding: 0 12px 0 14px; border-radius: 10px; border-color: #d5dbe7; background: #fff; font-size: 14px; }
+.se-inline .se-profile-trigger:hover { border-color: #b7c5ff; }
+.se-inline .button.se-profile-new { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 44px; min-height: 44px; margin: 0; padding: 0 16px; border-radius: 10px; }

@@ -2,6 +2,7 @@
 import { ArrowDown, ArrowUp, Info, Plus, Truck, X } from "lucide-react";
 import { MAX_ACTIVE_RATES, MAX_RATES, parseMoney } from "@/lib/store-input";
 import { formatMoney } from "@/lib/store-config";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch, TextField } from "./fields";
 import { blankRate, type Draft, type ProfileDraft, type RateDraft } from "./draft";
 
@@ -27,6 +28,10 @@ export function ShippingTab({ draft, update }: Props) {
     const [rate] = us.splice(index, 1); us.splice(index + delta, 0, rate);
     return { ...current, rates: [...us, ...other] };
   });
+  const profileItems = draft.profiles.map((entry) => ({
+    value: entry.id,
+    label: `${entry.name || "Unnamed profile"}${entry.usedBy.length ? ` (also used by ${entry.usedBy.length})` : ""}`,
+  }));
   const create = () => {
     const id = crypto.randomUUID();
     update((current) => ({
@@ -40,11 +45,11 @@ export function ShippingTab({ draft, update }: Props) {
     <div className="se-field">
       <span className="se-label"><label className="se-label-text" htmlFor="se-profile">Shipping profile</label></span>
       <div className="se-inline">
-        <select id="se-profile" value={draft.shippingProfileId ?? ""} onChange={(event) => update((current) => ({ ...current, shippingProfileId: event.target.value || null }))}>
-          <option value="">Choose a profile…</option>
-          {draft.profiles.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}{entry.usedBy.length ? ` (also used by ${entry.usedBy.length})` : ""}</option>)}
-        </select>
-        <button type="button" className="button secondary small" onClick={create}><Plus size={15} aria-hidden />New profile</button>
+        <Select items={profileItems} value={draft.shippingProfileId ?? null} onValueChange={(next) => update((current) => ({ ...current, shippingProfileId: next ? String(next) : null }))}>
+          <SelectTrigger id="se-profile" className="se-profile-trigger"><SelectValue placeholder="Choose a profile…" /></SelectTrigger>
+          <SelectContent>{profileItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+        </Select>
+        <button type="button" className="button secondary se-profile-new" onClick={create}><Plus size={15} aria-hidden />New profile</button>
       </div>
       <span className="field-help">Profiles can be shared, so stores that ship from the same supplier stay in step.</span>
     </div>
