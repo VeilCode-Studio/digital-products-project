@@ -161,6 +161,8 @@ function ConfirmDialog({
 
 export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** Installed apps (lib/apps.ts). */ apps?: readonly AppKey[] | null }) {
   const productId = data.product.id;
+  // The workspace whose folder the store's media sits in: checks against any other would refuse every file.
+  const storeId = data.product.storeId ?? STORE_ID;
   const [baseline, setBaseline] = useState<Draft>(() => toDraft(data));
   const [draft, setDraft] = useState<Draft>(baseline);
   const [revision, setRevision] = useState(data.product.revision);
@@ -210,12 +212,12 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
     [draft.profiles, baseline.profiles],
   );
   const problems = useMemo(
-    () => saveProblems(draft, STORE_ID, productId, changedProfiles),
-    [draft, productId, changedProfiles],
+    () => saveProblems(draft, storeId, productId, changedProfiles),
+    [draft, storeId, productId, changedProfiles],
   );
   const readiness = useMemo(
-    () => publishProblems(draft, STORE_ID, productId, data.sharedSupportEmail),
-    [draft, productId, data.sharedSupportEmail],
+    () => publishProblems(draft, storeId, productId, data.sharedSupportEmail),
+    [draft, storeId, productId, data.sharedSupportEmail],
   );
   const pageProblem =
     problems.find((problem) => problem.tab === "page") ?? null;
@@ -456,9 +458,9 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
   }, [dirty, save]);
 
   // The page in this workspace's own namespace (the studio previews it outside any storefront frame).
-  const pagePath = `${storePath(data.product.storeId ?? STORE_ID)}/s/${encodeURIComponent(saved.slug)}`;
+  const pagePath = `${storePath(storeId)}/s/${encodeURIComponent(saved.slug)}`;
   // Where shoppers find it: inside its storefront, when it belongs to one.
-  const livePath = productPath({ store_id: data.product.storeId ?? STORE_ID, storefront_id: data.product.storefrontId, kind: "physical", slug: saved.slug });
+  const livePath = productPath({ store_id: storeId, storefront_id: data.product.storefrontId, kind: "physical", slug: saved.slug });
   const previewPath = `${pagePath}?preview=1`;
   // Once this visit has sent a draft, the frame shows the latest one; edits then redraw it in place.
   const framePath = `${previewPath}&studio=1${livePreview.version > 0 ? "&draft=1" : ""}`;

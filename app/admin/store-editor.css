@@ -17,7 +17,8 @@
 .se-error > span { flex: 1; min-width: 200px; }
 
 /* Layout: the visual editor. Steps and their settings on the left, the live page on the right. */
-.se-studio { --ss-top: 82px; }
+/* Below the admin top bar (66px), and the environment banner where there is one. */
+.se-studio { --ss-top: calc(var(--env-banner, 0px) + 82px); }
 .ss-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 24px; margin: -12px 0 20px; scroll-margin-top: 80px; }
 .ss-top-title { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 320px; }
 .ss-top-title > div { min-width: 0; }
