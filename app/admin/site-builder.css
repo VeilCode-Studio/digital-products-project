@@ -2750,3 +2750,66 @@ a.template-place-row:hover {
     overflow-x: visible;
   }
 }
+
+/* ---------- Shop page at studio preview widths ---------- */
+/* The live shop shows its filter sidebar from a desktop window's width (catalog-site.css). The preview is
+   narrower than the window it sits in, so it decides by its own width: below a desktop's it shows the
+   Filters button shoppers get on tablets, and at desktop width a slimmer sidebar in the preview's type. */
+@container (max-width: 999px) {
+  .builder-preview-stage .catalog-shop-body[data-filters="true"] {
+    display: block;
+  }
+  .builder-preview-stage .catalog-shop-body[data-filters="true"] .catalog-filters {
+    display: none;
+  }
+  .builder-preview-stage .catalog-shop-body[data-filters="true"] .catalog-grid {
+    grid-template-columns: repeat(min(var(--site-columns), 3), minmax(0, 1fr));
+  }
+  .builder-preview-stage .catalog-filter-button {
+    display: inline-flex;
+  }
+}
+/* Tablet and phone widths: two columns, as everywhere else in the preview. */
+@container (max-width: 900px) {
+  .builder-preview-stage .catalog-shop-body[data-filters="true"] .catalog-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@container (min-width: 1000px) {
+  .builder-preview-stage .catalog-shop-body[data-filters="true"] {
+    display: grid;
+    grid-template-columns: 170px minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+  .builder-preview-stage .catalog-shop-body[data-filters="true"] .catalog-filters {
+    display: block;
+  }
+  .builder-preview-stage .catalog-filter-button {
+    display: none;
+  }
+}
+.builder-preview-stage .catalog-filter-group {
+  padding: 12px 0;
+}
+.builder-preview-stage .catalog-filter-group legend {
+  margin-bottom: 8px;
+  font-size: 9px;
+}
+.builder-preview-stage .catalog-check {
+  gap: 8px;
+  min-height: 26px;
+  font-size: 10px;
+}
+.builder-preview-stage .catalog-check input {
+  width: 13px;
+  height: 13px;
+}
+.builder-preview-stage .catalog-check small {
+  font-size: 9px;
+}
+.builder-preview-stage .catalog-filter-button {
+  height: 32px;
+  padding: 0 12px;
+  font-size: 10px;
+}

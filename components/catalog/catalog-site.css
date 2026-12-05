@@ -888,9 +888,10 @@ body:has(.environment-banner) .catalog-header {
 }
 .catalog-product-info {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: 12px;
+  gap: 2px 12px;
   margin-top: 14px;
   font-size: 15px;
   line-height: 1.4;
