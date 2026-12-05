@@ -2347,12 +2347,14 @@ body:has(.environment-banner) .catalog-header {
   opacity: 0.85;
   line-height: 1.6;
 }
+/* The button drops under the field before the field gets too narrow to type in. */
 .catalog-newsletter-form > div {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
 }
 .catalog-newsletter-form input[type="email"] {
-  flex: 1;
+  flex: 1 1 200px;
   min-width: 0;
   min-height: 52px;
   padding: 0 18px;

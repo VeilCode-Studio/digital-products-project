@@ -2813,3 +2813,45 @@ a.template-place-row:hover {
   padding: 0 12px;
   font-size: 10px;
 }
+
+/* ---------- Email sign-up block at studio preview widths ---------- */
+/* Its two columns and heading size follow the window on a live store; the preview uses its own width
+   and the preview's smaller type, so the field never collapses next to the button. */
+.builder-preview-stage .catalog-newsletter {
+  padding: clamp(22px, 4cqi, 40px);
+  gap: 16px 28px;
+}
+.builder-preview-stage .catalog-newsletter h2 {
+  font-size: clamp(18px, 3.2cqi, 28px);
+}
+.builder-preview-stage .catalog-newsletter p {
+  font-size: 10px;
+}
+.builder-preview-stage .catalog-newsletter-form input[type="email"] {
+  flex-basis: 140px;
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 10px;
+}
+.builder-preview-stage .catalog-newsletter .catalog-button {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 10px;
+}
+.builder-preview-stage .catalog-newsletter .catalog-button svg {
+  width: 12px;
+  height: 12px;
+}
+.builder-preview-stage .catalog-newsletter-form small {
+  font-size: 9px;
+}
+@container (max-width: 900px) {
+  .builder-preview-stage .catalog-newsletter {
+    grid-template-columns: 1fr;
+  }
+}
+@container (max-width: 520px) {
+  .builder-preview-stage .catalog-newsletter-form > div {
+    flex-direction: column;
+  }
+}
