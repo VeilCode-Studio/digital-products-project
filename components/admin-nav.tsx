@@ -190,6 +190,7 @@ export function AdminNav({
                 href={href}
                 className={active === href ? "active" : ""}
                 aria-current={active === href ? "page" : undefined}
+                title={label}
               >
                 <Icon size={18} />
                 {label}

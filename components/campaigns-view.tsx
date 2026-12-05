@@ -53,6 +53,20 @@ const audienceOf = (d: { lists: AudienceList[]; buyersOnly: boolean; brands: str
   d.lists.length === ALL_LISTS.length && !d.buyersOnly && !d.brands.length
     ? null : { lists: d.lists, buyersOnly: d.buyersOnly, ...(d.brands.length ? { brands: d.brands } : {}) };
 const SHOWCASE_MAX = 3;
+const STATUS_LABELS: Record<string, string> = { draft: "Draft", sending: "Partly sent", sent: "Sent" };
+
+/** How far a campaign got: who it reached out of everyone it was meant for, as a bar. */
+function Reached({ campaign: c }: { campaign: EmailCampaign }) {
+  if (c.status === "draft") return <span className="campaign-reach is-empty">Not sent yet</span>;
+  const total = Math.max(c.recipients, c.sent_count);
+  const share = total ? Math.round((c.sent_count / total) * 100) : 0;
+  const left = total - c.sent_count;
+  return <div className="campaign-reach" aria-label={`Reached ${c.sent_count} of ${people(total)}`}>
+    <span className="campaign-reach-figure"><strong>{c.sent_count}</strong>{" "}<span>/ {people(total)}</span></span>
+    <span className="campaign-reach-bar" aria-hidden="true"><span style={{ width: `${share}%` }} /></span>
+    <small>{left > 0 ? `${share}% · ${left} still to send` : total ? "Everyone on the list" : "Nobody to send to"}</small>
+  </div>;
+}
 
 /** The Email campaigns page (/admin/campaigns): write an email, check it in your inbox, send it to your list. */
 export function CampaignsView({ campaigns, audience: summary, ownerEmail, products = [] }: {
@@ -133,7 +147,6 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
     });
     document.getElementById("campaign-editor")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
-  const status = (c: EmailCampaign) => (c.status === "sent" ? `Sent ${c.sent_at ? when(c.sent_at) : ""}` : c.status === "sending" ? "Partly sent" : "Draft");
 
   return <>
     <div className="campaign-audience">
@@ -241,9 +254,9 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
         <thead><tr><th>Subject</th><th>To</th><th>Status</th><th>Reached</th><th><span className="sl-sr">Actions</span></th></tr></thead>
         <tbody>{campaigns.map((c) => <tr key={c.id}>
           <td><strong>{c.subject}</strong><small>Created {when(c.created_at)}</small></td>
-          <td><strong>{describeAudience(c.audience ?? null, summary.brands)}</strong>{c.status === "draft" && <small>{people(audienceCount(summary, c.audience ?? null))} now</small>}</td>
-          <td><strong>{status(c)}</strong></td>
-          <td><strong>{c.sent_count}</strong><small>{c.status === "draft" ? "Not sent yet" : `of ${c.recipients}`}</small></td>
+          <td><span className="campaign-to">{describeAudience(c.audience ?? null, summary.brands)}</span>{c.status === "draft" && <small>{people(audienceCount(summary, c.audience ?? null))} now</small>}</td>
+          <td><span className={`campaign-status ${c.status}`}>{STATUS_LABELS[c.status] ?? c.status}</span>{c.status !== "draft" && c.sent_at && <small>{when(c.sent_at)}</small>}</td>
+          <td><Reached campaign={c} /></td>
           <td className="sl-actions">
             {c.status === "draft" && <>
               <button type="button" className="button secondary small action-edit" onClick={() => edit(c)}><Pencil size={14} aria-hidden="true" />Edit</button>

@@ -8,6 +8,7 @@ import { AdminProfileMenu, SignOutButton } from "./admin-account-menu";
 import { AdminNav, AdminNavProvider } from "./admin-nav";
 import { ownerProfile } from "@/lib/owner-profile";
 import { monaSans } from "@/app/studio-fonts";
+import { SidebarToggle } from "./sidebar-toggle";
 
 /**
  * The workspace frame: sidebar, top bar and content area. It is rendered once by the workspace layout
@@ -21,6 +22,7 @@ export function AdminShell({
   platformAdmin = false,
   featureFlags,
   apps,
+  sidebarCollapsed = false,
 }: {
   children: React.ReactNode;
   /** Older callers named the active link; the nav now reads it from the URL. */
@@ -32,11 +34,13 @@ export function AdminShell({
   /** Installed apps (lib/apps.ts); their pages join the sidebar. */
   apps?: readonly AppKey[];
   owner?: Pick<User, "email" | "user_metadata">;
+  /** The owner folded the sidebar to icons last time. */
+  sidebarCollapsed?: boolean;
 }) {
   const profile = ownerProfile(owner);
   return (
     <AdminNavProvider>
-      <div className={`admin-shell ${monaSans.variable}`}>
+      <div className={`admin-shell ${monaSans.variable}`} data-sidebar={sidebarCollapsed ? "collapsed" : "open"}>
         <aside className="admin-sidebar">
           <Brand name={storeName} />
           <AdminNav featureFlags={featureFlags} apps={apps} />
@@ -62,7 +66,10 @@ export function AdminShell({
         </aside>
         <div className="admin-main">
           <header className="admin-topbar">
-            <span>Studio workspace</span>
+            <div className="admin-topbar-title">
+              <SidebarToggle initialCollapsed={sidebarCollapsed} />
+              <span>Studio workspace</span>
+            </div>
             <div className="admin-topbar-actions">
               <Link
                 href={storefrontHref}

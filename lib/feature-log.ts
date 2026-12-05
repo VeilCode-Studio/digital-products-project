@@ -14,6 +14,12 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Expanded storefront preview", area: "Build", added: "2026-12-05", href: "/admin/site",
+    summary: "Expand the studio's live preview to most of the screen. Click any part of the storefront and its editor slides in beside the preview, so you change it while you watch; Esc closes the editor, then the preview." },
+  { name: "Folding sidebar", area: "Platform", added: "2026-12-05", href: "/admin",
+    summary: "Fold the workspace sidebar to an icon rail for more room, from the button beside Studio workspace or with Ctrl + . — it stays the way you left it." },
+  { name: "Clearer campaign results", area: "Grow", added: "2026-12-05", href: "/admin/campaigns",
+    summary: "Each sent email shows a status pill and how far it got, as people reached out of everyone on its lists with a progress bar." },
   { name: "Product photos and buttons that show in every inbox", area: "Grow", added: "2026-12-05", href: "/admin/campaigns",
     summary: "Email product photos are sent as small, fast JPEGs instead of the original uploads, and every email button (campaigns, bag reminders, gift cards, order updates, sign-up confirmations) is built so Gmail, Outlook and dark mode keep it solid and readable." },
   { name: "Email lists per brand", area: "Grow", added: "2026-12-05", href: "/admin/campaigns",

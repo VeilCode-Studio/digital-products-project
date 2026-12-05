@@ -12,6 +12,8 @@ import {workspaceAccess} from "@/lib/workspace-access";
 import { installedApps } from "@/lib/workspace-apps";
 import {WorkspaceAccessBoundary} from "@/components/workspace-access-boundary";
 import Link from 'next/link';
+import { cookies } from "next/headers";
+import { SIDEBAR_COOKIE } from "@/components/sidebar-toggle";
 import '../billing.css';
 
 /**
@@ -35,6 +37,7 @@ export default async function WorkspaceLayout({
       platformAdmin={isPlatformAdmin(owner.id)}
       featureFlags={flags}
       apps={apps}
+      sidebarCollapsed={(await cookies()).get(SIDEBAR_COOKIE)?.value === "collapsed"}
       storeName={store.name}
       storefrontHref={
         flags.storefronts && store.site_published

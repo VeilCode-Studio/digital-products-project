@@ -14,7 +14,10 @@ import {
   LayoutTemplate,
   LayoutGrid,
   Lightbulb,
+  Maximize2,
   Monitor,
+  PanelLeftClose,
+  PanelLeftOpen,
   Package,
   Paintbrush,
   Plus,
@@ -25,6 +28,7 @@ import {
   Sparkles,
   Trash2,
   ChevronDown,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -156,6 +160,31 @@ export function SiteBuilder({
   const doneChecks = checks.filter((c) => c.done).length;
   const nextCheck = checks.find((c) => !c.done);
   const panelRef = useRef<HTMLDivElement>(null);
+  // The big preview: most of the screen, with the editor sliding in beside it when something is clicked.
+  const [expanded, setExpanded] = useState(false),
+    [drawer, setDrawer] = useState(false);
+  const closeExpanded = () => {
+    setExpanded(false);
+    setDrawer(false);
+  };
+  useEffect(() => {
+    if (!expanded) return;
+    const root = document.documentElement;
+    const overflow = root.style.overflow;
+    root.style.overflow = "hidden";
+    const onKey = (event: KeyboardEvent) => {
+      // A dialog opened from the preview (the bag) closes itself first.
+      if (event.key !== "Escape" || document.querySelector("dialog[open]")) return;
+      event.preventDefault();
+      if (drawer) setDrawer(false);
+      else setExpanded(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => {
+      root.style.overflow = overflow;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [expanded, drawer]);
   useEffect(() => {
     if (!focusSection) return;
     const card = document.getElementById(`builder-section-${focusSection}`);
@@ -187,6 +216,7 @@ export function SiteBuilder({
     if (!target?.dataset.edit) return;
     event.stopPropagation();
     const where = target.dataset.edit;
+    if (expanded) setDrawer(true);
     if (where.startsWith("section:")) {
       setStep("home");
       setFocusSection(where.slice(8));
@@ -359,8 +389,21 @@ export function SiteBuilder({
           )}
         </div>
       </header>
-      <div className="builder-workspace">
+      <div
+        className={`builder-workspace${expanded ? " is-expanded" : ""}${expanded && drawer ? " is-editing" : ""}`}
+      >
+        {expanded && (
+          <div className="builder-focus-backdrop" aria-hidden="true" onClick={closeExpanded} />
+        )}
         <aside className="builder-controls">
+          {expanded && drawer && (
+            <div className="builder-drawer-head">
+              <span>Editing your storefront<small>Changes show in the preview as you type</small></span>
+              <Button variant="ghost" size="icon" aria-label="Close the editor" onClick={() => setDrawer(false)}>
+                <PanelLeftClose size={17} />
+              </Button>
+            </div>
+          )}
           <nav aria-label="Store builder">
             {STEPS.map(({ id, label, icon: Icon }, index) => (
               <Button
@@ -1726,7 +1769,8 @@ export function SiteBuilder({
         </aside>
         <section
           className="builder-preview"
-          aria-label="Live storefront preview"
+          aria-label={expanded ? "Expanded storefront preview" : "Live storefront preview"}
+          role={expanded ? "dialog" : undefined}
         >
           <div className="builder-preview-bar">
             <span>
@@ -1752,6 +1796,28 @@ export function SiteBuilder({
               >
                 <Smartphone size={17} />
               </Button>
+            </div>
+            <div className="builder-preview-tools">
+              {expanded && (
+                <Button
+                  variant="ghost"
+                  aria-pressed={drawer}
+                  onClick={() => setDrawer((open) => !open)}
+                >
+                  {drawer ? <PanelLeftClose size={16} /> : <PanelLeftOpen size={16} />}
+                  {drawer ? "Hide editor" : "Show editor"}
+                </Button>
+              )}
+              {expanded ? (
+                <Button variant="ghost" aria-label="Close the expanded preview (Esc)" title="Close (Esc)" onClick={closeExpanded}>
+                  <X size={17} />
+                </Button>
+              ) : (
+                <Button variant="ghost" title="Open a larger preview" onClick={() => setExpanded(true)}>
+                  <Maximize2 size={15} />
+                  Expand
+                </Button>
+              )}
             </div>
           </div>
           <div
