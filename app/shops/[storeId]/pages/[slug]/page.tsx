@@ -21,7 +21,7 @@ export async function generateMetadata({
     : null;
   const page = site?.pages.find((p) => p.slug === slug);
   if (!site || !page) return { title: "Page" };
-  return storefrontMetadata(storeId, site, { path: `/pages/${page.slug}`, title: page.title, description: page.body });
+  return storefrontMetadata(storeId, site, { path: `/pages/${page.slug}`, title: page.title, description: page.body, seo: page.seo });
 }
 export default async function Content({
   params,

@@ -15,20 +15,15 @@ import { JsonLd } from "@/components/site/json-ld";
 import { siteImageUrl, storefrontMetadata, storefrontUrl } from "@/lib/storefront-seo";
 import { storefrontLd } from "@/lib/seo";
 import type { Metadata } from "next";
+import { homeTitle } from "@/lib/seo-settings";
 
 export const dynamic = "force-dynamic";
-
-/** The brand's name, plus its description's first sentence when that is short enough for a title. */
-function homeTitle(name: string, description: string) {
-  const first = description.split(/(?<=[.!?])\s/)[0]?.replace(/[.!]$/, "").trim() ?? "";
-  return first && name.length + first.length <= 62 && first.toLowerCase() !== name.toLowerCase() ? `${name} | ${first}` : name;
-}
 
 export async function generateMetadata({ params }: { params: Promise<{ storeId: string }> }): Promise<Metadata> {
   const { storeId } = await params;
   const site = STORE_UUID.test(storeId) ? await requestedPublishedSite(storeId) : null;
   if (!site) return {};
-  return storefrontMetadata(storeId, site, { path: "", title: { absolute: homeTitle(site.name, site.description) } });
+  return storefrontMetadata(storeId, site, { path: "", title: { absolute: homeTitle(site.name, site.description) }, seo: site.seo });
 }
 
 export default async function Shop({

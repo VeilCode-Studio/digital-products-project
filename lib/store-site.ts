@@ -1,3 +1,4 @@
+import { parseSeo, SeoSettingsError, type SeoSettings } from "./seo-settings";
 import { parseCountdownEnd } from "./countdown-time";
 import { contrastRatio, onAccent } from "./color-contrast";
 
@@ -136,12 +137,15 @@ export type SiteCollection = {
   productIds: string[];
   /** The collection's tile photo; without one the tile shows its first product's photo. */
   imagePath?: string | null;
+  /** Search and sharing settings (lib/seo-settings.ts); empty fields use the automatic text. */
+  seo?: SeoSettings;
 };
 export type SitePage = {
   id: string;
   slug: string;
   title: string;
   body: string;
+  seo?: SeoSettings;
 };
 export type SiteSection = {
   id: string;
@@ -198,6 +202,8 @@ export type StoreSite = {
   social?: { network: SocialNetwork; url: string }[];
   /** A short line in the footer; without one the footer shows the store description. */
   footerNote?: string;
+  /** The home page's search and sharing settings (lib/seo-settings.ts). */
+  seo?: SeoSettings;
 };
 export type SiteProduct = {
   description?: string;
@@ -281,6 +287,15 @@ const SITE_VIDEO = /^[0-9a-f-]{36}\/site\/[0-9a-f-]{36}\.(mp4|webm)$/;
 export const isSiteVideo = (path: string) => SITE_VIDEO.test(path);
 const siteMedia = (v: unknown) =>
   v == null ? null : typeof v === "string" && SITE_IMAGE.test(v) ? v : fail("Choose an image uploaded to this store.");
+/** Search settings, with a photo that must be one uploaded to this store. */
+const siteSeo = (v: unknown) => {
+  try {
+    return parseSeo(v, (path) => siteMedia(path) ?? fail("Choose a share photo uploaded to this store."));
+  } catch (error) {
+    if (error instanceof SeoSettingsError) fail(error.message);
+    throw error;
+  }
+};
 const siteVideo = (v: unknown) =>
   v == null ? null : typeof v === "string" && SITE_VIDEO.test(v) ? v : fail("Choose a video uploaded to this store.");
 /** What a block may point at: checked against one storefront, or only for shape in the saved-block library. */
@@ -457,6 +472,7 @@ export function parseStoreSite(value: unknown): StoreSite {
         description: text(c.description, 400, "Collection description"),
         productIds: ids(c.productIds),
         ...(c.imagePath != null ? { imagePath: media(c.imagePath) } : {}),
+        ...(() => { const seo = siteSeo(c.seo); return seo ? { seo } : {}; })(),
       };
     }),
     (x) => x.slug,
@@ -471,6 +487,7 @@ export function parseStoreSite(value: unknown): StoreSite {
         slug: slug(p.slug),
         title: text(p.title, 80, "Page title", true),
         body: text(p.body, 12000, "Page content"),
+        ...(() => { const seo = siteSeo(p.seo); return seo ? { seo } : {}; })(),
       };
     }),
     (x) => x.slug,
@@ -549,6 +566,7 @@ export function parseStoreSite(value: unknown): StoreSite {
     sections,
     ...(social.length ? { social } : {}),
     ...(footerNote ? { footerNote } : {}),
+    ...(() => { const seo = siteSeo(r.seo); return seo ? { seo } : {}; })(),
     ...(typeof r.template === "string" && /^[a-z][a-z-]{0,39}$/.test(r.template)
       ? { template: r.template }
       : {}),

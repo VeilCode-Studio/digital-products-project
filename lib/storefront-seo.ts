@@ -4,6 +4,7 @@ import { publicSiteUrl } from "./site-domains";
 import { requestedStorefrontId } from "./storefront-request";
 import { siteMediaSrc, type StoreSite } from "./store-site";
 import { breadcrumbLd, snippet } from "./seo";
+import type { SeoSettings } from "./seo-settings";
 
 // What search engines read on a storefront's own pages (home, shop, collections, content pages).
 // Each page names one canonical address: the storefront's custom domain when it has one, otherwise
@@ -32,17 +33,23 @@ export async function storefrontMetadata(
     title: string | { absolute: string };
     description?: string | null;
     image?: string | null;
+    /** The owner's own settings for this page; they win over the automatic text. */
+    seo?: SeoSettings;
   },
 ): Promise<Metadata> {
   const base = await storefrontUrl(storeId);
   const canonical = `${base}${page.path}` || base;
-  const description = snippet(page.description || site.description) || undefined;
-  const image = siteImageUrl(page.image ?? site.heroImagePath ?? site.logoPath, `${base}/`);
-  const shareTitle = typeof page.title === "string" ? `${page.title} | ${site.name}` : page.title.absolute;
+  const seo = page.seo;
+  const title = seo?.title ? { absolute: seo.title } : page.title;
+  const description = (seo?.description ?? snippet(page.description || site.description)) || undefined;
+  const image = siteImageUrl(seo?.image ?? page.image ?? site.heroImagePath ?? site.logoPath, `${base}/`);
+  const shareTitle = typeof title === "string" ? `${title} | ${site.name}` : title.absolute;
   return {
-    title: page.title,
+    title,
     description,
     alternates: { canonical },
+    // Hidden pages stay reachable and their links are still followed; they just aren't listed.
+    ...(seo?.hidden ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       type: "website",
       siteName: site.name,
@@ -71,4 +78,11 @@ export async function productBreadcrumb(product: { id: string; name: string; sto
     ...(collection ? [{ name: collection.name, url: `${base}/collections/${collection.slug}` }] : []),
     { name: product.name, url: canonical },
   ]);
+}
+
+/** A storefront's name, for titles like "Linen shirt | Brand" on its product pages. */
+export async function storefrontName(storeId: string | undefined, storefrontId: string | null | undefined) {
+  if (!storeId || !storefrontId) return null;
+  const { publishedSite } = await import("./storefronts");
+  return (await publishedSite(storeId, storefrontId).catch(() => null))?.name ?? null;
 }

@@ -4,6 +4,9 @@ import type { CatalogProduct } from "./catalog.types";
 import type { Storefront } from "./storefront";
 import type { PublicReview } from "./reviews";
 import type { StorePolicies } from "./store-policies";
+import { snippet } from "./seo-settings";
+
+export { snippet };
 
 // What search engines and link previews read: absolute URLs, and schema.org Product data that makes
 // products eligible for Google's free listings. Only production is ever indexed (app/robots.ts).
@@ -117,14 +120,6 @@ export function physicalProductLd(store: Storefront, images: string[], ratings?:
     })),
     ...ratingLd(ratings),
   };
-}
-
-/** Plain text for a meta description: no line breaks or markdown marks, cut at a word near `max`. */
-export function snippet(text: string | null | undefined, max = 155) {
-  const plain = (text ?? "").replace(/[#*_>`~[\]]/g, "").replace(/\s+/g, " ").trim();
-  if (plain.length <= max) return plain;
-  const cut = plain.slice(0, max - 1);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max * 0.6)).replace(/[\s,;:.-]+$/, "")}…`;
 }
 
 /** "Home › Collection › Product": Google uses it to understand where a page sits in the store. */

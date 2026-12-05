@@ -9,6 +9,8 @@ import { heroOf, PhysicalProductView, wantsRelated, type RelatedCatalog } from "
 import { previewPath, signInForPreview } from "@/lib/preview-access";
 import { publicProductUrl } from "@/lib/domains";
 import { getEnv } from "@/lib/env";
+import { storefrontName } from "@/lib/storefront-seo";
+import { snippet } from "@/lib/seo";
 import { siteProducts } from "@/lib/site-products";
 import { siteBaseForRequest } from "@/lib/site-domains";
 import { requestedPublishedSite } from "@/lib/storefront-request";
@@ -33,14 +35,20 @@ export async function generateMetadata(props: Params): Promise<Metadata> {
   const { store } = await load(props);
   if (!store) return { title: "Store not found" };
   const canonical = await publicProductUrl({ ...store.product, kind: "physical" });
-  const image = heroOf(store)?.data.media.find((item) => item.kind === "image");
-  const title = store.brand.name === store.product.name ? store.product.name : `${store.product.name} | ${store.brand.name}`;
+  const seo = store.page.seo;
+  const photo = heroOf(store)?.data.media.find((item) => item.kind === "image");
+  const image = seo?.image ? { url: store.mediaBase + seo.image, alt: store.product.name } : photo ? { url: store.mediaBase + photo.path, alt: photo.alt || store.product.name } : null;
+  // A storefront product carries its storefront's name; a standalone store its own brand's.
+  const brand = (await storefrontName(store.product.store_id, store.product.storefront_id)) ?? store.brand.name;
+  const title = seo?.title || (!brand || brand === store.product.name ? store.product.name : `${store.product.name} | ${brand}`);
+  const description = seo?.description || snippet(store.product.tagline || heroOf(store)?.data.subheadline || store.product.description) || undefined;
   return {
     title: { absolute: title },
-    description: store.product.tagline || heroOf(store)?.data.subheadline || undefined,
+    description,
     alternates: { canonical },
-    openGraph: { title, description: store.product.tagline || undefined, url: canonical, images: image ? [{ url: store.mediaBase + image.path, alt: image.alt }] : undefined },
-    ...(store.product.draft ? { robots: { index: false, follow: false } } : {}),
+    openGraph: { type: "website", siteName: brand || undefined, title, description, url: canonical, images: image ? [image] : undefined },
+    twitter: { card: image ? "summary_large_image" : "summary", title, description },
+    ...(store.product.draft ? { robots: { index: false, follow: false } } : seo?.hidden ? { robots: { index: false, follow: true } } : {}),
   };
 }
 

@@ -27,7 +27,7 @@ export type Draft = {
   page: StorePage; options: OptionDraft[]; variants: VariantDraft[];
   shippingProfileId: string | null; profiles: ProfileDraft[]; policies: PoliciesDraft;
 };
-export type TabId = "product" | "page" | "brand" | "shipping" | "policies" | "media" | "publish";
+export type TabId = "product" | "page" | "brand" | "shipping" | "policies" | "media" | "search" | "publish";
 
 const numberText = (value: unknown, fallback: number) => String(typeof value === "number" && Number.isInteger(value) ? value : fallback);
 
@@ -164,7 +164,7 @@ export function saveProblems(draft: Draft, storeId: string, productId: string, c
   try { parseStorePage(draft.page, storeId, productId); } catch (error) {
     if (!(error instanceof StorePageError)) throw error;
     const described = describePageError(error.message, draft.page, SECTION_LABELS);
-    problems.push({ tab: "page", text: described.text, section: described.section });
+    problems.push({ tab: error.message.startsWith("page.seo") ? "search" : "page", text: described.text, section: described.section });
   }
   try { parseBrand({ ...draft.brand, supportEmail: draft.brand.supportEmail || null, tiktokPixelId: draft.brand.tiktokPixelId || null, metaPixelId: draft.brand.metaPixelId || null }, storeId, productId); } catch (error) {
     if (error instanceof BrandError) problems.push({ tab: "brand", text: error.message }); else throw error;

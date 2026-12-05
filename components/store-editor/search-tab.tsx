@@ -1,0 +1,107 @@
+"use client";
+import { Search } from "lucide-react";
+import { SearchChecklist, SearchSettings } from "@/components/seo/search-settings";
+import { seoChecks, snippet, type SeoSettings } from "@/lib/seo-settings";
+import { ImagePathField, MediaThumb } from "./media";
+import type { Draft } from "./draft";
+
+/** The product page's title and description on Google, its photo when shared, and whether it's listed. */
+export function SearchTab({ draft, update, url }: {
+  draft: Draft;
+  update: (change: (current: Draft) => Draft) => void;
+  /** Where shoppers find the page. */
+  url: string;
+}) {
+  const hero = draft.page.sections.find((section) => section.type === "hero");
+  const media = hero?.type === "hero" ? hero.data.media : [];
+  const brand = draft.brand.name.trim();
+  const auto = {
+    title: !brand || brand === draft.name ? draft.name : `${draft.name} | ${brand}`,
+    description: snippet(draft.tagline || (hero?.type === "hero" ? hero.data.subheadline : "")),
+  };
+  const seo = draft.page.seo;
+  const photosWithoutAlt = media.filter((item) => item.kind === "image" && !item.alt.trim()).length;
+  const issues = seoChecks([{
+    label: "This page",
+    where: "search",
+    title: seo?.title || auto.title,
+    description: seo?.description || auto.description,
+    hidden: seo?.hidden,
+    photosWithoutAlt,
+  }]);
+  const describe = (path: string, alt: string) =>
+    update((current) => ({
+      ...current,
+      page: {
+        ...current.page,
+        sections: current.page.sections.map((section) =>
+          section.type === "hero"
+            ? { ...section, data: { ...section.data, media: section.data.media.map((item) => (item.path === path ? { ...item, alt } : item)) } }
+            : section,
+        ),
+      },
+    }));
+  const photos = media.filter((item) => item.kind === "image");
+  const set = (next: SeoSettings | undefined) =>
+    update((current) => {
+      const page = { ...current.page };
+      if (next && Object.values(next).some(Boolean)) page.seo = next;
+      else delete page.seo;
+      return { ...current, page };
+    });
+  return (
+    <section className="workspace-panel form-panel">
+      <div className="form-section-heading">
+        <span className="step-number"><Search size={15} aria-hidden /></span>
+        <div>
+          <h2>Search & sharing</h2>
+          <p>
+            Your page already has a title and description made from the product&apos;s
+            name and tagline. Write your own where you can say it better.
+          </p>
+        </div>
+      </div>
+      <SearchChecklist issues={issues} />
+      <div className="seo-page-list" style={{ marginTop: 18 }}>
+        <SearchSettings
+          label="This page"
+          siteName={brand || draft.name}
+          url={url}
+          auto={auto}
+          value={seo}
+          onChange={set}
+          image={
+            <ImagePathField
+              label="Photo for shared links"
+              value={seo?.image ?? null}
+              onChange={(image) => set({ ...seo, image: image ?? undefined })}
+            />
+          }
+        />
+      </div>
+      {photos.length > 0 && (
+        <div className="seo-photos">
+          <h3>Describe your photos</h3>
+          <p className="field-help">
+            A few words on what each photo shows, like “Sage linen shirt, front view”. Google Images
+            reads them, and so do screen readers for shoppers who can&apos;t see the photos.
+          </p>
+          <ul>
+            {photos.map((item, index) => (
+              <li key={item.path}>
+                <MediaThumb path={item.path} sizes="64px" alt={item.alt} />
+                <input
+                  aria-label={`Description of photo ${index + 1}`}
+                  value={item.alt}
+                  maxLength={160}
+                  placeholder="What the photo shows"
+                  onChange={(event) => describe(item.path, event.target.value)}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
+  );
+}

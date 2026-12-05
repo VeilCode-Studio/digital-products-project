@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Search & sharing settings", area: "Build", added: "2026-12-05", href: "/admin/site",
+    summary: "Every storefront page and product page is search-ready on its own, and now each one can have its own Google title, description and shared-link photo, with a preview of the Google listing, character counters, a Show in search results switch and a checklist that flags duplicate titles, missing descriptions and photos without descriptions. Find it under Search & sharing in the studio and Search in each product's editor." },
   { name: "Browsable theme previews", area: "Build", added: "2026-12-05", href: "/admin/templates",
     summary: "Previewing a complete theme opens the whole shop: menus, collections, every sample product page with its photos, options and details, the bag and the policy pages all work before you install it." },
   { name: "Visual store editor", area: "Build", added: "2026-12-05", href: "/admin/stores",

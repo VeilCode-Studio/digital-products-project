@@ -20,6 +20,7 @@ import {
   Plus,
   Rocket,
   Save,
+  Search,
   ShoppingBag,
   Smartphone,
   Sparkles,
@@ -62,6 +63,8 @@ import { Choice, LayoutPicker, Segmented } from "./builder-controls";
 import { SaveBlockButton, SavedBlockLibrary, SavedBlocksProvider } from "./saved-blocks";
 import { BlockOptions } from "./block-editor";
 import { PreviewStorefrontButton } from "./storefront-actions";
+import { SearchChecklist, SearchSettings } from "@/components/seo/search-settings";
+import { seoChecks, storefrontSeoPages, type SeoSettings } from "@/lib/seo-settings";
 
 const STEPS = [
   { id: "design", label: "Choose a design", icon: LayoutGrid },
@@ -71,6 +74,7 @@ const STEPS = [
   { id: "pages", label: "Pages & navigation", icon: FileText },
   { id: "look", label: "Fine-tune the look", icon: Paintbrush },
   { id: "home", label: "Homepage", icon: LayoutTemplate },
+  { id: "search", label: "Search & sharing", icon: Search },
   { id: "publish", label: "Ready to share", icon: Rocket },
 ];
 const fonts: Record<string, string> = {
@@ -219,6 +223,29 @@ export function SiteBuilder({
     setDirty(true);
     setError("");
     setMessage("");
+  }
+  // Search & sharing: the pages that take their own settings, and what Google would mind.
+  const [openSearch, setOpenSearch] = useState<string | null>("home");
+  const searchPages = storefrontSeoPages(site);
+  const searchIssues = seoChecks(
+    searchPages.map((page) => ({
+      label: page.label,
+      where: page.where,
+      title: page.seo?.title || page.auto.title,
+      description: page.seo?.description || page.auto.description,
+      hidden: page.seo?.hidden,
+    })),
+  );
+  function setSeo(where: string, seo: SeoSettings | undefined) {
+    const clean = seo && Object.values(seo).some(Boolean) ? seo : undefined;
+    if (where === "home") change({ seo: clean });
+    else if (where.startsWith("collection:"))
+      change({ collections: site.collections.map((c) => (c.id === where.slice(11) ? { ...c, seo: clean } : c)) });
+    else change({ pages: site.pages.map((p) => (p.id === where.slice(5) ? { ...p, seo: clean } : p)) });
+  }
+  function openSearchPage(where: string) {
+    setOpenSearch(where);
+    setTimeout(() => document.getElementById(`seo-${where}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 30);
   }
   function look(update: Partial<SiteLook>) {
     change({ look: { ...site.look, ...update } });
@@ -1592,9 +1619,63 @@ export function SiteBuilder({
                 )}
               </SavedBlocksProvider>
             )}
+            {step === "search" && (
+              <>
+                <span className="builder-kicker">08 / Found on Google</span>
+                <h2>How shoppers find you.</h2>
+                <p>
+                  Every page already has a title and description made from
+                  its name and words. Write your own where you can say it
+                  better; the preview shows roughly how Google lists it.
+                </p>
+                <SearchChecklist issues={searchIssues} onOpen={openSearchPage} />
+                <div className="seo-page-list">
+                  {searchPages.map((page) => (
+                    <details
+                      key={page.where}
+                      id={`seo-${page.where}`}
+                      className="seo-page"
+                      open={openSearch === page.where}
+                      onToggle={(event) => {
+                        const open = (event.currentTarget as HTMLDetailsElement).open;
+                        if (open) setOpenSearch(page.where);
+                        else if (openSearch === page.where) setOpenSearch(null);
+                      }}
+                    >
+                      <summary>
+                        {page.label}
+                        <small>{page.seo?.hidden ? "Hidden from search" : page.seo?.title || page.seo?.description ? "Your own words" : "Automatic"}</small>
+                      </summary>
+                      {openSearch === page.where && (
+                        <SearchSettings
+                          label={page.label}
+                          siteName={site.name}
+                          url={`${(liveUrl ?? base).replace(/\/$/, "")}${page.path}`}
+                          auto={page.auto}
+                          value={page.seo}
+                          onChange={(seo) => setSeo(page.where, seo)}
+                          image={
+                            <SiteImagePicker
+                              label="Photo for shared links (optional)"
+                              onPendingChange={imageBusy}
+                              value={page.seo?.image ?? null}
+                              onChange={(image) => setSeo(page.where, { ...page.seo, image: image ?? undefined })}
+                            />
+                          }
+                        />
+                      )}
+                    </details>
+                  ))}
+                </div>
+                <p className="builder-hint">
+                  Product pages have their own search settings in each
+                  product&apos;s editor, under Search.
+                </p>
+              </>
+            )}
             {step === "publish" && (
               <>
-                <span className="builder-kicker">08 / Ready for the world</span>
+                <span className="builder-kicker">09 / Ready for the world</span>
                 <h2>Your store, ready to share.</h2>
                 <p>
                   Save a private draft as often as you like. Publish when your

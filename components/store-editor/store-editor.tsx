@@ -19,6 +19,7 @@ import {
   Rocket,
   Save,
   ScrollText,
+  Search,
   Sparkles,
   Truck,
   type LucideIcon,
@@ -48,6 +49,7 @@ import { ProductTab } from "./product-tab";
 import { BrandTab } from "./brand-tab";
 import { ShippingTab } from "./shipping-tab";
 import { PoliciesTab } from "./policies-tab";
+import { SearchTab } from "./search-tab";
 import {
   publishProblems,
   saveProblems,
@@ -65,6 +67,7 @@ const TABS: { id: TabId; label: string; icon: LucideIcon }[] = [
   { id: "brand", label: "Brand", icon: Paintbrush },
   { id: "shipping", label: "Shipping", icon: Truck },
   { id: "policies", label: "Policies", icon: ScrollText },
+  { id: "search", label: "Search", icon: Search },
   { id: "publish", label: "Publish", icon: Rocket },
 ];
 /** Where the preview scrolls when a step opens. */
@@ -741,6 +744,9 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
                 update={update}
                 previewBase={pagePath}
               />
+            )}
+            {tab === "search" && (
+              <SearchTab draft={draft} update={update} url={livePath} />
             )}
             {tab === "media" && (
               <section className="workspace-panel form-panel">

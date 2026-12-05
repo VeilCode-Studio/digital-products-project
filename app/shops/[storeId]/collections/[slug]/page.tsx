@@ -26,6 +26,7 @@ export async function generateMetadata({
     title: c.name,
     description: c.description || `Shop the ${c.name} collection from ${site.name}.`,
     image: c.imagePath,
+    seo: c.seo,
   });
 }
 export default async function Collection({

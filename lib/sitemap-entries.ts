@@ -17,7 +17,7 @@ import { parseStoreSite, type StoreSite } from "./store-site";
 type Entry = MetadataRoute.Sitemap[number];
 type ProductRow = {
   id: string; store_id: string; storefront_id: string | null; kind: string; slug: string;
-  price_amount: number | null; updated_at: string | null;
+  price_amount: number | null; updated_at: string | null; page?: { seo?: { hidden?: boolean } } | null;
 };
 type StorefrontRow = { id: string; store_id: string; is_primary: boolean; site_published: unknown; published_at: string | null };
 type DomainRow = { hostname: string; store_id: string; product_id: string | null; storefront_id?: string | null };
@@ -25,15 +25,17 @@ type DomainRow = { hostname: string; store_id: string; product_id: string | null
 const date = (value: string | null | undefined) => (value ? new Date(value) : undefined);
 /** Digital products need a price to be bought; a page without one is not in search yet. */
 const sellable = (p: ProductRow) => p.kind === "physical" || p.price_amount !== null;
+/** The owner turned off "Show in search results" (lib/seo-settings.ts). */
+const listed = (p: ProductRow) => p.page?.seo?.hidden !== true;
 
 async function publishedProducts(): Promise<ProductRow[]> {
   const { data, error } = await getSupabase()
     .from("products")
-    .select("id,store_id,storefront_id,kind,slug,price_amount,updated_at")
+    .select("id,store_id,storefront_id,kind,slug,price_amount,updated_at,page")
     .eq("status", "published")
     .is("deleted_at", null);
   if (error) throw new Error("Could not load products for the sitemap");
-  return ((data ?? []) as ProductRow[]).filter(sellable);
+  return ((data ?? []) as ProductRow[]).filter((p) => sellable(p) && listed(p));
 }
 
 async function publishedStorefronts(): Promise<StorefrontRow[]> {
@@ -66,16 +68,16 @@ export function storefrontEntries(base: string, site: StoreSite, products: Produ
   const updated = date(publishedAt);
   const mine = products.filter((p) => site.productIds.includes(p.id));
   return [
-    { url: base, lastModified: updated, changeFrequency: "weekly", priority: 1 },
+    ...(site.seo?.hidden ? [] : [{ url: base, lastModified: updated, changeFrequency: "weekly" as const, priority: 1 }]),
     ...(site.mode === "catalog" ? [{ url: `${base}/shop`, lastModified: updated, changeFrequency: "weekly" as const, priority: 0.8 }] : []),
-    ...site.collections.filter((c) => c.productIds.length).map((c) => ({
+    ...site.collections.filter((c) => c.productIds.length && !c.seo?.hidden).map((c) => ({
       url: `${base}/collections/${c.slug}`, lastModified: updated, changeFrequency: "weekly" as const, priority: 0.8,
     })),
     ...mine.map((p) => ({
       url: `${base}/${p.kind === "physical" ? "s" : "p"}/${encodeURIComponent(p.slug)}`,
       lastModified: date(p.updated_at), changeFrequency: "weekly" as const, priority: 0.9,
     })),
-    ...site.pages.map((page) => ({ url: `${base}/pages/${page.slug}`, lastModified: updated, changeFrequency: "monthly" as const, priority: 0.5 })),
+    ...site.pages.filter((page) => !page.seo?.hidden).map((page) => ({ url: `${base}/pages/${page.slug}`, lastModified: updated, changeFrequency: "monthly" as const, priority: 0.5 })),
     ...(site.giftCards?.enabled ? [{ url: `${base}/gift-card`, lastModified: updated, changeFrequency: "monthly" as const, priority: 0.4 }] : []),
   ];
 }
