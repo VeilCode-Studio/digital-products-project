@@ -63,7 +63,7 @@ import { Choice, LayoutPicker, Segmented } from "./builder-controls";
 import { SaveBlockButton, SavedBlockLibrary, SavedBlocksProvider } from "./saved-blocks";
 import { BlockOptions } from "./block-editor";
 import { PreviewStorefrontButton } from "./storefront-actions";
-import { SearchChecklist, SearchSettings } from "@/components/seo/search-settings";
+import { SearchChecklist, SearchConsoleSetup, SearchSettings } from "@/components/seo/search-settings";
 import { seoChecks, storefrontSeoPages, type SeoSettings } from "@/lib/seo-settings";
 
 const STEPS = [
@@ -1671,6 +1671,17 @@ export function SiteBuilder({
                   Product pages have their own search settings in each
                   product&apos;s editor, under Search.
                 </p>
+                <h3 className="seo-section-title">Connect Google Search Console</h3>
+                <p className="builder-hint">
+                  Free from Google: see which searches bring shoppers to your
+                  store, and ask Google to read new pages sooner.
+                </p>
+                <SearchConsoleSetup
+                  address={liveUrl ?? base}
+                  value={site.googleVerification}
+                  onChange={(googleVerification) => change({ googleVerification })}
+                  published={!!published}
+                />
               </>
             )}
             {step === "publish" && (

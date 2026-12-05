@@ -70,7 +70,7 @@ export function SiteFrame({
     ? (mediaUrls[siteMediaSrc(site.logoPath)] ?? siteMediaSrc(site.logoPath))
     : null;
   const brand = logo ? (
-    <Image src={logo} alt={site.name} width={180} height={60} unoptimized={preview} />
+    <Image src={logo} alt={site.name} width={180} height={60} loading="eager" unoptimized={preview} />
   ) : (
     site.name
   );
@@ -236,11 +236,15 @@ const priceRange = (product: SiteProduct) => {
 export function ProductCard({
   product,
   preview = false,
-  priority = false,
+  priority,
 }: {
   product: SiteProduct;
   preview?: boolean;
-  priority?: boolean;
+  /**
+   * Cards in the first rows of a shop page: "high" is the likely largest photo (one card only, so
+   * the boost isn't diluted); "eager" loads at once instead of waiting to scroll into view.
+   */
+  priority?: "high" | "eager";
 }) {
   const cart = useStoreCart(),
     browsePreview = useContext(BrowsePreview);
@@ -267,7 +271,8 @@ export function ProductCard({
                 height={750}
                 sizes="(max-width:600px) 48vw, (max-width:1100px) 33vw, 25vw"
                 unoptimized={preview}
-                preload={priority}
+                loading={priority ? "eager" : undefined}
+                fetchPriority={priority === "high" ? "high" : undefined}
               />
               {second && (
                 <Image
@@ -278,6 +283,8 @@ export function ProductCard({
                   height={750}
                   sizes="(max-width:600px) 48vw, (max-width:1100px) 33vw, 25vw"
                   unoptimized={preview}
+                  // Only shown on hover: it never competes with the photos people see first.
+                  fetchPriority="low"
                 />
               )}
             </>
@@ -927,7 +934,7 @@ export function SiteShop({
         <div>
           <div className="catalog-grid">
             {list.slice(0, limit).map((p, i) => (
-              <ProductCard key={p.id} product={p} preview={preview} priority={i < 4} />
+              <ProductCard key={p.id} product={p} preview={preview} priority={i === 0 ? "high" : i < 4 ? "eager" : undefined} />
             ))}
           </div>
           {!list.length && (

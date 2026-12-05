@@ -35,6 +35,26 @@ export function homeTitle(name: string, description: string) {
 
 export class SeoSettingsError extends Error {}
 
+/** Google's HTML verification file, e.g. "google1a2b3c4d5e6f7a8b.html". */
+export const GOOGLE_FILE = /^google[0-9a-z]{6,64}\.html$/;
+
+/**
+ * The code Google Search Console gives to prove an owner controls an address. Owners paste either
+ * the HTML tag (or just its content), or the name of the HTML file; both are kept as typed by Google.
+ * Returns "" when empty.
+ */
+export function parseGoogleVerification(value: unknown): string {
+  if (value == null) return "";
+  if (typeof value !== "string") throw new SeoSettingsError("Paste the code from Google Search Console.");
+  const text = value.trim();
+  if (!text) return "";
+  const file = /(google[0-9a-z]{6,64}\.html)\s*$/i.exec(text)?.[1].toLowerCase();
+  if (file && GOOGLE_FILE.test(file)) return file;
+  const content = /content\s*=\s*["']([^"']+)["']/i.exec(text)?.[1] ?? text;
+  if (/^[A-Za-z0-9_-]{20,100}$/.test(content)) return content;
+  throw new SeoSettingsError("That doesn't look like a Google verification code. Copy the whole HTML tag, or the HTML file's name.");
+}
+
 function clean(value: unknown, max: number, label: string) {
   if (value == null || value === "") return "";
   if (typeof value !== "string" || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(value))

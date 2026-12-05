@@ -215,7 +215,7 @@ export function ProductHero(props: Props) {
                 <div className="st-gallery-slide" key={entry.path} aria-hidden={index !== slide}>
                   {entry.kind === "video"
                     ? <StoreVideo src={props.mediaBase + entry.path} poster={entry.poster && props.mediaBase + entry.poster} label={entry.alt || props.name} active={index === slide} sound />
-                    : <Image src={props.mediaBase + entry.path} alt={entry.alt || props.name} fill sizes="(max-width: 960px) 100vw, 52vw" preload={index === 0} loading={index === 0 ? "eager" : "lazy"} unoptimized={isAnimatedImage(entry.path)} />}
+                    : <Image src={props.mediaBase + entry.path} alt={entry.alt || props.name} fill sizes="(max-width: 960px) 100vw, 52vw" preload={index === 0} unoptimized={isAnimatedImage(entry.path)} />}
                 </div>
               ))}
             </div>

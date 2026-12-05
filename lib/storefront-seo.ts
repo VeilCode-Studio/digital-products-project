@@ -4,7 +4,7 @@ import { publicSiteUrl } from "./site-domains";
 import { requestedStorefrontId } from "./storefront-request";
 import { siteMediaSrc, type StoreSite } from "./store-site";
 import { breadcrumbLd, snippet } from "./seo";
-import type { SeoSettings } from "./seo-settings";
+import { GOOGLE_FILE, type SeoSettings } from "./seo-settings";
 
 // What search engines read on a storefront's own pages (home, shop, collections, content pages).
 // Each page names one canonical address: the storefront's custom domain when it has one, otherwise
@@ -50,6 +50,9 @@ export async function storefrontMetadata(
     alternates: { canonical },
     // Hidden pages stay reachable and their links are still followed; they just aren't listed.
     ...(seo?.hidden ? { robots: { index: false, follow: true } } : {}),
+    // Search Console reads the tag to confirm the owner controls this address (the file kind is
+    // answered by proxy.ts instead).
+    ...(site.googleVerification && !GOOGLE_FILE.test(site.googleVerification) ? { verification: { google: site.googleVerification } } : {}),
     openGraph: {
       type: "website",
       siteName: site.name,

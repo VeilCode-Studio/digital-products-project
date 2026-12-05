@@ -50,3 +50,16 @@
 .seo-photos li { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 12px; }
 .seo-photos li > :first-child { width: 56px; height: 56px; overflow: hidden; border-radius: 8px; }
 .seo-photos input { width: 100%; padding: 8px 10px; border: 1px solid var(--line, #d0d5dd); border-radius: 8px; background: #fff; font: inherit; font-size: 13px; }
+.seo-console { padding: 16px 18px; border: 1px solid var(--line, #e3e6ee); border-radius: 12px; background: #fff; }
+.seo-console ol { display: grid; gap: 16px; margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.55; }
+.seo-console li { display: grid; gap: 7px; padding-left: 4px; }
+.seo-console li::marker { color: var(--muted, #667085); font-weight: 700; }
+.seo-console a { display: inline-flex; align-items: center; gap: 2px; color: var(--accent, #2f5bea); font-weight: 600; }
+.seo-console small { color: var(--muted, #667085); font-size: 12px; }
+.seo-console input { width: 100%; padding: 8px 10px; border: 1px solid var(--line, #d0d5dd); border-radius: 8px; background: #fff; font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.seo-console .seo-error { color: #b42318; }
+.seo-console .seo-ok { display: inline-flex; align-items: center; gap: 4px; color: #067647; }
+.seo-copy { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 6px 6px 10px; border-radius: 8px; background: #f6f7fb; }
+.seo-copy code { flex: 1; min-width: 0; overflow: hidden; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.seo-copy button { display: inline-flex; flex: none; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--line, #d0d5dd); border-radius: 6px; background: #fff; font-size: 12px; font-weight: 600; }
+.seo-section-title { margin: 26px 0 8px; font-size: 15px; font-weight: 650; }

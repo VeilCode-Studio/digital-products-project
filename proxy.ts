@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { domainProduct, domainsEnabled, publicProductUrl } from "@/lib/domains";
 import { domainPath, storefrontPath } from "@/lib/domain-rules";
 import { getEnv } from "@/lib/env";
+import { GOOGLE_FILE } from "@/lib/seo-settings";
 import { getSupabase } from "@/lib/supabase";
 import { STORE_ID } from "@/lib/store-config";
 import {
@@ -151,6 +152,8 @@ export async function proxy(request: NextRequest) {
         (!!data.deleted_at || (!data.site_published && !ownerProductPreview)))
     )
       return new NextResponse("Storefront not found", { status: 404 });
+    const googleFile = googleFileAnswer(siteRoute[2], data.site_published);
+    if (googleFile) return googleFile;
     if (!(await storefrontOwnsPath(data.store_id, data.id, siteRoute[2] ?? "")))
       return new NextResponse("Product not found", { status: 404 });
     requestHeaders.set("x-veilcode-storefront-id", data.id);
@@ -205,6 +208,10 @@ export async function proxy(request: NextRequest) {
           // Browsers ask a domain for /favicon.ico by themselves: answer with the brand's icon, not PodStore's.
           if (path === "/favicon.ico")
             return favicon(request, `site/${wholeStore.storefrontId}`);
+          if (GOOGLE_FILE.test(path.slice(1))) {
+            const answer = googleFileAnswer(path, await publishedSite(wholeStore.storeId, wholeStore.storefrontId).catch(() => null));
+            if (answer) return answer;
+          }
           if (
             !(await storefrontOwnsPath(
               wholeStore.storeId,
@@ -350,6 +357,20 @@ export async function proxy(request: NextRequest) {
     response.headers.set("X-Robots-Tag", "noindex, nofollow");
   }
   return response;
+}
+
+/**
+ * Google Search Console's HTML-file check: the file the owner saved in the studio, at the root of
+ * the storefront's address, with the one line Google expects. Null for any other path.
+ */
+function googleFileAnswer(path: string | undefined, site: unknown) {
+  const name = path?.slice(1) ?? "";
+  if (!GOOGLE_FILE.test(name)) return null;
+  const saved = site && typeof site === "object" ? (site as { googleVerification?: unknown }).googleVerification : null;
+  if (saved !== name) return null;
+  return new NextResponse(`google-site-verification: ${name}`, {
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "public, max-age=300" },
+  });
 }
 
 export const config = {

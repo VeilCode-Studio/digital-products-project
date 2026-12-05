@@ -1,7 +1,7 @@
 "use client";
-import { useId, useSyncExternalStore, type ReactNode } from "react";
-import { CircleAlert, Lightbulb, Search } from "lucide-react";
-import { SEO_LENGTH, type SeoIssue, type SeoSettings } from "@/lib/seo-settings";
+import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ArrowUpRight, Check, CircleAlert, Copy, Lightbulb, Search } from "lucide-react";
+import { GOOGLE_FILE, parseGoogleVerification, SEO_LENGTH, SeoSettingsError, type SeoIssue, type SeoSettings } from "@/lib/seo-settings";
 import "./search-settings.css";
 
 // How one page appears on Google and when its link is shared, and the owner's own words for it.
@@ -132,5 +132,98 @@ export function SearchChecklist({ issues, onOpen }: { issues: SeoIssue[]; onOpen
         </li>
       ))}
     </ul>
+  );
+}
+
+function CopyText({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <span className="seo-copy">
+      <code>{text}</code>
+      <button
+        type="button"
+        aria-label={`Copy ${text}`}
+        onClick={() => {
+          void navigator.clipboard?.writeText(text).then(() => {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1600);
+          });
+        }}
+      >
+        {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
+        {copied ? "Copied" : "Copy"}
+      </button>
+    </span>
+  );
+}
+
+/**
+ * Connecting a store's address to Google Search Console: which address to add, where to paste
+ * Google's verification code, and the sitemap to submit afterwards.
+ */
+export function SearchConsoleSetup({ address, value, onChange, published }: {
+  /** The storefront's public address: its custom domain, or its /sites/<id> address. */
+  address: string;
+  value: string | undefined;
+  onChange: (next: string | undefined) => void;
+  published: boolean;
+}) {
+  const id = useId();
+  const [text, setText] = useState(value ?? "");
+  const [problem, setProblem] = useState("");
+  const base = address.replace(/\/$/, "");
+  const ownDomain = !/\/sites\/[0-9a-f-]{36}$/.test(base);
+  const property = `${base}/`;
+  const saved = value ? (GOOGLE_FILE.test(value) ? `HTML file ${value}` : "HTML tag") : "";
+  return (
+    <div className="seo-console">
+      <ol>
+        <li>
+          <span>
+            Open{" "}
+            <a href="https://search.google.com/search-console/welcome" target="_blank" rel="noreferrer">
+              Google Search Console <ArrowUpRight size={13} aria-hidden />
+            </a>{" "}
+            and add a <strong>URL prefix</strong> property for your store&apos;s address:
+          </span>
+          <CopyText text={property} />
+          {ownDomain && <small>Prefer a Domain property? Add the TXT record Google gives you at your domain provider instead; nothing is needed here.</small>}
+        </li>
+        <li>
+          <span>
+            Under <strong>Other verification methods</strong>, choose{" "}
+            {ownDomain ? <><strong>HTML tag</strong> or <strong>HTML file</strong></> : <strong>HTML file</strong>}
+            {ownDomain ? ", copy the tag or the file's name" : " and copy the file's name (no need to download it)"}, and paste it here:
+          </span>
+          <input
+            id={`${id}-code`}
+            aria-label="Google verification code"
+            value={text}
+            placeholder={ownDomain ? '<meta name="google-site-verification" content="…" />' : "google1a2b3c4d5e6f7a8b.html"}
+            onChange={(event) => {
+              setText(event.target.value);
+              try {
+                const parsed = parseGoogleVerification(event.target.value);
+                setProblem("");
+                onChange(parsed || undefined);
+              } catch (error) {
+                setProblem(error instanceof SeoSettingsError ? error.message : "Check the code and try again.");
+              }
+            }}
+          />
+          {problem ? <small className="seo-error" role="alert">{problem}</small> : saved && <small className="seo-ok"><Check size={13} aria-hidden /> {saved} added.</small>}
+        </li>
+        <li>
+          <span>
+            {published ? "Publish" : "Publish your storefront"} so the change goes live, then press <strong>Verify</strong> in Search Console.
+          </span>
+        </li>
+        <li>
+          <span>Once verified, open <strong>Sitemaps</strong> in Search Console and submit:</span>
+          <CopyText text={`${base}/sitemap.xml`} />
+          <small>It lists every page and product of this storefront, and updates itself as you add more.</small>
+        </li>
+      </ol>
+    </div>
   );
 }

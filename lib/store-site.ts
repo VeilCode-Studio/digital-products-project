@@ -1,4 +1,4 @@
-import { parseSeo, SeoSettingsError, type SeoSettings } from "./seo-settings";
+import { parseGoogleVerification, parseSeo, SeoSettingsError, type SeoSettings } from "./seo-settings";
 import { parseCountdownEnd } from "./countdown-time";
 import { contrastRatio, onAccent } from "./color-contrast";
 
@@ -204,6 +204,8 @@ export type StoreSite = {
   footerNote?: string;
   /** The home page's search and sharing settings (lib/seo-settings.ts). */
   seo?: SeoSettings;
+  /** Google Search Console's verification: an HTML tag's code, or an HTML file's name. */
+  googleVerification?: string;
 };
 export type SiteProduct = {
   description?: string;
@@ -567,6 +569,15 @@ export function parseStoreSite(value: unknown): StoreSite {
     ...(social.length ? { social } : {}),
     ...(footerNote ? { footerNote } : {}),
     ...(() => { const seo = siteSeo(r.seo); return seo ? { seo } : {}; })(),
+    ...(() => {
+      try {
+        const googleVerification = parseGoogleVerification(r.googleVerification);
+        return googleVerification ? { googleVerification } : {};
+      } catch (error) {
+        if (error instanceof SeoSettingsError) fail(error.message);
+        throw error;
+      }
+    })(),
     ...(typeof r.template === "string" && /^[a-z][a-z-]{0,39}$/.test(r.template)
       ? { template: r.template }
       : {}),

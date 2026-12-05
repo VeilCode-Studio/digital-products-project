@@ -35,7 +35,7 @@ export function ThemeProductPage({ product, sample, storeName, base }: {
         <div className="theme-product-gallery">
           {images[shown] && (
             <div className="theme-product-main">
-              <Image src={images[shown]} alt={product.name} fill sizes="(max-width: 860px) 92vw, 50vw" priority />
+              <Image src={images[shown]} alt={product.name} fill sizes="(max-width: 860px) 92vw, 50vw" preload />
             </div>
           )}
           {images.length > 1 && (

@@ -14,6 +14,10 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Connect Google Search Console", area: "Build", added: "2026-12-05", href: "/admin/site",
+    summary: "Step-by-step in the studio's Search & sharing: add your storefront's address to Google Search Console, paste Google's HTML tag or file name to verify it (it works on your free storefront address too, not only on your own domain), then submit the storefront's own sitemap, which keeps itself up to date." },
+  { name: "Faster first photos on storefronts", area: "Build", added: "2026-12-05", href: "/admin/site",
+    summary: "Shop pages load the first product photo first and the rest of the top row right away, hover photos wait their turn, and logos no longer queue behind the page, so storefronts appear sooner for shoppers and score better on Google's page experience checks." },
   { name: "Search & sharing settings", area: "Build", added: "2026-12-05", href: "/admin/site",
     summary: "Every storefront page and product page is search-ready on its own, and now each one can have its own Google title, description and shared-link photo, with a preview of the Google listing, character counters, a Show in search results switch and a checklist that flags duplicate titles, missing descriptions and photos without descriptions. Find it under Search & sharing in the studio and Search in each product's editor." },
   { name: "Browsable theme previews", area: "Build", added: "2026-12-05", href: "/admin/templates",

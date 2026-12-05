@@ -37,7 +37,7 @@ export function StoreFrame({ store, children, nav = [], announcement, countdownE
         <div className="st-shell st-header-inner">
           <a className="st-logo" href={onStorePage ? "#top" : home} aria-label={`${store.brand.name} home`}>
             {store.brand.logo
-              ? <Image src={store.mediaBase + store.brand.logo} alt={store.brand.name} width={160} height={40} preload={onStorePage} />
+              ? <Image src={store.mediaBase + store.brand.logo} alt={store.brand.name} width={160} height={40} loading="eager" />
               : <span>{store.brand.name}</span>}
           </a>
           {nav.length > 0 && <nav className="st-nav" aria-label="Page sections">{nav.map((item) => <a key={item.href} href={item.href}>{item.label}</a>)}</nav>}

@@ -125,6 +125,34 @@ export async function domainSitemap(host: string): Promise<Entry[] | null> {
   return row && site ? storefrontEntries(base, site, products.filter((p) => p.storefront_id === row.id), row.published_at) : [];
 }
 
+/**
+ * One storefront's own sitemap at <address>/sitemap.xml, so an owner can submit it in Search
+ * Console for their store's address (a property can only take sitemaps under its own address).
+ * Null when the storefront isn't published.
+ */
+export async function storefrontSitemap(storeId: string, storefrontId: string, base: string): Promise<Entry[] | null> {
+  const row = (await publishedStorefronts()).find((s) => s.id === storefrontId && s.store_id === storeId);
+  const site = row && parsed(row);
+  if (!row || !site) return null;
+  const products = (await publishedProducts()).filter((p) => p.storefront_id === row.id);
+  return storefrontEntries(base.replace(/\/$/, ""), site, products, row.published_at);
+}
+
+const escapeXml = (text: string) => text.replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[c]!);
+
+/** Sitemap entries as the XML search engines read. */
+export function sitemapXml(entries: Entry[]) {
+  const urls = entries.map((entry) => [
+    "  <url>",
+    `    <loc>${escapeXml(entry.url)}</loc>`,
+    ...(entry.lastModified ? [`    <lastmod>${new Date(entry.lastModified).toISOString()}</lastmod>`] : []),
+    ...(entry.changeFrequency ? [`    <changefreq>${entry.changeFrequency}</changefreq>`] : []),
+    ...(entry.priority !== undefined ? [`    <priority>${entry.priority}</priority>`] : []),
+    "  </url>",
+  ].join("\n"));
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
+}
+
 /** Whether a request's host is the platform itself (or one of its deployment addresses). */
 export function platformHost(host: string | null | undefined) {
   if (!host) return true;

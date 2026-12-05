@@ -1,10 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetFakes, seedProduct, seedStorefront } from "./fakes";
 
-const request = vi.hoisted(() => ({ host: null as string | null }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers(request.host ? { host: request.host } : {}) }));
+const request = vi.hoisted(() => ({ host: null as string | null, storefront: null as string | null }));
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers({ ...(request.host ? { host: request.host } : {}), ...(request.storefront ? { "x-veilcode-storefront-id": request.storefront } : {}) }),
+}));
 import sitemap from "../app/sitemap";
-import { effectiveSeo, homeTitle, parseSeo, SeoSettingsError, seoChecks, storefrontSeoPages } from "../lib/seo-settings";
+import { NextRequest } from "next/server";
+import { proxy } from "../proxy";
+import { GET as storefrontSitemapRoute } from "../app/shops/[storeId]/sitemap.xml/route";
+import { effectiveSeo, homeTitle, parseGoogleVerification, parseSeo, SeoSettingsError, seoChecks, storefrontSeoPages } from "../lib/seo-settings";
 import { parseStoreSite, SiteError, starterSite } from "../lib/store-site";
 import { parseStorePage, starterStorePage, StorePageError } from "../lib/store-page";
 import { storefrontMetadata } from "../lib/storefront-seo";
@@ -14,7 +19,7 @@ const PRODUCT = "0b5e3c3e-6f4a-4f63-9a3c-1f0d3a1e2b77";
 const SITE_PHOTO = `${STORE}/site/0b5e3c3e-6f4a-4f63-9a3c-1f0d3a1e2b78.webp`;
 const any = (path: unknown) => String(path);
 
-beforeEach(() => { resetFakes(); request.host = null; });
+beforeEach(() => { resetFakes(); request.host = null; request.storefront = null; });
 
 describe("search settings", () => {
   it("keeps only what was set, as plain single-line text", () => {
@@ -118,5 +123,53 @@ describe("search settings on the live store", () => {
     expect(own.description).toBe("Mine.");
     expect(own.robots).toEqual({ index: false, follow: true });
     expect(own.openGraph).toMatchObject({ title: "Our linen story", description: "Mine." });
+  });
+});
+
+describe("Google Search Console", () => {
+  const FILE = "google1a2b3c4d5e6f7a8b.html";
+  const TAG = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-xyz";
+
+  it("takes Google's HTML tag, its code, or the HTML file's name", () => {
+    expect(parseGoogleVerification(`<meta name="google-site-verification" content="${TAG}" />`)).toBe(TAG);
+    expect(parseGoogleVerification(` ${TAG} `)).toBe(TAG);
+    expect(parseGoogleVerification(FILE)).toBe(FILE);
+    expect(parseGoogleVerification(`https://example.com/${FILE}`)).toBe(FILE);
+    expect(parseGoogleVerification("")).toBe("");
+    expect(() => parseGoogleVerification("<script>alert(1)</script>")).toThrow(SeoSettingsError);
+    expect(() => parseGoogleVerification("short")).toThrow(SeoSettingsError);
+    expect(parseStoreSite({ ...starterSite("Hearth", "catalog"), googleVerification: FILE }).googleVerification).toBe(FILE);
+    expect(() => parseStoreSite({ ...starterSite("Hearth", "catalog"), googleVerification: "nope" })).toThrow(SiteError);
+  });
+
+  it("puts the tag on the storefront's pages", async () => {
+    const site = { ...starterSite("Hearth", "catalog"), googleVerification: TAG };
+    seedStorefront(site);
+    expect((await storefrontMetadata(STORE, site, { path: "", title: "Hearth" })).verification).toEqual({ google: TAG });
+    // The file kind is answered as a file instead.
+    expect((await storefrontMetadata(STORE, { ...site, googleVerification: FILE }, { path: "", title: "Hearth" })).verification).toBeUndefined();
+  });
+
+  it("answers the HTML file at the storefront's own address, and only the saved one", async () => {
+    const row = seedStorefront({ ...starterSite("Hearth", "catalog"), googleVerification: FILE });
+    const response = await proxy(new NextRequest(`https://delivery.example.com/sites/${row.id}/${FILE}`));
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe(`google-site-verification: ${FILE}`);
+    const other = await proxy(new NextRequest(`https://delivery.example.com/sites/${row.id}/google0000000000000000.html`));
+    expect(other.status === 200 && (await other.text()).startsWith("google-site-verification")).toBe(false);
+  });
+
+  it("gives each storefront its own sitemap to submit", async () => {
+    const sofa = seedProduct({ slug: "sofa", kind: "physical", price_amount: null });
+    const row = seedStorefront({ ...starterSite("Hearth", "catalog"), productIds: [sofa.id] });
+    request.storefront = row.id;
+    const params = Promise.resolve({ storeId: row.store_id });
+    const response = await storefrontSitemapRoute(new Request("https://delivery.example.com/x"), { params });
+    expect(response.headers.get("content-type")).toContain("application/xml");
+    const xml = await response.text();
+    expect(xml).toContain(`<loc>https://delivery.example.com/sites/${row.id}</loc>`);
+    expect(xml).toContain(`<loc>https://delivery.example.com/sites/${row.id}/s/sofa</loc>`);
+    request.storefront = null;
+    expect((await storefrontSitemapRoute(new Request("https://delivery.example.com/x"), { params })).status).toBe(404);
   });
 });
