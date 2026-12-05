@@ -50,10 +50,17 @@ export function CompleteThemes({ inUse }: { inUse: Record<string, string[]> }) {
           const pages = findTemplate(theme.template)?.pages.length ?? 0;
           return (
             <article key={theme.id} className="complete-theme-card">
-              <div className="complete-theme-cover">
+              <a
+                className="complete-theme-cover"
+                href={`/theme-preview/${theme.id}`}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`Preview the ${theme.name} theme`}
+              >
                 <Image src={themePhotoUrl(theme, theme.cover)} alt="" fill sizes="(max-width: 760px) 92vw, 33vw" />
                 <span className="complete-theme-kind">{theme.kind}</span>
-              </div>
+                <span className="complete-theme-peek"><Eye size={15} aria-hidden="true" />Preview</span>
+              </a>
               <div className="complete-theme-strip" aria-hidden="true">
                 {theme.products.slice(0, 4).map((product) => (
                   <span key={product.key}>

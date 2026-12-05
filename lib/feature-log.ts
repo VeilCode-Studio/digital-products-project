@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Browsable theme previews", area: "Build", added: "2026-12-05", href: "/admin/templates",
+    summary: "Previewing a complete theme opens the whole shop: menus, collections, every sample product page with its photos, options and details, the bag and the policy pages all work before you install it." },
   { name: "Visual store editor", area: "Build", added: "2026-12-05", href: "/admin/stores",
     summary: "Single-product stores (and storefront products) are edited like the storefront studio: settings on the left, the real page on the right at desktop or phone size. Click any part of the page to edit it, and see changes appear in place as you type." },
   { name: "Product photos by colour", area: "Build", added: "2026-12-05", href: "/admin/stores",

@@ -114,8 +114,14 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 html { scroll-behavior: smooth; }
 button, input, select, textarea { font: inherit; }
 button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
-button { cursor: pointer; }
-button:disabled { cursor: wait; opacity: .65; }
+/* Anything that can be clicked shows the hand; things that can't say so. */
+button, summary, select, label:has(> input:is([type="checkbox"], [type="radio"])),
+input:is([type="checkbox"], [type="radio"], [type="color"], [type="range"], [type="file"], [type="submit"], [type="button"]),
+[role="button"], [role="tab"], [role="option"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"],
+[role="radio"], [role="checkbox"], [role="switch"], [data-slot="select-item"] { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .65; }
+button:disabled[aria-busy="true"] { cursor: wait; }
+:is(select, input, [role="option"], [role="menuitem"], [role="tab"], [role="radio"], [role="switch"]):is(:disabled, [aria-disabled="true"], [data-disabled]) { cursor: not-allowed; }
 button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 svg { flex-shrink: 0; stroke-width: 1.6; }
 a { transition: color .16s ease; }

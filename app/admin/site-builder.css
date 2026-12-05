@@ -2139,8 +2139,45 @@ a.template-place-row:hover {
   aspect-ratio: 16 / 10;
   background: #eef0f4;
 }
+.complete-theme-cover {
+  display: block;
+  overflow: hidden;
+  cursor: pointer;
+}
 .complete-theme-cover img {
   object-fit: cover;
+  transition: transform .4s ease;
+}
+.complete-theme-cover:hover img {
+  transform: scale(1.03);
+}
+.complete-theme-peek {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: #20232be0;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0;
+  transform: translateY(4px);
+  transition: opacity .2s ease, transform .2s ease;
+}
+.complete-theme-cover:is(:hover, :focus-visible) .complete-theme-peek {
+  opacity: 1;
+  transform: none;
+}
+@media (hover: none) {
+  .complete-theme-peek { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .complete-theme-cover img, .complete-theme-peek { transition: none; }
+  .complete-theme-cover:hover img { transform: none; }
 }
 .complete-theme-kind {
   position: absolute;

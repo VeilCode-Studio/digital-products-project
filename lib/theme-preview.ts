@@ -4,7 +4,10 @@ import { themeSections } from "./theme-homepage";
 import { siteMediaSrc, starterSite, type SiteProduct, type StoreSite } from "./store-site";
 
 // A look at a complete theme before installing it: the same storefront the installer builds, with the
-// theme's own photos served straight from public/themes/ instead of copied into a workspace.
+// theme's own photos served straight from public/themes/ instead of copied into a workspace. Every link
+// stays inside the preview (themePreviewBase), so the shop, collections and product pages can be browsed.
+
+export const themePreviewBase = (themeId: string) => `/theme-preview/${themeId}`;
 
 export async function themePreview(themeId: string) {
   const theme = findCompleteTheme(themeId);
@@ -52,7 +55,7 @@ export async function themePreview(themeId: string) {
     return {
       id: productId(product.key),
       slug: product.key,
-      href: "#",
+      href: `${themePreviewBase(theme.id)}/s/${product.key}`,
       name: product.name,
       tagline: product.tagline,
       description: product.description,
