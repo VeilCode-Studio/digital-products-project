@@ -11,6 +11,7 @@ import { publicProductUrl } from "@/lib/domains";
 import { getEnv } from "@/lib/env";
 import { storefrontName } from "@/lib/storefront-seo";
 import { snippet } from "@/lib/seo";
+import { shopperApps } from "@/lib/workspace-apps";
 import { siteProducts } from "@/lib/site-products";
 import { siteBaseForRequest } from "@/lib/site-domains";
 import { requestedPublishedSite } from "@/lib/storefront-request";
@@ -35,7 +36,8 @@ export async function generateMetadata(props: Params): Promise<Metadata> {
   const { store } = await load(props);
   if (!store) return { title: "Store not found" };
   const canonical = await publicProductUrl({ ...store.product, kind: "physical" });
-  const seo = store.page.seo;
+  // The owner's own search settings apply while the workspace has the Search & SEO app.
+  const seo = store.page.seo && store.product.store_id && (await shopperApps(store.product.store_id)).includes("seo") ? store.page.seo : undefined;
   const photo = heroOf(store)?.data.media.find((item) => item.kind === "image");
   const image = seo?.image ? { url: store.mediaBase + seo.image, alt: store.product.name } : photo ? { url: store.mediaBase + photo.path, alt: photo.alt || store.product.name } : null;
   // A storefront product carries its storefront's name; a standalone store its own brand's.

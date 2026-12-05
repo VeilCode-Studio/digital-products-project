@@ -9,6 +9,7 @@ import { domainProduct, domainsEnabled, publicProductUrl } from "@/lib/domains";
 import { domainPath, storefrontPath } from "@/lib/domain-rules";
 import { getEnv } from "@/lib/env";
 import { GOOGLE_FILE } from "@/lib/seo-settings";
+import { shopperApps } from "@/lib/workspace-apps";
 import { getSupabase } from "@/lib/supabase";
 import { STORE_ID } from "@/lib/store-config";
 import {
@@ -152,8 +153,11 @@ export async function proxy(request: NextRequest) {
         (!!data.deleted_at || (!data.site_published && !ownerProductPreview)))
     )
       return new NextResponse("Storefront not found", { status: 404 });
-    const googleFile = googleFileAnswer(siteRoute[2], data.site_published);
-    if (googleFile) return googleFile;
+    // publishedSite (custom domains) leaves out the settings of uninstalled apps; this raw row doesn't.
+    if (GOOGLE_FILE.test(siteRoute[2]?.slice(1) ?? "") && (await shopperApps(data.store_id)).includes("seo")) {
+      const googleFile = googleFileAnswer(siteRoute[2], data.site_published);
+      if (googleFile) return googleFile;
+    }
     if (!(await storefrontOwnsPath(data.store_id, data.id, siteRoute[2] ?? "")))
       return new NextResponse("Product not found", { status: 404 });
     requestHeaders.set("x-veilcode-storefront-id", data.id);

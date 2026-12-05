@@ -9,6 +9,7 @@ import { featureEnabled } from "./platform-features";
 import { domainsEnabled } from "./domains";
 import { normalizeDomain } from "./domain-rules";
 import { parseStoreSite, type StoreSite } from "./store-site";
+import { APP_KEYS, withApps, type AppKey } from "./apps";
 
 // Sitemaps, one per address. The platform's lists the main workspace, every published storefront
 // and standalone store that has no custom domain of its own; a custom domain's lists only its own
@@ -25,17 +26,27 @@ type DomainRow = { hostname: string; store_id: string; product_id: string | null
 const date = (value: string | null | undefined) => (value ? new Date(value) : undefined);
 /** Digital products need a price to be bought; a page without one is not in search yet. */
 const sellable = (p: ProductRow) => p.kind === "physical" || p.price_amount !== null;
-/** The owner turned off "Show in search results" (lib/seo-settings.ts). */
-const listed = (p: ProductRow) => p.page?.seo?.hidden !== true;
+/** Installed apps per workspace (lib/workspace-apps.ts); none when they can't be read. */
+type Apps = Map<string, AppKey[]>;
+async function workspaceApps(): Promise<Apps> {
+  const { data, error } = await getSupabase().from("workspace_apps").select("store_id,app_key");
+  const apps: Apps = new Map();
+  if (error) return apps;
+  for (const row of (data ?? []) as { store_id: string; app_key: string }[])
+    if ((APP_KEYS as string[]).includes(row.app_key)) apps.set(row.store_id, [...(apps.get(row.store_id) ?? []), row.app_key as AppKey]);
+  return apps;
+}
+/** The owner turned off "Show in search results", with the Search & SEO app (lib/seo-settings.ts). */
+const listed = (p: ProductRow, apps: Apps) => p.page?.seo?.hidden !== true || !apps.get(p.store_id)?.includes("seo");
 
-async function publishedProducts(): Promise<ProductRow[]> {
+async function publishedProducts(apps: Apps): Promise<ProductRow[]> {
   const { data, error } = await getSupabase()
     .from("products")
     .select("id,store_id,storefront_id,kind,slug,price_amount,updated_at,page")
     .eq("status", "published")
     .is("deleted_at", null);
   if (error) throw new Error("Could not load products for the sitemap");
-  return ((data ?? []) as ProductRow[]).filter((p) => sellable(p) && listed(p));
+  return ((data ?? []) as ProductRow[]).filter((p) => sellable(p) && listed(p, apps));
 }
 
 async function publishedStorefronts(): Promise<StorefrontRow[]> {
@@ -55,9 +66,10 @@ async function activeDomains(): Promise<DomainRow[]> {
   return error ? [] : ((data ?? []) as DomainRow[]);
 }
 
-function parsed(row: StorefrontRow): StoreSite | null {
+/** The storefront as shoppers see it: without the settings of apps its workspace hasn't installed. */
+function parsed(row: StorefrontRow, apps: Apps): StoreSite | null {
   try {
-    return parseStoreSite(row.site_published);
+    return withApps(parseStoreSite(row.site_published), apps.get(row.store_id) ?? []);
   } catch {
     return null;
   }
@@ -86,13 +98,14 @@ export function storefrontEntries(base: string, site: StoreSite, products: Produ
 export async function platformSitemap(): Promise<Entry[]> {
   const app = getEnv().APP_URL;
   const at = (path: string) => new URL(path, app).toString();
-  const [products, storefronts, domains] = await Promise.all([publishedProducts(), publishedStorefronts(), activeDomains()]);
+  const apps = await workspaceApps();
+  const [products, storefronts, domains] = await Promise.all([publishedProducts(apps), publishedStorefronts(), activeDomains()]);
   const productDomains = new Set(domains.filter((d) => d.product_id).map((d) => d.product_id));
   const siteDomains = new Set(domains.filter((d) => !d.product_id && d.storefront_id).map((d) => d.storefront_id));
 
   const standalone = products.filter((p) => !p.storefront_id && !productDomains.has(p.id));
   const sites = storefronts.filter((row) => !siteDomains.has(row.id)).flatMap((row) => {
-    const site = parsed(row);
+    const site = parsed(row, apps);
     if (!site) return [];
     return storefrontEntries(at(`/sites/${row.id}`), site, products.filter((p) => p.storefront_id === row.id), row.published_at);
   });
@@ -112,7 +125,8 @@ export async function domainSitemap(host: string): Promise<Entry[] | null> {
   const domain = (await activeDomains()).find((d) => d.hostname === hostname);
   if (!domain) return null;
   const base = `https://${hostname}`;
-  const products = (await publishedProducts()).filter((p) => p.store_id === domain.store_id);
+  const apps = await workspaceApps();
+  const products = (await publishedProducts(apps)).filter((p) => p.store_id === domain.store_id);
   if (domain.product_id) {
     const product = products.find((p) => p.id === domain.product_id);
     return product ? [{ url: `${base}/`, lastModified: date(product.updated_at), changeFrequency: "weekly", priority: 1 }] : [];
@@ -121,7 +135,7 @@ export async function domainSitemap(host: string): Promise<Entry[] | null> {
   const row = (await publishedStorefronts())
     .filter((s) => s.store_id === domain.store_id && (!domain.storefront_id || s.id === domain.storefront_id))
     .sort((a, b) => Number(b.is_primary) - Number(a.is_primary))[0];
-  const site = row && parsed(row);
+  const site = row && parsed(row, apps);
   return row && site ? storefrontEntries(base, site, products.filter((p) => p.storefront_id === row.id), row.published_at) : [];
 }
 
@@ -132,9 +146,10 @@ export async function domainSitemap(host: string): Promise<Entry[] | null> {
  */
 export async function storefrontSitemap(storeId: string, storefrontId: string, base: string): Promise<Entry[] | null> {
   const row = (await publishedStorefronts()).find((s) => s.id === storefrontId && s.store_id === storeId);
-  const site = row && parsed(row);
+  const apps = await workspaceApps();
+  const site = row && parsed(row, apps);
   if (!row || !site) return null;
-  const products = (await publishedProducts()).filter((p) => p.storefront_id === row.id);
+  const products = (await publishedProducts(apps)).filter((p) => p.storefront_id === row.id);
   return storefrontEntries(base.replace(/\/$/, ""), site, products, row.published_at);
 }
 

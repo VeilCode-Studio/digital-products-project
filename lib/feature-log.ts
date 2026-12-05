@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Search & SEO app", area: "Platform", added: "2026-12-05", href: "/admin/apps",
+    summary: "Search & sharing settings, the search checklist and Google Search Console setup are now the Search & SEO app, installed per workspace from Apps. Every store stays search-ready without it; workspaces that already wrote their own search text got the app automatically." },
   { name: "Connect Google Search Console", area: "Build", added: "2026-12-05", href: "/admin/site",
     summary: "Step-by-step in the studio's Search & sharing: add your storefront's address to Google Search Console, paste Google's HTML tag or file name to verify it (it works on your free storefront address too, not only on your own domain), then submit the storefront's own sitemap, which keeps itself up to date." },
   { name: "Faster first photos on storefronts", area: "Build", added: "2026-12-05", href: "/admin/site",

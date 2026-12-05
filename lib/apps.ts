@@ -24,7 +24,7 @@ export type AppDefinition = {
   keeps: string;
   /** A plan note, when part of the app needs one. */
   planNote?: string;
-  icon: "gift" | "users" | "timer" | "shopping-bag";
+  icon: "gift" | "users" | "timer" | "shopping-bag" | "search";
   /** The date it became an app, YYYY-MM-DD. */
   added: string;
 };
@@ -86,6 +86,22 @@ export const APPS = {
     icon: "shopping-bag",
     added: "2026-12-02",
   },
+  seo: {
+    name: "Search & SEO",
+    category: "Marketing",
+    tagline: "Your own Google titles and descriptions, a checklist of fixes, and Google Search Console connected in minutes.",
+    adds: [
+      "A Search & sharing step in the storefront studio and a Search tab for each product",
+      "Your own search title, description and shared-link photo for every page, with a Google preview",
+      "A switch to keep a page out of Google, and a checklist of what to fix",
+      "Step-by-step Google Search Console setup, with a sitemap for each storefront",
+    ],
+    setup: { label: "Open Search & sharing in the storefront studio", href: "/admin/site" },
+    stops: "Pages go back to their automatic titles and descriptions, hidden pages can be listed in search again, and Google Search Console's verification is no longer shown.",
+    keeps: "Every title, description, photo and verification code you wrote is kept for when you install it again. Automatic search data stays on for every store.",
+    icon: "search",
+    added: "2026-12-05",
+  },
 } as const satisfies Record<string, AppDefinition>;
 
 export type AppKey = keyof typeof APPS;
@@ -109,6 +125,12 @@ export function withApps(site: StoreSite, installed: readonly AppKey[]): StoreSi
   if (!has("countdown")) delete shown.countdown;
   if (!has("order_bump")) delete shown.bagOffer;
   if (!has("gift_cards")) delete shown.giftCards;
+  if (!has("seo")) {
+    delete shown.seo;
+    delete shown.googleVerification;
+    if (shown.collections.some((c) => c.seo)) shown.collections = shown.collections.map((c) => ({ ...c, seo: undefined }));
+    if (shown.pages.some((p) => p.seo)) shown.pages = shown.pages.map((p) => ({ ...p, seo: undefined }));
+  }
   if (!shown.giftCards?.enabled && shown.navigation.some((n) => n.target === "gift-card"))
     shown.navigation = shown.navigation.filter((n) => n.target !== "gift-card");
   return shown;

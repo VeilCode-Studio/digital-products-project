@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetFakes, state } from "./fakes";
@@ -43,8 +43,11 @@ describe("the app catalog", () => {
       expect(app.adds.length).toBeGreaterThan(0);
       expect(app.setup.href).toMatch(/^\/admin\//);
     }
-    const migration = readFileSync("supabase/migrations/20261202190000_workspace_apps.sql", "utf8");
-    const allowed = [...migration.match(/app_key in \(([^)]*)\)/)![1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
+    // The database accepts exactly these apps: the newest migration that sets the list wins.
+    const lists = readdirSync("supabase/migrations").sort()
+      .map((file) => readFileSync(`supabase/migrations/${file}`, "utf8").match(/app_key in \(([^)]*)\)/)?.[1])
+      .filter((list): list is string => !!list);
+    const allowed = [...lists.at(-1)!.matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
     expect(allowed.sort()).toEqual([...APP_KEYS].sort());
     for (const key of Object.values(APP_NAV)) expect(APP_KEYS).toContain(key);
   });

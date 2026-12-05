@@ -746,7 +746,7 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
               />
             )}
             {tab === "search" && (
-              <SearchTab draft={draft} update={update} url={livePath} />
+              <SearchTab draft={draft} update={update} url={livePath} apps={apps} />
             )}
             {tab === "media" && (
               <section className="workspace-panel form-panel">

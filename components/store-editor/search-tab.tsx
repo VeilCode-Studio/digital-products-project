@@ -3,14 +3,18 @@ import { Search } from "lucide-react";
 import { SearchChecklist, SearchSettings } from "@/components/seo/search-settings";
 import { seoChecks, snippet, type SeoSettings } from "@/lib/seo-settings";
 import { ImagePathField, MediaThumb } from "./media";
+import { InstallAppButton } from "@/components/apps-view";
+import { APPS, type AppKey } from "@/lib/apps";
 import type { Draft } from "./draft";
 
 /** The product page's title and description on Google, its photo when shared, and whether it's listed. */
-export function SearchTab({ draft, update, url }: {
+export function SearchTab({ draft, update, url, apps }: {
   draft: Draft;
   update: (change: (current: Draft) => Draft) => void;
   /** Where shoppers find the page. */
   url: string;
+  /** Installed apps; null when unknown (the tab then stays open). */
+  apps: readonly AppKey[] | null;
 }) {
   const hero = draft.page.sections.find((section) => section.type === "hero");
   const media = hero?.type === "hero" ? hero.data.media : [];
@@ -61,46 +65,57 @@ export function SearchTab({ draft, update, url }: {
           </p>
         </div>
       </div>
-      <SearchChecklist issues={issues} />
-      <div className="seo-page-list" style={{ marginTop: 18 }}>
-        <SearchSettings
-          label="This page"
-          siteName={brand || draft.name}
-          url={url}
-          auto={auto}
-          value={seo}
-          onChange={set}
-          image={
-            <ImagePathField
-              label="Photo for shared links"
-              value={seo?.image ?? null}
-              onChange={(image) => set({ ...seo, image: image ?? undefined })}
-            />
-          }
-        />
-      </div>
-      {photos.length > 0 && (
-        <div className="seo-photos">
-          <h3>Describe your photos</h3>
-          <p className="field-help">
-            A few words on what each photo shows, like “Sage linen shirt, front view”. Google Images
-            reads them, and so do screen readers for shoppers who can&apos;t see the photos.
+      {apps && !apps.includes("seo") ? (
+        <div className="builder-app-offer">
+          <p>
+            This page is already search-ready with automatic text. <strong>{APPS.seo.name}</strong> is an app: {APPS.seo.tagline}
           </p>
-          <ul>
-            {photos.map((item, index) => (
-              <li key={item.path}>
-                <MediaThumb path={item.path} sizes="64px" alt={item.alt} />
-                <input
-                  aria-label={`Description of photo ${index + 1}`}
-                  value={item.alt}
-                  maxLength={160}
-                  placeholder="What the photo shows"
-                  onChange={(event) => describe(item.path, event.target.value)}
-                />
-              </li>
-            ))}
-          </ul>
+          <InstallAppButton app="seo" />
         </div>
+      ) : (
+        <>
+          <SearchChecklist issues={issues} />
+          <div className="seo-page-list" style={{ marginTop: 18 }}>
+            <SearchSettings
+              label="This page"
+              siteName={brand || draft.name}
+              url={url}
+              auto={auto}
+              value={seo}
+              onChange={set}
+              image={
+                <ImagePathField
+                  label="Photo for shared links"
+                  value={seo?.image ?? null}
+                  onChange={(image) => set({ ...seo, image: image ?? undefined })}
+                />
+              }
+            />
+          </div>
+          {photos.length > 0 && (
+            <div className="seo-photos">
+              <h3>Describe your photos</h3>
+              <p className="field-help">
+                A few words on what each photo shows, like “Sage linen shirt, front view”. Google Images
+                reads them, and so do screen readers for shoppers who can&apos;t see the photos.
+              </p>
+              <ul>
+                {photos.map((item, index) => (
+                  <li key={item.path}>
+                    <MediaThumb path={item.path} sizes="64px" alt={item.alt} />
+                    <input
+                      aria-label={`Description of photo ${index + 1}`}
+                      value={item.alt}
+                      maxLength={160}
+                      placeholder="What the photo shows"
+                      onChange={(event) => describe(item.path, event.target.value)}
+                    />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </>
       )}
     </section>
   );

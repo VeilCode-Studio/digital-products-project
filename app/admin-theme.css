@@ -569,6 +569,7 @@
 .admin-shell .app-icon-gift_cards { background: #fdf0e8; color: #b44d16; }
 .admin-shell .app-icon-affiliates { background: #edf7f1; color: #23784a; }
 .admin-shell .app-icon-countdown { background: #fdecef; color: #b4233f; }
+.admin-shell .app-icon-seo { background: #eef6fd; color: #1b5fa8; }
 .admin-shell .app-tagline { margin: 0; color: var(--ad-text); font-size: 14px; line-height: 1.5; }
 .admin-shell .app-adds { display: grid; gap: 6px; margin: 0; padding: 0 0 0 18px; color: var(--ad-soft); font-size: 13px; line-height: 1.45; }
 .admin-shell .app-plan-note { margin: 0; padding: 8px 10px; border-radius: 8px; background: #f6f7f9; color: var(--ad-soft); font-size: 12px; }

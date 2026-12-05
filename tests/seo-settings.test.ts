@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { resetFakes, seedProduct, seedStorefront } from "./fakes";
+import { resetFakes, seedProduct, seedStorefront, state } from "./fakes";
+import { withApps } from "../lib/apps";
 
 const request = vi.hoisted(() => ({ host: null as string | null, storefront: null as string | null }));
 vi.mock("next/headers", () => ({
@@ -104,6 +105,10 @@ describe("search settings on the live store", () => {
     ];
     site.pages = [{ id: "p1", slug: "about-us", title: "About us", body: "Hello" }, { id: "p2", slug: "wholesale", title: "Wholesale", body: "Hi", seo: { hidden: true } }];
     const row = seedStorefront(site);
+    // Without the Search & SEO app, the owner's settings don't apply: every page is listed.
+    const before = (await sitemap()).map((entry) => entry.url).filter((url) => url.includes(row.id));
+    expect(before.some((url) => /staff/.test(url)) && before.some((url) => /wholesale/.test(url)) && before.some((url) => /\/s\/chair/.test(url))).toBe(true);
+    state.workspace_apps.push({ store_id: row.store_id, app_key: "seo" });
     const urls = (await sitemap()).map((entry) => entry.url).filter((url) => url.includes(row.id));
     expect(urls.some((url) => url.endsWith("/collections/living-room"))).toBe(true);
     expect(urls.some((url) => url.endsWith("/pages/about-us"))).toBe(true);
@@ -142,6 +147,17 @@ describe("Google Search Console", () => {
     expect(() => parseStoreSite({ ...starterSite("Hearth", "catalog"), googleVerification: "nope" })).toThrow(SiteError);
   });
 
+  it("leaves the owner's settings out of the live storefront until the app is installed", () => {
+    const site = { ...starterSite("Hearth", "catalog"), seo: { title: "Mine" }, googleVerification: TAG };
+    site.collections = [{ id: "c1", slug: "linen", name: "Linen", description: "", productIds: [], imagePath: null, seo: { hidden: true } }];
+    site.pages = [{ id: "p1", slug: "about", title: "About", body: "Hi", seo: { title: "About us" } }];
+    const shown = withApps(site, []);
+    expect([shown.seo, shown.googleVerification, shown.collections[0].seo, shown.pages[0].seo]).toEqual([undefined, undefined, undefined, undefined]);
+    expect(withApps(site, ["seo"])).toMatchObject({ seo: { title: "Mine" }, googleVerification: TAG });
+    // The saved draft itself keeps everything for when the app comes back.
+    expect(site.seo).toEqual({ title: "Mine" });
+  });
+
   it("puts the tag on the storefront's pages", async () => {
     const site = { ...starterSite("Hearth", "catalog"), googleVerification: TAG };
     seedStorefront(site);
@@ -152,6 +168,9 @@ describe("Google Search Console", () => {
 
   it("answers the HTML file at the storefront's own address, and only the saved one", async () => {
     const row = seedStorefront({ ...starterSite("Hearth", "catalog"), googleVerification: FILE });
+    const uninstalled = await proxy(new NextRequest(`https://delivery.example.com/sites/${row.id}/${FILE}`));
+    expect(uninstalled.status === 200 && (await uninstalled.text()).startsWith("google-site-verification")).toBe(false);
+    state.workspace_apps.push({ store_id: row.store_id, app_key: "seo" });
     const response = await proxy(new NextRequest(`https://delivery.example.com/sites/${row.id}/${FILE}`));
     expect(response.status).toBe(200);
     expect(await response.text()).toBe(`google-site-verification: ${FILE}`);

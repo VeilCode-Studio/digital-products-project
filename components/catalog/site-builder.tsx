@@ -1628,60 +1628,73 @@ export function SiteBuilder({
                   its name and words. Write your own where you can say it
                   better; the preview shows roughly how Google lists it.
                 </p>
-                <SearchChecklist issues={searchIssues} onOpen={openSearchPage} />
-                <div className="seo-page-list">
-                  {searchPages.map((page) => (
-                    <details
-                      key={page.where}
-                      id={`seo-${page.where}`}
-                      className="seo-page"
-                      open={openSearch === page.where}
-                      onToggle={(event) => {
-                        const open = (event.currentTarget as HTMLDetailsElement).open;
-                        if (open) setOpenSearch(page.where);
-                        else if (openSearch === page.where) setOpenSearch(null);
-                      }}
-                    >
-                      <summary>
-                        {page.label}
-                        <small>{page.seo?.hidden ? "Hidden from search" : page.seo?.title || page.seo?.description ? "Your own words" : "Automatic"}</small>
-                      </summary>
-                      {openSearch === page.where && (
-                        <SearchSettings
-                          label={page.label}
-                          siteName={site.name}
-                          url={`${(liveUrl ?? base).replace(/\/$/, "")}${page.path}`}
-                          auto={page.auto}
-                          value={page.seo}
-                          onChange={(seo) => setSeo(page.where, seo)}
-                          image={
-                            <SiteImagePicker
-                              label="Photo for shared links (optional)"
-                              onPendingChange={imageBusy}
-                              value={page.seo?.image ?? null}
-                              onChange={(image) => setSeo(page.where, { ...page.seo, image: image ?? undefined })}
+                {hasApp("seo") ? (
+                  <>
+                    <SearchChecklist issues={searchIssues} onOpen={openSearchPage} />
+                    <div className="seo-page-list">
+                      {searchPages.map((page) => (
+                        <details
+                          key={page.where}
+                          id={`seo-${page.where}`}
+                          className="seo-page"
+                          open={openSearch === page.where}
+                          onToggle={(event) => {
+                            const open = (event.currentTarget as HTMLDetailsElement).open;
+                            if (open) setOpenSearch(page.where);
+                            else if (openSearch === page.where) setOpenSearch(null);
+                          }}
+                        >
+                          <summary>
+                            {page.label}
+                            <small>{page.seo?.hidden ? "Hidden from search" : page.seo?.title || page.seo?.description ? "Your own words" : "Automatic"}</small>
+                          </summary>
+                          {openSearch === page.where && (
+                            <SearchSettings
+                              label={page.label}
+                              siteName={site.name}
+                              url={`${(liveUrl ?? base).replace(/\/$/, "")}${page.path}`}
+                              auto={page.auto}
+                              value={page.seo}
+                              onChange={(seo) => setSeo(page.where, seo)}
+                              image={
+                                <SiteImagePicker
+                                  label="Photo for shared links (optional)"
+                                  onPendingChange={imageBusy}
+                                  value={page.seo?.image ?? null}
+                                  onChange={(image) => setSeo(page.where, { ...page.seo, image: image ?? undefined })}
+                                />
+                              }
                             />
-                          }
-                        />
-                      )}
-                    </details>
-                  ))}
-                </div>
-                <p className="builder-hint">
-                  Product pages have their own search settings in each
-                  product&apos;s editor, under Search.
-                </p>
-                <h3 className="seo-section-title">Connect Google Search Console</h3>
-                <p className="builder-hint">
-                  Free from Google: see which searches bring shoppers to your
-                  store, and ask Google to read new pages sooner.
-                </p>
-                <SearchConsoleSetup
-                  address={liveUrl ?? base}
-                  value={site.googleVerification}
-                  onChange={(googleVerification) => change({ googleVerification })}
-                  published={!!published}
-                />
+                          )}
+                        </details>
+                      ))}
+                    </div>
+                    <p className="builder-hint">
+                      Product pages have their own search settings in each
+                      product&apos;s editor, under Search.
+                    </p>
+                    <h3 className="seo-section-title">Connect Google Search Console</h3>
+                    <p className="builder-hint">
+                      Free from Google: see which searches bring shoppers to your
+                      store, and ask Google to read new pages sooner.
+                    </p>
+                    <SearchConsoleSetup
+                      address={liveUrl ?? base}
+                      value={site.googleVerification}
+                      onChange={(googleVerification) => change({ googleVerification })}
+                      published={!!published}
+                    />
+                  </>
+                ) : (
+                  <>
+                    <p className="builder-hint">
+                      Your storefront is already search-ready: titles,
+                      descriptions, product details for Google and a sitemap
+                      are made for you automatically.
+                    </p>
+                    <AppOffer app="seo" />
+                  </>
+                )}
               </>
             )}
             {step === "publish" && (
