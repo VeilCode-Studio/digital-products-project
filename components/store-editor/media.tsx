@@ -195,8 +195,12 @@ function UploadButton({ label = "Upload", multiple = true, onUploaded, accept }:
 }
 
 /** The store's media: drop zone, upload progress, and a grid to pick from or tidy up. */
-export function MediaLibrary({ accept, selected = [], onToggle, onUploaded }: {
+export function MediaLibrary({ accept, selected = [], onToggle, onUploaded, manage = false, tags }: {
   accept?: readonly StoreMediaKind[]; selected?: string[]; onToggle?: (file: StoreMediaFile) => void; onUploaded?: (files: StoreMediaFile[]) => void;
+  /** Selecting doesn't pick a file here: unused files can still be deleted (the Media tab). */
+  manage?: boolean;
+  /** Extra labels under a file, like where it is shown. */
+  tags?: (file: StoreMediaFile) => React.ReactNode;
 }) {
   const { files, uploading, used, upload, remove, cjUrl, importCj, importing } = useMedia();
   const [dragging, setDragging] = useState(false);
@@ -205,7 +209,7 @@ export function MediaLibrary({ accept, selected = [], onToggle, onUploaded }: {
   const shown = files.filter((file) => !isGeneratedPoster(file.path) && (!accept || accept.includes(file.kind)));
   const kinds = !accept || accept.length === 2 ? "images, GIFs or videos" : accept[0] === "video" ? "videos" : "images or GIFs";
 
-  return <div className={`se-library${dragging ? " is-dragging" : ""}`}
+  return <div className={`se-library${dragging ? " is-dragging" : ""}${manage ? " is-manage" : ""}`}
     onDragOver={(event) => { if (event.dataTransfer.types.includes("Files")) { event.preventDefault(); setDragging(true); } }}
     onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node)) setDragging(false); }}
     onDrop={async (event) => {
@@ -239,8 +243,8 @@ export function MediaLibrary({ accept, selected = [], onToggle, onUploaded }: {
                 <MediaThumb path={file.path} poster={file.poster} />{isSelected && <span className="se-check"><Check size={14} aria-hidden /></span>}
               </button>
             : <MediaThumb path={file.path} poster={file.poster} />}
-          <span className="se-media-meta">{formatBytes(file.size)}{inUse && <span className="se-chip">In use</span>}</span>
-          {!onToggle && !inUse && <button type="button" className="se-icon-button se-media-delete" aria-label="Delete file" onClick={() => setConfirm(file)}><Trash2 size={14} aria-hidden /></button>}
+          <span className="se-media-meta">{formatBytes(file.size)}{tags?.(file) ?? (inUse && <span className="se-chip">In use</span>)}</span>
+          {(!onToggle || manage) && !inUse && <button type="button" className="se-icon-button se-media-delete" aria-label="Delete file" onClick={() => setConfirm(file)}><Trash2 size={14} aria-hidden /></button>}
         </li>;
       })}
     </ul> : <div className="se-empty"><ImagePlus size={26} aria-hidden /><p>No {kinds} yet.</p></div>}
@@ -332,6 +336,7 @@ export function MediaListField({ label, help, value, accept, max, onChange }: {
       {value.map((item, index) => <li key={`${item.path}-${index}`}>
         <MediaThumb path={item.path} poster={item.poster} sizes="140px" alt={item.alt} />
         {index === 0 && <span className="se-chip se-gallery-main">Main</span>}
+        {item.forOption && <span className="se-chip se-chip-link se-gallery-option" title={`Shown first when ${item.forOption.name} is ${item.forOption.value}`}>{item.forOption.value}</span>}
         <input aria-label={`Description of gallery item ${index + 1}`} value={item.alt} maxLength={160} placeholder="Description" onChange={(event) => onChange(value.map((entry, position) => position === index ? { ...entry, alt: event.target.value } : entry))} />
         <div className="se-gallery-actions">
           <button type="button" className="se-icon-button" disabled={index === 0} aria-label={`Move item ${index + 1} earlier`} onClick={() => move(index, index - 1)}><ArrowLeft size={14} aria-hidden /></button>

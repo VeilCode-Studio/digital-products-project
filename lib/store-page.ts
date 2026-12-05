@@ -15,7 +15,11 @@ export const ICONS = [
 export type IconName = (typeof ICONS)[number];
 
 /** A store image (including animated GIF) or a short muted video. Videos may name a poster image. */
-export type Media = { path: string; kind: "image" | "video"; alt: string; poster: string | null };
+export type Media = {
+  path: string; kind: "image" | "video"; alt: string; poster: string | null;
+  /** The option value it shows, like Color: Red. Choosing that value brings it to the front of the gallery. */
+  forOption?: { name: string; value: string };
+};
 
 /** File types each media kind may use; the storefront bucket accepts exactly these. */
 export const MEDIA_EXTENSIONS = { image: ["png", "jpg", "jpeg", "webp", "avif", "gif"], video: ["mp4", "webm"] } as const;
@@ -119,7 +123,9 @@ function media(value: unknown, path: string, prefix: string, kinds: Media["kind"
   const mediaPath = storeFile(raw.path, `${path}.path`, prefix, kind);
   // A poster is the still shown before a video loads, and for visitors who turned off motion.
   const poster = kind === "video" && raw.poster ? storeFile(raw.poster, `${path}.poster`, prefix, "image") : null;
-  return { path: mediaPath, kind, alt: text(raw.alt, `${path}.alt`, 160), poster };
+  const link = raw.forOption && typeof raw.forOption === "object" ? raw.forOption as Record<string, unknown> : null;
+  const forOption = link ? { name: text(link.name, `${path}.forOption.name`, 40, true), value: text(link.value, `${path}.forOption.value`, 60, true) } : null;
+  return { path: mediaPath, kind, alt: text(raw.alt, `${path}.alt`, 160), poster, ...(forOption ? { forOption } : {}) };
 }
 
 function parseData(type: SectionType, raw: Record<string, unknown>, path: string, prefix: string): SectionData[SectionType] {

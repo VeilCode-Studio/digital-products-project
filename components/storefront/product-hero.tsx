@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { galleryFor } from "@/lib/product-gallery";
 import { useStoreCart } from "../catalog/store-cart";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { trackAds } from "./tiktok";
@@ -83,13 +84,17 @@ export function ProductHero(props: Props) {
   );
 
   // Gallery: hero media first, then any variant photo that is not already shown.
-  const slides = useMemo(() => {
+  const gallery = useMemo(() => {
     const list: Media[] = [...props.media];
     for (const item of variants) {
       if (item.image && !list.some((entry) => entry.path === item.image)) list.push({ path: item.image, kind: "image", alt: `${props.name} – ${item.label}`, poster: null });
     }
     return list;
   }, [props.media, props.name, variants]);
+  // Photos linked to a colour (or any option value) lead the gallery while it is chosen, and photos of
+  // other values step aside. A value without photos of its own shows the whole gallery.
+  const slides = useMemo(() => galleryFor(gallery, selected), [gallery, selected]);
+  const linked = slides.some((entry) => entry.forOption);
   const [slide, setSlide] = useState(0);
   const trackRef = useRef<HTMLDivElement>(null);
 
@@ -108,12 +113,20 @@ export function ProductHero(props: Props) {
     const fallback = exact ?? variants.find((item) => item.options[name] === value);
     const resolved = fallback ? { ...fallback.options } : next;
     setSelected(resolved);
-    const image = (exact ?? fallback)?.image;
-    if (image) {
-      const index = slides.findIndex((entry) => entry.path === image);
-      if (index >= 0) goTo(index);
-    }
   }
+
+  // After a choice, show its photos from the start, or jump to the variant's own photo.
+  const shown = slides.map((entry) => entry.path).join("|");
+  const chosenImage = variant?.image ?? null;
+  const firstRun = useRef(true);
+  useEffect(() => {
+    if (firstRun.current) { firstRun.current = false; return; }
+    const index = linked ? 0 : chosenImage ? slides.findIndex((entry) => entry.path === chosenImage) : -1;
+    if (index >= 0) goTo(index);
+    else if (slide >= slides.length) goTo(0);
+    // goTo and slide are read fresh; only a new set of photos or a new variant photo moves the gallery.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, chosenImage]);
 
   function available(name: string, value: string) {
     return variants.some((item) => item.options[name] === value && options.every((option) => option.name === name || item.options[option.name] === selected[option.name]));

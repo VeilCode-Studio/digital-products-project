@@ -38,7 +38,7 @@ export const SECTION_SPECS: Record<SectionType, { description: string; fields: F
     { kind: "datetime", key: "endsAt", app: "countdown", label: "Countdown ends", help: "Optional. Adds a live countdown to the bar, in your time zone. The countdown disappears once the time is up; the message stays." },
   ] },
   hero: { description: "The product gallery, price, options and buy button. Every store needs one.", fields: [
-    { kind: "mediaList", key: "media", label: "Gallery", accept: ANY, max: 12, help: "The first image is the main product photo. Add a short clip to show it in action; it plays when its slide is open." },
+    { kind: "mediaList", key: "media", label: "Gallery", accept: ANY, max: 12, help: "The first image is the main product photo. Add a short clip to show it in action; it plays when its slide is open. To show photos for a colour when shoppers choose it, select them in the Media tab and link them." },
     { kind: "text", key: "headline", label: "Line under the product name", max: 120, placeholder: "Turn any room into a galaxy." },
     { kind: "textarea", key: "subheadline", label: "Short description", max: 300, rows: 3 },
     { kind: "strings", key: "highlights", label: "Highlights", max: 6, itemMax: 90, placeholder: "12 colour modes and a sleep timer", help: "Shown as a checklist beside the price." },

@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { applyToGallery, galleryFor } from "../lib/product-gallery";
+import { parseStorePage, StorePageError, type Media } from "../lib/store-page";
+
+const STORE = "c9fdc8a4-3d95-4d43-97f2-b650386179d2";
+const PRODUCT = "0b5e3c3e-6f4a-4f63-9a3c-1f0d3a1e2b77";
+const prefix = `${STORE}/${PRODUCT}/`;
+const photo = (name: string, value?: string): Media => ({
+  path: `${prefix}media/${name}.webp`, kind: "image", alt: "", poster: null, ...(value ? { forOption: { name: "Color", value } } : {}),
+});
+const names = (list: Media[]) => list.map((entry) => entry.path.split("/").pop()!.replace(".webp", ""));
+const heroWith = (media: unknown[]) => ({ version: 1, sections: [{ id: "hero", type: "hero", enabled: true, data: { headline: "Bag", media } }] });
+
+describe("a product gallery linked to colours", () => {
+  const gallery = [photo("flat"), photo("red-1", "Red"), photo("black-1", "Black"), photo("red-2", "Red"), photo("model")];
+
+  it("leads with the chosen colour's photos and hides the other colours'", () => {
+    expect(names(galleryFor(gallery, { Color: "Red", Size: "M" }))).toEqual(["red-1", "red-2", "flat", "model"]);
+    expect(names(galleryFor(gallery, { Color: "Black" }))).toEqual(["black-1", "flat", "model"]);
+  });
+
+  it("shows the whole gallery for a colour without photos of its own", () => {
+    expect(names(galleryFor(gallery, { Color: "Brown" }))).toEqual(["flat", "red-1", "black-1", "red-2", "model"]);
+    expect(names(galleryFor([photo("a"), photo("b")], {}))).toEqual(["a", "b"]);
+  });
+
+  it("adds selected files, links or unlinks them, and stops at the gallery's limit", () => {
+    const start = [photo("flat"), photo("red-1")];
+    const files = [{ path: `${prefix}media/red-1.webp`, kind: "image" as const, poster: null }, { path: `${prefix}media/red-2.webp`, kind: "image" as const, poster: null }];
+    const linked = applyToGallery(start, files, { name: "Color", value: "Red" }, 12);
+    expect(names(linked.gallery)).toEqual(["flat", "red-1", "red-2"]);
+    expect(linked.gallery.slice(1).every((entry) => entry.forOption?.value === "Red")).toBe(true);
+    const unlinked = applyToGallery(linked.gallery, files.slice(0, 1), null, 12);
+    expect(unlinked.gallery[1]).not.toHaveProperty("forOption");
+    expect(applyToGallery(start, files, null, 2)).toMatchObject({ skipped: 1 });
+  });
+
+  it("saves the link with the page and refuses an oversized one", () => {
+    const parsed = parseStorePage(heroWith([{ path: `${prefix}media/a.webp`, kind: "image", alt: "", forOption: { name: "Color", value: " Red " } }]), STORE, PRODUCT);
+    const media = (parsed.sections[0].data as { media: Media[] }).media;
+    expect(media[0].forOption).toEqual({ name: "Color", value: "Red" });
+    const plain = parseStorePage(heroWith([{ path: `${prefix}media/a.webp`, kind: "image", alt: "" }]), STORE, PRODUCT);
+    expect((plain.sections[0].data as { media: Media[] }).media[0]).not.toHaveProperty("forOption");
+    expect(() => parseStorePage(heroWith([{ path: `${prefix}media/a.webp`, kind: "image", alt: "", forOption: { name: "Color", value: "x".repeat(61) } }]), STORE, PRODUCT)).toThrow(StorePageError);
+  });
+});

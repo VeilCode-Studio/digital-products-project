@@ -30,7 +30,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { MediaLibrary, MediaProvider } from "./media";
+import { MediaProvider } from "./media";
+import { MediaGallery } from "./media-gallery";
 import { EditorApps, EditorProducts, PageBuilder } from "./page-builder";
 import type { AppKey } from "@/lib/apps";
 import { ProductTab } from "./product-tab";
@@ -423,6 +424,8 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
         variant.supplierUrl,
       ),
     )?.supplierUrl ?? null;
+  const hero = draft.page.sections.find((section) => section.type === "hero");
+  const heroGallery = hero?.type === "hero" ? hero.data.media : null;
   return (
     <MediaProvider
       productId={productId}
@@ -690,7 +693,24 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
                     </p>
                   </div>
                 </div>
-                <MediaLibrary />
+                <MediaGallery
+                  gallery={heroGallery}
+                  options={draft.options}
+                  max={12}
+                  onChange={(media) =>
+                    update((current) => ({
+                      ...current,
+                      page: {
+                        ...current.page,
+                        sections: current.page.sections.map((section) =>
+                          section.type === "hero"
+                            ? { ...section, data: { ...section.data, media } }
+                            : section,
+                        ),
+                      },
+                    }))
+                  }
+                />
               </section>
             )}
             {tab === "publish" && (
