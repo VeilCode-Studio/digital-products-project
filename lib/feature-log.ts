@@ -15,7 +15,7 @@ export type FeatureLogEntry = {
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
   { name: "Product photos by colour", area: "Build", added: "2026-12-05", href: "/admin/stores",
-    summary: "In a store's Media tab, select several photos and add them to the product gallery at once, optionally linked to a colour (or any option). Shoppers who choose that colour see its photos first, and photos of other colours step aside." },
+    summary: "In a store's Media tab, select several photos and add them to the product gallery at once, optionally linked to a colour (or any option). Shoppers who choose that colour see its photos first, with every other photo still a tap away in the thumbnails." },
   { name: "Each brand's own browser-tab icon", area: "Build", added: "2026-12-05", href: "/admin/site",
     summary: "Storefronts and single-product stores show their own favicon instead of PodStore's: an uploaded tab icon, else the logo, else the first letter of the brand name on its accent colour. Custom domains answer /favicon.ico with it too." },
   { name: "Folding sidebar", area: "Platform", added: "2026-12-05", href: "/admin",

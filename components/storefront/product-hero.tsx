@@ -91,10 +91,10 @@ export function ProductHero(props: Props) {
     }
     return list;
   }, [props.media, props.name, variants]);
-  // Photos linked to a colour (or any option value) lead the gallery while it is chosen, and photos of
-  // other values step aside. A value without photos of its own shows the whole gallery.
+  // Photos linked to a colour (or any option value) lead the gallery while it is chosen; every other
+  // photo stays in the thumbnails so shoppers can browse them all.
   const slides = useMemo(() => galleryFor(gallery, selected), [gallery, selected]);
-  const linked = slides.some((entry) => entry.forOption);
+  const linked = !!slides[0]?.forOption && selected[slides[0].forOption.name] === slides[0].forOption.value;
   const [slide, setSlide] = useState(0);
   const trackRef = useRef<HTMLDivElement>(null);
 

@@ -3,12 +3,13 @@ import type { StoreMediaFile } from "./store-media";
 
 type Link = NonNullable<Media["forOption"]>;
 
-/** The gallery for a choice of options: photos linked to chosen values first, then unlinked ones. */
+/**
+ * The gallery for a choice of options: every photo stays, so shoppers can always browse them all, and
+ * photos linked to the chosen values lead.
+ */
 export function galleryFor(gallery: Media[], selected: Record<string, string>) {
-  const hasOwn = (name: string) => gallery.some((entry) => entry.forOption?.name === name && entry.forOption.value === selected[name]);
-  const matches = gallery.filter((entry) => entry.forOption && selected[entry.forOption.name] === entry.forOption.value);
-  const rest = gallery.filter((entry) => !matches.includes(entry) && (!entry.forOption || !hasOwn(entry.forOption.name)));
-  return [...matches, ...rest];
+  const chosen = (entry: Media) => !!entry.forOption && selected[entry.forOption.name] === entry.forOption.value;
+  return [...gallery.filter(chosen), ...gallery.filter((entry) => !chosen(entry))];
 }
 
 /**

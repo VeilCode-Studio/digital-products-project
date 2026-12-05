@@ -14,14 +14,19 @@ const heroWith = (media: unknown[]) => ({ version: 1, sections: [{ id: "hero", t
 describe("a product gallery linked to colours", () => {
   const gallery = [photo("flat"), photo("red-1", "Red"), photo("black-1", "Black"), photo("red-2", "Red"), photo("model")];
 
-  it("leads with the chosen colour's photos and hides the other colours'", () => {
-    expect(names(galleryFor(gallery, { Color: "Red", Size: "M" }))).toEqual(["red-1", "red-2", "flat", "model"]);
-    expect(names(galleryFor(gallery, { Color: "Black" }))).toEqual(["black-1", "flat", "model"]);
+  it("leads with the chosen colour's photos and keeps every other photo browsable", () => {
+    expect(names(galleryFor(gallery, { Color: "Red", Size: "M" }))).toEqual(["red-1", "red-2", "flat", "black-1", "model"]);
+    expect(names(galleryFor(gallery, { Color: "Black" }))).toEqual(["black-1", "flat", "red-1", "red-2", "model"]);
   });
 
-  it("shows the whole gallery for a colour without photos of its own", () => {
+  it("keeps the gallery's order for a colour without photos of its own", () => {
     expect(names(galleryFor(gallery, { Color: "Brown" }))).toEqual(["flat", "red-1", "black-1", "red-2", "model"]);
     expect(names(galleryFor([photo("a"), photo("b")], {}))).toEqual(["a", "b"]);
+  });
+
+  it("shows all four photos when each is linked to its own colour", () => {
+    const one = [photo("brown", "Brown"), photo("black", "Black"), photo("white", "White"), photo("red", "Red")];
+    expect(names(galleryFor(one, { Color: "White" }))).toEqual(["white", "brown", "black", "red"]);
   });
 
   it("adds selected files, links or unlinks them, and stops at the gallery's limit", () => {
