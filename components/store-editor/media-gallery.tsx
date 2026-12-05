@@ -22,9 +22,11 @@ const decode = (value: string): Link | null => {
  * The Media tab: every file of the store, and a bar to put the selected ones in the product gallery,
  * optionally linked to a colour (or any option value) so shoppers see them when they choose it.
  */
-export function MediaGallery({ gallery, options, max, onChange }: {
+export function MediaGallery({ gallery, options, max, onChange, onAddOptions }: {
   /** The hero's gallery, or null when the page has no hero section. */
   gallery: Media[] | null; options: OptionDraft[]; max: number; onChange: (gallery: Media[]) => void;
+  /** Opens the tab where options like Colour are added. */
+  onAddOptions?: () => void;
 }) {
   const [selected, setSelected] = useState<StoreMediaFile[]>([]);
   const [link, setLink] = useState(NO_LINK);
@@ -52,7 +54,7 @@ export function MediaGallery({ gallery, options, max, onChange }: {
 
   return <>
     {gallery
-      ? <p className="se-note"><ImagePlus size={15} aria-hidden /><span>Select photos to add them to the product gallery, where shoppers swipe through them. Link photos to a colour{options.length ? "" : " (once the product has options)"} and choosing that colour brings them to the front.</span></p>
+      ? <p className="se-note"><ImagePlus size={15} aria-hidden /><span>Select photos to add them to the product gallery, where shoppers swipe through them. Link photos to a colour and choosing that colour brings them to the front.</span></p>
       : <p className="se-note"><ImagePlus size={15} aria-hidden /><span>Add the Hero and buy box section in the Page tab to give this product a gallery.</span></p>}
     <MediaLibrary
       manage
@@ -75,6 +77,11 @@ export function MediaGallery({ gallery, options, max, onChange }: {
         <SelectTrigger className="se-gallery-link" aria-label="Show these for"><SelectValue /></SelectTrigger>
         <SelectContent>{linkItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
       </Select>}
+      {!links.length && <span className="se-gallery-bar-hint">
+        <Link2 size={14} aria-hidden />
+        To show photos for a colour, first give the product a Colour option.
+        {onAddOptions && <button type="button" className="se-text-button" onClick={onAddOptions}>Add options</button>}
+      </span>}
       <span className="se-gallery-bar-actions">
         {someIn && <button type="button" className="button secondary small action-delete" onClick={remove}>Remove from gallery</button>}
         <button type="button" className="button primary small" onClick={apply}>{allIn ? "Update gallery" : "Add to gallery"}</button>

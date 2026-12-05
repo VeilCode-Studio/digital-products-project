@@ -697,6 +697,17 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
                   gallery={heroGallery}
                   options={draft.options}
                   max={12}
+                  onAddOptions={() => {
+                    choose("product");
+                    // Once the Product tab has rendered, bring its Options section into view.
+                    setTimeout(
+                      () =>
+                        document
+                          .getElementById("se-options")
+                          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                      60,
+                    );
+                  }}
                   onChange={(media) =>
                     update((current) => ({
                       ...current,

@@ -393,3 +393,5 @@
 .se-gallery-bar-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
 .se-gallery-bar-actions .button.small { min-height: 36px; margin: 0; }
 .se-gallery-option { position: absolute; top: 6px; right: 6px; }
+.se-gallery-bar-hint { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; }
+.se-gallery-bar-hint svg { flex: none; }

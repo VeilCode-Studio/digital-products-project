@@ -66,7 +66,7 @@ export function ProductTab({ draft, update, published, savedSlug }: Props) {
         help="A short line above the product name. Also used as the description in search results and link previews." onChange={(tagline) => update((current) => ({ ...current, tagline }))} />
     </section>
 
-    <section className="workspace-panel form-panel">
+    <section id="se-options" className="workspace-panel form-panel">
       <div className="form-section-heading"><span className="step-number">02</span><div><h2>Options</h2><p>Colours, sizes or packs the buyer chooses from. Leave empty for a single version.</p></div></div>
       {draft.options.length > 0 && <ul className="se-options">
         {draft.options.map((option, index) => <OptionRow key={index} option={option} index={index}
