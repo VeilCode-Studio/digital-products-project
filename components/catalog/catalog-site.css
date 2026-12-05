@@ -2580,6 +2580,10 @@ body:has(.environment-banner) .catalog-header {
   .catalog-newsletter-form > div {
     flex-direction: column;
   }
+  /* Stacked, the field's 200px basis would set its height, not its width. */
+  .catalog-newsletter-form input[type="email"] {
+    flex: none;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .catalog-know summary svg {
@@ -2988,6 +2992,15 @@ a.catalog-gallery-tile:hover img {
   }
   .catalog-gallery.is-mosaic {
     grid-auto-rows: 44vw;
+  }
+  /* On two columns a photo left alone on the last row takes the whole row instead of half of it.
+     (In the mosaic every sixth photo from the first spans both columns, so the lone one is an even one.) */
+  .catalog-gallery.is-mosaic .catalog-gallery-tile:last-child:nth-child(2n),
+  .catalog-gallery.is-grid .catalog-gallery-tile:last-child:nth-child(odd) {
+    grid-column: span 2;
+  }
+  .catalog-gallery.is-grid .catalog-gallery-tile:last-child:nth-child(odd) {
+    aspect-ratio: 8 / 5;
   }
 }
 
