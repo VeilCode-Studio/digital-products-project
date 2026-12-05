@@ -54,7 +54,7 @@ export function galleryLinkProblems(gallery: Media[], options: { name: string; v
     const photo = index === 0 ? "The main photo" : `Gallery photo ${index + 1}`;
     if (!link.name.trim()) { unnamed.push(`${photo} is linked to “${link.value}”, but that option has no name yet. Name it (for example “Colour”) under Options on the Product tab.`); return; }
     const option = options.find((candidate) => candidate.name.trim() === link.name);
-    if (!option?.values.includes(link.value)) stale.push(`${photo} is linked to ${link.name}: ${link.value}, which this product no longer offers. Select it in the Media tab to link it to another choice, or to every colour.`);
+    if (!option?.values.includes(link.value)) stale.push(`${photo} is linked to ${link.name}: ${link.value}, which this product no longer offers. Select it in the Photos step to link it to another choice, or to every colour.`);
   });
   return { unnamed, stale };
 }

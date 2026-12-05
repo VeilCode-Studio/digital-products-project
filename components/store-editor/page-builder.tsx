@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2, X } from "lucide-react";
 import { SECTION_LABELS, type IconName, type Media, type Section, type SectionType, type StorePage } from "@/lib/store-page";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DateTimeField, IconPicker, NumberField, RatingField, Segmented, StringList, Switch, TextArea, TextField } from "./fields";
+import { revealInEditor, DateTimeField, IconPicker, NumberField, RatingField, Segmented, StringList, Switch, TextArea, TextField } from "./fields";
 import { MediaField, MediaListField } from "./media";
 import { newSectionData, SECTION_SPECS, SINGLE_SECTIONS, type FieldSpec } from "./section-specs";
 import { APPS, type AppKey } from "@/lib/apps";
@@ -182,7 +182,7 @@ export function PageBuilder({ page, onChange, problem, reveal, onOpen }: {
   }
   useEffect(() => {
     const id = reveal ? page.sections[reveal.section]?.id : null;
-    if (id) requestAnimationFrame(() => document.getElementById(`se-section-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    if (id) requestAnimationFrame(() => revealInEditor(document.getElementById(`se-section-${id}`)));
   // Only when a save asks to reveal a section, not on every edit.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reveal?.at]);
@@ -211,7 +211,7 @@ export function PageBuilder({ page, onChange, problem, reveal, onOpen }: {
       return { ...current, sections };
     });
     setAdding(false); setOpen(id); onOpen?.(id);
-    requestAnimationFrame(() => document.getElementById(`se-section-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+    requestAnimationFrame(() => revealInEditor(document.getElementById(`se-section-${id}`), "center"));
   };
 
   return <div className="se-builder">

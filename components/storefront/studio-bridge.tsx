@@ -101,7 +101,8 @@ export function StudioBridge({ sections }: { sections: { id: string; type: strin
           ? document.getElementById(target.slice(8)) ?? (types.current.get(target.slice(8)) === "hero" ? document.querySelector<HTMLElement>(".st-hero") : null)
           : document.querySelector<HTMLElement>(`[data-edit="${target}"]`);
         if (!element) return;
-        element.scrollIntoView({ behavior: "smooth", block: "start" });
+        // Scrolls this page only: scrollIntoView would also scroll the editor around the frame.
+        window.scrollTo({ top: element.getBoundingClientRect().top + window.scrollY - 8, behavior: "smooth" });
         setFlash(rect(element));
         window.setTimeout(() => setFlash(null), 1400);
       }

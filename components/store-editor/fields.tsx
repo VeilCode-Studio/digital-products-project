@@ -141,3 +141,19 @@ export function RatingField({ label, value, onChange }: { label: string; value: 
     </div>
   </div>;
 }
+
+/**
+ * Brings an element of the editor into view. Inside the studio's settings column only that column
+ * scrolls, so the page (and the preview beside it) stays put; elsewhere the page scrolls as usual.
+ */
+export function revealInEditor(element: HTMLElement | null, block: "start" | "center" = "start") {
+  if (!element) return;
+  const column = element.closest<HTMLElement>(".ss-panel");
+  if (!column || getComputedStyle(column).overflowY === "visible") {
+    element.scrollIntoView({ behavior: "smooth", block });
+    return;
+  }
+  const offset = element.getBoundingClientRect().top - column.getBoundingClientRect().top + column.scrollTop;
+  const top = block === "center" ? offset - (column.clientHeight - element.offsetHeight) / 2 : offset - 12;
+  column.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+}

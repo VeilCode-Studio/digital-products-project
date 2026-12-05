@@ -23,6 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { StudioPreview } from "./studio-preview";
+import { revealInEditor } from "./fields";
 import type { StudioTarget } from "@/components/storefront/studio-bridge";
 import { STORE_ID } from "@/lib/store-config";
 import { productPath, storePath } from "@/lib/storefront-paths";
@@ -773,13 +774,7 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
                   onAddOptions={() => {
                     choose("product");
                     // Once the Product tab has rendered, bring its Options section into view.
-                    setTimeout(
-                      () =>
-                        document
-                          .getElementById("se-options")
-                          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
-                      60,
-                    );
+                    setTimeout(() => revealInEditor(document.getElementById("se-options")), 60);
                   }}
                   onChange={(media) =>
                     update((current) => ({
