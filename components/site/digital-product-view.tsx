@@ -25,6 +25,7 @@ import { approvedReviews } from "@/lib/reviews";
 import { ProductReviews } from "@/components/site/product-reviews";
 import { digitalProductLd } from "@/lib/seo";
 import { publicProductUrl } from "@/lib/domains";
+import { productBreadcrumb } from "@/lib/storefront-seo";
 import { storePath } from "@/lib/storefront-paths";
 import { monaSans } from "@/app/studio-fonts";
 import "@/app/studio.css";
@@ -65,6 +66,7 @@ export async function DigitalProductView({
   privacyHref?: string;
 }) {
   const draft = product.status !== "published";
+  const canonical = await publicProductUrl(product);
   const [store, gift, ratings] = await Promise.all([
     getStore(product.store_id),
     product.storefront_id || sharedPreview
@@ -96,14 +98,10 @@ export async function DigitalProductView({
       <PageEffects rootId={ROOT_ID} />
 
       {!draft && !sharedPreview && (
-        <JsonLd
-          data={digitalProductLd(
-            product,
-            ratings,
-            await publicProductUrl(product),
-            store.name,
-          )}
-        />
+        <>
+          <JsonLd data={digitalProductLd(product, ratings, canonical, store.name)} />
+          <JsonLd data={await productBreadcrumb(product, canonical)} />
+        </>
       )}
       <main className="vc-wrap vc-pd">
         {draft && !sharedPreview && (

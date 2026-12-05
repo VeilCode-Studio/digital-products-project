@@ -6,6 +6,9 @@ import {
 } from "@/lib/storefront-request";
 import { SiteShop } from "@/components/catalog/site-view";
 import { STORE_UUID } from "@/lib/storefront-paths";
+import { storefrontMetadata, storefrontUrl } from "@/lib/storefront-seo";
+import { breadcrumbLd } from "@/lib/seo";
+import { JsonLd } from "@/components/site/json-ld";
 export const dynamic = "force-dynamic";
 export async function generateMetadata({
   params,
@@ -17,10 +20,13 @@ export async function generateMetadata({
     ? await requestedPublishedSite(storeId)
     : null;
   const c = site?.collections.find((c) => c.slug === slug);
-  return {
-    title: c ? `${c.name} — ${site?.name}` : "Collection",
-    description: c?.description,
-  };
+  if (!site || !c) return { title: "Collection" };
+  return storefrontMetadata(storeId, site, {
+    path: `/collections/${c.slug}`,
+    title: c.name,
+    description: c.description || `Shop the ${c.name} collection from ${site.name}.`,
+    image: c.imagePath,
+  });
 }
 export default async function Collection({
   params,
@@ -32,12 +38,17 @@ export default async function Collection({
   const site = await requestedPublishedSite(storeId);
   if (!site || !site.collections.some((c) => c.slug === slug)) notFound();
   const base = await siteBaseForRequest(storeId);
+  const url = await storefrontUrl(storeId);
+  const collection = site.collections.find((c) => c.slug === slug)!;
   return (
-    <SiteShop
-      site={site}
-      base={base}
-      products={await siteProducts(storeId, true, base)}
-      collection={slug}
-    />
+    <>
+      <JsonLd data={breadcrumbLd([{ name: site.name, url }, { name: collection.name, url: `${url}/collections/${collection.slug}` }])} />
+      <SiteShop
+        site={site}
+        base={base}
+        products={await siteProducts(storeId, true, base)}
+        collection={slug}
+      />
+    </>
   );
 }

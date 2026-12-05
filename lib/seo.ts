@@ -3,6 +3,7 @@ import { deploymentLabel, getEnv } from "./env";
 import type { CatalogProduct } from "./catalog.types";
 import type { Storefront } from "./storefront";
 import type { PublicReview } from "./reviews";
+import type { StorePolicies } from "./store-policies";
 
 // What search engines and link previews read: absolute URLs, and schema.org Product data that makes
 // products eligible for Google's free listings. Only production is ever indexed (app/robots.ts).
@@ -55,10 +56,48 @@ export function digitalProductLd(product: CatalogProduct, ratings?: Ratings | nu
   };
 }
 
+const days = (min: number, max: number) => ({ "@type": "QuantitativeValue", minValue: min, maxValue: max, unitCode: "DAY" });
+
+/**
+ * Shipping rates as Google's merchant listings read them: cost, destination and how long it takes
+ * (processing plus transit). Checkout ships to the US market, so that's the destination.
+ */
+export function shippingDetailsLd(shipping: Storefront["shipping"], currency: string, policies: StorePolicies | null) {
+  if (!shipping.length) return undefined;
+  return shipping.map((rate) => ({
+    "@type": "OfferShippingDetails",
+    shippingLabel: rate.name || undefined,
+    shippingRate: { "@type": "MonetaryAmount", value: money(rate.amount), currency },
+    shippingDestination: { "@type": "DefinedRegion", addressCountry: "US" },
+    deliveryTime: {
+      "@type": "ShippingDeliveryTime",
+      ...(policies ? { handlingTime: days(policies.processingDays.min, policies.processingDays.max) } : {}),
+      transitTime: days(rate.minDays, rate.maxDays),
+    },
+  }));
+}
+
+/** The store's returns policy (lib/store-policies.ts), so Google can show the return window next to the price. */
+export function returnPolicyLd(policies: StorePolicies | null) {
+  if (!policies) return undefined;
+  if (policies.returnWindowDays <= 0)
+    return { "@type": "MerchantReturnPolicy", applicableCountry: "US", returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted" };
+  return {
+    "@type": "MerchantReturnPolicy",
+    applicableCountry: "US",
+    returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+    merchantReturnDays: policies.returnWindowDays,
+    returnMethod: "https://schema.org/ReturnByMail",
+    returnFees: policies.returnShippingPaidBy === "store" ? "https://schema.org/FreeReturn" : "https://schema.org/ReturnFeesCustomerResponsibility",
+  };
+}
+
 export function physicalProductLd(store: Storefront, images: string[], ratings?: Ratings | null, canonical?: string) {
   if (!store.variants.length) return null;
   const url = canonical ?? absolute(`/s/${store.product.slug}`);
   const currency = store.product.currency.toUpperCase();
+  const shippingDetails = shippingDetailsLd(store.shipping ?? [], currency, store.policies ?? null);
+  const returns = returnPolicyLd(store.policies ?? null);
   return {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -73,9 +112,48 @@ export function physicalProductLd(store: Storefront, images: string[], ratings?:
       "@type": "Offer", url, sku: variant.id,
       name: variant.label || undefined, price: money(variant.price), priceCurrency: currency,
       availability: IN_STOCK, itemCondition: "https://schema.org/NewCondition",
+      ...(shippingDetails ? { shippingDetails } : {}),
+      ...(returns ? { hasMerchantReturnPolicy: returns } : {}),
     })),
     ...ratingLd(ratings),
   };
+}
+
+/** Plain text for a meta description: no line breaks or markdown marks, cut at a word near `max`. */
+export function snippet(text: string | null | undefined, max = 155) {
+  const plain = (text ?? "").replace(/[#*_>`~[\]]/g, "").replace(/\s+/g, " ").trim();
+  if (plain.length <= max) return plain;
+  const cut = plain.slice(0, max - 1);
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max * 0.6)).replace(/[\s,;:.-]+$/, "")}…`;
+}
+
+/** "Home › Collection › Product": Google uses it to understand where a page sits in the store. */
+export function breadcrumbLd(items: { name: string; url: string }[]) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: items.map((item, i) => ({ "@type": "ListItem", position: i + 1, name: item.name, item: item.url })),
+  };
+}
+
+/**
+ * A storefront's home page: the brand (name, logo, social profiles) and the site's name, which Google
+ * shows above its results instead of the bare domain.
+ */
+export function storefrontLd(site: { name: string; description: string; social?: { url: string }[] }, url: string, logo: string | null) {
+  const sameAs = (site.social ?? []).map((link) => link.url).filter((link) => /^https:\/\//.test(link));
+  return [
+    {
+      "@context": "https://schema.org",
+      "@type": "Organization",
+      name: site.name,
+      url,
+      ...(logo ? { logo } : {}),
+      ...(site.description ? { description: snippet(site.description, 300) } : {}),
+      ...(sameAs.length ? { sameAs } : {}),
+    },
+    { "@context": "https://schema.org", "@type": "WebSite", name: site.name, url },
+  ];
 }
 
 export function organizationLd() {

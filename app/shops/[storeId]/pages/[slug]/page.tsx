@@ -6,6 +6,9 @@ import {
 import { siteBaseForRequest } from "@/lib/site-domains";
 import { SiteContentPage } from "@/components/catalog/site-pages";
 import { STORE_UUID } from "@/lib/storefront-paths";
+import { storefrontMetadata, storefrontUrl } from "@/lib/storefront-seo";
+import { breadcrumbLd } from "@/lib/seo";
+import { JsonLd } from "@/components/site/json-ld";
 export const dynamic = "force-dynamic";
 export async function generateMetadata({
   params,
@@ -17,10 +20,8 @@ export async function generateMetadata({
     ? await requestedPublishedSite(storeId)
     : null;
   const page = site?.pages.find((p) => p.slug === slug);
-  return {
-    title: page ? `${page.title} — ${site?.name}` : "Page",
-    description: page?.body.slice(0, 160),
-  };
+  if (!site || !page) return { title: "Page" };
+  return storefrontMetadata(storeId, site, { path: `/pages/${page.slug}`, title: page.title, description: page.body });
 }
 export default async function Content({
   params,
@@ -33,12 +34,16 @@ export default async function Content({
     page = site?.pages.find((p) => p.slug === slug);
   if (!page) notFound();
   const base = await siteBaseForRequest(storeId);
+  const url = await storefrontUrl(storeId);
   return (
+    <>
+    <JsonLd data={breadcrumbLd([{ name: site!.name, url }, { name: page.title, url: `${url}/pages/${page.slug}` }])} />
     <SiteContentPage
       site={site!}
       page={page}
       base={base}
       products={await requestSiteProducts(storeId, true, base)}
     />
+    </>
   );
 }

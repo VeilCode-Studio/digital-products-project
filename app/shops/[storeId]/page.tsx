@@ -11,8 +11,26 @@ import {
   requestSiteProducts as siteProducts,
 } from "@/lib/storefront-request";
 import { SiteHome } from "@/components/catalog/site-view";
+import { JsonLd } from "@/components/site/json-ld";
+import { siteImageUrl, storefrontMetadata, storefrontUrl } from "@/lib/storefront-seo";
+import { storefrontLd } from "@/lib/seo";
+import type { Metadata } from "next";
 
 export const dynamic = "force-dynamic";
+
+/** The brand's name, plus its description's first sentence when that is short enough for a title. */
+function homeTitle(name: string, description: string) {
+  const first = description.split(/(?<=[.!?])\s/)[0]?.replace(/[.!]$/, "").trim() ?? "";
+  return first && name.length + first.length <= 62 && first.toLowerCase() !== name.toLowerCase() ? `${name} | ${first}` : name;
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ storeId: string }> }): Promise<Metadata> {
+  const { storeId } = await params;
+  const site = STORE_UUID.test(storeId) ? await requestedPublishedSite(storeId) : null;
+  if (!site) return {};
+  return storefrontMetadata(storeId, site, { path: "", title: { absolute: homeTitle(site.name, site.description) } });
+}
+
 export default async function Shop({
   params,
 }: {
@@ -25,12 +43,16 @@ export default async function Shop({
   const site = await requestedPublishedSite(storeId);
   if (site) {
     const base = await siteBaseForRequest(storeId);
+    const url = await storefrontUrl(storeId);
     return (
-      <SiteHome
-        site={site}
-        products={await siteProducts(storeId, true, base)}
-        base={base}
-      />
+      <>
+        <JsonLd data={storefrontLd(site, url, siteImageUrl(site.logoPath, `${url}/`))} />
+        <SiteHome
+          site={site}
+          products={await siteProducts(storeId, true, base)}
+          base={base}
+        />
+      </>
     );
   }
   const products = await listProducts(true, undefined, storeId);

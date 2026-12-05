@@ -1,0 +1,131 @@
+import "server-only";
+import type { MetadataRoute } from "next";
+import { getSupabase } from "./supabase";
+import { getEnv } from "./env";
+import { STORE_ID } from "./store-config";
+import { productPath } from "./storefront-paths";
+import { LEGAL_KINDS } from "./site-legal";
+import { featureEnabled } from "./platform-features";
+import { domainsEnabled } from "./domains";
+import { normalizeDomain } from "./domain-rules";
+import { parseStoreSite, type StoreSite } from "./store-site";
+
+// Sitemaps, one per address. The platform's lists the main workspace, every published storefront
+// and standalone store that has no custom domain of its own; a custom domain's lists only its own
+// store's pages. A page appears in exactly one sitemap, under the address it names as canonical.
+
+type Entry = MetadataRoute.Sitemap[number];
+type ProductRow = {
+  id: string; store_id: string; storefront_id: string | null; kind: string; slug: string;
+  price_amount: number | null; updated_at: string | null;
+};
+type StorefrontRow = { id: string; store_id: string; is_primary: boolean; site_published: unknown; published_at: string | null };
+type DomainRow = { hostname: string; store_id: string; product_id: string | null; storefront_id?: string | null };
+
+const date = (value: string | null | undefined) => (value ? new Date(value) : undefined);
+/** Digital products need a price to be bought; a page without one is not in search yet. */
+const sellable = (p: ProductRow) => p.kind === "physical" || p.price_amount !== null;
+
+async function publishedProducts(): Promise<ProductRow[]> {
+  const { data, error } = await getSupabase()
+    .from("products")
+    .select("id,store_id,storefront_id,kind,slug,price_amount,updated_at")
+    .eq("status", "published")
+    .is("deleted_at", null);
+  if (error) throw new Error("Could not load products for the sitemap");
+  return ((data ?? []) as ProductRow[]).filter(sellable);
+}
+
+async function publishedStorefronts(): Promise<StorefrontRow[]> {
+  if (!(await featureEnabled("storefronts"))) return [];
+  const { data, error } = await getSupabase()
+    .from("storefronts")
+    .select("id,store_id,is_primary,site_published,published_at")
+    .not("site_published", "is", null)
+    .is("deleted_at", null);
+  if (error) throw new Error("Could not load storefronts for the sitemap");
+  return (data ?? []) as StorefrontRow[];
+}
+
+async function activeDomains(): Promise<DomainRow[]> {
+  if (!domainsEnabled()) return [];
+  const { data, error } = await getSupabase().from("store_domains").select("*").eq("status", "active");
+  return error ? [] : ((data ?? []) as DomainRow[]);
+}
+
+function parsed(row: StorefrontRow): StoreSite | null {
+  try {
+    return parseStoreSite(row.site_published);
+  } catch {
+    return null;
+  }
+}
+
+/** A storefront's pages under `base`: home, shop, collections, content pages, gift cards and its products. */
+export function storefrontEntries(base: string, site: StoreSite, products: ProductRow[], publishedAt?: string | null): Entry[] {
+  const updated = date(publishedAt);
+  const mine = products.filter((p) => site.productIds.includes(p.id));
+  return [
+    { url: base, lastModified: updated, changeFrequency: "weekly", priority: 1 },
+    ...(site.mode === "catalog" ? [{ url: `${base}/shop`, lastModified: updated, changeFrequency: "weekly" as const, priority: 0.8 }] : []),
+    ...site.collections.filter((c) => c.productIds.length).map((c) => ({
+      url: `${base}/collections/${c.slug}`, lastModified: updated, changeFrequency: "weekly" as const, priority: 0.8,
+    })),
+    ...mine.map((p) => ({
+      url: `${base}/${p.kind === "physical" ? "s" : "p"}/${encodeURIComponent(p.slug)}`,
+      lastModified: date(p.updated_at), changeFrequency: "weekly" as const, priority: 0.9,
+    })),
+    ...site.pages.map((page) => ({ url: `${base}/pages/${page.slug}`, lastModified: updated, changeFrequency: "monthly" as const, priority: 0.5 })),
+    ...(site.giftCards?.enabled ? [{ url: `${base}/gift-card`, lastModified: updated, changeFrequency: "monthly" as const, priority: 0.4 }] : []),
+  ];
+}
+
+/** The platform address's sitemap. */
+export async function platformSitemap(): Promise<Entry[]> {
+  const app = getEnv().APP_URL;
+  const at = (path: string) => new URL(path, app).toString();
+  const [products, storefronts, domains] = await Promise.all([publishedProducts(), publishedStorefronts(), activeDomains()]);
+  const productDomains = new Set(domains.filter((d) => d.product_id).map((d) => d.product_id));
+  const siteDomains = new Set(domains.filter((d) => !d.product_id && d.storefront_id).map((d) => d.storefront_id));
+
+  const standalone = products.filter((p) => !p.storefront_id && !productDomains.has(p.id));
+  const sites = storefronts.filter((row) => !siteDomains.has(row.id)).flatMap((row) => {
+    const site = parsed(row);
+    if (!site) return [];
+    return storefrontEntries(at(`/sites/${row.id}`), site, products.filter((p) => p.storefront_id === row.id), row.published_at);
+  });
+  return [
+    { url: at("/"), changeFrequency: "weekly", priority: 1 },
+    { url: at("/shop"), changeFrequency: "weekly", priority: 0.8 },
+    ...standalone.map((p) => ({ url: at(productPath(p)), lastModified: date(p.updated_at), changeFrequency: "weekly" as const, priority: p.store_id === STORE_ID ? 0.9 : 0.8 })),
+    ...sites,
+    ...LEGAL_KINDS.map((kind) => ({ url: at(`/${kind}`), changeFrequency: "yearly" as const, priority: 0.3 })),
+  ];
+}
+
+/** A custom domain's sitemap: its storefront's pages, or its single product's page. Null for unknown hosts. */
+export async function domainSitemap(host: string): Promise<Entry[] | null> {
+  const hostname = normalizeDomain(host);
+  if (!hostname || !domainsEnabled()) return null;
+  const domain = (await activeDomains()).find((d) => d.hostname === hostname);
+  if (!domain) return null;
+  const base = `https://${hostname}`;
+  const products = (await publishedProducts()).filter((p) => p.store_id === domain.store_id);
+  if (domain.product_id) {
+    const product = products.find((p) => p.id === domain.product_id);
+    return product ? [{ url: `${base}/`, lastModified: date(product.updated_at), changeFrequency: "weekly", priority: 1 }] : [];
+  }
+  // A domain without a storefront named serves the workspace's primary one (lib/site-domains.ts).
+  const row = (await publishedStorefronts())
+    .filter((s) => s.store_id === domain.store_id && (!domain.storefront_id || s.id === domain.storefront_id))
+    .sort((a, b) => Number(b.is_primary) - Number(a.is_primary))[0];
+  const site = row && parsed(row);
+  return row && site ? storefrontEntries(base, site, products.filter((p) => p.storefront_id === row.id), row.published_at) : [];
+}
+
+/** Whether a request's host is the platform itself (or one of its deployment addresses). */
+export function platformHost(host: string | null | undefined) {
+  if (!host) return true;
+  const name = host.split(":")[0].toLowerCase();
+  return [new URL(getEnv().APP_URL).hostname, process.env.VERCEL_URL, process.env.VERCEL_BRANCH_URL, process.env.VERCEL_PROJECT_PRODUCTION_URL].includes(name);
+}

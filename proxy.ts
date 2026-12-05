@@ -194,6 +194,9 @@ export async function proxy(request: NextRequest) {
       process.env.VERCEL_PROJECT_PRODUCTION_URL,
     ];
     if (host !== platform && !deploymentHosts.includes(host)) {
+      // Each domain answers its own robots.txt and sitemap (app/robots.ts, app/sitemap.ts read the host).
+      if (request.nextUrl.pathname === "/robots.txt" || request.nextUrl.pathname === "/sitemap.xml")
+        return NextResponse.next();
       try {
         const wholeStore = await siteDomain(host);
         if (wholeStore) {

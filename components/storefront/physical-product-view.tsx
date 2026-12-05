@@ -9,6 +9,7 @@ import { AdEvent } from "@/components/storefront/tiktok";
 import { JsonLd } from "@/components/site/json-ld";
 import { physicalProductLd } from "@/lib/seo";
 import { publicProductUrl } from "@/lib/domains";
+import { productBreadcrumb } from "@/lib/storefront-seo";
 import { approvedReviews, type PublicReview } from "@/lib/reviews";
 import { pickRelated } from "@/lib/related-picks";
 import type { SiteCollection, SiteProduct } from "@/lib/store-site";
@@ -82,13 +83,15 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
     has("faq") ? { href: `#${sections.find((section) => section.type === "faq")!.id}`, label: "FAQ" } : null,
   ].filter((item): item is { href: string; label: string } => item !== null);
   const pixels = !sharedPreview && (store.brand.tiktokPixelId || store.brand.metaPixelId);
+  const canonical = await publicProductUrl({ ...store.product, kind: "physical" });
 
   return (
     <StoreFrame store={store} nav={nav} sharedPreview={sharedPreview} announcement={announcement?.type === "announcement" ? announcement.data.text : undefined} countdownEndsAt={announcement?.type === "announcement" && (await shopperApps(store.product.store_id ?? STORE_ID)).includes("countdown") ? announcement.data.endsAt : null} onStorePage>
       {pixels && <AdEvent event="ViewContent" params={{
         content_type: "product", content_id: store.product.id, content_name: store.product.name, currency: store.product.currency.toUpperCase(), value: lowest / 100,
       }} />}
-      {!store.product.draft && !sharedPreview && <JsonLd data={physicalProductLd(store, hero.data.media.filter((item) => item.kind === "image").map((item) => store.mediaBase + item.path).slice(0, 6), ratings, await publicProductUrl({ ...store.product, kind: "physical" }))} />}
+      {!store.product.draft && !sharedPreview && <JsonLd data={physicalProductLd(store, hero.data.media.filter((item) => item.kind === "image").map((item) => store.mediaBase + item.path).slice(0, 6), ratings, canonical)} />}
+      {!store.product.draft && !sharedPreview && <JsonLd data={await productBreadcrumb(store.product, canonical)} />}
       <main id="top">
         {cancelled && <p className="st-shell st-notice" role="status">Checkout was cancelled and you haven&apos;t been charged.</p>}
         {sections.map((section) => section.type === "hero"

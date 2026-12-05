@@ -6,6 +6,7 @@ import {
 } from "@/lib/storefront-request";
 import { SiteShop } from "@/components/catalog/site-view";
 import { STORE_UUID } from "@/lib/storefront-paths";
+import { storefrontMetadata } from "@/lib/storefront-seo";
 export const dynamic = "force-dynamic";
 export async function generateMetadata({
   params,
@@ -16,10 +17,12 @@ export async function generateMetadata({
   const site = STORE_UUID.test(storeId)
     ? await requestedPublishedSite(storeId)
     : null;
-  return {
-    title: site ? `Shop — ${site.name}` : "Shop",
-    description: site?.description,
-  };
+  if (!site) return { title: "Shop" };
+  return storefrontMetadata(storeId, site, {
+    path: "/shop",
+    title: site.mode === "catalog" ? "Shop all products" : "Shop",
+    description: `Shop every product from ${site.name}. ${site.description}`,
+  });
 }
 export default async function Shop({
   params,
