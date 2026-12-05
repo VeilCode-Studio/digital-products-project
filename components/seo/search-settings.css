@@ -21,10 +21,10 @@
 .seo-switch:focus-visible { outline: 2px solid var(--accent, #2f5bea); outline-offset: 2px; }
 .seo-field { display: grid; gap: 6px; }
 .seo-label { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.seo-label label { font-size: 13px; font-weight: 600; }
+.seo-label label { margin: 0; font-size: 13px; font-weight: 600; line-height: 1.5; }
 .seo-count { color: var(--muted, #667085); font-size: 11px; font-variant-numeric: tabular-nums; }
 .seo-count.is-over { color: #b54708; font-weight: 700; }
-.seo-field input, .seo-field textarea { width: 100%; padding: 9px 11px; border: 1px solid var(--line, #d0d5dd); border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 14px; line-height: 1.45; }
+.seo-field input, .seo-field textarea { width: 100%; margin: 0; padding: 9px 11px; border: 1px solid var(--line, #d0d5dd); border-radius: 8px; background: #fff; color: inherit; font: inherit; font-size: 14px; line-height: 1.45; }
 .seo-field textarea { resize: vertical; min-height: 76px; }
 .seo-field input:focus-visible, .seo-field textarea:focus-visible { border-color: var(--accent, #2f5bea); outline: 2px solid #2f5bea38; outline-offset: 0; }
 .seo-field input::placeholder, .seo-field textarea::placeholder { color: #8a91a0; }

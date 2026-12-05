@@ -53,7 +53,7 @@ export function DigitalSearchSection({ step, initial, name, tagline, siteName, u
           <div className="seo-page-list" style={{ marginTop: 18 }}>
             <SearchSettings label="This page" siteName={siteName || title} url={url} auto={auto} value={seo} onChange={setSeo} />
           </div>
-          <p className="field-help">
+          <p className="field-help" style={{ display: "flex", alignItems: "center", gap: 6 }}>
             <Search size={13} aria-hidden /> Shared links show the product&apos;s cover.
           </p>
         </>
