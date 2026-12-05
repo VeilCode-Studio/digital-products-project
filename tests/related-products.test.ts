@@ -115,3 +115,22 @@ describe("product page links and draft previews", () => {
     expect(await getDigitalPage("theirs", true)).toBeNull();
   });
 });
+
+describe("digital product search settings", () => {
+  it("reads them from the form only when it sends them, and drops a photo", () => {
+    expect(parseProductInput(productForm()).seo).toBeUndefined();
+    expect(parseProductInput(productForm({ seo: "" })).seo).toBeNull();
+    expect(parseProductInput(productForm({ seo: JSON.stringify({ title: " Kit  for studios ", image: "x.webp", hidden: true }) })).seo).toEqual({ title: "Kit for studios", hidden: true });
+    expect(() => parseProductInput(productForm({ seo: "{" }))).toThrow(/search settings/);
+    expect(() => parseProductInput(productForm({ seo: JSON.stringify({ title: "x".repeat(200) }) }))).toThrow();
+  });
+  it("saves them in the product's page, keeps them when not sent, and clears them", async () => {
+    const product = seedProduct({ slug: "main" });
+    const saved = await saveProduct(productForm({ id: product.id, revision: "1", slug: "main", seo: JSON.stringify({ description: "Templates for client work." }) }));
+    expect(saved.page).toEqual({ seo: { description: "Templates for client work." } });
+    const kept = await saveProduct(productForm({ id: product.id, revision: "2", slug: "main", name: "Renamed" }));
+    expect(kept.page).toEqual({ seo: { description: "Templates for client work." } });
+    const cleared = await saveProduct(productForm({ id: product.id, revision: "3", slug: "main", seo: "" }));
+    expect(cleared.page).toBeNull();
+  });
+});

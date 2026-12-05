@@ -1,4 +1,5 @@
 import "server-only";
+import type { SeoSettings } from "./seo-settings";
 import { createHash, randomUUID } from "node:crypto";
 import { getSupabase } from "./supabase";
 import { getStripe } from "./stripe";
@@ -306,6 +307,7 @@ export async function saveProduct(form: FormData, storeId = STORE_ID) {
       cover_type,
       ...payment,
       ...(related_ids ? { related_ids } : {}),
+      ...(input.seo !== undefined ? { page: withSeo(product.page, input.seo) } : {}),
       revision: input.revision + 1,
       updated_at: new Date().toISOString(),
     })
@@ -327,4 +329,12 @@ export async function saveProduct(form: FormData, storeId = STORE_ID) {
       "Another save completed first. Reload the product before saving again.",
     );
   return data;
+}
+
+/** A digital product keeps only its search settings in `page`; null when there are none. */
+function withSeo(page: Record<string, unknown> | null, seo: SeoSettings | null) {
+  const next: Record<string, unknown> = { ...(page ?? {}) };
+  delete next.seo;
+  if (seo) next.seo = seo;
+  return Object.keys(next).length ? next : null;
 }

@@ -12,6 +12,9 @@ import { publicProductUrl } from "@/lib/domains";
 import { getEnv } from "@/lib/env";
 import { productPath } from "@/lib/storefront-paths";
 import { requestedPublishedSite } from "@/lib/storefront-request";
+import { shopperApps } from "@/lib/workspace-apps";
+import type { SeoSettings } from "@/lib/seo-settings";
+import type { AppKey } from "@/lib/apps";
 
 export const dynamic = "force-dynamic";
 
@@ -39,15 +42,23 @@ export async function generateMetadata(props: Params): Promise<Metadata> {
   const { product } = await load(props);
   if (!product) return { title: "Product not found" };
   const canonical = await publicProductUrl(product);
-  const store = await getStore(product.store_id);
+  const [store, apps] = await Promise.all([
+    getStore(product.store_id),
+    shopperApps(product.store_id).catch((): AppKey[] => []),
+  ]);
+  // The owner's own search settings apply while the workspace has the Search & SEO app.
+  const seo = apps.includes("seo")
+    ? ((product.page as { seo?: SeoSettings } | null)?.seo ?? undefined)
+    : undefined;
+  const description = seo?.description || product.tagline || undefined;
   return {
-    title: product.name,
-    description: product.tagline || undefined,
+    title: seo?.title ? { absolute: seo.title } : product.name,
+    description,
     alternates: { canonical },
     openGraph: {
       siteName: store.name,
-      title: product.name,
-      description: product.tagline || undefined,
+      title: seo?.title || product.name,
+      description,
       url: canonical,
       images:
         product.cover_path && product.status === "published"
@@ -56,7 +67,9 @@ export async function generateMetadata(props: Params): Promise<Metadata> {
     },
     ...(product.status !== "published"
       ? { robots: { index: false, follow: false } }
-      : {}),
+      : seo?.hidden
+        ? { robots: { index: false, follow: true } }
+        : {}),
   };
 }
 

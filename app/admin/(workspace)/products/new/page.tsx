@@ -6,6 +6,9 @@ import { workspaceForUser } from "@/lib/workspace";
 import { relatedChoices } from "@/lib/related-products";
 import { NavSection } from "@/components/admin-nav";
 import { ProductEditor } from "@/components/product-editor";
+import { installedApps } from "@/lib/workspace-apps";
+import { getStore } from "@/lib/catalog";
+import { storefrontName } from "@/lib/storefront-seo";
 
 export const dynamic = "force-dynamic";
 export default async function NewProduct({
@@ -19,7 +22,12 @@ export default async function NewProduct({
   const { assertStorefrontProductTarget } = await import("@/lib/storefronts");
   const storefrontId =
     (await assertStorefrontProductTarget(storeId, storefront)) ?? undefined;
-  const related = await relatedChoices(null, storeId);
+  const [related, apps, store, brand] = await Promise.all([
+    relatedChoices(null, storeId),
+    installedApps(storeId).catch(() => null),
+    getStore(storeId),
+    storefrontName(storeId, storefrontId),
+  ]);
   return (
     <>
       <NavSection href={storefrontId ? "/admin/site" : "/admin/products"} />
@@ -42,6 +50,8 @@ export default async function NewProduct({
         product={null}
         related={related}
         storefrontId={storefrontId}
+        apps={apps}
+        siteName={brand ?? store.name}
       />
     </>
   );

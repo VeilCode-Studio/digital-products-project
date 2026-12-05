@@ -14,6 +14,7 @@ import { effectiveSeo, homeTitle, parseGoogleVerification, parseSeo, SeoSettings
 import { parseStoreSite, SiteError, starterSite } from "../lib/store-site";
 import { parseStorePage, starterStorePage, StorePageError } from "../lib/store-page";
 import { storefrontMetadata } from "../lib/storefront-seo";
+import { generateMetadata as digitalMetadata } from "../app/p/[slug]/page";
 
 const STORE = "c9fdc8a4-3d95-4d43-97f2-b650386179d2";
 const PRODUCT = "0b5e3c3e-6f4a-4f63-9a3c-1f0d3a1e2b77";
@@ -190,5 +191,21 @@ describe("Google Search Console", () => {
     expect(xml).toContain(`<loc>https://delivery.example.com/sites/${row.id}/s/sofa</loc>`);
     request.storefront = null;
     expect((await storefrontSitemapRoute(new Request("https://delivery.example.com/x"), { params })).status).toBe(404);
+  });
+});
+
+describe("digital product search settings on the page", () => {
+  const meta = (slug: string) => digitalMetadata({ params: Promise.resolve({ slug, storeId: STORE }), searchParams: Promise.resolve({}) });
+  it("apply only while the workspace has Search & SEO", async () => {
+    const row = seedProduct({ store_id: STORE, slug: "kit", page: { seo: { title: "Studio kit for designers", description: "Own words.", hidden: true } } });
+    const without = await meta("kit");
+    expect(without.title).toBe(row.name);
+    expect(without.description).toBe(row.tagline);
+    expect(without.robots).toBeUndefined();
+    state.workspace_apps.push({ store_id: STORE, app_key: "seo" });
+    const withApp = await meta("kit");
+    expect(withApp.title).toEqual({ absolute: "Studio kit for designers" });
+    expect(withApp.description).toBe("Own words.");
+    expect(withApp.robots).toEqual({ index: false, follow: true });
   });
 });

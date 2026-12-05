@@ -4,11 +4,13 @@ import Link from "next/link";
 import { ArrowLeft, ArrowUpRight, Check } from "lucide-react";
 import { ownerPage } from "@/lib/auth";
 import { workspaceForUser } from "@/lib/workspace";
-import { getCatalogProduct } from "@/lib/catalog";
+import { getCatalogProduct, getStore } from "@/lib/catalog";
 import { loadStoreEditor } from "@/lib/manage-stores";
 import { installedApps } from "@/lib/workspace-apps";
 import { relatedChoices } from "@/lib/related-products";
 import { productPageHref } from "@/lib/product-links";
+import { productPath } from "@/lib/storefront-paths";
+import { storefrontName } from "@/lib/storefront-seo";
 import { NavSection } from "@/components/admin-nav";
 import { ProductEditor } from "@/components/product-editor";
 import { StoreEditor } from "@/components/store-editor/store-editor";
@@ -47,9 +49,12 @@ export default async function EditProduct({
       </>
     );
   }
-  const [downloadStatus, related] = await Promise.all([
+  const [downloadStatus, related, apps, store, brand] = await Promise.all([
     getDownloadAvailability(product.storage_path),
     relatedChoices(product.id, storeId),
+    installedApps(storeId).catch(() => null),
+    getStore(storeId),
+    storefrontName(storeId, product.storefront_id),
   ]);
   if (product.id === "lead-to-kickoff" && !product.templates_url)
     product.templates_url = process.env.L2K_TEMPLATES_URL ?? null;
@@ -108,6 +113,9 @@ export default async function EditProduct({
         id={product.id}
         related={related}
         downloadStatus={downloadStatus}
+        apps={apps}
+        siteName={brand ?? store.name}
+        pageUrl={productPath(product)}
       />
     </>
   );

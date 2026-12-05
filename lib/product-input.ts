@@ -1,4 +1,5 @@
 import { CURRENCIES, type Currency } from "./store-config";
+import { parseSeo, type SeoSettings } from "./seo-settings";
 
 export type ProductInput = {
   id: string; revision: number; name: string; slug: string; tagline: string;
@@ -6,6 +7,8 @@ export type ProductInput = {
   templates_url: string; status: "draft" | "published"; sort_order: number;
   /** Undefined when the form doesn't carry the field (assistant drafts), which keeps the saved list. */
   related_ids?: string[];
+  /** Search & SEO settings: undefined keeps the saved ones, null clears them. */
+  seo?: SeoSettings | null;
 };
 
 export const MAX_RELATED = 4;
@@ -39,6 +42,7 @@ export function parseProductInput(form: FormData): ProductInput {
     tagline: read("tagline", 200), description: read("description", 10000), includes,
     templates_url: read("templates_url", 2000),
     related_ids: form.has("related") ? parseRelated(read("related", 1000), id) : undefined,
+    seo: form.has("seo") ? parseDigitalSeo(read("seo", 2000)) : undefined,
   };
 }
 
@@ -48,4 +52,17 @@ function parseRelated(value: string, self: string) {
   if (ids.length > MAX_RELATED) throw new Error(`Choose up to ${MAX_RELATED} related products.`);
   if (!ids.every((entry) => PRODUCT_ID.test(entry))) throw new Error("Invalid related product.");
   return ids;
+}
+
+/** A digital product's search settings, sent as JSON. Shared links use its cover, so there's no photo. */
+function parseDigitalSeo(value: string): SeoSettings | null {
+  if (!value) return null;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(value);
+  } catch {
+    throw new Error("Invalid search settings.");
+  }
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Invalid search settings.");
+  return parseSeo({ ...(raw as Record<string, unknown>), image: undefined }, () => "") ?? null;
 }

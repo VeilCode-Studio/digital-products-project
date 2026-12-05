@@ -22,7 +22,7 @@
 .admin-shell .research-search-field svg { position: absolute; left: 14px; top: 50%; translate: 0 -50%; color: var(--ad-soft); pointer-events: none; }
 .admin-shell .research-search-field input { margin: 0; padding-left: 40px; height: 46px; border-radius: 12px; font-size: 14px; }
 .admin-shell .research-manual label { flex: 1 1 240px; margin: 0; }
-.admin-shell .research-kind { flex-basis: 100%; display: inline-flex; gap: 4px; padding: 4px; max-width: max-content; border-radius: 12px; background: #f1f3f8; }
+.admin-shell .research-kind { flex-basis: 100%; display: inline-flex; align-items: stretch; height: 46px; gap: 4px; padding: 4px; max-width: max-content; border-radius: 12px; background: #f1f3f8; }
 .admin-shell .research-kind button { border: 0; border-radius: 9px; padding: 7px 14px; background: none; color: var(--ad-soft); font: inherit; font-size: 13px; font-weight: 580; cursor: pointer; }
 .admin-shell .research-kind button.active { background: #fff; color: var(--ad-text); box-shadow: 0 1px 3px rgba(16, 24, 48, .12); }
 .admin-shell .research-manual input { border-radius: 12px; height: 46px; }

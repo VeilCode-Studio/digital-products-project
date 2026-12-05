@@ -9,6 +9,9 @@ import { ProductUploadField } from "@/components/product-upload-field";
 import type { DownloadAvailability } from "@/lib/product-files";
 import type { RelatedChoice } from "@/lib/related-products";
 import { RelatedPicker } from "@/components/related-picker";
+import { DigitalSearchSection } from "@/components/seo/digital-search-section";
+import type { AppKey } from "@/lib/apps";
+import type { SeoSettings } from "@/lib/seo-settings";
 import {
   uploadProductFromBrowser,
   type UploadedProductFile,
@@ -20,12 +23,21 @@ export function ProductEditor({
   related,
   downloadStatus = "unverified",
   storefrontId,
+  apps = null,
+  siteName = "",
+  pageUrl,
 }: {
   product: CatalogProduct | null;
   id: string;
   related: RelatedChoice[];
   downloadStatus?: DownloadAvailability;
   storefrontId?: string;
+  /** Installed apps; null when unknown. */
+  apps?: readonly AppKey[] | null;
+  /** The storefront's or store's name, for the search preview. */
+  siteName?: string;
+  /** Where shoppers find the page; defaults to its /p/ address. */
+  pageUrl?: string;
 }) {
   const router = useRouter();
   const [error, setError] = useState("");
@@ -36,6 +48,7 @@ export function ProductEditor({
   >({});
   const [name, setName] = useState(product?.name ?? "");
   const [slug, setSlug] = useState(product?.slug ?? "");
+  const [tagline, setTagline] = useState(product?.tagline ?? "");
   return (
     <form
       className="product-editor"
@@ -147,7 +160,8 @@ export function ProductEditor({
             Short description
             <input
               name="tagline"
-              defaultValue={product?.tagline}
+              value={tagline}
+              onChange={(event) => setTagline(event.target.value)}
               maxLength={200}
               placeholder="What will this help someone do?"
             />
@@ -241,11 +255,20 @@ export function ProductEditor({
             disabled={pending}
           />
         </section>
+        <DigitalSearchSection
+          step="04"
+          initial={(product?.page as { seo?: SeoSettings } | null)?.seo}
+          name={name}
+          tagline={tagline}
+          siteName={siteName}
+          url={pageUrl ?? `/p/${slug}`}
+          apps={apps}
+        />
       </div>
       <aside className="editor-aside">
         <section className="workspace-panel form-panel">
           <div className="form-section-heading">
-            <span className="step-number">04</span>
+            <span className="step-number">05</span>
             <div>
               <h2>Make it yours</h2>
               <p>Price it. Publish it. Share it.</p>
