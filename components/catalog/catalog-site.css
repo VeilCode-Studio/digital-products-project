@@ -3264,6 +3264,7 @@ a.catalog-gallery-tile:hover img {
   .catalog-site[data-header-layout="centered"] .catalog-header nav {
     grid-area: nav;
     justify-self: center;
+    justify-content: center;
   }
   .catalog-site[data-header-layout="centered"] .catalog-header-actions {
     grid-area: actions;

@@ -2755,6 +2755,7 @@ a.template-place-row:hover {
     display: flex;
     grid-area: nav;
     justify-self: center;
+    justify-content: center;
   }
   .builder-preview-stage .catalog-site[data-header-layout="centered"] .catalog-header-actions {
     grid-area: actions;
