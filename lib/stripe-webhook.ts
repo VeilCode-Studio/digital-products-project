@@ -151,7 +151,7 @@ export async function handleStripeWebhook(req: Request, connected = false) {
     const token = issueToken();
     const { order, inserted } = await insertOrder({
       sessionId: session.id, productId, productSnapshot, email,
-      amountTotal: session.amount_total, currency: session.currency,
+      amountTotal: session.amount_total, currency: session.currency, taxAmount: session.total_details?.amount_tax,
       tokenHash: token.hash, expiresAt: token.expiresAt,
       storeId: connection?.store_id, connectionId: connection?.id,
       ...await discountFromSession(session, connection?.store_id, connection?.external_account_id),

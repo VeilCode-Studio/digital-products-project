@@ -17,6 +17,7 @@ import {
   type Order,
 } from "./orders";
 import { issueToken } from "./tokens";
+import { taxColumns } from "./tax";
 import { senderName } from "./physical-email";
 import { emailAllowed } from "./deployment-rules";
 import { assertDownloadAvailable } from "./product-files";
@@ -219,13 +220,18 @@ export async function fulfillCart(
     .sort();
   if (expected.some((v, i) => v !== actual[i])) return;
   const discount = session.total_details?.amount_discount ?? 0,
-    shipping = session.total_details?.amount_shipping ?? 0;
+    shipping = session.total_details?.amount_shipping ?? 0,
+    // Sales tax added by Stripe Tax (lib/tax.ts); shipping may carry part of it.
+    tax = session.total_details?.amount_tax ?? 0;
   if (
     !Number.isSafeInteger(discount) ||
     discount < 0 ||
     discount > checkout.amount ||
-    shipping !== cart.shippingAmount ||
-    session.amount_total !== checkout.amount - discount + shipping
+    !Number.isSafeInteger(tax) ||
+    tax < 0 ||
+    shipping < cart.shippingAmount ||
+    shipping > cart.shippingAmount + tax ||
+    session.amount_total !== checkout.amount - discount + cart.shippingAmount + tax
   )
     return;
   await bindCheckoutSession(checkout.id, session.id, storeId);
@@ -257,6 +263,7 @@ export async function fulfillCart(
       cart_snapshot: cart,
       email: session.customer_details.email,
       amount_total: session.amount_total,
+      ...taxColumns(session),
       currency: session.currency,
       download_token_hash: cart.physical ? null : token.hash,
       token_expires_at: cart.physical ? null : token.expiresAt,

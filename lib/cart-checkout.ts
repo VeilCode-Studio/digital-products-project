@@ -6,6 +6,7 @@ import { getEnv } from "./env";
 import { getStripe } from "./stripe";
 import { getStore, getPublishedProductById, snapshotProduct } from "./catalog";
 import { paymentContext, stripeOptions } from "./payment-connections";
+import { checkoutTax, TAX_EXCLUSIVE } from "./tax";
 import { publishedSite } from "./store-sites";
 import { assertDownloadAvailable } from "./product-files";
 import { findCheckout, bindCheckoutSession } from "./checkout";
@@ -345,7 +346,10 @@ export async function startCartCheckout(
   }
   const s = checkout.cart_snapshot!,
     shipping = s.physical?.shippingOptions[0],
-    base = await publicSiteUrl(storeId, s.storefrontId);
+    base = await publicSiteUrl(storeId, s.storefrontId),
+    // Sales tax and VAT on top of prices, when the owner collects it (lib/tax.ts).
+    tax = await checkoutTax(context),
+    taxed = tax ? TAX_EXCLUSIVE : {};
   const session = await stripe.checkout.sessions.create(
     {
       mode: "payment",
@@ -354,6 +358,7 @@ export async function startCartCheckout(
         price_data: {
           currency: s.currency,
           unit_amount: l.unitAmount,
+          ...taxed,
           product_data: {
             name: l.name,
             metadata: {
@@ -383,12 +388,14 @@ export async function startCartCheckout(
                     maximum: { unit: "business_day", value: shipping.maxDays },
                   },
                   metadata: { rate_id: shipping.rateId },
+                  ...taxed,
                 },
               },
             ],
           }
         : {}),
       allow_promotion_codes: true,
+      ...(tax ? { automatic_tax: { enabled: true } } : {}),
       ...(customerEmail ? { customer_email: customerEmail } : {}),
       client_reference_id: checkout.id,
       metadata: {

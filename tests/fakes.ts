@@ -1130,6 +1130,8 @@ export const billingChargesRetrieve=vi.fn();
 export const billingSessionsExpire=vi.fn();
 export const sessionsListLineItems = vi.fn();
 export const shippingRatesRetrieve = vi.fn();
+/** Stripe Tax settings; pending (not set up) unless a test turns it on. */
+export const taxSettingsRetrieve = vi.fn();
 export const refundsCreate = vi.fn();
 export const refundsRetrieve = vi.fn();
 export const accountsV2Create = vi.fn();
@@ -1240,6 +1242,7 @@ export function resetFakes() {
   promotionCodesUpdate
     .mockReset()
     .mockImplementation(async (id: string, input: Row) => ({ id, ...input }));
+  taxSettingsRetrieve.mockReset().mockResolvedValue({ status: "pending", status_details: { pending: { missing_fields: ["head_office"] } }, defaults: { tax_behavior: null } });
   shippingRatesRetrieve.mockReset().mockImplementation(async (id: string) => {
     const rate = state.stripeShippingRates.get(id);
     if (!rate) throw { code: "resource_missing" };

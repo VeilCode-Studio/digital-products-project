@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Sales tax and VAT", area: "Sell", added: "2026-12-06", href: "/admin/settings",
+    summary: "Settings has a Sales tax and VAT switch. With Stripe Tax on in the store's Stripe account, checkout adds the tax due for the shopper's address on top of prices and delivery, only where the owner is registered. Each order shows the tax collected. Storefront bags, single-product stores and downloads all use it." },
   { name: "Free-shipping goal", area: "Build", added: "2026-12-06", href: "/admin/apps",
     summary: "A new app: free US shipping over an amount you choose. The storefront bag shows a bar with how much more gets free shipping, product pages say it next to the price, and checkout drops the delivery charge once the goods reach it. Single-product stores set their own amount in the Shipping tab." },
   { name: "Google Shopping product feeds", area: "Build", added: "2026-12-06", href: "/admin/site",

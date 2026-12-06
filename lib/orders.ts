@@ -13,11 +13,12 @@ export async function findOrder(sessionId: string): Promise<Order | null> {
   return data as Order | null;
 }
 
-/** Only orders that used a discount carry these columns. */
-function discountColumns(input: { discountCode?: string | null; discountAmount?: number | null }) {
+/** Only orders that used a discount, or were charged tax (lib/tax.ts), carry these columns. */
+function discountColumns(input: { discountCode?: string | null; discountAmount?: number | null; taxAmount?: number | null }) {
   return {
     ...(input.discountCode ? { discount_code: input.discountCode } : {}),
     ...(input.discountAmount ? { discount_amount: input.discountAmount } : {}),
+    ...(input.taxAmount && Number.isSafeInteger(input.taxAmount) && input.taxAmount > 0 ? { tax_amount: input.taxAmount } : {}),
   };
 }
 
@@ -27,7 +28,7 @@ export async function insertOrder(input: {
   tokenHash: string; expiresAt: string;
   productSnapshot?: DeliveryProduct;
   storeId?: string; connectionId?: string | null;
-  discountCode?: string | null; discountAmount?: number | null;
+  discountCode?: string | null; discountAmount?: number | null; taxAmount?: number | null;
 }): Promise<{ order: Order; inserted: boolean }> {
   const { data, error } = await getSupabase().from("orders").insert({
     stripe_session_id: input.sessionId,
@@ -58,7 +59,7 @@ export async function insertPhysicalOrder(input: {
   sessionId: string; productId: string; email: string; amountTotal: number | null; currency: string | null;
   customerName: string | null; shippingAddress: ShippingAddress; snapshot: PhysicalSnapshot;
   storeId?: string; connectionId?: string | null;
-  discountCode?: string | null; discountAmount?: number | null;
+  discountCode?: string | null; discountAmount?: number | null; taxAmount?: number | null;
 }): Promise<{ order: Order; inserted: boolean }> {
   const storeId = input.storeId ?? STORE_ID;
   const { data, error } = await getSupabase().from("orders").insert({

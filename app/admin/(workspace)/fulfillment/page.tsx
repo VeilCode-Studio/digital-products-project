@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Clock, ExternalLink, PackageOpen, RotateCcw, Truck } from "lucide-react";
+import { Clock, ExternalLink, PackageOpen, RotateCcw, Truck, Landmark } from "lucide-react";
 import { ownerPage } from "@/lib/auth";
 import { workspaceForUser } from "@/lib/workspace";
 import { STORE_ID } from "@/lib/store-config";
@@ -76,6 +76,7 @@ function OrderCard({ order, mediaBase, cj }: { order: Order; mediaBase: string; 
           </div>
         </div>)}
         {snapshot?.shipping && <p className="fulfil-shipping"><Truck size={14} />{snapshot.shipping.name} · {snapshot.shipping.amount ? formatMoney(snapshot.shipping.amount, currency) : "Free"}{snapshot.shipping.maxDays ? ` · promised ${snapshot.shipping.minDays}–${snapshot.shipping.maxDays} business days` : ""}</p>}
+        {order.tax_amount ? <p className="fulfil-shipping"><Landmark size={14} />Sales tax collected · {formatMoney(order.tax_amount, currency)}</p> : null}
         {notices.map((notice) => <p className="fulfil-shipping" key={notice.sentAt}><Clock size={14} />Delay notice sent {day(notice.sentAt)}: new ship-by {day(notice.shipBy)}{notice.reason ? ` (${notice.reason})` : ""}</p>)}
         {order.tracking_number && <p className="fulfil-shipping">Tracking: <a href={trackingLink(order.tracking_number, order.tracking_url)} target="_blank" rel="noopener noreferrer">{order.tracking_carrier ? `${order.tracking_carrier} ` : ""}{order.tracking_number}</a>{order.tracking_email_sent_at ? " · customer emailed" : " · not emailed yet"}</p>}
       </section>

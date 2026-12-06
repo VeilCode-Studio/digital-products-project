@@ -32,6 +32,8 @@ export type Store = {
   gift_product_id?: string | null;
   /** The discount code shown on thank-you pages (lib/thank-you-offers.ts). */
   thank_you_code_id?: string | null;
+  /** Whether checkout adds sales tax and VAT through Stripe Tax (lib/tax.ts). */
+  collect_tax?: boolean;
 };
 export type CatalogProduct = {
   storefront_id?: string | null;

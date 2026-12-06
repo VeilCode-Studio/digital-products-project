@@ -7,6 +7,7 @@ import { checkoutDestination } from "./domains";
 import { getPublishedProductById, getStore } from "./catalog";
 import { bindCheckoutSession, findCheckout } from "./checkout";
 import { paymentContext, stripeOptions } from "./payment-connections";
+import { checkoutTax, TAX_EXCLUSIVE } from "./tax";
 import { parseBrand, statementSuffix } from "./store-themes";
 import { discountedUnit, offerFor, parseStorePage, storePageReadiness, type QuantityOffer } from "./store-page";
 import { parseStorePolicies, storeReadinessProblems } from "./store-policies";
@@ -153,12 +154,15 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
   // Eight letters derived from the random UUID, stable across Stripe retries.
   const tag = checkout.id.replace(/-/g, "").slice(0, 8).replace(/[0-9a-f]/gi, (digit) => String.fromCharCode(97 + parseInt(digit, 16)));
 
+  // Sales tax and VAT on top of prices, when the owner collects it (lib/tax.ts).
+  const tax = await checkoutTax(context);
+  const taxed = tax ? TAX_EXCLUSIVE : {};
   const session = await stripe.checkout.sessions.create({
     mode: "payment", ui_mode: "hosted_page", adaptive_pricing: { enabled: false },
     line_items: [{
       quantity: item.quantity,
       price_data: {
-        currency: snapshot.currency, unit_amount: item.unitAmount,
+        currency: snapshot.currency, unit_amount: item.unitAmount, ...taxed,
         product_data: {
           name: item.name,
           ...(item.variantLabel || item.percentOff ? { description: [item.variantLabel, item.percentOff ? `Bundle of ${item.quantity}: ${item.percentOff}% off each` : ""].filter(Boolean).join(" · ") } : {}),
@@ -174,8 +178,10 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
         fixed_amount: { amount: option.amount, currency: snapshot.currency },
         delivery_estimate: { minimum: { unit: "business_day", value: option.minDays }, maximum: { unit: "business_day", value: option.maxDays } },
         metadata: { rate_id: option.rateId },
+        ...taxed,
       },
     })),
+    ...(tax ? { automatic_tax: { enabled: true } } : {}),
     phone_number_collection: { enabled: true },
     custom_text: {
       shipping_address: { message: "We currently ship to addresses in the United States." },

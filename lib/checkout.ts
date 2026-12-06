@@ -10,6 +10,7 @@ import type { Checkout } from "./catalog.types";
 import { refreshCheckoutProductDetails } from "./stripe-product-details";
 import { assertDownloadAvailable } from "./product-files";
 import { paymentContext, stripeOptions } from "./payment-connections";
+import { checkoutTax } from "./tax";
 import { syncConnectedProduct } from "./connected-stripe-products";
 import { checkoutDestination } from "./domains";
 
@@ -69,9 +70,13 @@ export async function startCheckout(productId: string, checkoutId: string, linkS
   // Eight letters derived from the random UUID, stable across Stripe retries.
   const suffix = checkout.id.replace(/-/g, "").slice(0, 8).replace(/[0-9a-f]/gi, (digit) => String.fromCharCode(97 + parseInt(digit, 16)));
   const destination = await checkoutDestination({ ...product, slug: checkout.product_slug });
+  // Sales tax and VAT, when the owner collects it (lib/tax.ts). The price was made in advance, so Stripe
+  // reads it as exclusive or inclusive from the account's default; without one, tax is left out.
+  const tax = await checkoutTax(context);
   const session = await stripe.checkout.sessions.create({
     mode: "payment", ui_mode: "hosted_page", adaptive_pricing: { enabled: false },
     line_items: [{ price: checkout.stripe_price_id, quantity: 1 }],
+    ...(tax?.storedPrices ? { automatic_tax: { enabled: true } } : {}),
     // An unpaid session expires after 24 hours; Stripe then offers a recovery link for 30 days
     // (lib/abandoned.ts). No consent_collection: Stripe refuses promotional consent for this account's
     // country and fails the whole session, so recovery is recorded without an email.

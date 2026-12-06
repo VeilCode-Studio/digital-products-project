@@ -142,6 +142,8 @@ export type Order = {
   product_id: string;
   email: string;
   amount_total: number | null;
+  /** Sales tax or VAT Stripe Tax charged (lib/tax.ts); absent when there was none. */
+  tax_amount?: number | null;
   /** The discount code used at checkout, and how much it saved (lib/discount-codes.ts). */
   discount_code?: string | null;
   discount_amount?: number | null;

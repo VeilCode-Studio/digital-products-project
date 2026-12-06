@@ -64,7 +64,7 @@ export async function recordPhysicalOrder(session: Stripe.Checkout.Session, chec
   }
   const { order, inserted } = await insertPhysicalOrder({
     sessionId: session.id, productId: checkout.product_id, email,
-    amountTotal: session.amount_total, currency: session.currency,
+    amountTotal: session.amount_total, currency: session.currency, taxAmount: session.total_details?.amount_tax,
     customerName: address.name, shippingAddress: address, snapshot: { ...reserved, shipping },
     storeId: connection?.store_id, connectionId: connection?.id,
     ...await discountFromSession(session, checkout.store_id, connection?.external_account_id),
