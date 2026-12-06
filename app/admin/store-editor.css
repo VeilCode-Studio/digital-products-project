@@ -394,3 +394,7 @@
 /* Shipping tab: the Free-shipping goal app's amount, below the rates. */
 .se-free-shipping { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); }
 .se-free-shipping h3 { margin: 0 0 4px; font-size: 16px; }
+
+/* Stock: a short number field under the prices. */
+.se-variant .se-stock { max-width: 260px; }
+.se-variant .se-stock .se-field { margin-bottom: 14px; }

@@ -1,10 +1,10 @@
 "use client";
 import { useState } from "react";
 import { Lock, Plus, Tag, X } from "lucide-react";
-import { describeVariant, MAX_OPTIONS, MAX_VARIANTS, parseMoney, slugify } from "@/lib/store-input";
+import { describeVariant, MAX_OPTIONS, MAX_STOCK, MAX_VARIANTS, parseMoney, slugify } from "@/lib/store-input";
 import { ImagePathField } from "./media";
 import { Switch, TextField } from "./fields";
-import { blankVariant, regenerateVariants, relinkPage, type Draft, type OptionDraft, type VariantDraft } from "./draft";
+import { blankVariant, regenerateVariants, relinkPage, stockInput, type Draft, type OptionDraft, type VariantDraft } from "./draft";
 
 type Props = { draft: Draft; update: (update: (draft: Draft) => Draft) => void; published: boolean; savedSlug: string };
 
@@ -17,7 +17,17 @@ function priceProblem(variant: VariantDraft) {
     if (Number.isNaN(compare) || compare <= price) return "The compare-at price must be higher than the price.";
   }
   if (variant.supplierUrl.trim() && !/^https:\/\/\S+$/i.test(variant.supplierUrl.trim())) return "The supplier link must start with https://.";
+  const stock = stockInput(variant.stock);
+  if (stock !== null && (Number.isNaN(stock) || stock > MAX_STOCK)) return "Stock must be a whole number from 0 to 1,000,000, or left empty.";
   return null;
+}
+
+/** What the stock count does for shoppers, under the field. */
+function stockHelp(variant: VariantDraft) {
+  const stock = stockInput(variant.stock);
+  if (stock === null) return "Leave empty to sell without counting. Paid orders count it down.";
+  if (Number.isNaN(stock)) return "A whole number, like 25.";
+  return stock === 0 ? "Sold out: shoppers can't buy it until you add stock." : "Paid orders count it down. At 0 it shows as sold out.";
 }
 
 function OptionRow({ option, index, onRename, onAdd, onRemoveValue, onRemove }: {
@@ -128,6 +138,10 @@ export function ProductTab({ draft, update, published, savedSlug }: Props) {
               <TextField label="Compare-at price" optional prefix="$" inputMode="decimal" value={variant.compareAt} placeholder="69.99" onChange={(compareAt) => setVariant(variant.id, { compareAt })} />
               <TextField label="SKU" optional max={80} value={variant.sku} onChange={(sku) => setVariant(variant.id, { sku })} />
             </div>
+            <div className="se-stock">
+              <TextField label="In stock" optional inputMode="numeric" value={variant.stock} placeholder="Not counted" invalid={!!problem && /stock/i.test(problem)}
+                help={stockHelp(variant)} onChange={(stock) => setVariant(variant.id, { stock })} />
+            </div>
             <div className="se-private">
               <span className="se-private-label"><Lock size={12} aria-hidden />Private · never shown to customers</span>
               <div className="se-grid-2">
@@ -139,7 +153,7 @@ export function ProductTab({ draft, update, published, savedSlug }: Props) {
           </li>;
         })}
       </ul>}
-      <p className="field-help">Only use a compare-at price you genuinely sold at recently; the store labels it as an earlier price. Hidden variants can&apos;t be bought.</p>
+      <p className="field-help">Only use a compare-at price you genuinely sold at recently; the store labels it as an earlier price. Hidden and sold-out variants can&apos;t be bought.</p>
     </section>
   </>;
 }

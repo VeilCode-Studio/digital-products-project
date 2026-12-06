@@ -196,7 +196,7 @@ function Spotlight({ section, ctx }: { section: SiteSection; ctx: Context }) {
   if (!product) return <Empty section={section} preview={ctx.preview} message="Add a product to your storefront to spotlight it here." />;
   const low = product.variants.length ? Math.min(...product.variants.map((v) => v.price)) : product.price;
   const options = product.variants.length;
-  const buyable = (!product.draft || !!cart?.demo) && low != null;
+  const buyable = (!product.draft || !!cart?.demo) && low != null && !product.soldOut;
   return (
     <section className="catalog-section catalog-spotlight" data-edit={`section:${section.id}`}>
       <div className="catalog-spotlight-media">

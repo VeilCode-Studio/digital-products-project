@@ -287,6 +287,8 @@ export async function loadStoreEditor(
       sku: variant.sku,
       price_amount: variant.price_amount,
       compare_at_amount: variant.compare_at_amount,
+      stock: variant.stock ?? null,
+      stock_seen: variant.stock ?? null,
       image_path: variant.image_path,
       active: variant.active,
       supplier_url: variant.supplier_url,
@@ -796,6 +798,8 @@ export async function saveStorePreview(
         price_amount: variant.price_amount,
         compare_at_amount: variant.compare_at_amount,
         image_path: variant.image_path,
+        // The preview shows "Sold out" and "Only 3 left" from the count being typed.
+        stock: variant.stock,
       })),
     };
   } catch (error) {

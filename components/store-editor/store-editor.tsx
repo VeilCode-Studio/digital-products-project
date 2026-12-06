@@ -55,6 +55,7 @@ import {
   saveProblems,
   saveRequest,
   toDraft,
+  settleStock,
   type Draft,
   type Problem,
   type TabId,
@@ -419,9 +420,9 @@ export function StoreEditor({ data, apps = null, liveUrl, feedUrl }: {
           });
           return false;
         }
-        setBaseline(sent);
+        setBaseline(settleStock(sent));
         writeBackup(productId, null);
-        setDraft((current) => ({ ...current, status }));
+        setDraft((current) => settleStock({ ...current, status }));
         setRevision(result.revision);
         setSaved({ slug: result.slug, status });
         setPreviewVersion((version) => version + 1);

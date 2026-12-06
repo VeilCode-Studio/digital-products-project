@@ -1,5 +1,6 @@
 import "server-only";
 import { listProducts } from "./catalog";
+import { soldOut } from "./stock";
 import { getSupabase } from "./supabase";
 import { parseStorePage } from "./store-page";
 import { storefrontMediaBase, variantLabel } from "./storefront";
@@ -35,6 +36,7 @@ export async function siteProducts(
           id: v.id,
           label: variantLabel(v.options) || "Standard",
           price: v.price_amount,
+          ...(soldOut(v) ? { soldOut: true } : {}),
           image: v.image_path?.startsWith(`${storeId}/${p.id}/`)
             ? mediaBase + v.image_path
             : null,
@@ -81,6 +83,7 @@ export async function siteProducts(
         currency: p.currency,
         draft: p.status !== "published",
         offers,
+        ...(options.length && options.every((v) => v.soldOut) ? { soldOut: true } : {}),
         variants: options,
       };
     });

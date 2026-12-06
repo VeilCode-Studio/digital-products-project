@@ -1,4 +1,5 @@
 import "server-only";
+import { lowStock, soldOut } from "./stock";
 import { getSupabase } from "./supabase";
 import { getEnv } from "./env";
 import { STORE_ID } from "./store-config";
@@ -24,6 +25,10 @@ export type PublicVariant = {
   price: number;
   compareAt: number | null;
   image: string | null;
+  /** Counted stock ran out (lib/stock.ts): shown, but can't be bought. */
+  soldOut?: boolean;
+  /** How many are left when it's running low; absent otherwise, so exact counts stay private. */
+  left?: number;
 };
 export type PublicOption = { name: string; values: string[] };
 export type PublicShipping = {
@@ -341,6 +346,9 @@ export async function getStorefront(
       label: variantLabel(row.options ?? {}, order),
       price: row.price_amount,
       compareAt: row.compare_at_amount,
+      // An unsaved preview's rows carry the stock typed in the editor.
+      ...(soldOut(row) ? { soldOut: true } : {}),
+      ...(lowStock(row) !== null ? { left: lowStock(row)! } : {}),
       image:
         row.image_path &&
         row.image_path.startsWith(`${product.store_id}/${product.id}/`) &&

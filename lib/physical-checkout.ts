@@ -8,6 +8,7 @@ import { getPublishedProductById, getStore } from "./catalog";
 import { bindCheckoutSession, findCheckout } from "./checkout";
 import { paymentContext, stripeOptions } from "./payment-connections";
 import { checkoutTax, TAX_EXCLUSIVE } from "./tax";
+import { stockProblem } from "./stock";
 import { parseBrand, statementSuffix } from "./store-themes";
 import { discountedUnit, offerFor, parseStorePage, storePageReadiness, type QuantityOffer } from "./store-page";
 import { parseStorePolicies, storeReadinessProblems } from "./store-policies";
@@ -93,6 +94,9 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
     }
     const [variant, rates] = await Promise.all([loadVariant(product.id, input.variantId, storeId), loadRates(product.shipping_profile_id, storeId)]);
     if (!variant) throw new HttpError(409, "That option is no longer available. Please reload the page.");
+    // Counted stock (lib/stock.ts): no more than are left.
+    const short = stockProblem(variant, input.quantity, variantLabel(variant.options ?? {}) || product.name);
+    if (short) throw new HttpError(409, short);
     if (!rates.length) throw new HttpError(503, "Shipping is temporarily unavailable for this product.");
     // A store takes payments only once it is complete, policies included.
     // A storefront product without its own support email uses the workspace's, as its storefront does.

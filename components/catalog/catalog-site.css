@@ -3440,3 +3440,6 @@ a.catalog-gallery-tile:hover img {
     display: none;
   }
 }
+
+/* A sold-out option stays choosable, struck through. */
+.catalog-preview-buy fieldset button[data-unavailable] { opacity: .5; text-decoration: line-through; }

@@ -86,6 +86,7 @@ export type StorePreviewDraft = {
     price_amount: number;
     compare_at_amount: number | null;
     image_path: string | null;
+    stock?: number | null;
   }[];
 };
 export type ProductVariant = {
@@ -101,6 +102,8 @@ export type ProductVariant = {
   active: boolean;
   supplier_url: string | null;
   supplier_sku: string | null;
+  /** Units in stock (lib/stock.ts); null or absent when the variant isn't counted. */
+  stock?: number | null;
   created_at: string;
   updated_at: string;
   /** Supplier costs and margin watch (lib/margins.ts), in the product's currency. */

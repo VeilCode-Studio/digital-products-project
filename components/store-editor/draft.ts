@@ -13,6 +13,8 @@ export type OptionDraft = { name: string; values: string[] };
 export type VariantDraft = {
   id: string; options: Record<string, string>; price: string; compareAt: string; sku: string;
   image: string | null; supplierUrl: string; supplierSku: string; active: boolean;
+  /** Units in stock as typed; empty when not counted. stockSeen is the count loaded from the database. */
+  stock: string; stockSeen: number | null;
 };
 export type RateDraft = { id: string; market: "US" | "GB"; name: string; amount: string; minDays: string; maxDays: string; active: boolean };
 export type ProfileDraft = { id: string; name: string; rates: RateDraft[]; usedBy: { id: string; name: string }[] };
@@ -63,6 +65,7 @@ export function toDraft(data: StoreEditorData): Draft {
     variants: data.variants.map((variant) => ({
       id: variant.id, options: variant.options, price: moneyInput(variant.price_amount), compareAt: moneyInput(variant.compare_at_amount),
       sku: variant.sku ?? "", image: variant.image_path, supplierUrl: variant.supplier_url ?? "", supplierSku: variant.supplier_sku ?? "", active: variant.active,
+      stock: variant.stock === null || variant.stock === undefined ? "" : String(variant.stock), stockSeen: variant.stock ?? null,
     })),
     shippingProfileId: product.shippingProfileId,
     profiles: data.profiles.map((profile) => ({
@@ -98,12 +101,12 @@ export function regenerateVariants(options: OptionDraft[], variants: VariantDraf
     const closest = exact ?? variants.find((variant) => !taken.has(variant.id) && contains(combo, variant)) ?? variants.find((variant) => contains(combo, variant));
     if (closest && !taken.has(closest.id)) { taken.add(closest.id); return { ...closest, options: combo }; }
     const template = closest ?? variants[0];
-    return { ...(template ?? blankVariant()), id: crypto.randomUUID(), options: combo, sku: "", active: true };
+    return { ...(template ?? blankVariant()), id: crypto.randomUUID(), options: combo, sku: "", active: true, stockSeen: null };
   });
 }
 
 export function blankVariant(): VariantDraft {
-  return { id: crypto.randomUUID(), options: {}, price: "", compareAt: "", sku: "", image: null, supplierUrl: "", supplierSku: "", active: true };
+  return { id: crypto.randomUUID(), options: {}, price: "", compareAt: "", sku: "", image: null, supplierUrl: "", supplierSku: "", active: true, stock: "", stockSeen: null };
 }
 export function blankRate(): RateDraft {
   return { id: crypto.randomUUID(), market: "US", name: "", amount: "0", minDays: "7", maxDays: "12", active: true };
@@ -116,7 +119,17 @@ export function variantInputs(draft: Draft) {
     id: variant.id, options: variant.options, sku: variant.sku, image_path: variant.image, active: variant.active,
     supplier_url: variant.supplierUrl, supplier_sku: variant.supplierSku,
     price_amount: parseMoney(variant.price), compare_at_amount: variant.compareAt.trim() ? parseMoney(variant.compareAt) : null,
+    stock: stockInput(variant.stock), stock_seen: variant.stockSeen,
   }));
+}
+/** Typed stock: empty is "not counted"; anything else not a whole number is sent as-is for the checks to report. */
+export function stockInput(text: string): number | null {
+  const value = text.trim().replace(/,/g, "");
+  return value ? (/^\d{1,7}$/.test(value) ? Number(value) : NaN) : null;
+}
+/** After a save, the stock the owner set is what the database holds. */
+export function settleStock(draft: Draft): Draft {
+  return { ...draft, variants: draft.variants.map((variant) => ({ ...variant, stockSeen: stockInput(variant.stock) })) };
 }
 export function profileInput(profile: ProfileDraft) {
   return {

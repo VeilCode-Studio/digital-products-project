@@ -144,7 +144,7 @@ export function PreviewBuyBox({ product, onVariant }: {
   onVariant?: (variant: SiteProduct["variants"][number]) => void;
 }) {
   const cart = useStoreCart();
-  const [variantId, setVariantId] = useState(product.variants[0]?.id);
+  const [variantId, setVariantId] = useState((product.variants.find((v) => !v.soldOut) ?? product.variants[0])?.id);
   const variant = product.variants.find((v) => v.id === variantId);
   const price = variant?.price ?? product.price;
   return (
@@ -159,6 +159,7 @@ export function PreviewBuyBox({ product, onVariant }: {
                 key={v.id}
                 type="button"
                 aria-pressed={v.id === variantId}
+                data-unavailable={v.soldOut || undefined}
                 className={v.id === variantId ? "is-on" : undefined}
                 onClick={() => {
                   setVariantId(v.id);
@@ -175,11 +176,11 @@ export function PreviewBuyBox({ product, onVariant }: {
         <button
           type="button"
           className="catalog-button"
-          disabled={!cart || price == null}
+          disabled={!cart || price == null || !!variant?.soldOut}
           onClick={() => cart?.add(product, variantId)}
         >
           <ShoppingBag size={18} aria-hidden="true" />
-          Add to bag
+          {variant?.soldOut ? "Sold out" : "Add to bag"}
         </button>
         <ProductSave id={product.id} name={product.name} />
       </div>

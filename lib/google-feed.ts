@@ -6,6 +6,7 @@ import { publishedSite } from "./storefronts";
 import { shopperApps } from "./workspace-apps";
 import { parseStorePage } from "./store-page";
 import { parseBrand } from "./store-themes";
+import { soldOut } from "./stock";
 import { storefrontMediaBase, variantLabel } from "./storefront";
 import type { ProductVariant, ShippingRate } from "./catalog.types";
 
@@ -24,6 +25,8 @@ export type FeedItem = {
   id: string; groupId: string | null; title: string; description: string; link: string; image: string | null;
   extraImages: string[]; price: number; salePrice: number | null; currency: string; brand: string;
   color: string | null; size: string | null; shipping: number | null;
+  /** Counted stock ran out (lib/stock.ts). */
+  soldOut: boolean;
 };
 
 const COLUMNS = "id,store_id,storefront_id,kind,slug,name,tagline,description,currency,page,brand,shipping_profile_id";
@@ -91,6 +94,7 @@ async function itemsFor(products: ProductRow[], link: (product: ProductRow) => P
         color: optionValue(options, ["color", "colour"]),
         size: optionValue(options, ["size"]),
         shipping: cheapest,
+        soldOut: soldOut(variant),
       });
       if (items.length >= MAX_ITEMS) return items;
     }
@@ -155,7 +159,7 @@ export function feedXml(feed: { title: string; link: string; items: FeedItem[] }
     `      <link>${escapeXml(item.link)}</link>`,
     ...tag("image_link", item.image),
     ...item.extraImages.flatMap((image) => tag("additional_image_link", image)),
-    ...tag("availability", "in_stock"),
+    ...tag("availability", item.soldOut ? "out_of_stock" : "in_stock"),
     ...tag("condition", "new"),
     ...tag("price", amount(item.price, item.currency)),
     ...tag("sale_price", item.salePrice === null ? null : amount(item.salePrice, item.currency)),

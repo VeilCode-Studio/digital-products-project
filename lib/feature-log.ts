@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Stock counts", area: "Sell", added: "2026-12-06", href: "/admin/stores",
+    summary: "Each product option can have an In stock count, or stay uncounted. Paid orders count it down. At 0 the option shows Sold out and can't be bought, shoppers see Only 3 left when it runs low, checkout refuses more than are left, storefront cards say Sold out, and Google Shopping lists it as out of stock." },
   { name: "Sales tax and VAT", area: "Sell", added: "2026-12-06", href: "/admin/settings",
     summary: "Settings has a Sales tax and VAT switch. With Stripe Tax on in the store's Stripe account, checkout adds the tax due for the shopper's address on top of prices and delivery, only where the owner is registered. Each order shows the tax collected. Storefront bags, single-product stores and downloads all use it." },
   { name: "Free-shipping goal", area: "Build", added: "2026-12-06", href: "/admin/apps",

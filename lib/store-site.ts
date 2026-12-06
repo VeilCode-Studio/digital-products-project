@@ -226,11 +226,14 @@ export type SiteProduct = {
   currency: string;
   draft: boolean;
   offers?: import("./store-page").QuantityOffer[];
+  /** Every option's counted stock ran out (lib/stock.ts). */
+  soldOut?: boolean;
   variants: {
     id: string;
     label: string;
     price: number;
     image: string | null;
+    soldOut?: boolean;
   }[];
 };
 

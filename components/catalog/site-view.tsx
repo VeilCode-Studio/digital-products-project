@@ -255,8 +255,8 @@ export function ProductCard({
     product.variants.find((v) => v.image && v.image !== product.image)?.image;
   const options = product.kind === "physical" ? product.variants.length : 0;
   // A draft preview has a working bag (checkout stays off); elsewhere drafts can't be bought.
-  const buyable = !product.draft || !!cart?.demo;
-  const unavailable = !cart || !buyable || product.price === null;
+  const buyable = (!product.draft || !!cart?.demo) && !product.soldOut;
+  const unavailable = !cart || !buyable || product.price === null || !!product.variants[0]?.soldOut;
   const focusable = preview && !browsePreview ? -1 : undefined;
   return (
     <article className="catalog-product">
@@ -302,6 +302,7 @@ export function ProductCard({
         <div className="catalog-product-badges">
           {product.draft && preview && <b>Draft</b>}
           {product.kind === "digital" && <b>Digital</b>}
+          {product.soldOut && <b>Sold out</b>}
         </div>
         <SaveButton product={product} />
         {buyable &&

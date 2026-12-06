@@ -70,7 +70,7 @@ export function ProductHero(props: Props) {
   // the owner's own draft preview keeps the direct test checkout.
   const inBag = !!siteCart && (!props.draft || siteCart.demo);
   const { variants, options, currency, shipping } = props;
-  const [selected, setSelected] = useState<Record<string, string>>(() => (variants.find((item) => item.id === props.initialVariant) ?? variants[0])?.options ?? {});
+  const [selected, setSelected] = useState<Record<string, string>>(() => (variants.find((item) => item.id === props.initialVariant) ?? variants.find((item) => !item.soldOut) ?? variants[0])?.options ?? {});
   const [quantity, setQuantity] = useState(1);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -118,6 +118,8 @@ export function ProductHero(props: Props) {
     const fallback = exact ?? variants.find((item) => item.options[name] === value);
     const resolved = fallback ? { ...fallback.options } : next;
     setSelected(resolved);
+    // A low-stock option takes no more than are left.
+    if (fallback?.left) setQuantity((count) => Math.min(count, fallback.left!));
   }
 
   // After a choice, show its photos from the start, or jump to the variant's own photo.
@@ -134,7 +136,7 @@ export function ProductHero(props: Props) {
   }, [shown, chosenImage]);
 
   function available(name: string, value: string) {
-    return variants.some((item) => item.options[name] === value && options.every((option) => option.name === name || item.options[option.name] === selected[option.name]));
+    return variants.some((item) => !item.soldOut && item.options[name] === value && options.every((option) => option.name === name || item.options[option.name] === selected[option.name]));
   }
 
   useEffect(() => {
@@ -164,7 +166,7 @@ export function ProductHero(props: Props) {
   }, []);
 
   async function buy() {
-    if (!variant || pending) return;
+    if (!variant || variant.soldOut || pending) return;
     if (inBag) { siteCart.addById(props.productId,variant.id,quantity); return; }
     setPending(true);
     setError("");
@@ -207,7 +209,10 @@ export function ProductHero(props: Props) {
   const nextOffer = [...props.offers].sort((a, b) => a.quantity - b.quantity).find((tier) => tier.quantity > quantity && tier.percentOff > (offer?.percentOff ?? 0)) ?? null;
   const label = inBag ? "Add to bag" : props.draft ? "Buy now (test)" : "Buy now";
   // The total sits in its own keyed span so it replays a small pop whenever quantity or variant changes it.
-  const cta = pending ? "Opening secure checkout…" : !variant ? "Unavailable"
+  const out = !!variant?.soldOut;
+  // Low stock caps the quantity; above that, checkout checks the count.
+  const most = Math.min(MAX_OFFER_QUANTITY, variant?.left ?? MAX_OFFER_QUANTITY);
+  const cta = pending ? "Opening secure checkout…" : !variant ? "Unavailable" : out ? "Sold out"
     : <>{label}<span className="st-cta-total" key={total}>{money(total, currency)}</span></>;
 
   return (
@@ -306,11 +311,12 @@ export function ProductHero(props: Props) {
             <div className="st-qty" role="group" aria-label="Quantity">
               <button type="button" onClick={() => setQuantity((value) => Math.max(1, value - 1))} disabled={quantity <= 1} aria-label="Decrease quantity"><Minus size={16} /></button>
               <output aria-live="polite">{quantity}</output>
-              <button type="button" onClick={() => setQuantity((value) => Math.min(MAX_OFFER_QUANTITY, value + 1))} disabled={quantity >= MAX_OFFER_QUANTITY} aria-label="Increase quantity"><Plus size={16} /></button>
+              <button type="button" onClick={() => setQuantity((value) => Math.min(most, value + 1))} disabled={quantity >= most} aria-label="Increase quantity"><Plus size={16} /></button>
             </div>
-            <button type="button" className="st-button st-buy" onClick={buy} disabled={!variant || pending}>{cta}</button>
+            <button type="button" className="st-button st-buy" onClick={buy} disabled={!variant || out || pending}>{cta}</button>
             {!props.draft && <ProductSave id={props.productId} name={props.name} />}
           </div>
+          {variant && (out || variant.left) ? <p className="st-stock" data-out={out || undefined} aria-live="polite">{out ? "Sold out. Choose another option, or check back soon." : `Only ${variant.left} left`}</p> : null}
           {variant && quantity > 1 && <p className="st-offer-total" aria-live="polite">{quantity} × {money(unit, currency)} = <strong>{money(total, currency)}</strong>{offer && <> · you save {money((price - unit) * quantity, currency)}</>}</p>}
           {error && <p className="st-error" role="alert">{error}</p>}
 
@@ -335,7 +341,7 @@ export function ProductHero(props: Props) {
         <div className="st-shell st-sticky-inner">
           {thumb && <span className="st-sticky-thumb"><Image src={props.mediaBase + thumb} alt="" fill sizes="48px" unoptimized={isAnimatedImage(thumb)} /></span>}
           <span className="st-sticky-text"><strong>{props.name}</strong><span>{variant?.label ? `${variant.label} · ` : ""}{quantity > 1 ? `${quantity} × ` : ""}{money(unit, currency)}</span></span>
-          <button type="button" className="st-button" onClick={buy} disabled={!variant || pending} tabIndex={barVisible ? 0 : -1}>{cta}</button>
+          <button type="button" className="st-button" onClick={buy} disabled={!variant || out || pending} tabIndex={barVisible ? 0 : -1}>{cta}</button>
         </div>
       </div>
 
@@ -355,7 +361,7 @@ export function ProductHero(props: Props) {
                 <div className="st-qty st-cart-qty" role="group" aria-label="Quantity">
                   <button type="button" onClick={() => setQuantity((value) => Math.max(1, value - 1))} disabled={quantity <= 1} aria-label="Decrease quantity"><Minus size={14} /></button>
                   <output aria-live="polite">{quantity}</output>
-                  <button type="button" onClick={() => setQuantity((value) => Math.min(MAX_OFFER_QUANTITY, value + 1))} disabled={quantity >= MAX_OFFER_QUANTITY} aria-label="Increase quantity"><Plus size={14} /></button>
+                  <button type="button" onClick={() => setQuantity((value) => Math.min(most, value + 1))} disabled={quantity >= most} aria-label="Increase quantity"><Plus size={14} /></button>
                 </div>
               </div>
               <strong className="st-cart-line" key={total}>{money(total, currency)}</strong>
@@ -369,7 +375,7 @@ export function ProductHero(props: Props) {
               <div className="st-cart-total"><dt>Total</dt><dd>{money(total, currency)}{cheapestShipping && !freeShipping && <span> + shipping</span>}</dd></div>
             </dl>
             {error && <p className="st-error" role="alert">{error}</p>}
-            <button type="button" className="st-button st-cart-checkout" onClick={buy} disabled={pending}>
+            <button type="button" className="st-button st-cart-checkout" onClick={buy} disabled={out || pending}>
               {pending ? "Opening secure checkout…" : <>{props.draft ? "Checkout (test)" : "Checkout"}<span className="st-cta-total" key={total}>{money(total, currency)}</span></>}
             </button>
             <p className="st-cart-secure"><Lock size={14} aria-hidden /> Secure checkout with Stripe</p>

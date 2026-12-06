@@ -677,3 +677,7 @@ body > .environment-banner { position: relative; }
 .st-studio-box.is-flash { border-color: #2b59ff; background: #2b59ff14; animation: st-studio-flash 1.4s ease-out forwards; }
 @keyframes st-studio-flash { 0%, 60% { opacity: 1; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .st-studio-box { transition: none; } .st-studio-box.is-flash { animation: none; } }
+
+/* Stock: "Only 3 left" in the accent, sold out in the muted text. */
+.st-stock { margin-top: 10px; color: var(--st-accent, var(--st-text)); font-size: 14px; font-weight: 600; }
+.st-stock[data-out] { color: var(--st-muted); font-weight: 500; }

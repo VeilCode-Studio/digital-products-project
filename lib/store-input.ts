@@ -51,7 +51,20 @@ export function slugify(name: string) {
 export type VariantInput = {
   id: string; options: Record<string, string>; sku: string | null; price_amount: number; compare_at_amount: number | null;
   image_path: string | null; active: boolean; supplier_url: string | null; supplier_sku: string | null;
+  /** Units in stock; null when the variant isn't counted and never sells out. */
+  stock: number | null;
+  /** The count the editor loaded: the save only writes stock the owner changed, since orders lower it meanwhile. */
+  stock_seen: number | null;
 };
+
+export const MAX_STOCK = 1_000_000;
+
+/** A stock count: a whole number from 0 to 1,000,000, or null for "not counted". */
+export function parseStock(value: unknown, label: string) {
+  if (value === undefined || value === null || value === "") return null;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > MAX_STOCK) fail(`${label}: stock must be a whole number from 0 to 1,000,000, or left empty.`);
+  return value;
+}
 
 /** What the owner sees for a variant: its option values, in order. */
 export function describeVariant(options: Record<string, string>, order?: string[]) {
@@ -132,6 +145,9 @@ export function parseVariants(value: unknown, storeId: string, productId: string
       active: raw.active !== false,
       supplier_url: httpsLink(raw.supplier_url, `${label} supplier link`),
       supplier_sku: optionalText(raw.supplier_sku, 120, `${label} supplier SKU`),
+      stock: parseStock(raw.stock, label),
+      // What the editor loaded; anything unreadable counts as unknown, so the sent stock is written.
+      stock_seen: typeof raw.stock_seen === "number" && Number.isInteger(raw.stock_seen) ? raw.stock_seen : null,
     };
   });
 }

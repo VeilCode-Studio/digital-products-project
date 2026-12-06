@@ -41,7 +41,7 @@ function saveBody(overrides: Record<string, unknown> = {}) {
   };
 }
 const draftVariant = (options: Record<string, string>, price = "49"): VariantDraft => ({
-  id: crypto.randomUUID(), options, price, compareAt: "", sku: "", image: null, supplierUrl: "https://supplier.example/x", supplierSku: "", active: true,
+  id: crypto.randomUUID(), options, price, compareAt: "", sku: "", image: null, supplierUrl: "https://supplier.example/x", supplierSku: "", active: true, stock: "", stockSeen: null,
 });
 
 beforeEach(() => {

@@ -7,6 +7,7 @@ import { getStripe } from "./stripe";
 import { getStore, getPublishedProductById, snapshotProduct } from "./catalog";
 import { paymentContext, stripeOptions } from "./payment-connections";
 import { checkoutTax, TAX_EXCLUSIVE } from "./tax";
+import { stockProblem } from "./stock";
 import { publishedSite } from "./store-sites";
 import { assertDownloadAvailable } from "./product-files";
 import { findCheckout, bindCheckoutSession } from "./checkout";
@@ -226,6 +227,13 @@ export async function startCartCheckout(
           throw new HttpError(503, "Product options could not be checked.");
         if (!v)
           throw new HttpError(409, "A selected option is no longer available.");
+        // Counted stock (lib/stock.ts): no more than are left.
+        const short = stockProblem(
+          v,
+          item.quantity,
+          [p.name, variantLabel(v.options)].filter(Boolean).join(" - "),
+        );
+        if (short) throw new HttpError(409, short);
         const unitAmount = discountedUnit(
           v.price_amount,
           offerFor(offers, item.quantity),
