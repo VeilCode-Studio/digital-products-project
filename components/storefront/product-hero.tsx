@@ -23,6 +23,8 @@ type Props = {
   offers: QuantityOffer[];
   /** The reviews section's average, shown under the title and linking to it. */
   rating: { average: number; count: number } | null;
+  /** The variant to show first: a link's ?variant=<id>, when it names one of these. */
+  initialVariant?: string;
 };
 
 const COLOR_WORDS: Record<string, string> = {
@@ -65,7 +67,7 @@ export function ProductHero(props: Props) {
   // the owner's own draft preview keeps the direct test checkout.
   const inBag = !!siteCart && (!props.draft || siteCart.demo);
   const { variants, options, currency, shipping } = props;
-  const [selected, setSelected] = useState<Record<string, string>>(() => variants[0]?.options ?? {});
+  const [selected, setSelected] = useState<Record<string, string>>(() => (variants.find((item) => item.id === props.initialVariant) ?? variants[0])?.options ?? {});
   const [quantity, setQuantity] = useState(1);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");

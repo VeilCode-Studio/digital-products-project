@@ -3,6 +3,8 @@ import { NavSection } from "@/components/admin-nav";
 import { SiteBuilder } from "@/components/catalog/site-builder";
 import { publicSiteUrl } from "@/lib/site-domains";
 import { loadSiteEditor } from "@/lib/store-sites";
+import { feedPath } from "@/lib/google-feed";
+import { getEnv } from "@/lib/env";
 import { storeFontVariables } from "@/app/s/[slug]/fonts";
 import "../../../site-builder.css";
 import "@/components/catalog/catalog-site.css";
@@ -26,6 +28,7 @@ export default async function StorefrontEditor({
         initial={await loadSiteEditor(storeId, storefrontId)}
         storeId={storeId}
         liveUrl={await publicSiteUrl(storeId, storefrontId)}
+        feedUrl={new URL(feedPath({ storefrontId }), getEnv().APP_URL).toString()}
         pickedTemplate={template}
       />
     </div>

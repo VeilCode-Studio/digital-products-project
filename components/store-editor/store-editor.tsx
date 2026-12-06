@@ -164,12 +164,14 @@ function ConfirmDialog({
   );
 }
 
-export function StoreEditor({ data, apps = null, liveUrl }: {
+export function StoreEditor({ data, apps = null, liveUrl, feedUrl }: {
   data: StoreEditorData;
   /** Installed apps (lib/apps.ts). */
   apps?: readonly AppKey[] | null;
   /** The store's public address when it loaded: its custom domain, or its page on the platform. */
   liveUrl?: string;
+  /** A single-product store's Google Shopping feed (lib/google-feed.ts). */
+  feedUrl?: string;
 }) {
   const productId = data.product.id;
   // The workspace whose folder the store's media sits in: checks against any other would refuse every file.
@@ -766,6 +768,7 @@ export function StoreEditor({ data, apps = null, liveUrl }: {
                             ? liveUrl
                             : new URL(livePath, liveUrl).toString(),
                         published,
+                        feedUrl,
                       }
                     : undefined
                 }

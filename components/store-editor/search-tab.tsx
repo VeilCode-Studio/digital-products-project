@@ -1,6 +1,6 @@
 "use client";
 import { Search } from "lucide-react";
-import { SearchChecklist, SearchConsoleSetup, SearchSettings } from "@/components/seo/search-settings";
+import { SearchChecklist, SearchConsoleSetup, SearchSettings, ShoppingFeedSetup } from "@/components/seo/search-settings";
 import { seoChecks, snippet, type SeoSettings } from "@/lib/seo-settings";
 import { ImagePathField, MediaThumb } from "./media";
 import { InstallAppButton } from "@/components/apps-view";
@@ -16,7 +16,7 @@ export function SearchTab({ draft, update, url, apps, searchConsole }: {
   /** Installed apps; null when unknown (the tab then stays open). */
   apps: readonly AppKey[] | null;
   /** A single-product store's own address, to connect it to Google Search Console. */
-  searchConsole?: { address: string; published: boolean };
+  searchConsole?: { address: string; published: boolean; feedUrl?: string };
 }) {
   const hero = draft.page.sections.find((section) => section.type === "hero");
   const media = hero?.type === "hero" ? hero.data.media : [];
@@ -140,6 +140,16 @@ export function SearchTab({ draft, update, url, apps, searchConsole }: {
                   })
                 }
               />
+              {searchConsole.feedUrl && (
+                <>
+                  <h3 className="seo-section-title">List your product on Google Shopping</h3>
+                  <p className="field-help">
+                    Free listings put your product, with photo and price, in Google&apos;s Shopping tab and
+                    image results.
+                  </p>
+                  <ShoppingFeedSetup address={searchConsole.address} feedUrl={searchConsole.feedUrl} published={searchConsole.published} what="store" />
+                </>
+              )}
             </>
           )}
         </>

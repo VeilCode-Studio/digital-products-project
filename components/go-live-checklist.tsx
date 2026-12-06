@@ -41,7 +41,7 @@ const GROUPS: Group[] = [
       { id: "certs", title: "Certificates for regulated products", detail: "FCC marking for electronics (projectors, gadgets) and MoCRA rules for cosmetics. Ask CJ for the supplier's certificates before advertising." },
       { id: "policies", title: "Delivery times on store pages match CJ's", detail: "Your shipping profiles should promise what CJ's methods actually take, from the warehouse you ship from." },
       { id: "uk", title: "UK VAT before switching on the UK", detail: "Goods up to £135 sent to UK buyers usually need UK VAT from the first sale. Confirm with an accountant first." },
-      { id: "search", title: "Google Search Console and Merchant Center", detail: "Submit the sitemap and product feed so products show in Google search and Shopping." },
+      { id: "search", title: "Google Search Console and Merchant Center", detail: "With the Search & SEO app, Search & sharing in the studio gives each storefront its sitemap and Google Shopping feed, with the steps to submit them." },
     ],
   },
 ];

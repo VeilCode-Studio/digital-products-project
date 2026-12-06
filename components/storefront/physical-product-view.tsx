@@ -56,9 +56,11 @@ function withVerifiedReviews(sections: Section[], verified: PublicReview[]): Sec
  * A physical product's page: the live store page, the owner's preview, and a shared draft preview link
  * (sharedPreview: no ads measurement or search data, and the bag stays a demo) all render this.
  */
-export async function PhysicalProductView({ store, cancelled = false, sharedPreview = false, related = null, studio = false }: {
+export async function PhysicalProductView({ store, cancelled = false, sharedPreview = false, related = null, studio = false, variant }: {
   store: Storefront & { variants: Storefront["variants"] };
   cancelled?: boolean;
+  /** The variant a link asked for (?variant=<id>, as Google Shopping links do); the first one otherwise. */
+  variant?: string;
   sharedPreview?: boolean;
   related?: RelatedCatalog | null;
   /** Inside the store editor: clicking the page opens what edits it (components/storefront/studio-bridge.tsx). */
@@ -98,7 +100,7 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
           ? <ProductHero key={section.id} productId={store.product.id} name={store.product.name} tagline={store.product.tagline}
               headline={section.data.headline} subheadline={section.data.subheadline} media={section.data.media}
               highlights={section.data.highlights} badges={section.data.badges} offers={section.data.offers} rating={rating} variants={store.variants} options={store.options}
-              shipping={store.shipping} currency={store.product.currency} mediaBase={store.mediaBase} draft={store.product.draft} />
+              shipping={store.shipping} currency={store.product.currency} mediaBase={store.mediaBase} draft={store.product.draft} initialVariant={variant} />
           : section.type === "related"
             ? <RelatedProducts key={section.id} id={section.id} title={section.data.title} layout={section.data.layout}
                 products={related ? pickRelated(store.product.id, related.products, section.data, related.collections) : []} />

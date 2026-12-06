@@ -230,3 +230,51 @@ export function SearchConsoleSetup({ address, value, onChange, published, what =
     </div>
   );
 }
+
+/**
+ * Listing the products on Google Shopping: the store's product feed (lib/google-feed.ts) for Google
+ * Merchant Center, which fetches it daily. Free listings need no ads account.
+ */
+export function ShoppingFeedSetup({ address, feedUrl, published, what = "storefront" }: {
+  /** The public address the owner claims in Merchant Center: a custom domain, or the /sites/<id> or /s/<slug> address. */
+  address: string;
+  feedUrl: string;
+  published: boolean;
+  what?: "storefront" | "store";
+}) {
+  const base = address.replace(/\/$/, "");
+  return (
+    <div className="seo-console">
+      <ol>
+        <li>
+          <span>
+            Open{" "}
+            <a href="https://merchants.google.com/" target="_blank" rel="noreferrer">
+              Google Merchant Center <ArrowUpRight size={13} aria-hidden />
+            </a>{" "}
+            and add your {what}&apos;s address as your website:
+          </span>
+          <CopyText text={`${base}/`} />
+          <small>If Search Console already verified this address with the same Google account, Merchant Center accepts it straight away.</small>
+        </li>
+        <li>
+          <span>
+            Under <strong>Products</strong>, choose <strong>Add products from a file</strong>, then{" "}
+            <strong>Add a link to your file</strong>, and paste:
+          </span>
+          <CopyText text={feedUrl} />
+          <small>
+            {published ? "It" : `Once your ${what} is published, it`} lists every product option with its price, sale price,
+            photos and cheapest US shipping, and keeps itself up to date. Ask Google to fetch it daily.
+          </small>
+        </li>
+        <li>
+          <span>
+            Turn on <strong>free listings</strong> when Merchant Center offers them. Google reviews new products
+            before they show, which usually takes a few days.
+          </span>
+        </li>
+      </ol>
+    </div>
+  );
+}

@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Google Shopping product feeds", area: "Build", added: "2026-12-06", href: "/admin/site",
+    summary: "With the Search & SEO app, each storefront and single-product store gets a Google Shopping feed: every product option with its price, sale price, photos, brand and cheapest US shipping, kept up to date. Search & sharing walks through adding it to Google Merchant Center for free listings, and each listing opens its product with that option chosen." },
   { name: "Collection buttons wrap by default", area: "Build", added: "2026-12-06", href: "/admin/site",
     summary: "The All, Living room, Bedroom… buttons on storefront shop and collection pages now wrap onto more lines on every screen, so no collection is hidden off the edge. Owners can still choose Wrap on phones or One line, swipe in Look. Help and policy links wrap on phones too." },
   { name: "Google Search Console for single-product stores", area: "Build", added: "2026-12-06", href: "/admin/stores",

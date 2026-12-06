@@ -63,7 +63,7 @@ import { Choice, LayoutPicker, Segmented } from "./builder-controls";
 import { SaveBlockButton, SavedBlockLibrary, SavedBlocksProvider } from "./saved-blocks";
 import { BlockOptions } from "./block-editor";
 import { PreviewStorefrontButton } from "./storefront-actions";
-import { SearchChecklist, SearchConsoleSetup, SearchSettings } from "@/components/seo/search-settings";
+import { SearchChecklist, SearchConsoleSetup, SearchSettings, ShoppingFeedSetup } from "@/components/seo/search-settings";
 import { seoChecks, storefrontSeoPages, type SeoSettings } from "@/lib/seo-settings";
 
 const STEPS = [
@@ -120,11 +120,14 @@ export function SiteBuilder({
   initial,
   storeId,
   liveUrl,
+  feedUrl,
   pickedTemplate,
 }: {
   initial: Awaited<ReturnType<typeof loadSiteEditor>>;
   storeId: string;
   liveUrl?: string;
+  /** The storefront's Google Shopping product feed (lib/google-feed.ts). */
+  feedUrl?: string;
   /** A design chosen in the template library; the studio opens on it, ready to confirm. */
   pickedTemplate?: string;
 }) {
@@ -1692,6 +1695,16 @@ export function SiteBuilder({
                       onChange={(googleVerification) => change({ googleVerification })}
                       published={!!published}
                     />
+                    {feedUrl ? (
+                      <>
+                        <h3 className="seo-section-title">List your products on Google Shopping</h3>
+                        <p className="builder-hint">
+                          Free listings put your products, with photo and price, in Google&apos;s Shopping tab and
+                          image results. Physical products only: Google doesn&apos;t list downloads there.
+                        </p>
+                        <ShoppingFeedSetup address={liveUrl ?? base} feedUrl={feedUrl} published={!!published} />
+                      </>
+                    ) : null}
                   </>
                 ) : (
                   <AppOffer app="seo" />

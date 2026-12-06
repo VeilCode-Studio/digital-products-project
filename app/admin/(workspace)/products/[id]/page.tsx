@@ -1,3 +1,5 @@
+import { getEnv } from "@/lib/env";
+import { feedPath } from "@/lib/google-feed";
 import { requireCatalogFeature } from "@/lib/platform-features";
 import { notFound } from "next/navigation";
 import Link from "next/link";
@@ -48,6 +50,7 @@ export default async function EditProduct({
           data={data}
           apps={apps}
           liveUrl={liveUrl}
+          feedUrl={product.storefront_id ? undefined : new URL(feedPath({ productId: product.id }), getEnv().APP_URL).toString()}
         />
       </>
     );
