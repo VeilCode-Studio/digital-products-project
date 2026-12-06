@@ -288,13 +288,21 @@ body:has(.environment-banner) .catalog-header {
 }
 .catalog-header nav {
   display: flex;
-  gap: 30px;
+  flex-wrap: wrap;
+  gap: 4px 30px;
   font-size: 14px;
   font-weight: 500;
 }
+/* Each menu item stays whole; a crowded menu wraps onto another line instead of splitting words. */
 .catalog-header nav a {
   position: relative;
   padding: 6px 0;
+  white-space: nowrap;
+}
+/* The app's links may break anywhere (globals.css), for long addresses in narrow dashboard cells. A
+   storefront's links are words: they wrap at spaces, and break inside a word only if it can't fit at all. */
+:is(.catalog-root, .catalog-site) a {
+  overflow-wrap: break-word;
 }
 .catalog-header nav a::after {
   content: "";

@@ -686,7 +686,7 @@
   padding: 18px 5%;
 }
 .builder-preview-stage .catalog-header nav {
-  gap: 12px;
+  gap: 2px 12px;
   font-size: 10px;
 }
 .builder-preview-stage .catalog-brand {
