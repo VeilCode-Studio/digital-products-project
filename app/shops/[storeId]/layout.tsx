@@ -71,6 +71,7 @@ export default async function ShopLayout({
         base={base}
         products={products}
         offer={site.bagOffer}
+        freeShipping={site.freeShipping}
       >
         <SiteFrame site={site} base={base}>
           {children}

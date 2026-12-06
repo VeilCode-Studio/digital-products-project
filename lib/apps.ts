@@ -24,7 +24,7 @@ export type AppDefinition = {
   keeps: string;
   /** A plan note, when part of the app needs one. */
   planNote?: string;
-  icon: "gift" | "users" | "timer" | "shopping-bag" | "search";
+  icon: "gift" | "users" | "timer" | "shopping-bag" | "search" | "truck";
   /** The date it became an app, YYYY-MM-DD. */
   added: string;
 };
@@ -103,6 +103,21 @@ export const APPS = {
     icon: "search",
     added: "2026-12-05",
   },
+  free_shipping: {
+    name: "Free-shipping goal",
+    category: "Sell more",
+    tagline: "Free shipping over an amount you choose, with a bar that shows shoppers how close they are.",
+    adds: [
+      "A progress bar in the storefront bag: “You're $12 away from free shipping”",
+      "“Free US shipping over $50” in the buy box of every product page",
+      "Free delivery at checkout once the order reaches your amount",
+    ],
+    setup: { label: "Set your amount in the storefront studio, Products step", href: "/admin/site" },
+    stops: "Takes the bar and the buy-box line away, and checkout charges your usual shipping again.",
+    keeps: "Your amounts are kept for next time.",
+    icon: "truck",
+    added: "2026-12-06",
+  },
 } as const satisfies Record<string, AppDefinition>;
 
 export type AppKey = keyof typeof APPS;
@@ -126,6 +141,7 @@ export function withApps(site: StoreSite, installed: readonly AppKey[]): StoreSi
   if (!has("countdown")) delete shown.countdown;
   if (!has("order_bump")) delete shown.bagOffer;
   if (!has("gift_cards")) delete shown.giftCards;
+  if (!has("free_shipping")) delete shown.freeShipping;
   if (!has("seo")) {
     delete shown.seo;
     delete shown.googleVerification;

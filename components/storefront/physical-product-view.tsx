@@ -67,6 +67,9 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
   studio?: boolean;
 }) {
   const hero = heroOf(store)!;
+  // A single-product store's free-shipping goal, with the app (storefront products use their storefront's, in the bag).
+  const freeShipping = store.page.freeShipping && !store.product.storefront_id && (await shopperApps(store.product.store_id ?? STORE_ID)).includes("free_shipping")
+    ? store.page.freeShipping : null;
   const ratings = store.product.draft ? null : await approvedReviews(store.product.id, store.product.store_id).catch(() => null);
   const sections = withVerifiedReviews(store.page.sections.filter((section) => section.enabled), ratings?.reviews ?? []);
   const announcement = sections.find((section) => section.type === "announcement");
@@ -100,7 +103,7 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
           ? <ProductHero key={section.id} productId={store.product.id} name={store.product.name} tagline={store.product.tagline}
               headline={section.data.headline} subheadline={section.data.subheadline} media={section.data.media}
               highlights={section.data.highlights} badges={section.data.badges} offers={section.data.offers} rating={rating} variants={store.variants} options={store.options}
-              shipping={store.shipping} currency={store.product.currency} mediaBase={store.mediaBase} draft={store.product.draft} initialVariant={variant} />
+              shipping={store.shipping} currency={store.product.currency} mediaBase={store.mediaBase} draft={store.product.draft} initialVariant={variant} freeShipping={freeShipping} />
           : section.type === "related"
             ? <RelatedProducts key={section.id} id={section.id} title={section.data.title} layout={section.data.layout}
                 products={related ? pickRelated(store.product.id, related.products, section.data, related.collections) : []} />

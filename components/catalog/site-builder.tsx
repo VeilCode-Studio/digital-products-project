@@ -733,6 +733,42 @@ export function SiteBuilder({
                 ) : (
                   <AppOffer app="order_bump" />
                 )}
+                <h3>Free shipping over an amount</h3>
+                {hasApp("free_shipping") ? (
+                  <>
+                    <label>
+                      Free US shipping when the bag reaches <span className="optional">leave empty for none</span>
+                      <span className="input-prefix">
+                        <span aria-hidden>$</span>
+                        <Input
+                          type="number"
+                          inputMode="decimal"
+                          min={1}
+                          max={10000}
+                          step="1"
+                          placeholder="50"
+                          defaultValue={site.freeShipping ? site.freeShipping.threshold / 100 : ""}
+                          onChange={(e) => {
+                            const dollars = Number(e.target.value);
+                            change({
+                              freeShipping:
+                                e.target.value.trim() && Number.isFinite(dollars) && dollars >= 1 && dollars <= 10000
+                                  ? { threshold: Math.round(dollars * 100) }
+                                  : null,
+                            });
+                          }}
+                        />
+                      </span>
+                    </label>
+                    <p className="builder-hint">
+                      The bag shows how much more gets free shipping, product pages say it next to the price, and
+                      checkout drops the delivery charge once the goods reach it (before discount codes). Set it a
+                      little above your typical order.
+                    </p>
+                  </>
+                ) : (
+                  <AppOffer app="free_shipping" />
+                )}
                 <h3>Sell gift cards</h3>
                 {hasApp("gift_cards") ? (
                   <>
@@ -1903,6 +1939,7 @@ export function SiteBuilder({
               base={base}
               products={products}
               offer={shown.bagOffer}
+              freeShipping={shown.freeShipping}
               demo
             >
             <SiteFrame site={shown} base={base} preview>

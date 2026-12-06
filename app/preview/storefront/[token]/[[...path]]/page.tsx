@@ -116,6 +116,7 @@ export default async function SharedStorefrontPreview({
         base={base}
         products={products}
         offer={site.bagOffer}
+        freeShipping={site.freeShipping}
         demo
       >
       <SiteFrame

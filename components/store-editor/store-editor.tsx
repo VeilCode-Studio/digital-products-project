@@ -744,7 +744,7 @@ export function StoreEditor({ data, apps = null, liveUrl, feedUrl }: {
               />
             )}
             {tab === "shipping" && (
-              <ShippingTab draft={draft} update={update} />
+              <ShippingTab draft={draft} update={update} apps={apps} standalone={!data.product.storefrontId} />
             )}
             {tab === "policies" && (
               <PoliciesTab

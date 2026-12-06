@@ -20,6 +20,7 @@ import {
   type QuantityOffer,
 } from "./store-page";
 import { variantLabel, storefrontMediaBase } from "./storefront";
+import { shipsFree } from "./free-shipping";
 import type { CartSelection, CartSnapshot } from "./cart-types";
 import type { Checkout, PhysicalSnapshot } from "./catalog.types";
 
@@ -278,11 +279,18 @@ export async function startCartCheckout(
         }
       }
     }
+    const amount = snapshot.lines.reduce(
+      (n, l) => n + l.unitAmount * l.quantity,
+      0,
+    );
+    // The Free-shipping goal app: the bag's goods reached the storefront's amount (lib/free-shipping.ts).
+    const free = snapshot.currency === "usd" && shipsFree(amount, site.freeShipping);
+    if (free) snapshot.shippingAmount = 0;
     if (physical.items.length) {
       physical.shippingOptions = [
         {
-          rateId: "cart-standard",
-          name: "Standard delivery",
+          rateId: free ? "cart-free" : "cart-standard",
+          name: free ? "Free shipping" : "Standard delivery",
           amount: snapshot.shippingAmount,
           minDays,
           maxDays,
@@ -291,10 +299,6 @@ export async function startCartCheckout(
       physical.processingDays = { min: processingMin, max: processingMax };
       snapshot.physical = physical;
     }
-    const amount = snapshot.lines.reduce(
-      (n, l) => n + l.unitAmount * l.quantity,
-      0,
-    );
     if (
       !Number.isSafeInteger(amount) ||
       amount < 50 ||

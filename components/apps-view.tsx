@@ -3,7 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowRight, Check, Gift, LoaderCircle, Plus, Search, ShoppingBag, Timer, UsersRound } from "lucide-react";
+import { ArrowRight, Check, Gift, LoaderCircle, Plus, Search, ShoppingBag, Timer, Truck, UsersRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { APPS, APP_KEYS, type AppDefinition, type AppKey } from "@/lib/apps";
 
-const ICONS = { gift: Gift, users: UsersRound, timer: Timer, "shopping-bag": ShoppingBag, search: Search } as const;
+const ICONS = { gift: Gift, users: UsersRound, timer: Timer, "shopping-bag": ShoppingBag, search: Search, truck: Truck } as const;
 
 async function callApps(action: "install" | "remove", app: AppKey) {
   const response = await fetch("/api/admin/apps", {

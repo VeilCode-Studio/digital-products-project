@@ -13,6 +13,7 @@ import { ShoppingBag, Minus, Plus, X, ArrowRight, Heart, Lock } from "lucide-rea
 import type { SiteProduct, StoreSite } from "@/lib/store-site";
 import { discountedUnit, offerFor } from "@/lib/store-page";
 import type { CartSelection } from "@/lib/cart-types";
+import { leftForFreeShipping, type FreeShipping } from "@/lib/free-shipping";
 
 // The shopper's bag and saved items for one storefront. Both live in this browser only (no account
 // needed), so the storefront's own styles drive everything here: no dashboard UI kit is involved.
@@ -25,6 +26,8 @@ type Cart = {
   addById: (id: string, variantId?: string, quantity?: number) => void;
   /** A draft preview: the bag works, including draft products, but checkout stays off. */
   demo: boolean;
+  /** The storefront's free-shipping goal (lib/free-shipping.ts), with the Free-shipping goal app. */
+  freeShipping: FreeShipping | null;
 };
 type Saved = {
   ids: string[];
@@ -122,6 +125,7 @@ export function StoreCartProvider({
   products,
   demo = false,
   offer = null,
+  freeShipping = null,
   children,
 }: {
   storeId: string;
@@ -132,6 +136,8 @@ export function StoreCartProvider({
   demo?: boolean;
   /** The storefront's order bump (StoreSite.bagOffer), shown in the bag until it's added. */
   offer?: StoreSite["bagOffer"];
+  /** StoreSite.freeShipping: the bag shows how close the shopper is. */
+  freeShipping?: FreeShipping | null;
   children: React.ReactNode;
 }) {
   const reservation = useRef<{ key: string; id: string } | null>(null);
@@ -302,6 +308,7 @@ export function StoreCartProvider({
         add,
         clear,
         demo,
+        freeShipping,
         addById: (id, variantId, quantity) => {
           const product = products.find((p) => p.id === id);
           if (product) add(product, variantId, quantity);
@@ -345,6 +352,10 @@ export function StoreCartProvider({
                     {error}
                   </p>
                 )}
+                {freeShipping && currencies.length === 1 && currencies[0] === "usd" &&
+                  resolved.some((r) => r.product?.kind === "physical") && (
+                    <FreeShippingProgress subtotal={total} goal={freeShipping} />
+                  )}
                 <div className="catalog-cart-total">
                   <span>Subtotal</span>
                   <strong>
@@ -611,5 +622,19 @@ export function SaveButton({ product, className = "" }: { product: SiteProduct; 
     >
       <Heart size={18} fill={on ? "currentColor" : "none"} />
     </button>
+  );
+}
+
+/** How far the bag's goods are from free shipping, as a sentence and a bar. */
+function FreeShippingProgress({ subtotal, goal }: { subtotal: number; goal: FreeShipping }) {
+  const left = leftForFreeShipping(subtotal, goal);
+  const done = Math.min(100, Math.round((subtotal / goal.threshold) * 100));
+  return (
+    <div className="catalog-free-shipping" data-reached={left === 0 ? "" : undefined}>
+      <p aria-live="polite">
+        {left === 0 ? <>Your order ships <strong>free</strong>.</> : <>You&apos;re <strong>{money(left, "usd")}</strong> away from free shipping.</>}
+      </p>
+      <span className="catalog-free-shipping-bar" aria-hidden="true"><span style={{ width: `${done}%` }} /></span>
+    </div>
   );
 }

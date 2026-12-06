@@ -540,6 +540,35 @@ body:has(.environment-banner) .catalog-header {
   font-size: 14px;
   text-align: center;
 }
+/* Free-shipping goal (lib/free-shipping.ts): how close the bag is. */
+.catalog-free-shipping {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+.catalog-free-shipping p {
+  margin: 0;
+}
+.catalog-free-shipping-bar {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--site-soft);
+  overflow: hidden;
+}
+.catalog-free-shipping-bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--site-accent);
+  transition: width 0.3s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .catalog-free-shipping-bar span {
+    transition: none;
+  }
+}
 .catalog-cart-total {
   display: flex;
   justify-content: space-between;

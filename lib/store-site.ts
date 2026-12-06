@@ -1,5 +1,6 @@
 import { parseGoogleVerification, parseSeo, SeoSettingsError, type SeoSettings } from "./seo-settings";
 import { parseCountdownEnd } from "./countdown-time";
+import { FreeShippingError, parseFreeShipping, type FreeShipping } from "./free-shipping";
 import { contrastRatio, onAccent } from "./color-contrast";
 
 export type StoreMode = "spotlight" | "catalog";
@@ -196,6 +197,8 @@ export type StoreSite = {
   bagOffer?: { productId: string; headline: string } | null;
   /** A sale countdown in a bar above the header. It disappears by itself once the time is up. */
   countdown?: { label: string; endsAt: string } | null;
+  /** Free shipping once the bag's goods reach a threshold (lib/free-shipping.ts), with the Free-shipping goal app. */
+  freeShipping?: FreeShipping | null;
   /** Gift cards sold on this storefront (lib/gift-cards.ts): amounts in the smallest currency unit. */
   giftCards?: { enabled: boolean; amounts: number[]; currency: string } | null;
   /** Social profiles shown in the footer and menu, in the owner's order. */
@@ -599,6 +602,16 @@ export function parseStoreSite(value: unknown): StoreSite {
           ))].sort((a, b) => a - b);
           const currency = g.currency === "gbp" ? "gbp" : "usd";
           return { giftCards: { enabled: g.enabled === true && amounts.length > 0, amounts, currency } };
+        })()
+      : {}),
+    ...(r.freeShipping
+      ? (() => {
+          try {
+            const freeShipping = parseFreeShipping(r.freeShipping);
+            return freeShipping ? { freeShipping } : {};
+          } catch (error) {
+            return fail(error instanceof FreeShippingError ? error.message : "Check the free shipping amount.");
+          }
         })()
       : {}),
     ...(r.bagOffer && typeof r.bagOffer === "object"

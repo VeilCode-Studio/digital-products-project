@@ -390,3 +390,7 @@
 .se-gallery-option { position: absolute; top: 6px; right: 6px; }
 .se-gallery-bar-hint { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; }
 .se-gallery-bar-hint svg { flex: none; }
+
+/* Shipping tab: the Free-shipping goal app's amount, below the rates. */
+.se-free-shipping { margin-top: 28px; padding-top: 22px; border-top: 1px solid var(--line); }
+.se-free-shipping h3 { margin: 0 0 4px; font-size: 16px; }

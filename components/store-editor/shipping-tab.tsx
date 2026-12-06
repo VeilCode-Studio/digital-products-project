@@ -1,12 +1,23 @@
 "use client";
+import { useState } from "react";
 import { ArrowDown, ArrowUp, Info, Plus, Truck, X } from "lucide-react";
-import { MAX_ACTIVE_RATES, MAX_RATES, parseMoney } from "@/lib/store-input";
+import { MAX_ACTIVE_RATES, MAX_RATES, moneyInput, parseMoney } from "@/lib/store-input";
+import { InstallAppButton } from "@/components/apps-view";
+import { APPS, type AppKey } from "@/lib/apps";
+import { FREE_SHIPPING_MAX, FREE_SHIPPING_MIN } from "@/lib/free-shipping";
 import { formatMoney } from "@/lib/store-config";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch, TextField } from "./fields";
 import { blankRate, type Draft, type ProfileDraft, type RateDraft } from "./draft";
 
-type Props = { draft: Draft; update: (update: (draft: Draft) => Draft) => void };
+type Props = {
+  draft: Draft;
+  update: (update: (draft: Draft) => Draft) => void;
+  /** Installed apps; null when unknown. With them, a single-product store sets its free-shipping goal here. */
+  apps?: readonly AppKey[] | null;
+  /** A single-product store (not part of a storefront, whose bag has its own goal). */
+  standalone?: boolean;
+};
 
 function rateLine(rate: RateDraft) {
   const amount = parseMoney(rate.amount);
@@ -14,7 +25,7 @@ function rateLine(rate: RateDraft) {
   return `${rate.name || "Unnamed rate"} · ${days} · ${amount === 0 ? "Free" : Number.isNaN(amount) ? "—" : formatMoney(amount, "usd")}`;
 }
 
-export function ShippingTab({ draft, update }: Props) {
+export function ShippingTab({ draft, update, apps = null, standalone = false }: Props) {
   const profile = draft.profiles.find((entry) => entry.id === draft.shippingProfileId) ?? null;
   const setProfile = (change: (profile: ProfileDraft) => ProfileDraft) => update((current) => ({
     ...current, profiles: current.profiles.map((entry) => entry.id === current.shippingProfileId ? change(entry) : entry),
@@ -83,5 +94,34 @@ export function ShippingTab({ draft, update }: Props) {
       </div>
       <p className="field-help">Delivery times are counted from when an order ships. Your processing time (Policies tab) is added on top in the shipping policy and on the order confirmation. Be honest: buyers can see these before they pay.</p>
     </>}
+    {standalone && <FreeShippingGoal draft={draft} update={update} locked={!!apps && !apps.includes("free_shipping")} />}
   </section>;
+}
+
+/** The Free-shipping goal app for a single-product store: free shipping once an order reaches an amount. */
+function FreeShippingGoal({ draft, update, locked }: { draft: Draft; update: Props["update"]; locked: boolean }) {
+  const [text, setText] = useState(moneyInput(draft.page.freeShipping?.threshold));
+  const cents = parseMoney(text);
+  const invalid = !!text.trim() && (Number.isNaN(cents) || cents < FREE_SHIPPING_MIN || cents > FREE_SHIPPING_MAX);
+  return <div className="se-field se-free-shipping">
+    <h3>Free shipping over an amount</h3>
+    {locked ? <div className="builder-app-offer">
+      <p><strong>{APPS.free_shipping.name}</strong> is an app. {APPS.free_shipping.tagline}</p>
+      <InstallAppButton app="free_shipping" />
+    </div> : <>
+      <TextField label="Free US shipping when an order reaches" optional prefix="$" inputMode="decimal" value={text} placeholder="50" invalid={invalid}
+        help={invalid ? "Enter an amount from $1 to $10,000, or leave it empty." : "Buyers see it next to the price, and checkout makes your cheapest rate free once the order reaches it, before discount codes. Leave it empty for none."}
+        onChange={(next) => {
+          setText(next);
+          const value = parseMoney(next);
+          const valid = !Number.isNaN(value) && value >= FREE_SHIPPING_MIN && value <= FREE_SHIPPING_MAX;
+          update((current) => {
+            const page = { ...current.page };
+            if (valid) page.freeShipping = { threshold: value };
+            else delete page.freeShipping;
+            return { ...current, page };
+          });
+        }} />
+    </>}
+  </div>;
 }

@@ -13,6 +13,7 @@ import type { PublicOption, PublicShipping, PublicVariant } from "@/lib/storefro
 import { StoreIcon, badgeIcon } from "./icons";
 import { StoreVideo } from "./store-video";
 import { ProductGoodToKnow, ProductSave } from "../catalog/product-extras";
+import { shipsFree, type FreeShipping } from "@/lib/free-shipping";
 
 type Props = {
   productId: string; name: string; headline: string; subheadline: string; tagline: string;
@@ -25,6 +26,8 @@ type Props = {
   rating: { average: number; count: number } | null;
   /** The variant to show first: a link's ?variant=<id>, when it names one of these. */
   initialVariant?: string;
+  /** A single-product store's free-shipping goal; storefront products use their storefront's, from the bag. */
+  freeShipping?: FreeShipping | null;
 };
 
 const COLOR_WORDS: Record<string, string> = {
@@ -193,9 +196,13 @@ export function ProductHero(props: Props) {
   const compareAt = variant?.compareAt ?? null;
   const saving = compareAt ? Math.round((1 - price / compareAt) * 100) : 0;
   const freeShipping = shipping.some((rate) => rate.amount === 0);
+  // The Free-shipping goal app (lib/free-shipping.ts). In a storefront the bag decides, so the line names
+  // the amount; a single-product store's order is this one, so it says when the quantity reaches it.
+  const goal = currency === "usd" && !freeShipping ? (props.freeShipping ?? siteCart?.freeShipping ?? null) : null;
   const cheapestShipping = [...shipping].sort((a, b) => a.amount - b.amount)[0];
   const thumb = variant?.image ?? slides.find((entry) => entry.kind === "image")?.path;
   const total = unit * quantity;
+  const reachesGoal = !!goal && !inBag && !!variant && shipsFree(total, goal);
   // The next bundle tier the shopper could reach, for the cart's nudge.
   const nextOffer = [...props.offers].sort((a, b) => a.quantity - b.quantity).find((tier) => tier.quantity > quantity && tier.percentOff > (offer?.percentOff ?? 0)) ?? null;
   const label = inBag ? "Add to bag" : props.draft ? "Buy now (test)" : "Buy now";
@@ -311,7 +318,7 @@ export function ProductHero(props: Props) {
             <div className="st-delivery" data-edit="shipping">
               <Truck size={20} strokeWidth={1.75} aria-hidden />
               <div>
-                <strong>{freeShipping ? "Free shipping" : `Shipping from ${money(cheapestShipping.amount, currency)}`} to the US</strong>
+                <strong>{freeShipping || reachesGoal ? `Free shipping to the US${reachesGoal ? " on this order" : ""}` : goal ? `Free US shipping over ${money(goal.threshold, currency)}` : `Shipping from ${money(cheapestShipping.amount, currency)} to the US`}</strong>
                 <span>{delivery ? `Estimated delivery ${delivery}` : `Usually arrives in ${cheapestShipping.minDays}–${cheapestShipping.maxDays} business days`}</span>
               </div>
             </div>

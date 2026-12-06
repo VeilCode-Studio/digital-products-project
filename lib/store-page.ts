@@ -2,6 +2,7 @@
 // The page is stored as JSON on the product. It is ALWAYS parsed with parseStorePage before
 // saving or rendering: unknown fields are dropped, every string is length-limited plain text
 // (rendered as text, never HTML), and media must live in this product's storefront folder.
+import { FreeShippingError, parseFreeShipping, type FreeShipping } from "./free-shipping";
 import { parseGoogleVerification, parseSeo, SeoSettingsError, type SeoSettings } from "./seo-settings";
 import { parseCountdownEnd } from "./countdown-time";
 import { RELATED_MAX, RELATED_MIN, RELATED_SOURCES, type RelatedSource } from "./related-picks";
@@ -67,6 +68,8 @@ export type StorePage = {
   seo?: SeoSettings;
   /** A single-product store's Google Search Console code: an HTML tag's content or an HTML file's name. */
   googleVerification?: string;
+  /** Free shipping once an order's goods reach a threshold (lib/free-shipping.ts), with the Free-shipping goal app. */
+  freeShipping?: FreeShipping;
 };
 
 export const SECTION_LABELS: Record<SectionType, string> = {
@@ -324,7 +327,17 @@ export function parseStorePage(value: unknown, storeId: string, productId: strin
     if (error instanceof SeoSettingsError) fail("page.seo", error.message);
     throw error;
   }
-  return { version: STORE_PAGE_VERSION, sections, ...(seo ? { seo } : {}), ...(googleVerification ? { googleVerification } : {}) };
+  let freeShipping: FreeShipping | undefined;
+  try {
+    freeShipping = parseFreeShipping(raw.freeShipping);
+  } catch (error) {
+    if (error instanceof FreeShippingError) fail("page.freeShipping", error.message);
+    throw error;
+  }
+  return {
+    version: STORE_PAGE_VERSION, sections, ...(seo ? { seo } : {}), ...(googleVerification ? { googleVerification } : {}),
+    ...(freeShipping ? { freeShipping } : {}),
+  };
 }
 
 /**

@@ -11,6 +11,8 @@ import { parseBrand, statementSuffix } from "./store-themes";
 import { discountedUnit, offerFor, parseStorePage, storePageReadiness, type QuantityOffer } from "./store-page";
 import { parseStorePolicies, storeReadinessProblems } from "./store-policies";
 import { publicOptions, storefrontMediaBase, variantLabel } from "./storefront";
+import { shipsFree, type FreeShipping } from "./free-shipping";
+import { shopperApps } from "./workspace-apps";
 import type { AdAttribution, Checkout, PhysicalSnapshot, ProductVariant, ShippingRate } from "./catalog.types";
 
 // Checkout for physical single-product stores. Every amount comes from the database: the browser
@@ -76,12 +78,14 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
     let brand;
     let pageProblems: string[];
     let offers: QuantityOffer[] = [];
+    let goal: FreeShipping | undefined;
     try {
       const page = parseStorePage(product.page, product.store_id, product.id);
       // Publishing checked the photos (hero or variant); checkout needs the hero and buy box.
       pageProblems = storePageReadiness(page, true);
       const hero = page.sections.find((section) => section.type === "hero" && section.enabled);
       if (hero?.type === "hero") offers = hero.data.offers;
+      goal = page.freeShipping;
       brand = parseBrand(product.brand, product.store_id, product.id);
     } catch {
       throw new HttpError(503, "This store is being updated. Please try again shortly.");
@@ -106,6 +110,9 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
     // A bundle tier the quantity reaches discounts every unit; the browser's own maths is never trusted.
     const offer = offerFor(offers, input.quantity);
     const unitAmount = discountedUnit(variant.price_amount, offer);
+    // The Free-shipping goal app: an order whose goods reach the store's amount gets its cheapest rate free.
+    const free = !!goal && !product.storefront_id && shipsFree(unitAmount * input.quantity, goal) && (await shopperApps(storeId)).includes("free_shipping");
+    const cheapest = rates.reduce((low, rate) => (rate.amount < low.amount ? rate : low), rates[0]);
     const snapshot: PhysicalSnapshot = {
       brand: { name: brand.name || product.name, supportEmail: brand.supportEmail },
       currency: product.currency,
@@ -115,7 +122,9 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
         ...(offer ? { listUnitAmount: variant.price_amount, percentOff: offer.percentOff } : {}),
         supplierUrl: variant.supplier_url, supplierSku: variant.supplier_sku,
       }],
-      shippingOptions: rates.map((rate) => ({ rateId: rate.id, name: rate.name, amount: rate.amount, minDays: rate.min_days, maxDays: rate.max_days })),
+      shippingOptions: rates.map((rate) => free && rate.id === cheapest.id
+        ? { rateId: rate.id, name: rate.amount === 0 ? rate.name : "Free shipping", amount: 0, minDays: rate.min_days, maxDays: rate.max_days }
+        : { rateId: rate.id, name: rate.name, amount: rate.amount, minDays: rate.min_days, maxDays: rate.max_days }),
       // The ship-by promise for this order; the readiness check above has validated the policies.
       processingDays: parseStorePolicies(product.policies).processingDays,
     };

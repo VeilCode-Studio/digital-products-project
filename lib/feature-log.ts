@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Free-shipping goal", area: "Build", added: "2026-12-06", href: "/admin/apps",
+    summary: "A new app: free US shipping over an amount you choose. The storefront bag shows a bar with how much more gets free shipping, product pages say it next to the price, and checkout drops the delivery charge once the goods reach it. Single-product stores set their own amount in the Shipping tab." },
   { name: "Google Shopping product feeds", area: "Build", added: "2026-12-06", href: "/admin/site",
     summary: "With the Search & SEO app, each storefront and single-product store gets a Google Shopping feed: every product option with its price, sale price, photos, brand and cheapest US shipping, kept up to date. Search & sharing walks through adding it to Google Merchant Center for free listings, and each listing opens its product with that option chosen." },
   { name: "Collection buttons wrap by default", area: "Build", added: "2026-12-06", href: "/admin/site",
