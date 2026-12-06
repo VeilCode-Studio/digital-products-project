@@ -681,3 +681,13 @@ body > .environment-banner { position: relative; }
 /* Stock: "Only 3 left" in the accent, sold out in the muted text. */
 .st-stock { margin-top: 10px; color: var(--st-accent, var(--st-text)); font-size: 14px; font-weight: 600; }
 .st-stock[data-out] { color: var(--st-muted); font-weight: 500; }
+
+/* Back-in-stock alerts: a compact email row under a sold-out option. */
+.st-stock-alert { display: grid; gap: 8px; margin-top: 12px; padding: 14px; border: 1px solid var(--st-border); border-radius: var(--st-radius, 12px); background: var(--st-surface-alt, var(--st-accent-soft)); }
+.st-stock-alert label { display: flex; align-items: center; gap: 8px; color: var(--st-text); font-size: 14px; font-weight: 600; }
+.st-stock-alert-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.st-stock-alert-row input { flex: 1 1 200px; min-width: 0; min-height: 44px; padding: 0 12px; border: 1px solid var(--st-border); border-radius: var(--st-button-radius, 10px); background: var(--st-bg); color: var(--st-text); font: inherit; font-size: 15px; }
+.st-stock-alert-row .st-button { flex: 0 0 auto; min-height: 44px; }
+.st-stock-alert-note { margin: 0; color: var(--st-muted); font-size: 12.5px; }
+.st-stock-alert.is-done { display: flex; align-items: center; gap: 8px; color: var(--st-text); font-size: 14px; }
+.st-stock-alert-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }

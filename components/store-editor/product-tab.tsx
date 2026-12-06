@@ -6,7 +6,11 @@ import { ImagePathField } from "./media";
 import { Switch, TextField } from "./fields";
 import { blankVariant, regenerateVariants, relinkPage, stockInput, type Draft, type OptionDraft, type VariantDraft } from "./draft";
 
-type Props = { draft: Draft; update: (update: (draft: Draft) => Draft) => void; published: boolean; savedSlug: string };
+type Props = {
+  draft: Draft; update: (update: (draft: Draft) => Draft) => void; published: boolean; savedSlug: string;
+  /** Shoppers waiting on each sold-out option (Back-in-stock alerts app), by variant id. */
+  waiting?: Record<string, number>;
+};
 
 function priceProblem(variant: VariantDraft) {
   const price = parseMoney(variant.price);
@@ -23,8 +27,12 @@ function priceProblem(variant: VariantDraft) {
 }
 
 /** What the stock count does for shoppers, under the field. */
-function stockHelp(variant: VariantDraft) {
+function stockHelp(variant: VariantDraft, waiting: number) {
   const stock = stockInput(variant.stock);
+  if (waiting > 0) {
+    const people = `${waiting} ${waiting === 1 ? "shopper is" : "shoppers are"} waiting`;
+    return stock === 0 ? `${people}. Add stock and save to email them.` : `${people}. Saving emails them that it's back.`;
+  }
   if (stock === null) return "Leave empty to sell without counting. Paid orders count it down.";
   if (Number.isNaN(stock)) return "A whole number, like 25.";
   return stock === 0 ? "Sold out: shoppers can't buy it until you add stock." : "Paid orders count it down. At 0 it shows as sold out.";
@@ -53,7 +61,7 @@ function OptionRow({ option, index, onRename, onAdd, onRemoveValue, onRemove }: 
   </li>;
 }
 
-export function ProductTab({ draft, update, published, savedSlug }: Props) {
+export function ProductTab({ draft, update, published, savedSlug, waiting = {} }: Props) {
   const [bulkPrice, setBulkPrice] = useState("");
   const [slugTouched, setSlugTouched] = useState(draft.slug !== slugify(draft.name));
   const setOptions = (change: (options: OptionDraft[]) => OptionDraft[], regenerate = true) => update((current) => {
@@ -140,7 +148,7 @@ export function ProductTab({ draft, update, published, savedSlug }: Props) {
             </div>
             <div className="se-stock">
               <TextField label="In stock" optional inputMode="numeric" value={variant.stock} placeholder="Not counted" invalid={!!problem && /stock/i.test(problem)}
-                help={stockHelp(variant)} onChange={(stock) => setVariant(variant.id, { stock })} />
+                help={stockHelp(variant, waiting[variant.id] ?? 0)} onChange={(stock) => setVariant(variant.id, { stock })} />
             </div>
             <div className="se-private">
               <span className="se-private-label"><Lock size={12} aria-hidden />Private · never shown to customers</span>

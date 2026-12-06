@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Back-in-stock alerts", area: "Grow", added: "2026-12-06", href: "/admin/apps",
+    summary: "A new app: sold-out options ask shoppers for their email, and saving the store with new stock emails each of them once, with a link to that option. The store editor shows how many shoppers wait on each option." },
   { name: "Stock counts", area: "Sell", added: "2026-12-06", href: "/admin/stores",
     summary: "Each product option can have an In stock count, or stay uncounted. Paid orders count it down. At 0 the option shows Sold out and can't be bought, shoppers see Only 3 left when it runs low, checkout refuses more than are left, storefront cards say Sold out, and Google Shopping lists it as out of stock." },
   { name: "Sales tax and VAT", area: "Sell", added: "2026-12-06", href: "/admin/settings",

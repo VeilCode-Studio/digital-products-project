@@ -91,6 +91,7 @@ export const state = {
   workspace_apps: [] as Row[],
   rate_limits: [] as Row[],
   saved_sections: [] as Row[],
+  stock_alerts: [] as Row[],
   /** Request counts by key for hit_rate_limit (lib/rate-limit.ts). */
   rateLimitHits: new Map<string, number>(),
   dbError: false,
@@ -260,6 +261,7 @@ function rows(table: string): Row[] {
       "workspace_apps",
       "rate_limits",
       "saved_sections",
+      "stock_alerts",
     ].includes(table)
   )
     throw new Error(`Unexpected table: ${table}`);
@@ -436,7 +438,8 @@ class Query implements PromiseLike<Result> {
             (this.table === "subscribers" &&
               row.store_id === this.values.store_id &&
               row.email === this.values.email) ||
-            (this.table === "reviews" && row.order_id === this.values.order_id),
+            (this.table === "reviews" && row.order_id === this.values.order_id) ||
+            (this.table === "stock_alerts" && row.variant_id === this.values.variant_id && row.email === this.values.email),
         )
       ) {
         return {
@@ -491,8 +494,8 @@ class Query implements PromiseLike<Result> {
                 published_at: null,
                 deleted_at: null,
               }
-            : this.table === "saved_sections"
-              ? { id: randomUUID() }
+            : this.table === "saved_sections" || this.table === "stock_alerts"
+              ? { id: randomUUID(), ...(this.table === "stock_alerts" ? { notified_at: null } : {}) }
               : this.table === "storefront_preview_links"
               ? { id: randomUUID(), revoked_at: null }
               : this.table === "mcp_connections"
@@ -1231,6 +1234,7 @@ export function resetFakes() {
   state.workspace_apps = [];
   state.rate_limits = [];
   state.saved_sections = [];
+  state.stock_alerts = [];
   state.rateLimitHits = new Map();
   sendBatch.mockReset().mockResolvedValue({ data: { data: [] }, error: null });
   couponsCreate.mockReset().mockImplementation(async (input: Row) => ({

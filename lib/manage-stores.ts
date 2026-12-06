@@ -1,4 +1,5 @@
 import "server-only";
+import { sendStockAlerts, waitingForStock } from "./stock-alerts";
 import { randomUUID } from "node:crypto";
 import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
@@ -94,6 +95,8 @@ export type StoreEditorData = {
   /** A storefront product's orders use the workspace's support email when its own brand has none. */
   sharedSupportEmail: string | null;
   variants: VariantInput[];
+  /** Shoppers waiting on each sold-out option (Back-in-stock alerts app), by variant id. */
+  waiting: Record<string, number>;
   profiles: StoreEditorProfile[];
   media: StoreMediaFile[];
   mediaBase: string;
@@ -281,6 +284,7 @@ export async function loadStoreEditor(
     },
     pageProblem,
     sharedSupportEmail: await sharedSupportEmail(product, storeId),
+    waiting: await waitingForStock(product.id, storeId),
     variants: ((variants.data ?? []) as ProductVariant[]).map((variant) => ({
       id: variant.id,
       options: variant.options ?? {},
@@ -741,7 +745,9 @@ export async function saveStore(
       "Could not save the store. Your changes are still in the editor; please try again.",
     );
   }
-  return { revision: data as number, slug, status, policies };
+  // Back-in-stock alerts app: shoppers waiting on an option that has stock again hear about it now.
+  const alerted = await sendStockAlerts(product.id, storeId);
+  return { revision: data as number, slug, status, policies, alerted };
 }
 
 /**

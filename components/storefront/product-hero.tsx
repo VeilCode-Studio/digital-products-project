@@ -9,6 +9,7 @@ import { ChevronLeft, ChevronRight, Lock, Minus, Play, Plus, Truck } from "lucid
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { OPEN_CART_EVENT } from "./cart-button";
 import { discountedUnit, isAnimatedImage, MAX_OFFER_QUANTITY, offerFor, type Media, type QuantityOffer } from "@/lib/store-page";
+import { StockAlertForm } from "./stock-alert-form";
 import type { PublicOption, PublicShipping, PublicVariant } from "@/lib/storefront";
 import { StoreIcon, badgeIcon } from "./icons";
 import { StoreVideo } from "./store-video";
@@ -28,6 +29,8 @@ type Props = {
   initialVariant?: string;
   /** A single-product store's free-shipping goal; storefront products use their storefront's, from the bag. */
   freeShipping?: FreeShipping | null;
+  /** With the Back-in-stock alerts app, sold-out options ask for an email: the workspace it belongs to. */
+  stockAlertsStore?: string | null;
 };
 
 const COLOR_WORDS: Record<string, string> = {
@@ -316,7 +319,8 @@ export function ProductHero(props: Props) {
             <button type="button" className="st-button st-buy" onClick={buy} disabled={!variant || out || pending}>{cta}</button>
             {!props.draft && <ProductSave id={props.productId} name={props.name} />}
           </div>
-          {variant && (out || variant.left) ? <p className="st-stock" data-out={out || undefined} aria-live="polite">{out ? "Sold out. Choose another option, or check back soon." : `Only ${variant.left} left`}</p> : null}
+          {variant && (out || variant.left) ? <p className="st-stock" data-out={out || undefined} aria-live="polite">{out ? (props.stockAlertsStore && !props.draft ? "Sold out." : "Sold out. Choose another option, or check back soon.") : `Only ${variant.left} left`}</p> : null}
+          {variant && out && props.stockAlertsStore && !props.draft && <StockAlertForm storeId={props.stockAlertsStore} productId={props.productId} variantId={variant.id} label={variant.label} />}
           {variant && quantity > 1 && <p className="st-offer-total" aria-live="polite">{quantity} × {money(unit, currency)} = <strong>{money(total, currency)}</strong>{offer && <> · you save {money((price - unit) * quantity, currency)}</>}</p>}
           {error && <p className="st-error" role="alert">{error}</p>}
 

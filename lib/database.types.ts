@@ -428,6 +428,12 @@ export type Database = {
         Update: Partial<{ name: string; section: unknown }>;
         Relationships: [];
       };
+      stock_alerts: {
+        Row: { id: string; store_id: string; product_id: string; variant_id: string; email: string; created_at: string; notified_at: string | null };
+        Insert: { store_id: string; product_id: string; variant_id: string; email: string; id?: string; created_at?: string; notified_at?: string | null };
+        Update: Partial<{ notified_at: string | null }>;
+        Relationships: [];
+      };
       workspace_apps: {
         Row: import("./workspace-apps").WorkspaceApp;
         Insert: Pick<import("./workspace-apps").WorkspaceApp, "store_id" | "app_key"> & Partial<import("./workspace-apps").WorkspaceApp>;

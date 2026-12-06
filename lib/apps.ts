@@ -24,7 +24,7 @@ export type AppDefinition = {
   keeps: string;
   /** A plan note, when part of the app needs one. */
   planNote?: string;
-  icon: "gift" | "users" | "timer" | "shopping-bag" | "search" | "truck";
+  icon: "gift" | "users" | "timer" | "shopping-bag" | "search" | "truck" | "bell";
   /** The date it became an app, YYYY-MM-DD. */
   added: string;
 };
@@ -116,6 +116,21 @@ export const APPS = {
     stops: "Takes the bar and the buy-box line away, and checkout charges your usual shipping again.",
     keeps: "Your amounts are kept for next time.",
     icon: "truck",
+    added: "2026-12-06",
+  },
+  stock_alerts: {
+    name: "Back-in-stock alerts",
+    category: "Sell more",
+    tagline: "Shoppers leave their email on a sold-out option and hear the moment it's back.",
+    adds: [
+      "“Email me when it's back” on sold-out options, on every product page",
+      "One email to each shopper as soon as you add stock, with a link straight to that option",
+      "How many shoppers are waiting, next to each option's stock in the store editor",
+    ],
+    setup: { label: "Set stock counts in the store editor, Product tab", href: "/admin/stores" },
+    stops: "Sold-out options no longer ask for an email, and no back-in-stock emails are sent.",
+    keeps: "Shoppers already waiting stay on the list, and hear when stock returns if you install it again.",
+    icon: "bell",
     added: "2026-12-06",
   },
 } as const satisfies Record<string, AppDefinition>;

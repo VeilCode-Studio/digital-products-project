@@ -180,6 +180,8 @@ export function StoreEditor({ data, apps = null, liveUrl, feedUrl }: {
   const [baseline, setBaseline] = useState<Draft>(() => toDraft(data));
   const [draft, setDraft] = useState<Draft>(baseline);
   const [revision, setRevision] = useState(data.product.revision);
+  // Shoppers waiting on sold-out options (Back-in-stock alerts); a save emails those with stock again.
+  const [waiting, setWaiting] = useState(data.waiting ?? {});
   const [saved, setSaved] = useState({
     slug: data.product.slug,
     status: data.product.status,
@@ -425,6 +427,10 @@ export function StoreEditor({ data, apps = null, liveUrl, feedUrl }: {
         setDraft((current) => settleStock({ ...current, status }));
         setRevision(result.revision);
         setSaved({ slug: result.slug, status });
+        if (result.alerted > 0) {
+          setWaiting((current) => Object.fromEntries(Object.entries(current).filter(([id]) => sent.variants.find((variant) => variant.id === id)?.stock.trim() === "0")));
+          toast.success(`Emailed ${result.alerted} ${result.alerted === 1 ? "shopper" : "shoppers"} that it's back in stock`);
+        }
         setPreviewVersion((version) => version + 1);
         toast.success(
           status === "published" && saved.status !== "published"
@@ -697,6 +703,7 @@ export function StoreEditor({ data, apps = null, liveUrl, feedUrl }: {
                 update={update}
                 published={published}
                 savedSlug={saved.slug}
+                waiting={waiting}
               />
             )}
             {tab === "page" && (
