@@ -92,8 +92,7 @@ $$;
 
 revoke all on function public.take_order_stock() from public, anon, authenticated;
 
-drop trigger if exists orders_take_stock on public.orders;
-create trigger orders_take_stock after insert on public.orders
+create or replace trigger orders_take_stock after insert on public.orders
   for each row execute function public.take_order_stock();
 
 commit;
