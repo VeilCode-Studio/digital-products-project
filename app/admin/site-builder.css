@@ -2780,7 +2780,8 @@ a.template-place-row:hover {
     gap: 6px;
   }
 }
-/* The phone preview wraps the collection buttons when the owner chose "Wrap on phones". */
+/* The phone preview wraps the collection buttons when the owner chose "Wrap on phones", even in a
+   window wide enough for the live rule (catalog-site.css) to keep them on one line. */
 @container (max-width: 550px) {
   .builder-preview-stage .catalog-site[data-pills="wrap-phone"] .catalog-tabs {
     flex-wrap: wrap;

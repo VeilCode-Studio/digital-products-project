@@ -65,8 +65,8 @@ export type SiteLook = {
   /** False lets the header scroll away with the page; absent keeps it pinned. */
   stickyHeader?: false;
   footerLayout?: (typeof FOOTER_LAYOUTS)[number];
-  /** The collection buttons (All, Tops, ...): absent keeps one line that swipes sideways. */
-  pills?: Exclude<(typeof PILL_LAYOUTS)[number], "scroll">;
+  /** The collection buttons (All, Tops, ...): absent wraps them onto as many lines as they need. */
+  pills?: Exclude<(typeof PILL_LAYOUTS)[number], "wrap">;
 };
 export const SITE_HEADERS = ["bar", "floating"] as const;
 export const SITE_HEROES = ["split", "full", "framed"] as const;
@@ -421,7 +421,7 @@ export function parseSiteLook(value: unknown): SiteLook {
     ...(r.headerLayout !== undefined && r.headerLayout !== "classic" && { headerLayout: r.headerLayout }),
     ...(r.stickyHeader === false && { stickyHeader: false as const }),
     ...(r.footerLayout !== undefined && r.footerLayout !== "columns" && { footerLayout: r.footerLayout }),
-    ...(r.pills !== undefined && r.pills !== "scroll" && { pills: r.pills }),
+    ...(r.pills !== undefined && r.pills !== "wrap" && { pills: r.pills }),
   };
   if (
     !SITE_FONTS.includes(r.font as never) ||

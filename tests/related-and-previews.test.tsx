@@ -83,13 +83,16 @@ describe("the Related products section", () => {
 });
 
 describe("collection buttons", () => {
-  it("can wrap on phones or everywhere, and keeps one swipeable line by default", () => {
+  it("wrap by default, and can wrap on phones only or keep one swipeable line", () => {
     const base = starterSite("Morrow", "catalog");
     expect(parseStoreSite({ ...base, look: { ...base.look, pills: "wrap-phone" } }).look.pills).toBe("wrap-phone");
-    expect(parseStoreSite({ ...base, look: { ...base.look, pills: "scroll" } }).look).not.toHaveProperty("pills");
+    expect(parseStoreSite({ ...base, look: { ...base.look, pills: "scroll" } }).look.pills).toBe("scroll");
+    expect(parseStoreSite({ ...base, look: { ...base.look, pills: "wrap" } }).look).not.toHaveProperty("pills");
     expect(() => parseStoreSite({ ...base, look: { ...base.look, pills: "zigzag" } })).toThrow();
-    const site = { ...base, look: { ...base.look, pills: "wrap" as const }, collections: [{ id: "tops", slug: "tops", name: "Tops", description: "", productIds: [] }] };
+    const site = { ...base, collections: [{ id: "tops", slug: "tops", name: "Tops", description: "", productIds: [] }] };
     expect(renderToStaticMarkup(<SiteFrame site={site} base=""><SiteShop site={site} products={[]} preview /></SiteFrame>)).toContain('data-pills="wrap"');
+    const scrolling = { ...site, look: { ...site.look, pills: "scroll" as const } };
+    expect(renderToStaticMarkup(<SiteFrame site={scrolling} base=""><SiteShop site={scrolling} products={[]} preview /></SiteFrame>)).toContain('data-pills="scroll"');
   });
 });
 

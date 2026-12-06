@@ -1009,9 +1009,9 @@ body:has(.environment-banner) .catalog-header {
 }
 .catalog-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-top: 28px;
-  overflow-x: auto;
   padding-bottom: 2px;
 }
 .catalog-tabs a {
@@ -1033,15 +1033,16 @@ body:has(.environment-banner) .catalog-header {
   border-color: var(--site-text);
   color: var(--site-bg);
 }
-/* The owner can let the collection buttons wrap onto more lines: everywhere, or on phones only. */
-.catalog-site[data-pills="wrap"] .catalog-tabs {
-  flex-wrap: wrap;
-  overflow-x: visible;
+/* The collection buttons wrap onto as many lines as they need. The owner can keep them on one line
+   that swipes sideways instead: everywhere, or from tablet width up (wrapping on phones). */
+.catalog-site[data-pills="scroll"] .catalog-tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
 }
-@media (max-width: 760px) {
+@media (min-width: 761px) {
   .catalog-site[data-pills="wrap-phone"] .catalog-tabs {
-    flex-wrap: wrap;
-    overflow-x: visible;
+    flex-wrap: nowrap;
+    overflow-x: auto;
   }
 }
 .catalog-shop-toolbar {
@@ -2005,7 +2006,7 @@ body:has(.environment-banner) .catalog-header {
   .catalog-legal-nav {
     position: static;
     flex-direction: row;
-    overflow-x: auto;
+    flex-wrap: wrap;
   }
   .catalog-legal-nav a {
     flex: none;
