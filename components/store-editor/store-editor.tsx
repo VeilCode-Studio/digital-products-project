@@ -164,7 +164,13 @@ function ConfirmDialog({
   );
 }
 
-export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** Installed apps (lib/apps.ts). */ apps?: readonly AppKey[] | null }) {
+export function StoreEditor({ data, apps = null, liveUrl }: {
+  data: StoreEditorData;
+  /** Installed apps (lib/apps.ts). */
+  apps?: readonly AppKey[] | null;
+  /** The store's public address when it loaded: its custom domain, or its page on the platform. */
+  liveUrl?: string;
+}) {
   const productId = data.product.id;
   // The workspace whose folder the store's media sits in: checks against any other would refuse every file.
   const storeId = data.product.storeId ?? STORE_ID;
@@ -746,7 +752,24 @@ export function StoreEditor({ data, apps = null }: { data: StoreEditorData; /** 
               />
             )}
             {tab === "search" && (
-              <SearchTab draft={draft} update={update} url={livePath} apps={apps} />
+              <SearchTab
+                draft={draft}
+                update={update}
+                url={livePath}
+                apps={apps}
+                // Storefront products are connected to Google with their storefront, in the studio.
+                searchConsole={
+                  !data.product.storefrontId && liveUrl
+                    ? {
+                        address:
+                          new URL(liveUrl).pathname === "/"
+                            ? liveUrl
+                            : new URL(livePath, liveUrl).toString(),
+                        published,
+                      }
+                    : undefined
+                }
+              />
             )}
             {tab === "media" && (
               <section className="workspace-panel form-panel">

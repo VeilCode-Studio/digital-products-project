@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Google Search Console for single-product stores", area: "Build", added: "2026-12-06", href: "/admin/stores",
+    summary: "With the Search & SEO app, a single-product store's Search tab now connects it to Google Search Console step by step: verify the store's address with Google's HTML file (or HTML tag on its own domain), then submit the store's own sitemap." },
   { name: "Search settings for digital products", area: "Build", added: "2026-12-06", href: "/admin/products",
     summary: "Digital products get their own Search & sharing section with the Search & SEO app: a Google title and description, a preview of the listing, the checklist and a Show in search results switch. Without the app the page stays search-ready with text made from the product's name and short description." },
   { name: "Search & SEO app", area: "Platform", added: "2026-12-05", href: "/admin/apps",

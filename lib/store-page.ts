@@ -2,7 +2,7 @@
 // The page is stored as JSON on the product. It is ALWAYS parsed with parseStorePage before
 // saving or rendering: unknown fields are dropped, every string is length-limited plain text
 // (rendered as text, never HTML), and media must live in this product's storefront folder.
-import { parseSeo, SeoSettingsError, type SeoSettings } from "./seo-settings";
+import { parseGoogleVerification, parseSeo, SeoSettingsError, type SeoSettings } from "./seo-settings";
 import { parseCountdownEnd } from "./countdown-time";
 import { RELATED_MAX, RELATED_MIN, RELATED_SOURCES, type RelatedSource } from "./related-picks";
 
@@ -65,6 +65,8 @@ export type StorePage = {
   sections: Section[];
   /** Search and sharing settings (lib/seo-settings.ts); empty fields use the automatic text. */
   seo?: SeoSettings;
+  /** A single-product store's Google Search Console code: an HTML tag's content or an HTML file's name. */
+  googleVerification?: string;
 };
 
 export const SECTION_LABELS: Record<SectionType, string> = {
@@ -314,13 +316,15 @@ export function parseStorePage(value: unknown, storeId: string, productId: strin
     if (sections.filter((section) => section.type === type).length > 1) fail("page.sections", `${SECTION_LABELS[type]} can only appear once`);
   }
   let seo: SeoSettings | undefined;
+  let googleVerification = "";
   try {
     seo = parseSeo(raw.seo, (path) => storeFile(path, "page.seo.image", prefix, "image"));
+    googleVerification = parseGoogleVerification(raw.googleVerification);
   } catch (error) {
     if (error instanceof SeoSettingsError) fail("page.seo", error.message);
     throw error;
   }
-  return { version: STORE_PAGE_VERSION, sections, ...(seo ? { seo } : {}) };
+  return { version: STORE_PAGE_VERSION, sections, ...(seo ? { seo } : {}), ...(googleVerification ? { googleVerification } : {}) };
 }
 
 /**

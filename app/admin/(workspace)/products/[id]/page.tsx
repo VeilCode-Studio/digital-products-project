@@ -9,6 +9,7 @@ import { loadStoreEditor } from "@/lib/manage-stores";
 import { installedApps } from "@/lib/workspace-apps";
 import { relatedChoices } from "@/lib/related-products";
 import { productPageHref } from "@/lib/product-links";
+import { publicProductUrl } from "@/lib/domains";
 import { productPath } from "@/lib/storefront-paths";
 import { storefrontName } from "@/lib/storefront-seo";
 import { NavSection } from "@/components/admin-nav";
@@ -32,9 +33,10 @@ export default async function EditProduct({
   if (!product) notFound();
   await requireCatalogFeature(product.storefront_id);
   if (product.kind === "physical") {
-    const [data, apps] = await Promise.all([
+    const [data, apps, liveUrl] = await Promise.all([
       loadStoreEditor(product.id, storeId),
       installedApps(storeId).catch(() => null),
+      publicProductUrl(product).catch(() => undefined),
     ]);
     return (
       <>
@@ -45,6 +47,7 @@ export default async function EditProduct({
           key={`${product.id}-${data.product.revision}`}
           data={data}
           apps={apps}
+          liveUrl={liveUrl}
         />
       </>
     );

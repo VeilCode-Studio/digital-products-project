@@ -161,18 +161,21 @@ function CopyText({ text }: { text: string }) {
  * Connecting a store's address to Google Search Console: which address to add, where to paste
  * Google's verification code, and the sitemap to submit afterwards.
  */
-export function SearchConsoleSetup({ address, value, onChange, published }: {
-  /** The storefront's public address: its custom domain, or its /sites/<id> address. */
+export function SearchConsoleSetup({ address, value, onChange, published, what = "storefront" }: {
+  /** The public address: a custom domain, or the /sites/<id> or /s/<slug> address. */
   address: string;
   value: string | undefined;
   onChange: (next: string | undefined) => void;
   published: boolean;
+  /** What is being connected, in the steps' wording. */
+  what?: "storefront" | "store";
 }) {
   const id = useId();
   const [text, setText] = useState(value ?? "");
   const [problem, setProblem] = useState("");
   const base = address.replace(/\/$/, "");
-  const ownDomain = !/\/sites\/[0-9a-f-]{36}$/.test(base);
+  // A whole domain can use Google's HTML tag; an address with a path redirects, so it uses the HTML file.
+  const ownDomain = /^https?:\/\/[^/]+$/.test(base);
   const property = `${base}/`;
   const saved = value ? (GOOGLE_FILE.test(value) ? `HTML file ${value}` : "HTML tag") : "";
   return (
@@ -215,13 +218,13 @@ export function SearchConsoleSetup({ address, value, onChange, published }: {
         </li>
         <li>
           <span>
-            {published ? "Publish" : "Publish your storefront"} so the change goes live, then press <strong>Verify</strong> in Search Console.
+            {published ? "Publish" : `Publish your ${what}`} so the change goes live, then press <strong>Verify</strong> in Search Console.
           </span>
         </li>
         <li>
           <span>Once verified, open <strong>Sitemaps</strong> in Search Console and submit:</span>
           <CopyText text={`${base}/sitemap.xml`} />
-          <small>It lists every page and product of this storefront, and updates itself as you add more.</small>
+          <small>{what === "storefront" ? "It lists every page and product of this storefront, and updates itself as you add more." : "It lists your store's page and keeps itself up to date."}</small>
         </li>
       </ol>
     </div>

@@ -10,6 +10,7 @@ import sitemap from "../app/sitemap";
 import { NextRequest } from "next/server";
 import { proxy } from "../proxy";
 import { GET as storefrontSitemapRoute } from "../app/shops/[storeId]/sitemap.xml/route";
+import { GET as standaloneSitemapRoute } from "../app/s/[slug]/sitemap.xml/route";
 import { effectiveSeo, homeTitle, parseGoogleVerification, parseSeo, SeoSettingsError, seoChecks, storefrontSeoPages } from "../lib/seo-settings";
 import { parseStoreSite, SiteError, starterSite } from "../lib/store-site";
 import { parseStorePage, starterStorePage, StorePageError } from "../lib/store-page";
@@ -207,5 +208,53 @@ describe("digital product search settings on the page", () => {
     expect(withApp.title).toEqual({ absolute: "Studio kit for designers" });
     expect(withApp.description).toBe("Own words.");
     expect(withApp.robots).toEqual({ index: false, follow: true });
+  });
+});
+
+describe("single-product stores and Google Search Console", () => {
+  const FILE = "google1a2b3c4d5e6f7a8b.html";
+  const TAG = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-";
+  const store = (page: Record<string, unknown>, overrides: Parameters<typeof seedProduct>[0] = {}) =>
+    seedProduct({ store_id: STORE, slug: "mira-lamp", kind: "physical", page: { ...starterStorePage(), ...page }, ...overrides });
+  const googleAnswer = async (url: string) => {
+    const response = await proxy(new NextRequest(url));
+    return response.status === 200 && (await response.text()) === `google-site-verification: ${FILE}`;
+  };
+
+  it("keeps the store's verification code with its page", () => {
+    expect(parseStorePage({ ...starterStorePage(), googleVerification: `https://example.com/${FILE}` }, STORE, PRODUCT).googleVerification).toBe(FILE);
+    expect(parseStorePage({ ...starterStorePage(), googleVerification: TAG }, STORE, PRODUCT).googleVerification).toBe(TAG);
+    expect(parseStorePage({ ...starterStorePage(), googleVerification: "" }, STORE, PRODUCT)).not.toHaveProperty("googleVerification");
+    expect(() => parseStorePage({ ...starterStorePage(), googleVerification: "nope" }, STORE, PRODUCT)).toThrow(/page\.seo/);
+  });
+  it("answers Google's file at the store's address only with Search & SEO", async () => {
+    store({ googleVerification: FILE });
+    expect(await googleAnswer(`https://delivery.example.com/s/mira-lamp/${FILE}`)).toBe(false);
+    state.workspace_apps.push({ store_id: STORE, app_key: "seo" });
+    expect(await googleAnswer(`https://delivery.example.com/s/mira-lamp/${FILE}`)).toBe(true);
+    expect(await googleAnswer(`https://delivery.example.com/shops/${STORE}/s/mira-lamp/${FILE}`)).toBe(true);
+    expect(await googleAnswer(`https://delivery.example.com/s/mira-lamp/google0000000000000000.html`)).toBe(false);
+    expect(await googleAnswer(`https://delivery.example.com/s/another/${FILE}`)).toBe(false);
+  });
+  it("leaves out stores that belong to a storefront or aren't published", async () => {
+    state.workspace_apps.push({ store_id: STORE, app_key: "seo" });
+    store({ googleVerification: FILE }, { status: "draft" });
+    expect(await googleAnswer(`https://delivery.example.com/s/mira-lamp/${FILE}`)).toBe(false);
+    store({ googleVerification: FILE }, { slug: "in-a-storefront", storefront_id: "3aacc3d6-21c6-4223-b0ff-f87918085caf" });
+    expect(await googleAnswer(`https://delivery.example.com/s/in-a-storefront/${FILE}`)).toBe(false);
+  });
+  it("gives the store its own sitemap", async () => {
+    store({});
+    const params = Promise.resolve({ slug: "mira-lamp" });
+    const response = await standaloneSitemapRoute(new Request("https://delivery.example.com/x"), { params });
+    expect(response.headers.get("content-type")).toContain("application/xml");
+    expect(await response.text()).toContain("<loc>https://delivery.example.com/s/mira-lamp</loc>");
+    expect((await standaloneSitemapRoute(new Request("https://delivery.example.com/x"), { params: Promise.resolve({ slug: "missing" }) })).status).toBe(404);
+  });
+  it("leaves the sitemap empty when the store is hidden from search", async () => {
+    state.workspace_apps.push({ store_id: STORE, app_key: "seo" });
+    store({ seo: { hidden: true } });
+    const response = await standaloneSitemapRoute(new Request("https://delivery.example.com/x"), { params: Promise.resolve({ slug: "mira-lamp" }) });
+    expect(await response.text()).not.toContain("<loc>");
   });
 });

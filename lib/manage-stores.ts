@@ -505,7 +505,8 @@ export async function duplicateStore(
     currency: source.currency,
     theme: source.theme,
     brand: moved(source.brand),
-    page: moved(source.page),
+    // A copy has its own address, so Google's verification for the original stays behind.
+    page: withoutGoogleCode(moved(source.page)),
     policies: source.policies ?? {},
     shipping_profile_id: source.shipping_profile_id,
   });
@@ -1018,4 +1019,11 @@ export async function deleteStoreMedia(
   if (removeError)
     throw new HttpError(503, "Could not delete the file. Please try again.");
   return { ok: true };
+}
+
+function withoutGoogleCode(page: Record<string, unknown> | null) {
+  if (!page || !("googleVerification" in page)) return page;
+  const copy = { ...page };
+  delete copy.googleVerification;
+  return copy;
 }

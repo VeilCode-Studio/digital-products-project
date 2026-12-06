@@ -153,6 +153,30 @@ export async function storefrontSitemap(storeId: string, storefrontId: string, b
   return storefrontEntries(base.replace(/\/$/, ""), site, products, row.published_at);
 }
 
+/**
+ * A single-product store's own sitemap at its /s/<slug> address, for Google Search Console. Empty
+ * when the store is hidden from search or lives at its own domain (that domain's sitemap lists it).
+ * Null when there's no such published store.
+ */
+export async function standaloneSitemap(storeId: string, slug: string): Promise<Entry[] | null> {
+  const { data, error } = await getSupabase()
+    .from("products")
+    .select("id,store_id,storefront_id,kind,slug,price_amount,updated_at,page")
+    .eq("store_id", storeId)
+    .eq("slug", slug)
+    .eq("kind", "physical")
+    .eq("status", "published")
+    .is("storefront_id", null)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (error) throw new Error("Could not load the store for its sitemap");
+  if (!data) return null;
+  const product = data as ProductRow;
+  const [apps, domains] = await Promise.all([workspaceApps(), activeDomains()]);
+  if (!listed(product, apps) || domains.some((d) => d.product_id === product.id)) return [];
+  return [{ url: new URL(productPath(product), getEnv().APP_URL).toString(), lastModified: date(product.updated_at), changeFrequency: "weekly", priority: 1 }];
+}
+
 const escapeXml = (text: string) => text.replace(/[<>&'"]/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "'": "&apos;", '"': "&quot;" })[c]!);
 
 /** Sitemap entries as the XML search engines read. */

@@ -127,6 +127,14 @@ export async function proxy(request: NextRequest) {
       });
     }
   }
+  // A single-product store's Google Search Console file, under its /s/<slug> address.
+  const storeFile = platformRequest
+    ? /^(?:\/shops\/([0-9a-f-]{36}))?\/s\/([a-z0-9-]+)\/(google[0-9a-z]{6,64}\.html)$/.exec(request.nextUrl.pathname)
+    : null;
+  if (storeFile) {
+    const answer = await standaloneGoogleFile(storeFile[1] ?? STORE_ID, storeFile[2], storeFile[3]).catch(() => null);
+    if (answer) return answer;
+  }
   if (siteRoute && platformRequest) {
     if (
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
@@ -264,6 +272,15 @@ export async function proxy(request: NextRequest) {
               ? `store/${product.id}`
               : `shop/${product.store_id}`,
           );
+        if (
+          GOOGLE_FILE.test(path.slice(1)) &&
+          product.kind === "physical" &&
+          !product.storefront_id &&
+          (await shopperApps(product.store_id)).includes("seo")
+        ) {
+          const answer = googleFileAnswer(path, product.page);
+          if (answer) return answer;
+        }
         if (path.startsWith("/admin"))
           return NextResponse.redirect(new URL("/admin", getEnv().APP_URL));
         const base = storefrontPath(product);
@@ -363,9 +380,25 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
+/** The file for a published single-product store whose workspace has the Search & SEO app. */
+async function standaloneGoogleFile(storeId: string, slug: string, name: string) {
+  const { data } = await getSupabase()
+    .from("products")
+    .select("store_id,page")
+    .eq("store_id", storeId)
+    .eq("slug", slug)
+    .eq("kind", "physical")
+    .eq("status", "published")
+    .is("storefront_id", null)
+    .is("deleted_at", null)
+    .maybeSingle();
+  if (!data || !(await shopperApps(data.store_id)).includes("seo")) return null;
+  return googleFileAnswer(`/${name}`, data.page);
+}
+
 /**
  * Google Search Console's HTML-file check: the file the owner saved in the studio, at the root of
- * the storefront's address, with the one line Google expects. Null for any other path.
+ * the storefront's or single-product store's address, with the one line Google expects. Null for any other path.
  */
 function googleFileAnswer(path: string | undefined, site: unknown) {
   const name = path?.slice(1) ?? "";
