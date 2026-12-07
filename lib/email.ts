@@ -63,7 +63,7 @@ export async function sendDeliveryEmail(input: {
   const resend = new Resend(env.RESEND_API_KEY);
   const { data, error } = await resend.emails.send({
     from: `${store ? senderName(store.name) : "PodStore"} <orders@mail.veilcode.studio>`,
-    replyTo: store?.support_email || "frank@veilcode.studio",
+    replyTo: store?.support_email || "support@veilcode.studio",
     to: input.email,
     ...message,
     subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,

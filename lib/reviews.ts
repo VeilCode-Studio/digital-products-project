@@ -104,7 +104,7 @@ export async function sendReviewRequests(now = Date.now()) {
     const store = order.store_id !== STORE_ID ? await getStore(order.store_id) : null;
     const message = buildReviewEmail(productNameFor(order, products), link.toString(), store?.name);
     const { error: sendError } = await resend.emails.send({
-      from: `${store ? senderName(store.name) : "PodStore"} <orders@mail.veilcode.studio>`, replyTo: store?.support_email || "frank@veilcode.studio", to: order.email, ...message,
+      from: `${store ? senderName(store.name) : "PodStore"} <orders@mail.veilcode.studio>`, replyTo: store?.support_email || "support@veilcode.studio", to: order.email, ...message,
       subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,
     }, { idempotencyKey: `review-${order.id}`, signal: AbortSignal.timeout(15_000) }).catch(() => ({ error: true }));
     if (sendError) {

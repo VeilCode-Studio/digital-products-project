@@ -7,7 +7,7 @@ export default function DownloadError() {
     <main className="delivery-page">
       <p className="studio">PodStore</p>
       <h1>This link has expired or reached its download limit.</h1>
-      <p>Email <a href="mailto:frank@veilcode.studio">frank@veilcode.studio</a> with your purchase email and we&apos;ll send a fresh one.</p>
+      <p>Email <a href="mailto:support@veilcode.studio">support@veilcode.studio</a> with your purchase email and we&apos;ll send a fresh one.</p>
     </main>
   );
 }

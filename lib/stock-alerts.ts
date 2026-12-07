@@ -133,7 +133,7 @@ export async function sendStockAlerts(productId: string, storeId: string) {
         return {
           id: row.id,
           email: {
-            from: `${senderName(brand)} <orders@mail.veilcode.studio>`, replyTo: store.support_email || "frank@veilcode.studio", to: row.email,
+            from: `${senderName(brand)} <orders@mail.veilcode.studio>`, replyTo: store.support_email || "support@veilcode.studio", to: row.email,
             ...message,
             subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,
           },

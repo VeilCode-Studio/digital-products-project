@@ -55,7 +55,7 @@ export default async function ThankYou({ searchParams }: { searchParams: Promise
             <li><span className="thank-you-step-number" aria-hidden="true">03</span><div><h3>Make it your own</h3><p>Open your files, find a useful starting point, and put it to work. Small steps count.</p></div></li>
           </ol>
         </section>
-        <aside className="thank-you-support"><div><strong>A real person, if you need one.</strong><p>Missing an email or having trouble with a file? We&apos;re here to help.</p></div><a href="mailto:frank@veilcode.studio">Get in touch <span aria-hidden="true">↗</span></a></aside>
+        <aside className="thank-you-support"><div><strong>A real person, if you need one.</strong><p>Missing an email or having trouble with a file? We&apos;re here to help.</p></div><a href="mailto:support@veilcode.studio">Get in touch <span aria-hidden="true">↗</span></a></aside>
       </main>
       <footer className="thank-you-footer"><span>Thanks for supporting independent work.</span><span>Frank, PodStore</span></footer>
     </div>

@@ -284,7 +284,7 @@ export async function sendTestCampaign(id: unknown, to: unknown, storeId: string
   const name = await senderFor(campaign, store.name, storeId);
   const message = buildCampaignEmail(campaign, name, unsubscribeUrl("test"), await showcaseProducts(campaign.product_ids ?? [], storeId));
   const { error } = await resend.emails.send({
-    from: `${senderName(name)} <orders@mail.veilcode.studio>`, replyTo: store.support_email || "frank@veilcode.studio", to: to.trim(),
+    from: `${senderName(name)} <orders@mail.veilcode.studio>`, replyTo: store.support_email || "support@veilcode.studio", to: to.trim(),
     ...message, subject: tag(`[Test] ${message.subject}`, deployment),
   }, { signal: AbortSignal.timeout(15_000) });
   if (error) throw new HttpError(502, "The test email couldn't be sent. Please try again in a minute.");
@@ -326,7 +326,7 @@ export async function sendCampaign(id: unknown, storeId: string) {
       const oneClick = new URL("/api/unsubscribe", app);
       oneClick.searchParams.set("token", person.unsubscribe_token);
       return {
-        from, to: person.email, replyTo: store.support_email || "frank@veilcode.studio", ...message, subject: tag(message.subject, deployment),
+        from, to: person.email, replyTo: store.support_email || "support@veilcode.studio", ...message, subject: tag(message.subject, deployment),
         headers: { "List-Unsubscribe": `<${oneClick.toString()}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
       };
     }), { idempotencyKey: `campaign-${campaign.id}-${group[0].id}-${group.length}` });

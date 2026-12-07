@@ -88,7 +88,7 @@ Type the code in the promotion code box at checkout. Whatever you don't spend st
 
 Start shopping: ${shopUrl}`;
   const { error } = await new Resend(getEnv().RESEND_API_KEY).emails.send({
-    from: `${senderName(storeName)} <orders@mail.veilcode.studio>`, replyTo: supportEmail || "frank@veilcode.studio", to,
+    from: `${senderName(storeName)} <orders@mail.veilcode.studio>`, replyTo: supportEmail || "support@veilcode.studio", to,
     subject: deployment.production ? subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${subject}`, html, text,
   }, { idempotencyKey: `gift-card-${card.id}`, signal: AbortSignal.timeout(15_000) });
   if (error) throw new Error("Gift card email could not be sent");
