@@ -177,6 +177,8 @@ export type StoreSite = {
   productIds: string[];
   version: 1;
   mode: StoreMode;
+  /** Public showroom: browsing is available, but no payment can be started. */
+  checkoutEnabled?: false;
   name: string;
   description: string;
   logoPath: string | null;
@@ -549,6 +551,7 @@ export function parseStoreSite(value: unknown): StoreSite {
   return {
     version: 1,
     mode: r.mode as StoreMode,
+    ...(r.checkoutEnabled === false ? { checkoutEnabled: false as const } : {}),
     ...(typeof r.id === "string" ? { id: id(r.id) } : {}),
     productIds: ids(
       r.productIds ?? [

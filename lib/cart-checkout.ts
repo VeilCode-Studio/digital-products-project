@@ -88,6 +88,7 @@ export async function startCartCheckout(
     throw new HttpError(400, "Choose a valid storefront.");
   const site = await publishedSite(storeId, storefrontId as string | undefined);
   if (!site) throw new HttpError(404, "This storefront is not available.");
+  if (site.checkoutEnabled === false) throw new HttpError(409, "This is a showroom. Checkout is disabled.");
   const items = parseCartItems(rawItems),
     requestHash = createHash("sha256")
       .update(JSON.stringify({ storefrontId: site.id, items }))

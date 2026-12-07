@@ -70,6 +70,7 @@ export default async function ShopLayout({
         storefrontId={site.id}
         base={base}
         products={products}
+        demo={site.checkoutEnabled === false}
         offer={site.bagOffer}
         freeShipping={site.freeShipping}
       >

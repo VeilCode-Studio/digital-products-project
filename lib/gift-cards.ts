@@ -162,6 +162,7 @@ export async function startGiftCardCheckout(body: Record<string, unknown>) {
     throw new HttpError(400, "Refresh the page and try again.");
   await (await import("./billing-access")).requireGrowAccess(storeId);
   const site = await publishedSite(storeId, storefrontId as string | undefined);
+  if (site?.checkoutEnabled === false) throw new HttpError(409, "This is a showroom. Checkout is disabled.");
   const settings = site?.giftCards;
   if (!site || !settings?.enabled) throw new HttpError(404, "This store doesn't sell gift cards.");
   const amount = Number(body.amount);

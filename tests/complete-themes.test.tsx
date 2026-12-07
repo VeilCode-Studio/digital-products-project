@@ -166,7 +166,17 @@ describe("serving storefront photos to shoppers", () => {
     });
     seedStorefront(second);
     seedStorefront({ ...starterSite("Draft", "catalog"), heroImagePath: photo(6) }, STORE_ID, false);
-    for (const n of [1, 2, 3, 4]) expect((await get(photo(n))).status, `photo ${n}`).toBe(302);
+    const fetchMedia = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+      new Response("image bytes", { headers: { "Content-Type": "image/jpeg" } }));
+    try {
+      for (const n of [1, 2, 3, 4]) {
+        const response = await get(photo(n));
+        expect(response.status, `photo ${n}`).toBe(200);
+        expect(response.headers.get("location")).toBeNull();
+        expect(response.headers.get("content-type")).toBe("image/jpeg");
+        expect(await response.text()).toBe("image bytes");
+      }
+    } finally { fetchMedia.mockRestore(); }
     // A hidden block's photo and a draft storefront's photo aren't public.
     for (const n of [5, 6]) expect((await get(photo(n))).status, `photo ${n}`).toBe(404);
   });

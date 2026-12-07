@@ -58,6 +58,7 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
   if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > MAX_QUANTITY) throw new HttpError(400, `Choose a quantity from 1 to ${MAX_QUANTITY}.`);
   const product = await getPublishedProductById(input.productId);
   if (!product || product.kind !== "physical") throw new HttpError(404, "This product is not available.");
+  await (await import("./storefront-checkout")).requireStorefrontCheckout(product.store_id, product.storefront_id);
   if(product.storefront_id)await (await import('./billing-access')).requireGrowAccess(product.store_id);
   const storeId = product.store_id;
   const stripe = getStripe();

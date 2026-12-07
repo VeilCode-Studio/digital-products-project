@@ -22,15 +22,22 @@ export async function GET(req: Request) {
       if (!owner || (await workspaceForUser(owner.id)).storeId !== storeId)
         return new Response(null, { status: 404 });
     }
-    return new Response(null, {
-      status: 302,
-      headers: {
-        Location: storefrontMediaBase() + path,
-        "Cache-Control": publicImage
-          ? "public, max-age=300"
-          : "private, no-store",
-      },
+    // Return the file itself: Vercel's image optimizer rejects a local image
+    // endpoint that redirects to an external storage host.
+    const range = req.headers.get("range");
+    const upstream = await fetch(storefrontMediaBase() + path, {
+      redirect: "error",
+      signal: AbortSignal.timeout(20_000),
+      ...(range ? { headers: { Range: range } } : {}),
     });
+    if (!upstream.ok || !upstream.body) return new Response(null, { status: 404 });
+    const headers = new Headers({
+      "Cache-Control": publicImage ? "public, max-age=300" : "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    });
+    for (const name of ["content-type", "content-length", "content-range", "accept-ranges"])
+      if (upstream.headers.has(name)) headers.set(name, upstream.headers.get(name)!);
+    return new Response(upstream.body, { status: upstream.status, headers });
   } catch {
     return new Response(null, { status: 404 });
   }

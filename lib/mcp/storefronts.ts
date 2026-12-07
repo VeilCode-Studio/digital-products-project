@@ -39,7 +39,7 @@ export async function assistantStorefront(
     publicUrl: data.storefrontId
       ? await publicSiteUrl(storeId, data.storefrontId)
       : null,
-    guide: STOREFRONT_GUIDE,
+    guide: STOREFRONT_GUIDE + " Set site.checkoutEnabled=false for a public showroom with checkout blocked at the server. Omit it to allow selling.",
   };
 }
 async function ownerId(storeId: string) {

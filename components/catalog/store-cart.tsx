@@ -385,7 +385,7 @@ export function StoreCartProvider({
                 )}
                 {demo && (
                   <p className="catalog-drawer-alert is-info" role="note">
-                    This is a draft preview, so checkout is off. Shoppers can pay once your store is live.
+                     Checkout is disabled in this showroom or preview. You can explore the bag without placing an order.
                   </p>
                 )}
                 <button
