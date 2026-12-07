@@ -8,7 +8,7 @@ import { emailButton } from "./email-button";
 // Order confirmation for physical stores. Each store sends under its own brand name, from the
 // platform's verified domain, with replies going to the brand's support address.
 
-const FALLBACK_REPLY_TO = "support@veilcode.studio";
+const FALLBACK_REPLY_TO = "frank@veilcode.studio";
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);

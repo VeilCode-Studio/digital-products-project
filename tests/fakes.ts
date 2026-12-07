@@ -1274,7 +1274,7 @@ export function resetFakes() {
       site_mode: null,
       tagline: "Good systems. Better work.",
       bio: "Practical studio tools.",
-      support_email: "support@veilcode.studio",
+      support_email: "frank@veilcode.studio",
       website_url: "https://veilcode.studio",
     },
   ];

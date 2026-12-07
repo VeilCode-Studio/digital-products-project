@@ -6,7 +6,7 @@ create table public.stores (
   name text not null default 'VeilCode Studio',
   tagline text not null default 'Good systems. Better work.',
   bio text not null default 'Practical guides and editable templates for independent creatives. Built to help you spend less time figuring it out, and more time doing your best work.',
-  support_email text not null default 'support@veilcode.studio',
+  support_email text not null default 'frank@veilcode.studio',
   website_url text default 'https://veilcode.studio'
 );
 insert into public.stores(id) values ('c9fdc8a4-3d95-4d43-97f2-b650386179d2');

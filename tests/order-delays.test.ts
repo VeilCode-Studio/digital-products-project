@@ -119,7 +119,7 @@ describe("customer cancellation", () => {
 
     const emails = sendEmail.mock.calls.slice(1).map(([message]) => message);
     expect(emails[0]).toMatchObject({ to: "buyer@example.com", subject: "Lumora Co.: your order is cancelled" });
-    expect(emails[1]).toMatchObject({ to: "support@veilcode.studio", subject: expect.stringContaining("cancelled by the customer") });
+    expect(emails[1]).toMatchObject({ to: "frank@veilcode.studio", subject: expect.stringContaining("cancelled by the customer") });
     expect(emails[1].text).toContain("AE-8123");
 
     // The link is spent.

@@ -75,7 +75,7 @@ export default function SubscriptionTerms() {
         <h2>Questions and refunds</h2>
         <p>
           For subscription support or a refund request, contact{" "}
-          <a href="mailto:support@veilcode.studio">support@veilcode.studio</a>.
+          <a href="mailto:frank@veilcode.studio">frank@veilcode.studio</a>.
           Include your workspace and invoice reference, without sending card
           details. Refund requests are reviewed individually. These terms do not
           limit any rights you have under applicable consumer law.

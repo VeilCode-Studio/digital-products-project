@@ -174,8 +174,8 @@ For "I never got my email" support cases.
 
 ### 7.4 Pages
 
-- `/thank-you`: "Payment received. Your download link is on its way to your inbox, usually within a minute. Check spam if you don't see it. Questions: <support@veilcode.studio>." Static, no session lookup needed.
-- `/download-error`: "This link has expired or reached its download limit. Email <support@veilcode.studio> with your purchase email and we'll send a fresh one."
+- `/thank-you`: "Payment received. Your download link is on its way to your inbox, usually within a minute. Check spam if you don't see it. Questions: <frank@veilcode.studio>." Static, no session lookup needed.
+- `/download-error`: "This link has expired or reached its download limit. Email <frank@veilcode.studio> with your purchase email and we'll send a fresh one."
 
 Keep both pages clean, light-themed and minimal. White background, near-black text, blue accent `#2B59FF`, and the system font stack is fine.
 
@@ -193,7 +193,7 @@ Keep both pages clean, light-themed and minimal. White background, near-black te
 ## 9. Delivery email (`lib/email.ts`)
 
 - **From:** `VeilCode Studio <orders@mail.veilcode.studio>`
-- **Reply-To:** `support@veilcode.studio`
+- **Reply-To:** `frank@veilcode.studio`
 - **Subject:** `Your Lead to Kickoff kit is ready`
 - Send both `html` and `text` versions.
 - Pass Resend's idempotency key set to `delivery-${stripe_session_id}-${token_hash_prefix}`, so a retried send for the same token can't duplicate. A resend with a new token still goes through.

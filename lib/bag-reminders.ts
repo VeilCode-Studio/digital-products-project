@@ -106,7 +106,7 @@ export async function handleExpiredCart(session: Stripe.Checkout.Session, storeI
   const message = buildReminderEmail(checkout, link);
   const { error: sendError } = await new Resend(getEnv().RESEND_API_KEY).emails.send({
     from: `${senderName(checkout.cart_snapshot.brand)} <orders@mail.veilcode.studio>`,
-    replyTo: checkout.cart_snapshot.supportEmail || "support@veilcode.studio",
+    replyTo: checkout.cart_snapshot.supportEmail || "frank@veilcode.studio",
     to: checkout.reminder_email,
     ...message,
     subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,

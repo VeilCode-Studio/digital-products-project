@@ -114,7 +114,7 @@ async function sendGiftEmail(subscriber: Subscriber, gift: Gift, token: string) 
   const oneClick = new URL("/api/unsubscribe", env.APP_URL);
   oneClick.searchParams.set("token", subscriber.unsubscribe_token);
   const { data, error } = await new Resend(env.RESEND_API_KEY).emails.send({
-    from: `${store ? senderName(store.name) : "PodStore"} <orders@mail.veilcode.studio>`, replyTo: store?.support_email || "support@veilcode.studio", to: subscriber.email,
+    from: `${store ? senderName(store.name) : "PodStore"} <orders@mail.veilcode.studio>`, replyTo: store?.support_email || "frank@veilcode.studio", to: subscriber.email,
     ...message,
     subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,
     // One-click unsubscribe (RFC 8058), which Gmail and Yahoo expect from senders of marketing mail.
@@ -253,7 +253,7 @@ async function sendConfirmEmail(subscriber: Subscriber, token: string) {
   confirm.searchParams.set("token", token);
   const message = buildConfirmEmail(name, confirm.toString());
   const { data, error } = await new Resend(env.RESEND_API_KEY).emails.send({
-    from: `${senderName(name)} <orders@mail.veilcode.studio>`, replyTo: store?.support_email || "support@veilcode.studio", to: subscriber.email,
+    from: `${senderName(name)} <orders@mail.veilcode.studio>`, replyTo: store?.support_email || "frank@veilcode.studio", to: subscriber.email,
     ...message,
     subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,
   }, { idempotencyKey: `newsletter-${subscriber.id}-${hashToken(token).slice(0, 16)}`, signal: AbortSignal.timeout(15_000) });
