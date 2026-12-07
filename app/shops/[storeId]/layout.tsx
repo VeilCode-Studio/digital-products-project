@@ -14,6 +14,7 @@ import {
 } from "@/lib/storefront-request";
 import { SiteFrame } from "@/components/catalog/site-view";
 import { siteVariables } from "@/lib/store-site";
+import { publicSiteMediaUrls } from "@/lib/site-media";
 import { StoreCartProvider } from "@/components/catalog/store-cart";
 import { storeFontVariables } from "@/app/s/[slug]/fonts";
 import "@/components/catalog/catalog-site.css";
@@ -74,7 +75,7 @@ export default async function ShopLayout({
         offer={site.bagOffer}
         freeShipping={site.freeShipping}
       >
-        <SiteFrame site={site} base={base}>
+        <SiteFrame site={site} base={base} mediaUrls={publicSiteMediaUrls(site)}>
           {children}
         </SiteFrame>
       </StoreCartProvider>

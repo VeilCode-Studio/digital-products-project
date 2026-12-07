@@ -5,6 +5,14 @@ import { getSupabase } from "./supabase";
 import { mediaExtension, mediaUploadProblem, sniffMedia, STORE_MEDIA_TYPES } from "./store-media";
 import { isSiteVideo } from "./store-site";
 import { storefrontMediaBase } from "./storefront";
+import { siteImagePaths } from "./storefronts";
+import { siteMediaSrc, type StoreSite } from "./store-site";
+
+/** Only call with a published site. Its approved assets can use the optimizer's
+ * allowlisted storage origin directly instead of a local API URL with a query. */
+export function publicSiteMediaUrls(site: StoreSite): Record<string, string> {
+  return Object.fromEntries(siteImagePaths(site).map((path) => [siteMediaSrc(path), storefrontMediaBase() + path]));
+}
 export async function saveSiteImage(storeId: string, bytes: Uint8Array) {
   const { requireFeature } = await import("./platform-features");
   await requireFeature("storefronts");

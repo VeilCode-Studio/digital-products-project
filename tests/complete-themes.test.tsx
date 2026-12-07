@@ -10,6 +10,7 @@ import { parseStoreSite, starterSite, type SiteProduct } from "../lib/store-site
 import { installTheme } from "../lib/theme-install";
 import { siteProducts } from "../lib/site-products";
 import { SiteHome } from "../components/catalog/site-view";
+import { publicSiteMediaUrls } from "../lib/site-media";
 
 vi.mock("next/navigation", () => ({ notFound: () => { throw Error("Not found"); }, useRouter: () => ({ push() {}, refresh() {} }) }));
 
@@ -151,6 +152,15 @@ describe("photos on homepage blocks and collections", () => {
 describe("serving storefront photos to shoppers", () => {
   const photo = (n: number) => `${STORE_ID}/site/${String(n).repeat(8)}-1111-4111-8111-111111111111.jpg`;
   const get = (path: string) => siteMedia(new Request(`https://pod.example/api/site-media?path=${encodeURIComponent(path)}`));
+
+  it("renders published photos through the allowlisted storage optimizer URL", () => {
+    const site = parseStoreSite({ ...starterSite("Showroom", "catalog"), heroImagePath: photo(1) });
+    const mediaUrls = publicSiteMediaUrls(site);
+    const html = renderToStaticMarkup(<SiteHome site={site} products={[]} base="/sites/showroom" mediaUrls={mediaUrls} />);
+    expect(mediaUrls[`/api/site-media?path=${encodeURIComponent(photo(1))}`]).toContain("/storage/v1/object/public/storefront/" + photo(1));
+    expect(html).toContain("%2Fstorage%2Fv1%2Fobject%2Fpublic%2Fstorefront%2F");
+    expect(html).not.toContain("url=%2Fapi%2Fsite-media");
+  });
 
   it("serves every photo a published storefront shows, on any storefront, and keeps drafts private", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});

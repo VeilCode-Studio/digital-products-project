@@ -16,6 +16,7 @@ import { siteImageUrl, storefrontMetadata, storefrontUrl } from "@/lib/storefron
 import { storefrontLd } from "@/lib/seo";
 import type { Metadata } from "next";
 import { homeTitle } from "@/lib/seo-settings";
+import { publicSiteMediaUrls } from "@/lib/site-media";
 
 export const dynamic = "force-dynamic";
 
@@ -44,6 +45,7 @@ export default async function Shop({
         <JsonLd data={storefrontLd(site, url, siteImageUrl(site.logoPath, `${url}/`))} />
         <SiteHome
           site={site}
+          mediaUrls={publicSiteMediaUrls(site)}
           products={await siteProducts(storeId, true, base)}
           base={base}
         />

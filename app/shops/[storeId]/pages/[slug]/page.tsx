@@ -6,6 +6,7 @@ import {
 import { siteBaseForRequest } from "@/lib/site-domains";
 import { SiteContentPage } from "@/components/catalog/site-pages";
 import { STORE_UUID } from "@/lib/storefront-paths";
+import { publicSiteMediaUrls } from "@/lib/site-media";
 import { storefrontMetadata, storefrontUrl } from "@/lib/storefront-seo";
 import { breadcrumbLd } from "@/lib/seo";
 import { JsonLd } from "@/components/site/json-ld";
@@ -40,6 +41,7 @@ export default async function Content({
     <JsonLd data={breadcrumbLd([{ name: site!.name, url }, { name: page.title, url: `${url}/pages/${page.slug}` }])} />
     <SiteContentPage
       site={site!}
+      mediaUrls={publicSiteMediaUrls(site!)}
       page={page}
       base={base}
       products={await requestSiteProducts(storeId, true, base)}
