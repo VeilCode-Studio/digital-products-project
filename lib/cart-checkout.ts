@@ -6,7 +6,7 @@ import { getEnv } from "./env";
 import { getStripe } from "./stripe";
 import { getStore, getPublishedProductById, snapshotProduct } from "./catalog";
 import { paymentContext, stripeOptions } from "./payment-connections";
-import { checkoutTax, TAX_EXCLUSIVE } from "./tax";
+import { checkoutTax, lineTaxCode, TAX_CODES, TAX_EXCLUSIVE } from "./tax";
 import { stockProblem } from "./stock";
 import { publishedSite } from "./store-sites";
 import { assertDownloadAvailable } from "./product-files";
@@ -370,6 +370,7 @@ export async function startCartCheckout(
           ...taxed,
           product_data: {
             name: l.name,
+            ...lineTaxCode(tax, !!l.digital),
             metadata: {
               store_id: storeId,
               product_id: l.productId,
@@ -398,6 +399,7 @@ export async function startCartCheckout(
                   },
                   metadata: { rate_id: shipping.rateId },
                   ...taxed,
+                  ...(tax ? { tax_code: TAX_CODES.shipping } : {}),
                 },
               },
             ],

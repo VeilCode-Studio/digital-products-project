@@ -7,7 +7,7 @@ import { checkoutDestination } from "./domains";
 import { getPublishedProductById, getStore } from "./catalog";
 import { bindCheckoutSession, findCheckout } from "./checkout";
 import { paymentContext, stripeOptions } from "./payment-connections";
-import { checkoutTax, TAX_EXCLUSIVE } from "./tax";
+import { checkoutTax, lineTaxCode, TAX_CODES, TAX_EXCLUSIVE } from "./tax";
 import { stockProblem } from "./stock";
 import { parseBrand, statementSuffix } from "./store-themes";
 import { discountedUnit, offerFor, parseStorePage, storePageReadiness, type QuantityOffer } from "./store-page";
@@ -170,6 +170,7 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
         currency: snapshot.currency, unit_amount: item.unitAmount, ...taxed,
         product_data: {
           name: item.name,
+          ...lineTaxCode(tax, false),
           ...(item.variantLabel || item.percentOff ? { description: [item.variantLabel, item.percentOff ? `Bundle of ${item.quantity}: ${item.percentOff}% off each` : ""].filter(Boolean).join(" · ") } : {}),
           ...(image ? { images: [image] } : {}),
           metadata: { product_id: item.productId, variant_id: item.variantId },
@@ -184,6 +185,7 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
         delivery_estimate: { minimum: { unit: "business_day", value: option.minDays }, maximum: { unit: "business_day", value: option.maxDays } },
         metadata: { rate_id: option.rateId },
         ...taxed,
+        ...(tax ? { tax_code: TAX_CODES.shipping } : {}),
       },
     })),
     ...(tax ? { automatic_tax: { enabled: true } } : {}),

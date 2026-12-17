@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Tax categories at checkout", area: "Sell", added: "2026-12-17", href: "/admin/settings",
+    summary: "When tax is on, every taxed line tells Stripe what it is: physical products as tangible goods, delivery as shipping, and downloads as digital books. Tax no longer depends on the preset category in the seller's Stripe settings, so a bag or download is never taxed as the wrong kind of product." },
   { name: "Back-in-stock alerts", area: "Grow", added: "2026-12-06", href: "/admin/apps",
     summary: "A new app: sold-out options ask shoppers for their email, and saving the store with new stock emails each of them once, with a link to that option. The store editor shows how many shoppers wait on each option." },
   { name: "Stock counts", area: "Sell", added: "2026-12-06", href: "/admin/stores",

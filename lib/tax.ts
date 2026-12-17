@@ -67,6 +67,23 @@ export async function checkoutTax(context: StripePaymentContext): Promise<{ stor
 /** Line prices and shipping rates built at checkout add tax on top. */
 export const TAX_EXCLUSIVE = { tax_behavior: "exclusive" } as const;
 
+/**
+ * Stripe product tax codes, each checked against Stripe's own list. Sent with every taxed line, so tax
+ * never depends on the preset category in the seller's Stripe settings (a seller who presets "software"
+ * would otherwise have their bags taxed as software).
+ */
+export const TAX_CODES = {
+  /** "General - Tangible Goods". */
+  goods: "txcd_99999999",
+  /** "Shipping". */
+  shipping: "txcd_92010001",
+  /** "Digital Books - downloaded - non subscription - with permanent rights": the guides, manuals and templates sold as downloads. */
+  digital: "txcd_10302000",
+} as const;
+
+/** The code for one cart line, or nothing when tax is off. */
+export const lineTaxCode = (tax: unknown, digital: boolean) => (tax ? { tax_code: digital ? TAX_CODES.digital : TAX_CODES.goods } : {});
+
 /** The tax Stripe charged on a paid session, for the order record; only orders with tax carry it. */
 export function taxColumns(session: { total_details?: { amount_tax?: number | null } | null }) {
   const tax = session.total_details?.amount_tax ?? 0;

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { resetFakes, seedPhysicalStore, seedProduct, seedStorefront, sessionsCreate, state, taxSettingsRetrieve } from "./fakes";
+import { productsUpdate, resetFakes, seedPhysicalStore, seedProduct, seedStorefront, sessionsCreate, state, taxSettingsRetrieve } from "./fakes";
 import { STORE_ID } from "../lib/store-config";
 import { starterSite } from "../lib/store-site";
 import { startCartCheckout } from "../lib/cart-checkout";
@@ -52,6 +52,40 @@ describe("tax at checkout", () => {
     expect(session.automatic_tax).toEqual({ enabled: true });
     expect(session.line_items[0].price_data.tax_behavior).toBe("exclusive");
     expect(session.shipping_options[0].shipping_rate_data.tax_behavior).toBe("exclusive");
+  });
+
+  it("names what is being taxed, so a seller's preset category never decides", async () => {
+    store().collect_tax = true;
+    stripeTaxOn();
+    const session = await bag();
+    expect(session.line_items[0].price_data.product_data.tax_code).toBe("txcd_99999999");
+    expect(session.shipping_options[0].shipping_rate_data.tax_code).toBe("txcd_92010001");
+    resetFakes();
+    store().collect_tax = true;
+    stripeTaxOn();
+    seedPhysicalStore();
+    await startPhysicalCheckout({ productId: "glow-lamp", variantId: BLACK, quantity: 1, checkoutId: randomUUID() });
+    const single = sessionsCreate.mock.calls[0][0];
+    expect(single.line_items[0].price_data.product_data.tax_code).toBe("txcd_99999999");
+    expect(single.shipping_options.every((option: { shipping_rate_data: { tax_code?: string } }) => option.shipping_rate_data.tax_code === "txcd_92010001")).toBe(true);
+  });
+
+  it("sends no tax codes while tax is off", async () => {
+    const session = await bag();
+    expect(session.line_items[0].price_data.product_data).not.toHaveProperty("tax_code");
+    expect(session.shipping_options[0].shipping_rate_data).not.toHaveProperty("tax_code");
+  });
+
+  it("codes a download's Stripe product as a digital good, only for stores that collect tax", async () => {
+    stripeTaxOn();
+    const product = seedProduct();
+    await startCheckout(product.id, randomUUID());
+    expect(productsUpdate.mock.calls[0][1]).not.toHaveProperty("tax_code");
+    resetFakes();
+    store().collect_tax = true;
+    stripeTaxOn();
+    await startCheckout(seedProduct().id, randomUUID());
+    expect(productsUpdate.mock.calls[0][1]).toMatchObject({ tax_code: "txcd_10302000" });
   });
 
   it("adds tax to a single-product store's checkout", async () => {
