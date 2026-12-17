@@ -7,11 +7,32 @@ export function StoreModeChoice({
   value,
   onChange,
   disabled = false,
+  variant = "card",
 }: {
   value: StoreMode | null;
   onChange: (value: StoreMode) => void;
   disabled?: boolean;
+  /** "pill" is the compact two-button form used on signup: just the names, each in its own color. */
+  variant?: "card" | "pill";
 }) {
+  if (variant === "pill")
+    return (
+      <div className="mode-pills" role="group" aria-label="Store type">
+        {(["spotlight", "catalog"] as const).map((mode) => (
+          <button
+            key={mode}
+            type="button"
+            className={`mode-pill ${mode} ${value === mode ? "is-selected" : ""}`}
+            disabled={disabled}
+            onClick={() => onChange(mode)}
+            aria-pressed={value === mode}
+          >
+            {value === mode && <Check size={16} aria-hidden="true" />}
+            {mode === "spotlight" ? "Single Product" : "Multi Product"}
+          </button>
+        ))}
+      </div>
+    );
   return (
     <div className="site-mode-choices">
       {(["spotlight", "catalog"] as const).map((mode) => (
@@ -55,7 +76,7 @@ export function StoreModeChoice({
           </span>
           <span className="site-mode-copy">
             <strong>
-              {mode === "spotlight" ? "One product" : "Many products"}
+              {mode === "spotlight" ? "Single Product" : "Multi Product"}
               {value === mode && <Check size={17} />}
             </strong>
             <small>

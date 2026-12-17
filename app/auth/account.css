@@ -72,3 +72,15 @@ body:has(.environment-banner) .account-page { min-height: calc(100dvh - 35px); }
     .account-art > div { display: none; }
   }
 }
+
+/* Signup store type: two color-coded pills, names only. */
+.account-card .mode-pills { display: flex; flex-wrap: wrap; gap: 10px; }
+.account-card .mode-pill { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 10px 22px; border: 1.5px solid transparent; border-radius: 999px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s; }
+.account-card .mode-pill.spotlight { background: #eef0ff; color: #3730a3; border-color: #cfd4fb; }
+.account-card .mode-pill.catalog { background: #e4f6f2; color: #0f5f58; border-color: #b6e3da; }
+.account-card .mode-pill.spotlight:hover:not(:disabled) { border-color: #6366f1; }
+.account-card .mode-pill.catalog:hover:not(:disabled) { border-color: #14a395; }
+.account-card .mode-pill.spotlight.is-selected { background: #4338ca; color: #fff; border-color: #4338ca; box-shadow: 0 6px 14px -8px #4338ca; }
+.account-card .mode-pill.catalog.is-selected { background: #0f766e; color: #fff; border-color: #0f766e; box-shadow: 0 6px 14px -8px #0f766e; }
+.account-card .mode-pill:focus-visible { outline: 2px solid #3558ef; outline-offset: 3px; }
+.account-card .mode-pill:disabled { cursor: default; opacity: .6; }

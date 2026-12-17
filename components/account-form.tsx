@@ -106,6 +106,7 @@ export function AccountForm({
             value={storeMode}
             onChange={setStoreMode}
             disabled={pending || !!message}
+            variant="pill"
           />
           <input type="hidden" name="store_mode" value={storeMode ?? ""} />
           <span className="muted">You can change this later.</span>
