@@ -198,6 +198,7 @@ export function BillingPanel({ data }: { data: Data }) {
       setBusy(false);
     }
   }
+  const subscribed = data.status === "active" || (data.status === "trialing" && data.canManage);
   const date = (s: string | null) =>
     s
       ? new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(
@@ -208,11 +209,23 @@ export function BillingPanel({ data }: { data: Data }) {
     <div className="billing-page">
       <header className="billing-hero">
         <div>
-          <span className="eyebrow">ROOM TO GROW</span>
-          <h1>Your next chapter starts here.</h1>
-          <p>
-            Your 14-day trial begins when your workspace is created. Choose a plan to continue after it ends.
-          </p>
+          {subscribed ? (
+            <>
+              <span className="eyebrow">YOU’RE ALL SET</span>
+              <h1>Your plan is active.</h1>
+              <p>
+                Your stores are online and ready to sell. Manage your subscription, payment method and invoices below.
+              </p>
+            </>
+          ) : (
+            <>
+              <span className="eyebrow">ROOM TO GROW</span>
+              <h1>Your next chapter starts here.</h1>
+              <p>
+                Your 14-day trial begins when your workspace is created. Choose a plan to continue after it ends.
+              </p>
+            </>
+          )}
         </div>
         <span className="billing-hero-icon">
           <CreditCard size={52} />
