@@ -436,3 +436,19 @@ body:has(.environment-banner) .pricing-header {
   .billing-partner ul { padding: 20px 0 0; border-left: 0; border-top: 1px solid #edf0f7; }
   .billing-partner > [data-slot="button"] { width: 100%; }
 }
+
+/* Billing message dialog */
+.billing-dialog { max-width: 420px; padding: 32px 28px 24px; text-align: center; justify-items: center; gap: 0; border-radius: 22px; }
+.billing-dialog-icon { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; margin-bottom: 18px; }
+.billing-dialog-icon.is-info { background: #eaefff; color: #2b59ff; }
+.billing-dialog-icon.is-error { background: #fdecec; color: #c2362f; }
+.billing-dialog-title { margin: 0 0 8px; font-size: 19px; font-weight: 600; letter-spacing: -0.02em; color: #1d2433; }
+.billing-dialog-text { margin: 0 0 24px; font-size: 14px; line-height: 1.65; color: #667085; text-wrap: pretty; }
+.billing-dialog-actions { display: grid; gap: 10px; width: 100%; }
+.billing-dialog-actions > * { height: 46px; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500; border-radius: 12px; }
+.billing-dialog-primary { background: #2b59ff; color: white; border-color: transparent; }
+.billing-dialog-primary:hover:not(:disabled) { background: #1f47e0; }
+.billing-dialog-danger { color: #b42318; border-color: #f2c4c0; background: #fff7f6; }
+.billing-dialog-danger:hover:not(:disabled) { background: #fdecea; border-color: #e8a29c; }
+.billing-dialog-close { color: #667085; background: transparent; border-color: transparent; }
+.billing-dialog-close:hover:not(:disabled) { background: #f2f4f9; }

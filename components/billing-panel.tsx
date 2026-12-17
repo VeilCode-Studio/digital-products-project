@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import {
   ArrowUpRight,
   Check,
+  CircleAlert,
   CreditCard,
   Layers,
   Package,
   RefreshCw,
+  ShoppingCart,
   Sparkles,
+  XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -18,8 +21,6 @@ import {
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
@@ -258,23 +259,35 @@ export function BillingPanel({ data }: { data: Data }) {
         </div>
       </Card>
       <AlertDialog open={!!error} onOpenChange={(open) => { if (!open) setError(""); }}>
-        <AlertDialogContent positioning="viewport">
-          <AlertDialogHeader>
-            <AlertDialogTitle>{pendingMessage ? "Finish your checkout first" : "Billing could not be updated"}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {pendingMessage
-                ? "You already started a subscription checkout. Continue it from Stripe, or cancel it here to choose a different plan."
-                : error}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            {pendingMessage && (
-              <Button variant="outline" disabled={busy} onClick={async () => { await act("cancel-checkout"); }}>
-                Cancel that checkout
+        <AlertDialogContent positioning="viewport" className="billing-dialog">
+          <span className={`billing-dialog-icon ${pendingMessage ? "is-info" : "is-error"}`} aria-hidden="true">
+            {pendingMessage ? <ShoppingCart size={26} /> : <CircleAlert size={26} />}
+          </span>
+          <AlertDialogTitle className="billing-dialog-title">
+            {pendingMessage ? "You have a checkout in progress" : "Billing could not be updated"}
+          </AlertDialogTitle>
+          <AlertDialogDescription className="billing-dialog-text">
+            {pendingMessage
+              ? "Pick up where you left off in Stripe, or cancel it to choose a different plan. Nothing has been charged."
+              : error}
+          </AlertDialogDescription>
+          <div className="billing-dialog-actions">
+            {pendingMessage && data.pendingPlan && (
+              <Button className="billing-dialog-primary" disabled={busy} onClick={() => act("checkout", data.pendingPlan!)}>
+                {busy ? "Opening Stripe…" : "Continue checkout"}
+                <ArrowUpRight size={16} />
               </Button>
             )}
-            <AlertDialogCancel disabled={busy}>{pendingMessage ? "Keep it" : "OK"}</AlertDialogCancel>
-          </AlertDialogFooter>
+            {pendingMessage && (
+              <Button variant="outline" className="billing-dialog-danger" disabled={busy} onClick={() => act("cancel-checkout")}>
+                <XCircle size={16} />
+                Cancel checkout
+              </Button>
+            )}
+            <AlertDialogCancel className="billing-dialog-close" variant="ghost" disabled={busy}>
+              {pendingMessage ? "Close" : "OK"}
+            </AlertDialogCancel>
+          </div>
         </AlertDialogContent>
       </AlertDialog>
       {!data.enabled && (
