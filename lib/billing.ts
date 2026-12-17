@@ -15,6 +15,7 @@ import {
 } from "./billing-plans";
 import { merchantSetup } from "./merchant-setup";
 import { platformFeatures } from "./platform-features";
+import { isPartnerEmail, partnerCoupon } from "./billing-partners";
 const iso = (seconds: number | null | undefined) =>
   seconds ? new Date(seconds * 1000).toISOString() : null;
 const objectId = (value: string | { id: string } | null | undefined) =>
@@ -25,19 +26,13 @@ function stripeUrl(raw: string | null) {
     throw new HttpError(503, "Stripe returned an invalid billing link.");
   return u.toString();
 }
-/** Partner price: Grow, monthly, for the owner emails in PARTNER_PLAN_EMAILS, via the Stripe coupon PARTNER_PLAN_COUPON. */
-const PARTNER_DISCOUNT = PLANS.grow.month - 50;
-async function partnerCoupon(ownerId: string) {
-  const coupon = process.env.PARTNER_PLAN_COUPON?.trim();
-  const allowed = (process.env.PARTNER_PLAN_EMAILS ?? "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
-  if (!coupon || !allowed.length) return null;
+async function isPartnerOwner(ownerId: string) {
   const { data } = await getSupabase().auth.admin.getUserById(ownerId);
-  const email = data.user?.email?.toLowerCase();
-  return email && data.user?.email_confirmed_at && allowed.includes(email) ? coupon : null;
+  return isPartnerEmail(data.user?.email, !!data.user?.email_confirmed_at);
 }
 export async function billingData(storeId: string) {
   const owner = await getSupabase().from("stores").select("owner_user_id").eq("id", storeId).maybeSingle();
-  const partnerOffer = !!owner.data?.owner_user_id && !!(await partnerCoupon(owner.data.owner_user_id));
+  const partnerOffer = !!owner.data?.owner_user_id && (await isPartnerOwner(owner.data.owner_user_id));
   const [config, row, features, attempt, usage] = await Promise.all([
     billingConfig(),
     workspaceBilling(storeId),
@@ -87,8 +82,7 @@ export async function startSubscription(
   interval: unknown,
   offer?: unknown,
 ) {
-  const partnerCouponId = offer === "partner" ? await partnerCoupon(ownerId) : null;
-  if (offer === "partner" && (!partnerCouponId || plan !== "grow" || interval !== "month"))
+  if (offer === "partner" && (plan !== "grow" || interval !== "month" || !(await isPartnerOwner(ownerId))))
     throw new HttpError(403, "This offer is not available for your account.");
   if (
     !["launch", "grow"].includes(String(plan)) ||
@@ -191,11 +185,7 @@ export async function startSubscription(
       503,
       "The subscription price is not configured correctly.",
     );
-  if (partnerCouponId) {
-    const coupon = await stripe.coupons.retrieve(partnerCouponId);
-    if (!coupon.valid || coupon.livemode !== billingMode() || coupon.currency !== "usd" || coupon.amount_off !== PARTNER_DISCOUNT || coupon.duration !== "forever")
-      throw new HttpError(503, "The partner price is not configured correctly.");
-  }
+  const partnerCouponId = offer === "partner" ? await partnerCoupon(billingMode()) : null;
   const metadata = {
     app: BILLING_APP,
     store_id: storeId,

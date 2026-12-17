@@ -224,6 +224,7 @@ export type Database = {
       workspace_billing: { Row: import('./billing-plans').WorkspaceBilling; Insert: Partial<import('./billing-plans').WorkspaceBilling> & {store_id:string;livemode:boolean}; Update: Partial<import('./billing-plans').WorkspaceBilling>; Relationships: [] };
       billing_checkouts: { Row: import('./billing-plans').BillingAttempt; Insert: import('./billing-plans').BillingAttempt; Update: Partial<import('./billing-plans').BillingAttempt>; Relationships: [] };
       billing_founders: { Row: {store_id:string;livemode:boolean;reserved_until:string;paid_at:string|null}; Insert: {store_id:string;livemode:boolean;reserved_until:string;paid_at?:string|null}; Update: {reserved_until?:string;paid_at?:string}; Relationships: [] };
+      billing_partners: { Row: {email:string;note:string;created_at:string}; Insert: {email:string;note?:string}; Update: {note?:string}; Relationships: [] };
       billing_events: { Row: {event_id:string;livemode:boolean;store_id:string;kind:string;object_id:string;created_at:string}; Insert: {event_id:string;livemode:boolean;store_id:string;kind:string;object_id:string}; Update: never; Relationships: [] };
       platform_features: {
         Row: import("./platform-feature-definitions").PlatformFeatureRow;

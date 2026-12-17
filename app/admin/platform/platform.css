@@ -596,3 +596,6 @@
     transition: none;
   }
 }
+
+.partner-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; margin: 14px 0; }
+@media (max-width: 720px) { .partner-form { grid-template-columns: 1fr; } }

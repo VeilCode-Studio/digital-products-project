@@ -30,9 +30,10 @@ import {
 } from "@/lib/platform-feature-definitions";
 import type { platformControlData } from "@/lib/platform-admin";
 import { FeatureLog } from "./feature-log";
+import { PartnerPlanAdmin, type Partner } from "./partner-plan-admin";
 type Data = Awaited<ReturnType<typeof platformControlData>>;
 const icons = { store: Store, sparkles: Sparkles, radar: Radar, globe: Globe };
-export function PlatformControls({ initial }: { initial: Data }) {
+export function PlatformControls({ initial, partners }: { initial: Data; partners: Partner[] }) {
   const [data, setData] = useState(initial),
     [selection, setSelection] = useState<{
       key: PlatformFeatureKey;
@@ -202,6 +203,7 @@ export function PlatformControls({ initial }: { initial: Data }) {
           </div>
         )}
       </section>
+      <PartnerPlanAdmin initial={partners} />
       <FeatureLog />
       <p className="platform-control-footnote">
         Pausing stops new feature work. The platform still uses minimal
