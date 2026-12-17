@@ -26,12 +26,14 @@
 .account-card .form-error { margin: 0 0 14px; border-radius: 10px; }
 
 /* Signup's store choice: two compact buttons above the fields. */
-.account-card .signup-store-format { margin-bottom: 12px; }
-.account-card .signup-store-format h2 { margin: 0 0 8px; font-size: 13px; }
-.account-card .signup-store-format > p { display: none; }
+.account-card .signup-store-format { margin: 4px 0 14px; }
+.account-card .signup-store-label { display: block; margin: 0 0 8px; font-size: 13px; font-weight: 550; }
+.account-card .signup-store-format .muted { display: block; margin-top: 8px; font-size: 11px; font-weight: 400; }
 .account-card .site-mode-choices { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 0; }
-.account-card :is(.site-mode-art, .site-mode-copy small, .site-mode-copy em) { display: none; }
-.account-card .site-mode-copy { padding-block: 11px; }
+.account-card :is(.site-mode-art, .site-mode-copy em) { display: none; }
+.account-card .site-mode-copy { padding: 12px 14px; }
+.account-card .site-mode-copy strong { margin-bottom: 4px; font-size: 14px; }
+.account-card .site-mode-copy small { font-size: 12px; line-height: 1.45; }
 
 /* With the store choice there is one more block to fit, so short windows tighten it. */
 @media (max-height: 760px) {

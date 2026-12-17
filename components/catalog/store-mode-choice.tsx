@@ -55,18 +55,18 @@ export function StoreModeChoice({
           </span>
           <span className="site-mode-copy">
             <strong>
-              {mode === "spotlight" ? "Spotlight store" : "Catalog store"}
+              {mode === "spotlight" ? "One product" : "Many products"}
               {value === mode && <Check size={17} />}
             </strong>
             <small>
               {mode === "spotlight"
-                ? "One hero product. A focused story and a clear path to buy."
-                : "Room to grow. Multiple products, collections and a complete storefront."}
+                ? "A single page built around one product, with a clear way to buy."
+                : "A full shop with several products and collections."}
             </small>
             <em>
               {mode === "spotlight"
-                ? "Great for a signature product or launch"
-                : "Great for a brand, boutique or resource shop"}
+                ? "Good for a launch or a signature product"
+                : "Good for a brand, boutique or resource shop"}
             </em>
           </span>
         </Button>

@@ -688,7 +688,7 @@ export function SiteBuilder({
                 <p className="builder-hint">
                   {site.mode === "catalog"
                     ? "Leave the selection empty to show your latest products automatically."
-                    : "Your Spotlight homepage will focus on this product."}
+                    : "Your one-product page will focus on this product."}
                 </p>
                 <h3>Offer one more thing in the bag</h3>
                 {hasApp("order_bump") ? (
