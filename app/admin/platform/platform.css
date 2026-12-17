@@ -603,3 +603,6 @@
 .partner-form input, .partner-form button { height: 48px; min-height: 48px; box-sizing: border-box; font-size: 0.95rem; line-height: 1.2; }
 .partner-form button { padding-inline: 20px; white-space: nowrap; gap: 8px; }
 .partner-form button svg { flex: none; }
+/* The global input rule adds margin-top: 8px, which pushes the inputs below the button. */
+.platform-feature-history .partner-form { align-items: center; }
+.platform-feature-history .partner-form > input, .platform-feature-history .partner-form > button { margin: 0; align-self: center; }
