@@ -22,7 +22,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
       return Response.json({ url }, { headers: { "Cache-Control": "no-store" } });
     }
     if (action === "start-oauth") {
-      const { state, url } = await startStripeOAuth(ownerId, storeId);
+      const body = await jsonObject(req, 1000);
+      const { state, url } = await startStripeOAuth(ownerId, storeId, body.country);
       (await cookies()).set(CONNECT_COOKIE, state, { httpOnly: true, secure: getEnv().APP_URL.startsWith("https:"), sameSite: "lax", path: "/api/admin/payments/stripe", maxAge: CONNECT_TTL });
       return Response.json({ url }, { headers: { "Cache-Control": "no-store" } });
     }

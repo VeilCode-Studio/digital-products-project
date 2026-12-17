@@ -15,7 +15,7 @@ const hash = (value: string) => createHash("sha256").update(value).digest("hex")
 const STATE = /^[A-Za-z0-9_-]{43}$/;
 export const oauthRedirectUri = () => new URL("/api/admin/payments/stripe/oauth-callback", getEnv().APP_URL).toString();
 
-export async function startStripeOAuth(ownerId: string, storeId = STORE_ID) {
+export async function startStripeOAuth(ownerId: string, storeId = STORE_ID, country?: unknown) {
   if (!connectEnabled()) throw new HttpError(503, "Stripe connections are not enabled yet.");
   const clientId = oauthClientId();
   if (!connectConfigured() || !clientId) throw new HttpError(503, "Linking an existing Stripe account isn't available yet.");
@@ -24,7 +24,9 @@ export async function startStripeOAuth(ownerId: string, storeId = STORE_ID) {
   const attempt = await getSupabase().from("payment_oauth_attempts").insert({ state_hash: hash(state), store_id: storeId, owner_user_id: ownerId,
     livemode: stripeLivemode(), expires_at: new Date(Date.now() + CONNECT_TTL * 1000).toISOString(), consumed_at: null, flow: "oauth" });
   if (attempt.error) throw new HttpError(503, "Stripe could not be opened. Please try again.");
-  const url = getStripe().oauth.authorizeUrl({ response_type: "code", client_id: clientId, scope: "read_write", redirect_uri: oauthRedirectUri(), state });
+  const url = getStripe().oauth.authorizeUrl({ response_type: "code", client_id: clientId, scope: "read_write", redirect_uri: oauthRedirectUri(), state,
+    // Pre-selects the country on Stripe's sign-up screen; existing accounts just sign in.
+    ...(typeof country === "string" && /^[A-Za-z]{2}$/.test(country) ? { stripe_user: { country: country.toUpperCase() } } : {}) });
   if (new URL(url).hostname !== "connect.stripe.com") throw new HttpError(503, "Stripe returned an invalid link.");
   return { state, url };
 }
