@@ -1,4 +1,5 @@
 import "server-only";
+import { storeOnline } from "./store-availability";
 import { getSupabase } from "./supabase";
 import { publicProductUrl } from "./domains";
 import { publicSiteUrl } from "./site-domains";
@@ -112,7 +113,7 @@ const hidden = (product: ProductRow) => {
 export async function storefrontFeed(storefrontId: string) {
   const { data: row, error } = await getSupabase().from("storefronts").select("id,store_id").eq("id", storefrontId).is("deleted_at", null).maybeSingle();
   if (error) throw new Error("Could not load the storefront for its feed");
-  if (!row || !(await shopperApps(row.store_id)).includes("seo")) return null;
+  if (!row || !(await shopperApps(row.store_id)).includes("seo") || !(await storeOnline(row.store_id))) return null;
   const site = await publishedSite(row.store_id, row.id);
   if (!site) return null;
   const { data, error: productError } = await getSupabase().from("products").select(COLUMNS)
@@ -132,7 +133,7 @@ export async function standaloneFeed(productId: string) {
     .eq("id", productId).eq("kind", "physical").eq("status", "published").is("storefront_id", null).is("deleted_at", null).maybeSingle();
   if (error) throw new Error("Could not load the store for its feed");
   const product = data as ProductRow | null;
-  if (!product || !(await shopperApps(product.store_id)).includes("seo")) return null;
+  if (!product || !(await shopperApps(product.store_id)).includes("seo") || !(await storeOnline(product.store_id))) return null;
   const link = await publicProductUrl({ ...product, kind: "physical" });
   const brand = (() => {
     try {

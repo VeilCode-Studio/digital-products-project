@@ -452,3 +452,8 @@ body:has(.environment-banner) .pricing-header {
 .billing-dialog-danger:hover:not(:disabled) { background: #fdecea; border-color: #e8a29c; }
 .billing-dialog-close { color: #667085; background: transparent; border-color: transparent; }
 .billing-dialog-close:hover:not(:disabled) { background: #f2f4f9; }
+.expired-dialog { max-width: 460px; }
+.expired-dialog-list { list-style: none; margin: 0 0 24px; padding: 0; display: grid; gap: 12px; width: 100%; text-align: left; }
+.expired-dialog-list li { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; background: #f6f8fd; font-size: 13px; line-height: 1.55; color: #526078; }
+.expired-dialog-list svg { flex: none; margin-top: 2px; color: #2b59ff; }
+.expired-dialog-list strong { color: #1d2433; font-weight: 600; }

@@ -13,6 +13,7 @@ import { installedApps } from "@/lib/workspace-apps";
 import {WorkspaceAccessBoundary} from "@/components/workspace-access-boundary";
 import Link from 'next/link';
 import { cookies, headers } from "next/headers";
+import { SubscriptionExpiredDialog } from "@/components/subscription-expired-dialog";
 import { ConnectStripeBanner } from "@/components/connect-stripe-banner";
 import { connectConfigured, connectEnabled, currentStripeConnection, stripeOnboardingCountry } from "@/lib/payment-connections";
 import { STORE_ID } from "@/lib/store-config";
@@ -49,6 +50,8 @@ export default async function WorkspaceLayout({
   const billing = (await billingConfig()).enabled ? await workspaceBilling(storeId) : undefined;
   const apps = await installedApps(storeId).catch(() => undefined);
   const stripe = await stripeNotice(storeId);
+  const access = billing !== undefined ? await workspaceAccess(storeId) : null;
+  const expired = access && !access.allowed && !isPlatformAdmin(owner.id) ? (billing?.risk_hold ? ("hold" as const) : billing && billing.status !== "none" ? ("subscription" as const) : ("trial" as const)) : null;
   return (
     <AdminShell
       owner={owner}
@@ -65,7 +68,8 @@ export default async function WorkspaceLayout({
     >
       {stripe && <ConnectStripeBanner status={stripe.status} country={stripe.country} />}
       {billing!==undefined&&!hasSellingAccess(billing)&&<div className="workspace-billing-notice"><span>Your workspace has a 14-day trial. Choose a subscription to continue afterwards. Your login and saved work stay available.</span><Link href="/admin/billing">Plans & billing ↗</Link></div>}
-      <WorkspaceAccessBoundary allowed={(await workspaceAccess(storeId)).allowed}>{children}</WorkspaceAccessBoundary>
+      {expired && <SubscriptionExpiredDialog kind={expired} storeId={storeId} />}
+      <WorkspaceAccessBoundary allowed={access ? access.allowed : true}>{children}</WorkspaceAccessBoundary>
     </AdminShell>
   );
 }

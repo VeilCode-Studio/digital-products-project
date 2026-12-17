@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Stores go offline when a plan ends", area: "Platform", added: "2026-12-17", href: "/admin/billing",
+    summary: "When a trial or subscription ends, the workspace's stores show a designed unavailable page to visitors. Owners get emails 3 days and 1 day before, and when it happens, plus a popup when they sign in. Downloads for existing orders keep working." },
   { name: "Partner price", area: "Platform", added: "2026-12-17", href: "/admin/platform",
     summary: "Grant any account the Grow plan for $0.50 a month from Platform controls. Add or remove their email; they see a Partner card on Billing. Everything in the other plans stays as it is." },
   { name: "Link an existing Stripe account", area: "Setup", added: "2026-12-17", href: "/admin/settings",
