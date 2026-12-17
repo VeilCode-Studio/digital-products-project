@@ -3,6 +3,8 @@ import { headers } from "next/headers";
 import { getEnv } from "@/lib/env";
 import { domainProduct } from "@/lib/domains";
 import { getStore } from "@/lib/catalog";
+import { storeOnline } from "@/lib/store-availability";
+import { StoreUnavailable } from "@/components/store-unavailable";
 import { notFound } from "next/navigation";
 import { siteBaseForRequest } from "@/lib/site-domains";
 import { STORE_UUID } from "@/lib/storefront-paths";
@@ -27,6 +29,8 @@ export async function generateMetadata({
   if (!STORE_UUID.test(storeId)) notFound();
   const store = await getStore(storeId).catch(() => null);
   if (!store) notFound();
+  if (!(await storeOnline(storeId)))
+    return { title: { absolute: `${store.name} is unavailable` }, robots: { index: false, follow: false } };
   const site = await requestedPublishedSite(storeId);
   const storefrontId = site?.id ?? (await requestedStorefrontId());
   return {
@@ -51,6 +55,7 @@ export default async function ShopLayout({
 }) {
   const { storeId } = await params;
   if (!STORE_UUID.test(storeId)) notFound();
+  if (!(await storeOnline(storeId))) return <StoreUnavailable name={(await getStore(storeId).catch(() => null))?.name} />;
   const site = await requestedPublishedSite(storeId).catch(() => null);
   if (!site) return children;
   const host = (await headers()).get("host")?.split(":")[0];
