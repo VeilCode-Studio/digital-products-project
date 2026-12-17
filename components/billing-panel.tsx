@@ -281,6 +281,31 @@ export function BillingPanel({ data }: { data: Data }) {
           onChoose={(plan, interval) => act("checkout", { plan, interval })}
         />
       )}
+      {data.partnerOffer && data.canSubscribe && (
+        <Card className="billing-plan is-featured">
+          <div className="billing-plan-heading">
+            <h2>Partner</h2>
+            <span>Reserved for your account</span>
+          </div>
+          <p>Everything in Grow, with every other plan left as it is.</p>
+          <div className="billing-price">
+            <strong>$0.50</strong>
+            <span>/month</span>
+          </div>
+          <ul>
+            {features.grow.map((f) => (
+              <li key={f}>
+                <Check size={15} />
+                {f}
+              </li>
+            ))}
+          </ul>
+          <Button disabled={!data.enabled || busy} onClick={() => act("checkout", { plan: "grow", interval: "month", offer: "partner" })}>
+            {busy ? "Opening Stripe…" : "Choose Partner"}
+            <ArrowUpRight size={15} />
+          </Button>
+        </Card>
+      )}
       {data.foundingOffer && data.canSubscribe && (
         <aside className="billing-founder">
           <Sparkles size={20} />

@@ -25,7 +25,19 @@ function stripeUrl(raw: string | null) {
     throw new HttpError(503, "Stripe returned an invalid billing link.");
   return u.toString();
 }
+/** Partner price: Grow, monthly, for the owner emails in PARTNER_PLAN_EMAILS, via the Stripe coupon PARTNER_PLAN_COUPON. */
+const PARTNER_DISCOUNT = PLANS.grow.month - 50;
+async function partnerCoupon(ownerId: string) {
+  const coupon = process.env.PARTNER_PLAN_COUPON?.trim();
+  const allowed = (process.env.PARTNER_PLAN_EMAILS ?? "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
+  if (!coupon || !allowed.length) return null;
+  const { data } = await getSupabase().auth.admin.getUserById(ownerId);
+  const email = data.user?.email?.toLowerCase();
+  return email && data.user?.email_confirmed_at && allowed.includes(email) ? coupon : null;
+}
 export async function billingData(storeId: string) {
+  const owner = await getSupabase().from("stores").select("owner_user_id").eq("id", storeId).maybeSingle();
+  const partnerOffer = !!owner.data?.owner_user_id && !!(await partnerCoupon(owner.data.owner_user_id));
   const [config, row, features, attempt, usage] = await Promise.all([
     billingConfig(),
     workspaceBilling(storeId),
@@ -64,6 +76,7 @@ export async function billingData(storeId: string) {
     pendingCheckout:
       !!attempt.data && ["pending", "open"].includes(attempt.data.state),
     foundingOffer: !!config.founder_coupon,
+    partnerOffer,
     usage: usage.error ? null : usage.data,
   };
 }
@@ -72,7 +85,11 @@ export async function startSubscription(
   ownerId: string,
   plan: unknown,
   interval: unknown,
+  offer?: unknown,
 ) {
+  const partnerCouponId = offer === "partner" ? await partnerCoupon(ownerId) : null;
+  if (offer === "partner" && (!partnerCouponId || plan !== "grow" || interval !== "month"))
+    throw new HttpError(403, "This offer is not available for your account.");
   if (
     !["launch", "grow"].includes(String(plan)) ||
     !["month", "year"].includes(String(interval))
@@ -174,6 +191,11 @@ export async function startSubscription(
       503,
       "The subscription price is not configured correctly.",
     );
+  if (partnerCouponId) {
+    const coupon = await stripe.coupons.retrieve(partnerCouponId);
+    if (!coupon.valid || coupon.livemode !== billingMode() || coupon.currency !== "usd" || coupon.amount_off !== PARTNER_DISCOUNT || coupon.duration !== "forever")
+      throw new HttpError(503, "The partner price is not configured correctly.");
+  }
   const metadata = {
     app: BILLING_APP,
     store_id: storeId,
@@ -206,8 +228,8 @@ export async function startSubscription(
               }
           : {}),
       },
-      ...(attempt.coupon_id
-        ? { discounts: [{ coupon: attempt.coupon_id }] }
+      ...(partnerCouponId || attempt.coupon_id
+        ? { discounts: [{ coupon: (partnerCouponId ?? attempt.coupon_id)! }] }
         : {}),
       billing_address_collection: "required",
       custom_text: {

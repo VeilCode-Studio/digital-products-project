@@ -21,6 +21,7 @@ export async function POST(req: Request) {
             ownerId,
             body.plan,
             body.interval,
+            body.offer,
           ),
         },
         { headers: { "Cache-Control": "no-store" } },
