@@ -393,3 +393,46 @@ body:has(.environment-banner) .pricing-header {
     top: 70px;
   }
 }
+.billing-partner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 28px;
+  margin-top: 28px;
+  padding: 28px 32px;
+  border: 1.5px solid #536eff;
+  border-radius: 22px;
+  background: white;
+  box-shadow: 0 10px 32px #4566ff10;
+}
+.billing-partner-intro > p {
+  margin: 10px 0 0;
+  color: #707a8c;
+  font-size: 13px;
+  line-height: 1.7;
+}
+.billing-partner .billing-price { margin: 14px 0 0; }
+.billing-partner ul {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 0 28px;
+  border-left: 1px solid #edf0f7;
+}
+.billing-partner li {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #526078;
+}
+.billing-partner li svg { flex: none; color: #3f7f69; margin-top: 2px; }
+.billing-partner > [data-slot="button"] { align-self: center; min-width: 170px; height: 46px; }
+.billing-founder { margin-top: 24px; }
+@media (max-width: 900px) {
+  .billing-partner { grid-template-columns: 1fr; gap: 20px; padding: 24px; }
+  .billing-partner ul { padding: 20px 0 0; border-left: 0; border-top: 1px solid #edf0f7; }
+  .billing-partner > [data-slot="button"] { width: 100%; }
+}

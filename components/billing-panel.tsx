@@ -282,15 +282,17 @@ export function BillingPanel({ data }: { data: Data }) {
         />
       )}
       {data.partnerOffer && data.canSubscribe && (
-        <Card className="billing-plan is-featured">
-          <div className="billing-plan-heading">
-            <h2>Partner</h2>
-            <span>Reserved for your account</span>
-          </div>
-          <p>Everything in Grow, with every other plan left as it is.</p>
-          <div className="billing-price">
-            <strong>$0.50</strong>
-            <span>/month</span>
+        <section className="billing-partner" aria-labelledby="billing-partner-heading">
+          <div className="billing-partner-intro">
+            <div className="billing-plan-heading">
+              <h2 id="billing-partner-heading">Partner</h2>
+              <span>Reserved for your account</span>
+            </div>
+            <p>Everything in Grow, with every other plan left as it is.</p>
+            <div className="billing-price">
+              <strong>$0.50</strong>
+              <span>/month</span>
+            </div>
           </div>
           <ul>
             {features.grow.map((f) => (
@@ -304,7 +306,7 @@ export function BillingPanel({ data }: { data: Data }) {
             {busy ? "Opening Stripe…" : "Choose Partner"}
             <ArrowUpRight size={15} />
           </Button>
-        </Card>
+        </section>
       )}
       {data.foundingOffer && data.canSubscribe && (
         <aside className="billing-founder">
