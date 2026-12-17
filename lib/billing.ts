@@ -72,6 +72,7 @@ export async function billingData(storeId: string) {
       !!attempt.data && ["pending", "open"].includes(attempt.data.state),
     foundingOffer: !!config.founder_coupon,
     partnerOffer,
+    pendingPlan: attempt.data && ["pending", "open"].includes(attempt.data.state) ? { plan: attempt.data.plan, interval: attempt.data.interval } : null,
     usage: usage.error ? null : usage.data,
   };
 }
