@@ -4,6 +4,8 @@ import { merchantSetup } from "@/lib/merchant-setup";
 import { SetupGuide } from "@/components/setup-guide";
 import { NavSection } from "@/components/admin-nav";
 import type { SetupStepId } from "@/lib/setup-state";
+import { suggestedStripeCountry } from "@/lib/stripe-countries";
+import { headers } from "next/headers";
 import "../../settings.css";
 import "../../setup.css";
 
@@ -13,5 +15,7 @@ export default async function SetupPage({ searchParams }: { searchParams: Promis
   const owner = await ownerPage(), { storeId } = await workspaceForUser(owner.id);
   const [setup, params] = await Promise.all([merchantSetup(storeId), searchParams]);
   const step = setup.steps.some(s => s.id === params.step) ? params.step as SetupStepId : undefined;
-  return <><NavSection href="/admin/setup" /><SetupGuide setup={setup} initialStep={step} /></>;
+  // Stripe's business country is preselected from where the visitor is, so connecting takes one click.
+  const suggestedCountry = suggestedStripeCountry((await headers()).get("x-vercel-ip-country"));
+  return <><NavSection href="/admin/setup" /><SetupGuide setup={{ ...setup, payments: { ...setup.payments, suggestedCountry } }} initialStep={step} /></>;
 }

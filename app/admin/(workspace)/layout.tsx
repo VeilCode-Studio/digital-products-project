@@ -12,9 +12,26 @@ import {workspaceAccess} from "@/lib/workspace-access";
 import { installedApps } from "@/lib/workspace-apps";
 import {WorkspaceAccessBoundary} from "@/components/workspace-access-boundary";
 import Link from 'next/link';
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { ConnectStripeBanner } from "@/components/connect-stripe-banner";
+import { connectConfigured, connectEnabled, currentStripeConnection, stripeOnboardingCountry } from "@/lib/payment-connections";
+import { STORE_ID } from "@/lib/store-config";
+import { suggestedStripeCountry } from "@/lib/stripe-countries";
 import { SIDEBAR_COOKIE } from "@/components/sidebar-toggle";
 import '../billing.css';
+
+/** What the Connect Stripe banner needs, or null when there's nothing to prompt (connected, original store, or Stripe unavailable). */
+async function stripeNotice(storeId: string) {
+  if (storeId === STORE_ID || !connectEnabled() || !connectConfigured()) return null;
+  try {
+    const [connection, saved] = await Promise.all([currentStripeConnection(storeId), stripeOnboardingCountry(storeId)]);
+    if (connection?.status === "connected") return null;
+    return {
+      status: connection ? connection.status : ("none" as const),
+      country: saved ?? suggestedStripeCountry((await headers()).get("x-vercel-ip-country")),
+    };
+  } catch { return null; }
+}
 
 /**
  * Every signed-in workspace page shares this frame, so moving between pages only swaps the content
@@ -31,6 +48,7 @@ export default async function WorkspaceLayout({
   const { flags } = await platformFeatures();
   const billing = (await billingConfig()).enabled ? await workspaceBilling(storeId) : undefined;
   const apps = await installedApps(storeId).catch(() => undefined);
+  const stripe = await stripeNotice(storeId);
   return (
     <AdminShell
       owner={owner}
@@ -45,6 +63,7 @@ export default async function WorkspaceLayout({
           : storePath(storeId) || "/"
       }
     >
+      {stripe && <ConnectStripeBanner status={stripe.status} country={stripe.country} />}
       {billing!==undefined&&!hasSellingAccess(billing)&&<div className="workspace-billing-notice"><span>Your workspace has a 14-day trial. Choose a subscription to continue afterwards. Your login and saved work stay available.</span><Link href="/admin/billing">Plans & billing ↗</Link></div>}
       <WorkspaceAccessBoundary allowed={(await workspaceAccess(storeId)).allowed}>{children}</WorkspaceAccessBoundary>
     </AdminShell>

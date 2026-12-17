@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "One-click Stripe connect", area: "Setup", added: "2026-12-17", href: "/admin/settings",
+    summary: "Connecting Stripe is now one click. Your business country is preselected from where you are, and a Connect Stripe bar sits at the top of every page until you're connected, with Continue setup if you stopped partway. Before, you had to find Settings and pick a country first." },
   { name: "Tax categories at checkout", area: "Sell", added: "2026-12-17", href: "/admin/settings",
     summary: "When tax is on, every taxed line tells Stripe what it is: physical products as tangible goods, delivery as shipping, and downloads as digital books. Tax no longer depends on the preset category in the seller's Stripe settings, so a bag or download is never taxed as the wrong kind of product." },
   { name: "Back-in-stock alerts", area: "Grow", added: "2026-12-06", href: "/admin/apps",
