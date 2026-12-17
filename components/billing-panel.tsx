@@ -14,6 +14,15 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
+  AlertDialog,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   PLANS,
   type BillingInterval,
   type PaidPlan,
@@ -167,7 +176,8 @@ export function PlanCards({
 export function BillingPanel({ data }: { data: Data }) {
   const router = useRouter(),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    pendingMessage = /existing subscription checkout|unfinished checkout/i.test(error);
   async function act(action: string, extra: object = {}) {
     setBusy(true);
     setError("");
@@ -247,11 +257,26 @@ export function BillingPanel({ data }: { data: Data }) {
           )}
         </div>
       </Card>
-      {error && (
-        <p role="alert" className="form-error">
-          {error}
-        </p>
-      )}
+      <AlertDialog open={!!error} onOpenChange={(open) => { if (!open) setError(""); }}>
+        <AlertDialogContent positioning="viewport">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{pendingMessage ? "Finish your checkout first" : "Billing could not be updated"}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {pendingMessage
+                ? "You already started a subscription checkout. Continue it from Stripe, or cancel it here to choose a different plan."
+                : error}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            {pendingMessage && (
+              <Button variant="outline" disabled={busy} onClick={async () => { await act("cancel-checkout"); }}>
+                Cancel that checkout
+              </Button>
+            )}
+            <AlertDialogCancel disabled={busy}>{pendingMessage ? "Keep it" : "OK"}</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {!data.enabled && (
         <p className="billing-note">
           Subscriptions are being prepared. You can continue working on your

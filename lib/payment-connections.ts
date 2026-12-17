@@ -15,7 +15,8 @@ export function connectConfigured() {
     /^whsec_[A-Za-z0-9_]+$/.test(process.env.STRIPE_CONNECT_V2_WEBHOOK_SECRET?.trim() ?? "");
 }
 /** Stripe's public Connect client ID (ca_…). Without it the "link an existing account" option stays hidden. */
-export const oauthClientId = () => { const id = process.env.STRIPE_CONNECT_CLIENT_ID?.trim() ?? ""; return /^ca_[A-Za-z0-9]{16,}$/.test(id) ? id : null; };
+// Live mode also needs STRIPE_CONNECT_OAUTH_LIVE=true, set once the live client ID and redirect URI are registered in Stripe.
+export const oauthClientId = () => { if (stripeLivemode() && process.env.STRIPE_CONNECT_OAUTH_LIVE !== "true") return null; const id = process.env.STRIPE_CONNECT_CLIENT_ID?.trim() ?? ""; return /^ca_[A-Za-z0-9]{16,}$/.test(id) ? id : null; };
 export const oauthAvailable = () => connectEnabled() && connectConfigured() && oauthClientId() !== null;
 export async function assertStoreOwner(userId: string, storeId = STORE_ID) {
   const { data, error } = await getSupabase().from("stores").select("owner_user_id").eq("id", storeId).single();
