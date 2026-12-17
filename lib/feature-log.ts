@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Partner price", area: "Platform", added: "2026-12-17", href: "/admin/platform",
+    summary: "Grant any account the Grow plan for $0.50 a month from Platform controls. Add or remove their email; they see a Partner card on Billing. Everything in the other plans stays as it is." },
   { name: "Link an existing Stripe account", area: "Setup", added: "2026-12-17", href: "/admin/settings",
     summary: "Sellers who already have Stripe can press I already have a Stripe account, approve on Stripe, and come back connected, with no second verification. It sits beside the create-an-account option, which is unchanged, and stays hidden until the platform Connect client ID is configured." },
   { name: "One-click Stripe connect", area: "Setup", added: "2026-12-17", href: "/admin/settings",
