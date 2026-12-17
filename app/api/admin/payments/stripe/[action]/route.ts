@@ -4,6 +4,7 @@ import { apiError, sameOrigin, HttpError, jsonObject } from "@/lib/http";
 import { getEnv } from "@/lib/env";
 import { connectEnabled, currentStripeConnection, refreshConnection } from "@/lib/payment-connections";
 import { CONNECT_COOKIE, CONNECT_TTL, disconnectStripe, startStripeConnection } from "@/lib/stripe-connect";
+import { startStripeOAuth } from "@/lib/stripe-oauth";
 import { logStripeFailure } from "@/lib/stripe-account-v2";
 
 export const runtime = "nodejs";
@@ -17,6 +18,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ action:
     if (action === "start") {
       const body = await jsonObject(req, 1000);
       const { state, url } = await startStripeConnection(ownerId, storeId, body.country);
+      (await cookies()).set(CONNECT_COOKIE, state, { httpOnly: true, secure: getEnv().APP_URL.startsWith("https:"), sameSite: "lax", path: "/api/admin/payments/stripe", maxAge: CONNECT_TTL });
+      return Response.json({ url }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (action === "start-oauth") {
+      const body = await jsonObject(req, 1000);
+      const { state, url } = await startStripeOAuth(ownerId, storeId, body.country);
       (await cookies()).set(CONNECT_COOKIE, state, { httpOnly: true, secure: getEnv().APP_URL.startsWith("https:"), sameSite: "lax", path: "/api/admin/payments/stripe", maxAge: CONNECT_TTL });
       return Response.json({ url }, { headers: { "Cache-Control": "no-store" } });
     }

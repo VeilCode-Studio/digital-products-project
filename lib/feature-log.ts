@@ -16,6 +16,8 @@ export type FeatureLogEntry = {
 export const FEATURE_LOG: FeatureLogEntry[] = [
   { name: "Partner price", area: "Platform", added: "2026-12-17", href: "/admin/platform",
     summary: "Grant any account the Grow plan for $0.50 a month from Platform controls. Add or remove their email; they see a Partner card on Billing. Everything in the other plans stays as it is." },
+  { name: "Sign in or create on Stripe", area: "Setup", added: "2026-12-17", href: "/admin/settings",
+    summary: "Connect Stripe opens one Stripe page: sign in with an email that already has a Stripe account and it is linked with no second verification, or create a new account there. Your business country is preselected. Live mode switches on once the live Connect client ID is registered." },
   { name: "One-click Stripe connect", area: "Setup", added: "2026-12-17", href: "/admin/settings",
     summary: "Connecting Stripe is now one click. Your business country is preselected from where you are, and a Connect Stripe bar sits at the top of every page until you're connected, with Continue setup if you stopped partway. Before, you had to find Settings and pick a country first." },
   { name: "Tax categories at checkout", area: "Sell", added: "2026-12-17", href: "/admin/settings",

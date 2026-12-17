@@ -595,6 +595,20 @@ export type Database = {
         };
         Returns: StripeOnboardingAccount[];
       };
+      activate_oauth_link_connection: {
+        Args: {
+          p_store_id: string;
+          p_owner_id: string;
+          p_account_id: string;
+          p_livemode: boolean;
+          p_charges_enabled: boolean;
+          p_payouts_enabled: boolean;
+          p_country: string;
+          p_requirements: string[];
+          p_attempt_hash: string;
+        };
+        Returns: string;
+      };
       activate_v2_payment_connection: {
         Args: {
           p_store_id: string;

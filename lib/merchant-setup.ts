@@ -7,6 +7,7 @@ import type { CatalogProduct, Store } from "./catalog.types";
 import {
   connectConfigured,
   connectEnabled,
+  oauthAvailable,
   currentStripeConnection,
   stripeOnboardingCountry,
   stripeLivemode,
@@ -164,6 +165,7 @@ export async function merchantSetup(
       businessCountry,
       enabled: connectEnabled(),
       configured: connectConfigured(),
+      oauthAvailable: oauthAvailable(),
       livemode: stripeLivemode(),
       legacyAccount: storeId === STORE_ID,
       connection: connection

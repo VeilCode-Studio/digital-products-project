@@ -4,7 +4,7 @@ export type PaymentConnection = {
   livemode: boolean; is_current: boolean; status: "connected" | "restricted" | "disconnected";
   charges_enabled: boolean; payouts_enabled: boolean; country: string | null;
   requirements: string[]; created_at: string; updated_at: string;
-  integration?: "oauth" | "accounts_v2";
+  integration?: "oauth" | "accounts_v2" | "oauth_link";
 };
 export type PaymentOAuthAttempt = {
   state_hash: string; store_id: string; owner_user_id: string; livemode: boolean;

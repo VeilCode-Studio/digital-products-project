@@ -133,4 +133,5 @@ beforeEach(async () => {
   vi.stubEnv("STRIPE_CONNECT_ENABLED", "false");
   vi.stubEnv("STRIPE_CONNECT_V2_WEBHOOK_SECRET", "whsec_v2connected");
   vi.stubEnv("STRIPE_CONNECT_WEBHOOK_SECRET", "whsec_connected");
+  vi.stubEnv("STRIPE_CONNECT_CLIENT_ID", "ca_testclientid1234567890");
 });
