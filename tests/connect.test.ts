@@ -69,6 +69,20 @@ describe("Accounts v2 onboarding", () => {
     await expect(startStripeConnection(OWNER_ID, STORE_ID, "GB")).rejects.toThrow("support review");
     expect(accountsV2Create).toHaveBeenCalledTimes(2);
   });
+  it("replaces a saved account that no longer exists at Stripe, once", async () => {
+    await startStripeConnection(OWNER_ID, STORE_ID, "GB");
+    const old = state.stripe_onboarding_accounts[0].account_id;
+    accountsV2Retrieve.mockRejectedValueOnce({ statusCode: 404, type: "StripeInvalidRequestError", code: "not_found" });
+    state.stripe_onboarding_accounts[0].created_at = new Date(Date.now() - 48 * 3600_000).toISOString();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const again = await startStripeConnection(OWNER_ID, STORE_ID);
+    expect(new URL(again.url).hostname).toBe("connect.stripe.com");
+    expect(state.stripe_onboarding_accounts).toHaveLength(1);
+    expect(state.stripe_onboarding_accounts[0].account_id).not.toBe(old);
+    expect(state.stripe_onboarding_accounts[0].country).toBe("GB");
+    accountsV2Retrieve.mockRejectedValueOnce({ statusCode: 500 });
+    await expect(startStripeConnection(OWNER_ID, STORE_ID)).rejects.toMatchObject({ statusCode: 500 });
+  });
   it("releases a definitively denied creation and provides a safe support reference", async () => {
     accountsV2Create.mockRejectedValueOnce({ statusCode: 403, type: "StripePermissionError", code: "forbidden", requestId: "req_denied123", message: "private provider details" });
     await expect(startStripeConnection(OWNER_ID, STORE_ID, "GB")).rejects.toThrow("Stripe denied permission to start account setup. Please contact support. Reference: req_denied123.");

@@ -25,6 +25,11 @@ async function provisionFor(ownerId: string, storeId: string) {
   if (error) throw new HttpError(503, "Stripe setup is temporarily unavailable. Please try again.");
   return data as Provision | null;
 }
+function accountGone(error: unknown) {
+  const failure = error as { statusCode?: number; code?: string; type?: string } | null;
+  return failure?.statusCode === 404 || failure?.code === "account_invalid" ||
+    (failure?.statusCode === 403 && failure?.type === "StripePermissionError");
+}
 function checkProvision(account: Awaited<ReturnType<typeof retrieveMerchantAccount>>, provision: Provision) {
   assertMerchantAccount(account, provision.store_id, provision.livemode);
   if (account.closed || account.metadata?.provision_id !== provision.id || account.metadata?.owner_user_id !== provision.owner_user_id ||
@@ -43,7 +48,7 @@ async function onboardingLink(accountId: string, nonce: string) {
   if (url.protocol !== "https:" || !(url.hostname === "stripe.com" || url.hostname.endsWith(".stripe.com"))) throw new HttpError(503, "Stripe returned an invalid onboarding link.");
   return link.url;
 }
-export async function startStripeConnection(ownerId: string, storeId = STORE_ID, selectedCountry?: unknown) {
+export async function startStripeConnection(ownerId: string, storeId = STORE_ID, selectedCountry?: unknown, retried = false): Promise<{ state: string; url: string }> {
   assertConnectEnabled(); await assertStoreOwner(ownerId, storeId);
   const [store, existing] = await Promise.all([getStore(storeId), provisionFor(ownerId, storeId)]);
   const country = typeof selectedCountry === "string" ? selectedCountry.toUpperCase() : existing?.country;
@@ -85,7 +90,23 @@ export async function startStripeConnection(ownerId: string, storeId = STORE_ID,
     const saved = await getSupabase().from("stripe_onboarding_accounts").update({ account_id: accountId }).eq("id", provision.id)
       .eq("owner_user_id", ownerId).is("account_id", null).select("account_id").maybeSingle();
     if (saved.error || (!saved.data && (await provisionFor(ownerId, storeId))?.account_id !== accountId)) throw new HttpError(503, "Stripe setup could not be saved. Please try again; your account will be reused.");
-  } else checkProvision(await retrieveMerchantAccount(accountId), provision);
+  } else {
+    let saved;
+    try { saved = await retrieveMerchantAccount(accountId); }
+    catch (error) {
+      // The saved account was deleted or rejected at Stripe (404), or the platform lost access to it.
+      // Forget it once and start a fresh account rather than failing every click.
+      if (!retried && accountGone(error)) {
+        logStripeFailure("stale-account", error);
+        const cleared = await getSupabase().from("stripe_onboarding_accounts").delete().eq("id", provision.id)
+          .eq("owner_user_id", ownerId).eq("account_id", accountId);
+        if (cleared.error) throw new HttpError(503, "Stripe setup could not be reset. Please contact support.");
+        return startStripeConnection(ownerId, storeId, selectedCountry ?? provision.country, true);
+      }
+      throw error;
+    }
+    checkProvision(saved, provision);
+  }
   const state = randomBytes(32).toString("base64url");
   const attempt = await getSupabase().from("payment_oauth_attempts").insert({ state_hash: stateHash(state), store_id: storeId,
     owner_user_id: ownerId, livemode: stripeLivemode(), expires_at: new Date(Date.now() + CONNECT_TTL * 1000).toISOString(), consumed_at: null, flow: "accounts_v2", account_id: accountId });
