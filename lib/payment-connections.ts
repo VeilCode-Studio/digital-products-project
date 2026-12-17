@@ -5,6 +5,7 @@ import { getSupabase } from "./supabase";
 import { STORE_ID } from "./store-config";
 import { HttpError } from "./http";
 import type { PaymentConnection, StripePaymentContext } from "./payment.types";
+import { getStripe } from "./stripe";
 import { retrieveMerchantAccount, assertMerchantAccount, merchantAccountStatus, logStripeFailure } from "./stripe-account-v2";
 
 export const connectEnabled = () => process.env.STRIPE_CONNECT_ENABLED === "true";
@@ -13,6 +14,9 @@ export function connectConfigured() {
   return /^whsec_[A-Za-z0-9_]+$/.test(process.env.STRIPE_CONNECT_WEBHOOK_SECRET?.trim() ?? "") &&
     /^whsec_[A-Za-z0-9_]+$/.test(process.env.STRIPE_CONNECT_V2_WEBHOOK_SECRET?.trim() ?? "");
 }
+/** Stripe's public Connect client ID (ca_…). Without it the "link an existing account" option stays hidden. */
+export const oauthClientId = () => { const id = process.env.STRIPE_CONNECT_CLIENT_ID?.trim() ?? ""; return /^ca_[A-Za-z0-9]{16,}$/.test(id) ? id : null; };
+export const oauthAvailable = () => connectEnabled() && connectConfigured() && oauthClientId() !== null;
 export async function assertStoreOwner(userId: string, storeId = STORE_ID) {
   const { data, error } = await getSupabase().from("stores").select("owner_user_id").eq("id", storeId).single();
   if (error || !data || data.owner_user_id !== userId) throw new HttpError(403, "You cannot manage payments for this store.");
@@ -48,6 +52,7 @@ export async function refreshConnection(connection: PaymentConnection) {
   if (connection.status === "disconnected") return connection;
   // Fetch fresh state before accepting payments. Outages never select another account.
   if (connection.integration === "oauth") throw new HttpError(503, "Reconnect Stripe to finish the updated payment setup.");
+  if (connection.integration === "oauth_link") return refreshLinkedConnection(connection);
   let account;
   try { account = await retrieveMerchantAccount(connection.external_account_id); }
   catch (error) { logStripeFailure("verify-account", error); throw new HttpError(503, "Stripe account verification is temporarily unavailable. Please try again."); }
@@ -55,6 +60,17 @@ export async function refreshConnection(connection: PaymentConnection) {
   else if (account.livemode !== connection.livemode) throw new HttpError(503, "Stripe account verification is temporarily unavailable.");
   const status = merchantAccountStatus(account);
   const { data, error } = await getSupabase().from("payment_connections").update(status)
+    .eq("id", connection.id).eq("store_id", connection.store_id).eq("status", connection.status).select("*").maybeSingle();
+  if (error || !data) throw new HttpError(503, "Payment settings changed. Please try again.");
+  return data;
+}
+// An account the seller already owned and linked with Connect OAuth is an ordinary (v1) Standard account.
+async function refreshLinkedConnection(connection: PaymentConnection) {
+  let account;
+  try { account = await getStripe().accounts.retrieve(connection.external_account_id); }
+  catch (error) { logStripeFailure("verify-linked-account", error); throw new HttpError(503, "Stripe account verification is temporarily unavailable. Please try again."); }
+  if (account.id !== connection.external_account_id) throw new HttpError(409, "This Stripe account does not match this store's payment setup.");
+  const { data, error } = await getSupabase().from("payment_connections").update(accountStatus(account))
     .eq("id", connection.id).eq("store_id", connection.store_id).eq("status", connection.status).select("*").maybeSingle();
   if (error || !data) throw new HttpError(503, "Payment settings changed. Please try again.");
   return data;

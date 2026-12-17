@@ -24,3 +24,9 @@ Disconnect pauses new checkout locally and invalidates outstanding onboarding re
 ## Release verification
 
 Run TypeScript, lint and the full tests. Apply the additive migration in staging, configure sandbox webhook secrets, deploy and verify a real sandbox Account and Account Link. Validate production configuration without creating live accounts or moving funds. The merchant completes their own live onboarding.
+
+## Linking an existing Stripe account (optional)
+
+Accounts v2 stays the default for new sellers. Sellers who already have Stripe can instead link it with Connect OAuth (`lib/stripe-oauth.ts`). It is off until `STRIPE_CONNECT_CLIENT_ID` (public, mode-specific `ca_…`) is set, and the redirect URI `<APP_URL>/api/admin/payments/stripe/oauth-callback` is registered under Connect > Onboarding options > OAuth.
+
+The one-time state is bound to owner, store and mode (flow `oauth`). The callback exchanges the code once, checks the account's mode, reads the account from Stripe and activates it atomically (`activate_oauth_link_connection`), stored as `integration = 'oauth_link'`. These are ordinary Standard accounts: checkout uses the same `stripeAccount` direct charges, status is refreshed through the v1 account API, and `account.application.deauthorized` pauses the store. The retired `oauth` value still means a legacy connection that must reconnect.

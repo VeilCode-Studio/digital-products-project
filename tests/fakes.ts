@@ -794,6 +794,20 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
     }
     return { data: [{ ...row }], error: null };
   }
+  if (name === "activate_oauth_link_connection") {
+    const attempt = state.payment_oauth_attempts.find(
+      (a) =>
+        a.state_hash === args.p_attempt_hash &&
+        a.store_id === args.p_store_id &&
+        a.owner_user_id === args.p_owner_id &&
+        a.livemode === args.p_livemode &&
+        a.flow === "oauth" &&
+        !a.consumed_at &&
+        Date.parse(a.expires_at) > Date.now(),
+    );
+    if (!attempt) return { data: null, error: { code: "P0001" } };
+    attempt.consumed_at = new Date().toISOString();
+  }
   if (name === "activate_v2_payment_connection") {
     const attempt = state.payment_oauth_attempts.find(
       (a) =>
@@ -903,6 +917,7 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
   }
   if (
     name === "activate_payment_connection" ||
+    name === "activate_oauth_link_connection" ||
     name === "activate_v2_payment_connection"
   ) {
     if (
@@ -932,7 +947,8 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
       created_at: new Date().toISOString(),
     };
     Object.assign(connection, {
-      integration: "accounts_v2",
+      integration:
+        name === "activate_oauth_link_connection" ? "oauth_link" : "accounts_v2",
       is_current: true,
       status:
         args.p_charges_enabled && args.p_payouts_enabled
