@@ -18,7 +18,7 @@ export async function POST(req: Request) {
     if (body.action === "mode") {
       await requireFeature("storefronts");
       if (body.mode !== "spotlight" && body.mode !== "catalog")
-        throw new HttpError(400, "Choose a Spotlight or Catalog store.");
+        throw new HttpError(400, "Choose a one-product or many-products store.");
       update = { site_mode: body.mode, onboarding_completed_at: null };
     } else if (body.action === "kind") {
       if (body.kind !== "digital" && body.kind !== "physical")

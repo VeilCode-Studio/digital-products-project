@@ -464,7 +464,7 @@ export function parseSiteLook(value: unknown): SiteLook {
 export function parseStoreSite(value: unknown): StoreSite {
   const r = object(value);
   if (r.version !== 1 || !["spotlight", "catalog"].includes(String(r.mode)))
-    fail("Choose a Spotlight or Catalog store.");
+    fail("Choose a one-product or many-products store.");
   const ids = (v: unknown) =>
     unique(
       list(v, 500, "Product selections").map(id),

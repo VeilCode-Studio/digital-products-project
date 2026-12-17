@@ -261,7 +261,7 @@ export async function saveStoreSite(
         "Add at least one product to this storefront before opening it.",
       );
     if (site.mode === "spotlight" && !site.heroProductId)
-      throw new HttpError(409, "Choose your Spotlight hero product.");
+      throw new HttpError(409, "Choose the product for your one-product store.");
     if (!site.sections.some((s) => s.type === "products" && s.enabled))
       throw new HttpError(
         409,

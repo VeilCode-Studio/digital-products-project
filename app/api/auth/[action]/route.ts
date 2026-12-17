@@ -43,7 +43,7 @@ export async function POST(
         body.store_mode !== "spotlight" &&
         body.store_mode !== "catalog"
       )
-        throw new HttpError(400, "Choose a Spotlight or Catalog store.");
+        throw new HttpError(400, "Choose a one-product or many-products store.");
       const { error } = await client.auth.signUp({
         email,
         password,

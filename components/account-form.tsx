@@ -85,20 +85,6 @@ export function AccountForm({
         }
       }}
     >
-      {mode === "signup" && storefrontsEnabled && (
-        <div className="signup-store-format">
-          <h2>What kind of store will you build?</h2>
-          <p>
-            Choose a starting point. You can change it as your business grows.
-          </p>
-          <StoreModeChoice
-            value={storeMode}
-            onChange={setStoreMode}
-            disabled={pending || !!message}
-          />
-          <input type="hidden" name="store_mode" value={storeMode ?? ""} />
-        </div>
-      )}
       {mode === "signup" && (
         <label>
           Store name
@@ -110,6 +96,20 @@ export function AccountForm({
             disabled={pending || !!message}
           />
         </label>
+      )}
+      {mode === "signup" && storefrontsEnabled && (
+        <div className="signup-store-format" role="group" aria-labelledby="store-kind-label">
+          <span id="store-kind-label" className="signup-store-label">
+            How many products will you sell?
+          </span>
+          <StoreModeChoice
+            value={storeMode}
+            onChange={setStoreMode}
+            disabled={pending || !!message}
+          />
+          <input type="hidden" name="store_mode" value={storeMode ?? ""} />
+          <span className="muted">You can change this later.</span>
+        </div>
       )}
       {(mode === "signup" || mode === "recover") && (
         <label>
