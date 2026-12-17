@@ -599,3 +599,7 @@
 
 .partner-form { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; margin: 14px 0; }
 @media (max-width: 720px) { .partner-form { grid-template-columns: 1fr; } }
+.partner-form { align-items: stretch; }
+.partner-form input, .partner-form button { height: 48px; min-height: 48px; box-sizing: border-box; font-size: 0.95rem; line-height: 1.2; }
+.partner-form button { padding-inline: 20px; white-space: nowrap; gap: 8px; }
+.partner-form button svg { flex: none; }
