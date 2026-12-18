@@ -15,7 +15,7 @@ import Link from 'next/link';
 import { cookies, headers } from "next/headers";
 import { SubscriptionExpiredDialog } from "@/components/subscription-expired-dialog";
 import { ConnectStripeBanner } from "@/components/connect-stripe-banner";
-import { connectConfigured, connectEnabled, currentStripeConnection, stripeOnboardingCountry } from "@/lib/payment-connections";
+import { connectConfigured, connectEnabled, currentStripeConnection, oauthAvailable, stripeOnboardingCountry } from "@/lib/payment-connections";
 import { STORE_ID } from "@/lib/store-config";
 import { suggestedStripeCountry } from "@/lib/stripe-countries";
 import { SIDEBAR_COOKIE } from "@/components/sidebar-toggle";
@@ -66,7 +66,7 @@ export default async function WorkspaceLayout({
           : storePath(storeId) || "/"
       }
     >
-      {stripe && <ConnectStripeBanner status={stripe.status} country={stripe.country} />}
+      {stripe && <ConnectStripeBanner status={stripe.status} country={stripe.country} oauthAvailable={oauthAvailable()} />}
       {billing!==undefined&&!hasSellingAccess(billing)&&<div className="workspace-billing-notice"><span>Your workspace has a 14-day trial. Choose a subscription to continue afterwards. Your login and saved work stay available.</span><Link href="/admin/billing">Plans & billing ↗</Link></div>}
       {expired && <SubscriptionExpiredDialog kind={expired} storeId={storeId} />}
       <WorkspaceAccessBoundary allowed={access ? access.allowed : true}>{children}</WorkspaceAccessBoundary>
