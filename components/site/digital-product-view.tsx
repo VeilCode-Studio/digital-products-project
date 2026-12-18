@@ -14,6 +14,10 @@ import type { CatalogProduct } from "@/lib/catalog.types";
 import { formatMoney } from "@/lib/store-config";
 import { CheckoutButton } from "@/components/checkout-button";
 import { Monogram } from "@/components/site/monogram";
+import { DigitalProductGallery, type DigitalProductImage } from "@/components/site/digital-product-gallery";
+import { digitalGallery, digitalGallerySrc } from "@/lib/digital-gallery";
+import { getSupabase } from "@/lib/supabase";
+import { getEnv } from "@/lib/env";
 import { PageEffects } from "@/components/site/page-effects";
 import { StickyBuy } from "@/components/site/sticky-buy";
 import { SUPPORT_FALLBACK, coverSrc, shortName } from "@/components/site/chrome";
@@ -92,6 +96,17 @@ export async function DigitalProductView({
     (draft
       ? `/api/products/${encodeURIComponent(product.id)}/cover?preview=1&v=${product.revision}`
       : coverSrc(product));
+  const showcase = digitalGallery(product.showcase_images, product.store_id, product.id);
+  const images: DigitalProductImage[] = product.cover_path && (!sharedPreview || sharedCover)
+    ? [{ src: cover, alt: `${product.name} cover`, unoptimized: draft || !!sharedCover }]
+    : [];
+  const showcaseImages = await Promise.all(showcase.map(async (image, index): Promise<DigitalProductImage | null> => {
+    const src = sharedPreview
+      ? (await getSupabase().storage.from(getEnv().SUPABASE_BUCKET).createSignedUrl(image.path, 600)).data?.signedUrl
+      : digitalGallerySrc(product.id, product.revision, index, draft);
+    return src ? { src, alt: `${product.name} preview ${index + 1}`, unoptimized: draft || sharedPreview } : null;
+  }));
+  for (const image of showcaseImages) if (image) images.push(image);
 
   return (
     <div id={ROOT_ID} className={`vc vc-pd-page ${monaSans.variable}`}>
@@ -116,24 +131,13 @@ export async function DigitalProductView({
             </Link>
           </div>
         )}
+        <header className="vc-pd-masthead">
+          <span className="vc-pd-brand"><Monogram className="vc-pd-brand-mark" />{store.name}</span>
+          <span className="vc-pd-format"><Download size={15} aria-hidden="true" /> Digital download</span>
+        </header>
         <div className="vc-pd-grid">
           <div className="vc-pd-visual">
-            <div className="vc-pd-stage">
-              {product.cover_path ? (
-                <Image
-                  src={cover}
-                  alt={`${product.name} cover`}
-                  width={1600}
-                  height={1600}
-                  sizes="(max-width: 900px) 88vw, 52vw"
-                  loading="eager"
-                  fetchPriority="high"
-                  unoptimized={draft || !!sharedCover}
-                />
-              ) : (
-                <Monogram className="vc-product-mark" />
-              )}
-            </div>
+            <DigitalProductGallery images={images} />
           </div>
 
           <div className="vc-pd-details">
@@ -174,12 +178,17 @@ export async function DigitalProductView({
                 <ShieldCheck size={18} aria-hidden="true" /> Secure checkout
               </li>
               <li>
-                <Mail size={18} aria-hidden="true" /> Real support
+                <Mail size={18} aria-hidden="true" /> Delivered by email
               </li>
             </ul>
+          </div>
+        </div>
 
+        <div className="vc-pd-story">
+          <div className="vc-pd-story-main">
             {paragraphs.length > 0 && (
               <div className="vc-pd-block vc-pd-description">
+                <h2>About this product</h2>
                 {paragraphs.map((paragraph, index) => (
                   <p key={index}>{paragraph}</p>
                 ))}
@@ -200,8 +209,10 @@ export async function DigitalProductView({
                 </ul>
               </div>
             )}
+          </div>
+          <div className="vc-pd-story-side">
             <div className="vc-pd-block">
-              <h2>How it reaches you</h2>
+              <h2>How delivery works</h2>
               <ol className="vc-pd-steps">
                 <li>
                   <CreditCard size={20} aria-hidden="true" />

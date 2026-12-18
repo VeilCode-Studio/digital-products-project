@@ -56,6 +56,7 @@ export type CatalogProduct = {
   templates_url: string | null;
   cover_path: string | null;
   cover_type: string | null;
+  showcase_images?: import("./digital-gallery").DigitalGalleryImage[] | null;
   sort_order: number;
   revision: number;
   created_at: string;

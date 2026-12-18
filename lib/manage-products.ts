@@ -21,6 +21,7 @@ import {
 } from "./product-uploads";
 import { knownRelatedIds } from "./related-products";
 import { requireCatalogFeature } from "./platform-features";
+import { digitalGallery, DIGITAL_GALLERY_LIMIT, type DigitalGalleryImage } from "./digital-gallery";
 
 export async function uploadProductFile(
   productId: string,
@@ -169,6 +170,24 @@ export async function saveProduct(form: FormData, storeId = STORE_ID) {
       409,
       "This product changed in another tab. Reload before saving.",
     );
+  let showcaseImages: DigitalGalleryImage[] | undefined;
+  if (form.has("showcase")) {
+    const entries = form.getAll("showcase_image");
+    if (entries.length > DIGITAL_GALLERY_LIMIT) throw new HttpError(400, "Choose up to six showcase images.");
+    const existing = digitalGallery(product.showcase_images, storeId, product.id);
+    const images: DigitalGalleryImage[] = [];
+    for (const entry of entries) {
+      if (typeof entry !== "string") throw new HttpError(400, "Invalid showcase image.");
+      const retained = existing.find(image => image.path === entry);
+      if (retained) images.push(retained);
+      else {
+        const { path, contentType } = await resolveProductUpload(entry, product.id, input.revision, "cover", storeId);
+        images.push({ path, contentType });
+      }
+    }
+    if (new Set(images.map(image => image.path)).size !== images.length) throw new HttpError(400, "Choose each showcase image once.");
+    showcaseImages = images;
+  }
   const related_ids =
     input.related_ids &&
     (await knownRelatedIds(input.related_ids, product.id, storeId));
@@ -308,6 +327,7 @@ export async function saveProduct(form: FormData, storeId = STORE_ID) {
       ...payment,
       ...(related_ids ? { related_ids } : {}),
       ...(input.seo !== undefined ? { page: withSeo(product.page, input.seo) } : {}),
+      ...(showcaseImages ? { showcase_images: showcaseImages } : {}),
       revision: input.revision + 1,
       updated_at: new Date().toISOString(),
     })
@@ -331,7 +351,7 @@ export async function saveProduct(form: FormData, storeId = STORE_ID) {
   return data;
 }
 
-/** A digital product keeps only its search settings in `page`; null when there are none. */
+/** A digital product keeps its search settings in `page`. */
 function withSeo(page: Record<string, unknown> | null, seo: SeoSettings | null) {
   const next: Record<string, unknown> = { ...(page ?? {}) };
   delete next.seo;

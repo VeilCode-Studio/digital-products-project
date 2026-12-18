@@ -10,6 +10,8 @@ import type { DownloadAvailability } from "@/lib/product-files";
 import type { RelatedChoice } from "@/lib/related-products";
 import { RelatedPicker } from "@/components/related-picker";
 import { DigitalSearchSection } from "@/components/seo/digital-search-section";
+import { DigitalGalleryEditor, type ShowcaseEntry } from "@/components/digital-gallery-editor";
+import { digitalGallery } from "@/lib/digital-gallery";
 import type { AppKey } from "@/lib/apps";
 import type { SeoSettings } from "@/lib/seo-settings";
 import {
@@ -46,6 +48,11 @@ export function ProductEditor({
   const uploadedFiles = useRef<
     Partial<Record<"download" | "cover", UploadedProductFile>>
   >({});
+  const showcaseUploads = useRef(new WeakMap<File, UploadedProductFile>());
+  const [showcase, setShowcase] = useState<ShowcaseEntry[]>(() => product
+    ? digitalGallery(product.showcase_images, product.store_id, product.id).map(({ path }, index) => ({ key: path, path, index }))
+    : []);
+  const [showcaseEdited, setShowcaseEdited] = useState(false);
   const [name, setName] = useState(product?.name ?? "");
   const [slug, setSlug] = useState(product?.slug ?? "");
   const [tagline, setTagline] = useState(product?.tagline ?? "");
@@ -84,6 +91,20 @@ export function ProductEditor({
               form.set(`${kind}_upload`, uploaded.receipt);
             }
             form.delete(kind);
+          }
+          if (showcaseEdited) form.set("showcase", "1");
+          for (const [index, entry] of (showcaseEdited ? showcase : []).entries()) {
+            if ("path" in entry) {
+              form.append("showcase_image", entry.path);
+              continue;
+            }
+            setUploadStatus(`Preparing showcase image ${index + 1} of ${showcase.length}…`);
+            let upload = showcaseUploads.current.get(entry.file);
+            if (!upload || upload.expiresAt <= Date.now()) {
+              upload = await uploadProductFromBrowser(id, product?.revision ?? 0, "cover", entry.file);
+              showcaseUploads.current.set(entry.file, upload);
+            }
+            form.append("showcase_image", upload.receipt);
           }
           setUploadStatus("Saving your product…");
           const response = await fetch("/api/admin/products", {
@@ -232,9 +253,12 @@ export function ProductEditor({
             disabled={pending}
           />
           <p className="field-help">
-            No cover? We&apos;ll use a simple studio cover with your product
-            name.
+            Your cover stays first. If you skip it, the sales page opens with your first showcase image.
           </p>
+          <DigitalGalleryEditor entries={showcase} setEntries={entries => {
+            setShowcase(entries);
+            setShowcaseEdited(true);
+          }} productId={id} revision={product?.revision ?? 0} disabled={pending} />
         </section>
         <section className="workspace-panel form-panel">
           <div className="form-section-heading">

@@ -13,6 +13,7 @@ vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => 
 import { POST as saveRoute } from "../app/api/admin/products/route";
 import { POST as uploadRoute } from "../app/api/admin/products/upload/route";
 import { GET as coverRoute } from "../app/api/products/[id]/cover/route";
+import { GET as showcaseRoute } from "../app/api/products/[id]/cover/[version]/showcase/[showcaseIndex]/route";
 
 const otherStore = "5e46ab45-1909-4087-81f2-1004d7c46689";
 beforeEach(() => {
@@ -102,6 +103,37 @@ it("keeps draft covers private to the database owner while serving published cov
   expect(preview.status).toBe(200); expect(preview.headers.get("Cache-Control")).toBe("private, no-store");
   jar.clear(); product.status = "published";
   expect((await cover(id)).status).toBe(200);
+});
+it("saves multiple showcase uploads, serves only the current gallery, and preserves the cover when clearing it", async () => {
+  const id = randomUUID();
+  const originalCover = `${otherStore}/${id}/covers/cover.png`;
+  seedProduct({ id, store_id: otherStore, status: "draft", storage_path: null, cover_path: originalCover, cover_type: "image/png", page: { seo: { title: "My guide" } } });
+  const png = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], { type: "image/png" });
+  const body = form({ id, revision: "1", showcase: "1" });
+  for (const filename of ["overview.png", "inside.png"]) {
+    const upload = await prepareProductUpload({ productId: id, revision: 1, kind: "cover", filename, size: png.size }, otherStore);
+    body.append("showcase_image", upload.receipt);
+    storageInfo.mockResolvedValueOnce({ data: { size: png.size, contentType: png.type }, error: null });
+    storageDownload.mockResolvedValueOnce({ data: png, error: null });
+  }
+  const saved = await saveProduct(body, otherStore);
+  const gallery = saved.showcase_images!;
+  expect(gallery).toHaveLength(2);
+  expect(saved.page?.seo).toEqual({ title: "My guide" });
+  expect(saved.cover_path).toBe(originalCover);
+  const image = (version: string, preview = false) => showcaseRoute(
+    new Request(`https://delivery.example.com/api/products/${id}/cover/${version}/showcase/1${preview ? "?preview=1" : ""}`),
+    { params: Promise.resolve({ id, version, showcaseIndex: "1" }) },
+  );
+  expect((await image("2")).status).toBe(404);
+  moveOwner();
+  expect((await image("2", true)).headers.get("Cache-Control")).toBe("private, no-store");
+  expect(storageDownload).toHaveBeenLastCalledWith(gallery[1].path);
+  expect((await image("1", true)).status).toBe(404);
+  const cleared = await saveProduct(form({ id, revision: "2", showcase: "1" }), otherStore);
+  expect(cleared.showcase_images).toEqual([]);
+  expect(cleared.page).toEqual({ seo: { title: "My guide" } });
+  expect(cleared.cover_path).toBe(originalCover);
 });
 it("rejects foreign storage paths and unrelated product assets on custom domains", async () => {
   const product = seedProduct({ store_id: otherStore, cover_path: `${STORE_ID}/private-cover.png`, cover_type: "image/png" });
