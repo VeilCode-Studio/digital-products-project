@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 
@@ -16,7 +17,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push() {}, refresh() {} }),
 }));
 
-import { OWNER_ID, resetFakes, seedPhysicalStore, seedProduct, seedStorefront } from "./fakes";
+import { OWNER_ID, resetFakes, seedPhysicalStore, seedProduct, seedStorefront, signUrl } from "./fakes";
 import { STORE_ID } from "../lib/store-config";
 import { pickRelated } from "../lib/related-picks";
 import { parseStorePage, StorePageError } from "../lib/store-page";
@@ -150,8 +151,25 @@ describe("product pages with related products", () => {
     const token = (await createStorefrontPreview(STORE_ID, OWNER_ID, storefront.id)).url.split("/").pop()!;
     const html = renderToStaticMarkup(await SharedPreview({ params: Promise.resolve({ token, path: ["p", unfinished.slug] }) }));
     expect(html).toContain("Checkout is off in this preview");
-    expect(html).toContain("How it reaches you");
+    expect(html).toContain("How delivery works");
+    expect(html).not.toContain('aria-label="Product images"');
     expect(html).not.toContain("Back to the editor");
+  });
+
+  it("shows optional showcase images in a shared digital preview with private image URLs", async () => {
+    const { storefront, unfinished } = catalog(false);
+    unfinished.cover_path = null;
+    const first = `${STORE_ID}/${unfinished.id}/covers/${randomUUID()}.png`;
+    const second = `${STORE_ID}/${unfinished.id}/covers/${randomUUID()}.png`;
+    unfinished.showcase_images = [first, second].map(path => ({ path, contentType: "image/png" }));
+    signUrl.mockImplementation(async (path: string) => ({ data: { signedUrl: `https://example.supabase.co/${path.split("/").pop()}` }, error: null }));
+    const token = (await createStorefrontPreview(STORE_ID, OWNER_ID, storefront.id)).url.split("/").pop()!;
+    const html = renderToStaticMarkup(await SharedPreview({ params: Promise.resolve({ token, path: ["p", unfinished.slug] }) }));
+    expect(html).toContain('aria-label="Product images"');
+    expect(html).toContain("Checkout is off in this preview");
+    expect(html).not.toContain(first);
+    expect(signUrl).toHaveBeenCalledWith(first, 600);
+    expect(signUrl).toHaveBeenCalledWith(second, 600);
   });
 });
 
