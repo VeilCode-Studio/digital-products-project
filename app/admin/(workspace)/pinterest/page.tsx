@@ -26,13 +26,15 @@ export default async function PinterestPage({ searchParams }: { searchParams: Pr
   const notice = flag === "connected" ? { kind: "ok" as const, message: "Pinterest is connected." }
     : flag === "declined" ? { kind: "declined" as const, message: "Pinterest wasn't connected: the approval was cancelled." }
     : flag === "error" ? { kind: "error" as const, message: message || "Pinterest couldn't be connected. Please try again." } : null;
-  const [overview, printfulInstalled] = await Promise.all([
-    pinterestOverview(storeId).catch((error: unknown) => { console.error("Pinterest unavailable", error instanceof Error ? error.message.slice(0, 200) : ""); return null as PinterestOverview | null; }),
-    appInstalled(storeId, "printful").catch(() => false),
-  ]);
+  const overview = await pinterestOverview(storeId).catch((error: unknown) => { console.error("Pinterest unavailable", error instanceof Error ? error.message.slice(0, 200) : ""); return null as PinterestOverview | null; });
+  // Links from the Research hub: ?tab=pins with a trend keyword or a product to make a Pin for.
+  const tab = (["overview", "catalogue", "pins", "settings"] as const).find((t) => t === params.tab) ?? "overview";
+  const keyword = typeof params.keyword === "string" ? params.keyword.trim().slice(0, 120) : "";
+  const productId = typeof params.product === "string" && /^[\w-]{1,100}$/.test(params.product) ? params.product : "";
+  const seed = keyword || productId ? { ...(keyword ? { keyword } : {}), ...(productId ? { productId } : {}) } : null;
   return <><NavSection href="/admin/pinterest" />
     {heading}
-    {overview ? <div className="pn-root"><PinterestAdmin initial={overview} notice={notice} printfulInstalled={printfulInstalled} /></div>
+    {overview ? <div className="pn-root"><PinterestAdmin initial={overview} notice={notice} initialTab={seed ? "pins" : tab} initialSeed={seed} /></div>
       : <section className="workspace-panel workspace-error" role="alert"><span className="eyebrow">TRY AGAIN SHORTLY</span><h1>Pinterest couldn&apos;t load.</h1><p>Reload the page in a moment.</p></section>}
   </>;
 }

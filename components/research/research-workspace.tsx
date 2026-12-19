@@ -1,17 +1,19 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ArrowUpRight, Clock3, Copy, Layers, Loader2, Package, Plus, Search, Store, TrendingUp, Truck, Users } from "lucide-react";
 import {
-  cjNotes, longestRunning, META_MEDIA, META_MIN_DAYS, STAGE_HINTS, STAGE_LABELS, STAGES, unitEconomics,
+  cjNotes, ideaSource, IDEA_SOURCE_LABELS, longestRunning, META_MEDIA, META_MIN_DAYS, STAGE_HINTS, STAGE_LABELS, STAGES, unitEconomics,
   type CjDetail, type CjProduct, type MetaAd, type MetaFilters, type MetaSearch, type ResearchCard, type ResearchProduct,
 } from "@/lib/research.types";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { dollars, metaLibraryUrl, researchApi } from "./api";
 import { ResearchDrawer } from "./research-drawer";
+import { PinterestResearch } from "@/components/pinterest-admin";
 
-type Tab = "meta" | "cj" | "manual";
+type Tab = "pinterest" | "meta" | "cj" | "manual";
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
 
 /** Other free places to check the same idea, opened in a new tab. */
@@ -82,10 +84,17 @@ function visibleAds(ads: MetaAd[], filters: AdFilters) {
   return list.filter((ad) => ad.versions >= filters.minVersions).sort((a, b) => score(b) - score(a));
 }
 
-export function ResearchWorkspace({ initialItems, meta, cj }: { initialItems: ResearchCard[]; meta: boolean; cj: boolean }) {
+export function ResearchWorkspace({ initialItems, meta, cj, pinterest, printful, initialSource }: {
+  initialItems: ResearchCard[]; meta: boolean; cj: boolean;
+  /** Null when the Pinterest app isn't installed (or Pinterest isn't switched on for PodStore). */
+  pinterest: { connected: boolean } | null; printful: boolean; initialSource: string | null;
+}) {
+  const router = useRouter();
+  const tabs = ([["pinterest", "Pinterest Trends"], ["meta", "Meta ads · UK & EU"], ["cj", "CJ suppliers"], ["manual", "Add your own"]] as const)
+    .filter(([id]) => id !== "pinterest" || pinterest);
   const [items, setItems] = useState(initialItems);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [tab, setTab] = useState<Tab>(meta ? "meta" : cj ? "cj" : "manual");
+  const [tab, setTab] = useState<Tab>(() => tabs.find(([id]) => id === initialSource)?.[0] ?? (meta ? "meta" : cj ? "cj" : "manual"));
   const [query, setQuery] = useState("");
   const [searched, setSearched] = useState("");
   const [pending, setPending] = useState<string | null>(null);
@@ -187,15 +196,15 @@ export function ResearchWorkspace({ initialItems, meta, cj }: { initialItems: Re
   return <div className="research">
     <section className="workspace-panel research-finder" aria-labelledby="finder-title">
       <div className="panel-heading">
-        <div><h2 id="finder-title">Find products</h2><p>Search what&apos;s advertising and what suppliers stock, then save the promising ones.</p></div>
+        <div><h2 id="finder-title">Find products</h2><p>Search what people look for on Pinterest, what&apos;s advertising and what suppliers stock, then save the promising ones to the board below.</p></div>
       </div>
       <div className="research-tabs" role="tablist" aria-label="Where to search">
-        {([["meta", "Meta ads · UK & EU"], ["cj", "CJ suppliers"], ["manual", "Add your own"]] as const).map(([id, label]) => (
+        {tabs.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} className={tab === id ? "active" : ""} onClick={() => { setTab(id); setError(""); }}>{label}</button>
         ))}
       </div>
 
-      {tab !== "manual" ? <form className="research-search" onSubmit={search}>
+      {tab === "pinterest" ? null : tab !== "manual" ? <form className="research-search" onSubmit={search}>
         <label className="research-search-field"><span className="sr-only">Search</span>
           <Search size={17} aria-hidden="true" />
           <input value={query} onChange={(event) => setQuery(event.target.value)} maxLength={100} placeholder={tab === "meta" ? "Try “posture corrector” or “pet hair remover”" : "Search CJ's catalogue, e.g. “led strip lights”"} />
@@ -229,10 +238,15 @@ export function ResearchWorkspace({ initialItems, meta, cj }: { initialItems: Re
       </div>}
 
       {error && <p className="form-error" role="alert">{error}</p>}
+      {tab === "pinterest" && pinterest && <div className="pn-root research-pinterest">
+        <PinterestResearch connected={pinterest.connected} printfulInstalled={printful}
+          onDraftPin={(keyword) => router.push(`/admin/pinterest?tab=pins&keyword=${encodeURIComponent(keyword)}`)}
+          onIdeaSaved={(idea) => upsert(idea as ResearchProduct)} />
+      </div>}
       {tab === "meta" && !meta && <p className="research-note">Meta search needs <code>META_ACCESS_TOKEN</code> in this environment. You can still open Meta&apos;s Ad Library below.</p>}
       {tab === "cj" && !cj && <p className="research-note">CJ search needs <code>CJ_API_KEY</code> in this environment.</p>}
 
-      {searched && tab !== "manual" && <div className="research-elsewhere">
+      {searched && (tab === "meta" || tab === "cj") && <div className="research-elsewhere">
         <span>Also check “{searched}” on</span>
         {elsewhere(searched).map((place) => <a key={place.label} href={place.href} target="_blank" rel="noopener noreferrer">{place.label} <ArrowUpRight size={13} /></a>)}
       </div>}
@@ -303,6 +317,7 @@ export function ResearchWorkspace({ initialItems, meta, cj }: { initialItems: Re
             {byStage[stage].map((item) => {
               const economics = unitEconomics(item);
               const days = longestRunning(item.ads);
+              const source = ideaSource(item);
               return <button key={item.id} type="button" className="research-card" onClick={() => setOpenId(item.id)}>
                 {item.image_url
                   // eslint-disable-next-line @next/next/no-img-element -- owner-supplied or CJ image, shown small
@@ -310,6 +325,7 @@ export function ResearchWorkspace({ initialItems, meta, cj }: { initialItems: Re
                   : null}
                 <strong>{item.title}</strong>
                 <span className="research-signals">
+                  {source !== "own" && <span className={`signal source is-${source}`}>{IDEA_SOURCE_LABELS[source]}</span>}
                   {item.kind === "digital" && <span className="signal digital">Digital</span>}
                   {days !== null && <span className={days >= 30 ? "signal strong" : "signal"}><Clock3 size={12} /> {days}d</span>}
                   {item.ads.length > 0 && <span className="signal"><Layers size={12} /> {item.ads.length} {item.ads.length === 1 ? "ad" : "ads"}</span>}
@@ -324,6 +340,6 @@ export function ResearchWorkspace({ initialItems, meta, cj }: { initialItems: Re
     </section>
 
     {open && <ResearchDrawer key={open.id} item={open} onClose={() => setOpenId(null)} onSaved={upsert}
-      onDeleted={(id) => { setItems((current) => current.filter((item) => item.id !== id)); setOpenId(null); }} cj={cj} />}
+      onDeleted={(id) => { setItems((current) => current.filter((item) => item.id !== id)); setOpenId(null); }} cj={cj} printful={printful} pinterest={!!pinterest} />}
   </div>;
 }

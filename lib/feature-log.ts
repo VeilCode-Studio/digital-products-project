@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Research hub: Pinterest Trends and next steps on every idea", area: "Grow", added: "2026-12-20", href: "/admin/research",
+    summary: "Product research now brings every source together: Pinterest Trends (when the Pinterest app is installed) sits beside Meta ads, CJ suppliers and your own ideas, and a saved trend lands on the board at once. Each idea card shows where it came from. The idea drawer offers Make it with Printful on product types that fit the idea, and Draft a Pin once its product is published, which opens the Pin composer with that product filled in. The Pinterest app keeps account, catalogue, Pins and settings, and links to Trends research." },
   { name: "Pinterest: single-product stores and digital products", area: "Grow", added: "2026-12-20", href: "/admin/pinterest",
     summary: "Each single-product store now has its own Pinterest catalogue feed with a feed check, beside the storefront feeds. Pins can link to any published product: storefront products, single-product stores and digital products, each with the three 2:3 designs. Digital products stay out of feeds and get ordinary Pins." },
   { name: "Pinterest", area: "Grow", added: "2026-12-19", href: "/admin/pinterest",

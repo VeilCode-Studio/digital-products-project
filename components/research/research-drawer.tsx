@@ -5,11 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight, Loader2, Plus, Search, Trash2, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Loader2, Pin, Plus, Search, Shirt, Trash2, X } from "lucide-react";
+import { productFits } from "@/lib/pinterest-shared";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { slugify } from "@/lib/store-input";
 import {
-  cjNotes, daysSince, STAGE_LABELS, STAGES, unitEconomics,
+  cjNotes, daysSince, ideaSource, IDEA_SOURCE_LABELS, STAGE_LABELS, STAGES, unitEconomics,
   type CjDetail, type CjProduct, type ResearchAd, type ResearchCard, type ResearchKind, type ResearchProduct, type ResearchSupplier, type Stage,
 } from "@/lib/research.types";
 import { centsInput, dollars, metaLibraryUrl, researchApi, toCents } from "./api";
@@ -22,8 +23,10 @@ const supplierForm = (supplier: ResearchSupplier | null): SupplierForm => ({
 
 const hostname = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return "Ad link"; } };
 
-export function ResearchDrawer({ item, onClose, onSaved, onDeleted, cj }: {
+export function ResearchDrawer({ item, onClose, onSaved, onDeleted, cj, printful, pinterest }: {
   item: ResearchCard; onClose: () => void; onSaved: (item: ResearchProduct, store?: ResearchCard["store"]) => void; onDeleted: (id: string) => void; cj: boolean;
+  /** Whether the Printful and Pinterest apps are installed: each adds a next step. */
+  printful: boolean; pinterest: boolean;
 }) {
   const router = useRouter();
   const [title, setTitle] = useState(item.title);
@@ -110,7 +113,7 @@ export function ResearchDrawer({ item, onClose, onSaved, onDeleted, cj }: {
     <button type="button" className="research-backdrop" aria-label="Close" onClick={onClose} tabIndex={-1} />
     <aside ref={panel} tabIndex={-1} className="research-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
       <header className="research-drawer-head">
-        <div><span className="eyebrow">PRODUCT IDEA</span><h2 id="drawer-title">{title || "Untitled"}</h2></div>
+        <div><span className="eyebrow">PRODUCT IDEA{ideaSource(item) !== "own" && <> · FROM {IDEA_SOURCE_LABELS[ideaSource(item)].toUpperCase()}</>}</span><h2 id="drawer-title">{title || "Untitled"}</h2></div>
         <button type="button" className="research-icon-button" onClick={onClose} aria-label="Close"><X size={18} /></button>
       </header>
 
@@ -198,6 +201,20 @@ export function ResearchDrawer({ item, onClose, onSaved, onDeleted, cj }: {
               <button type="button" className="button primary" onClick={createStore} disabled={!!pending || !slug || !title.trim()}>{pending === "store" ? "Creating…" : <>{digital ? "Create draft" : "Create store"} <ArrowRight size={16} /></>}</button>
             </div>
           </>}
+          {printful && !digital && <div className="research-make">
+            <p><Shirt size={15} aria-hidden="true" /> <span><strong>Make it with Printful.</strong> Open the product builder on a print-on-demand type that fits this idea, design it, and it&apos;s added as a product.</span></p>
+            <div className="research-make-links">
+              {productFits(title).map(({ type }) => <Link key={type.key} className="button secondary" href={`/admin/printful?type=${type.key}`}>{type.label} <ArrowUpRight size={14} /></Link>)}
+            </div>
+          </div>}
+          {pinterest && item.store && <div className="research-make">
+            <p><Pin size={15} aria-hidden="true" /> <span><strong>Draft a Pin.</strong> {item.store.status === "published"
+              ? "Open the Pin composer with this product, its designs and its link filled in. Nothing posts until you publish it."
+              : "Once this product is published, you can turn it into a Pin from here."}</span></p>
+            {item.store.status === "published" && <div className="research-make-links">
+              <Link className="button secondary" href={`/admin/pinterest?product=${encodeURIComponent(item.store_product_id ?? "")}`}>Draft a Pin <ArrowRight size={14} /></Link>
+            </div>}
+          </div>}
         </section>
       </div>
 
