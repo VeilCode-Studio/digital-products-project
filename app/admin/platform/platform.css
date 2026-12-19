@@ -719,10 +719,10 @@
 .landing-theme-swatch.is-classic i { background: #f4f6fb; }
 .landing-theme-swatch.is-classic i:nth-child(3) { background: #fff; border-radius: 99px; }
 .landing-theme-swatch.is-classic b { inset: 0; width: auto; height: auto; border-radius: 0; background: linear-gradient(90deg, transparent, #2b59ff33); }
-.landing-theme-swatch.is-dark { background: radial-gradient(60% 80% at 80% 10%, #4f46e540, transparent), #07080d; }
+.landing-theme-swatch.is-dark { background: radial-gradient(60% 80% at 80% 10%, #14b8a640, transparent), #07080d; }
 .landing-theme-swatch.is-dark i { background: #eef1f8; }
-.landing-theme-swatch.is-dark i:nth-child(2) { background: linear-gradient(90deg, #b4a5ff, #5b8bff); }
-.landing-theme-swatch.is-dark i:nth-child(3) { background: #3b6bff; }
+.landing-theme-swatch.is-dark i:nth-child(2) { background: linear-gradient(90deg, #d1fae5, #2dd4bf); }
+.landing-theme-swatch.is-dark i:nth-child(3) { background: #2dd4bf; }
 .landing-theme-swatch.is-dark b { background: #151826; border: 1px solid #ffffff1f; }
 .landing-theme-swatch.is-light { background: #f7f8fb; border: 1px solid #e3e7ef; }
 .landing-theme-swatch.is-light i { background: #0f172a; }

@@ -19,7 +19,8 @@ import { connectConfigured, connectEnabled, currentStripeConnection, oauthAvaila
 import { STORE_ID } from "@/lib/store-config";
 import { suggestedStripeCountry } from "@/lib/stripe-countries";
 import { SIDEBAR_COOKIE } from "@/components/sidebar-toggle";
-import { integrationAlerts, INTEGRATION_NAMES } from "@/lib/integration-health";
+import { integrationAlerts } from "@/lib/integration-health";
+import { IntegrationAlertBanner } from "@/components/integration-alert-banner";
 import '../billing.css';
 
 /** What the Connect Stripe banner needs, or null when there's nothing to prompt (connected, original store, or Stripe unavailable). */
@@ -70,7 +71,7 @@ export default async function WorkspaceLayout({
           : storePath(storeId) || "/"
       }
     >
-      {failing.map((a) => <div key={a.provider} role="alert" className="workspace-integration-alert"><span><strong>{INTEGRATION_NAMES[a.provider]} stopped working.</strong> {a.message}</span><Link href="/admin/platform#integrations">See how to fix it ↗</Link></div>)}
+      {failing.map((a) => <IntegrationAlertBanner key={a.provider} alert={a} />)}
       {stripe && <ConnectStripeBanner status={stripe.status} country={stripe.country} oauthAvailable={oauthAvailable()} />}
       {billing!==undefined&&!hasSellingAccess(billing)&&<div className="workspace-billing-notice"><span>Your workspace has a 14-day trial. Choose a subscription to continue afterwards. Your login and saved work stay available.</span><Link href="/admin/billing">Plans & billing ↗</Link></div>}
       {expired && <SubscriptionExpiredDialog kind={expired} storeId={storeId} />}
