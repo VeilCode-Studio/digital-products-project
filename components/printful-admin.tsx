@@ -4,7 +4,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ArrowLeft, Check, ImagePlus, LoaderCircle, Plug, Printer, RefreshCw, Search, Sparkles, TriangleAlert, Unplug } from "lucide-react";
+import {
+  ArrowLeft, ArrowRight, Check, CreditCard, ExternalLink, ImagePlus, LoaderCircle, Palette, Plug, Printer, RefreshCw, Search, ShieldCheck, Shirt, Sparkles, TriangleAlert, Truck, Unplug,
+} from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -64,24 +66,7 @@ export function PrintfulAdmin({ initial, notice, storefronts }: { initial: Print
   if (!overview.configured) {
     return <section className="workspace-panel" role="status"><span className="eyebrow">COMING SOON</span><h2>Printful isn&apos;t switched on yet</h2><p className="muted">PodStore is finishing its Printful set-up. Check back shortly.</p></section>;
   }
-  if (!c) {
-    return (
-      <section className="workspace-panel pf-connect">
-        <div className="pf-connect-icon"><Printer size={26} aria-hidden="true" /></div>
-        <div>
-          <h2>Connect your Printful account</h2>
-          <p className="muted">Printful prints and ships each order for you. You approve PodStore on Printful&apos;s own page; we never see your Printful password. Printful charges your Printful billing method for each order it makes.</p>
-          <ul className="pf-steps">
-            <li><Check size={15} aria-hidden="true" /> Make products from Printful&apos;s catalogue with your artwork</li>
-            <li><Check size={15} aria-hidden="true" /> Orders go to Printful when your customer pays</li>
-            <li><Check size={15} aria-hidden="true" /> Tracking is emailed to your customer when it ships</li>
-          </ul>
-          <a className="action-btn is-primary" href="/api/admin/printful/connect"><Plug size={16} aria-hidden="true" /> Connect Printful</a>
-          <p className="pf-hint">No Printful account? <a href="https://www.printful.com/auth/register" target="_blank" rel="noopener noreferrer">Create one free</a>, add a billing method, then come back.</p>
-        </div>
-      </section>
-    );
-  }
+  if (!c) return <ConnectHero />;
 
   return (
     <>
@@ -135,6 +120,55 @@ export function PrintfulAdmin({ initial, notice, storefronts }: { initial: Print
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+function ConnectHero() {
+  return (
+    <section className="workspace-panel pf-hero">
+      <div className="pf-hero-copy">
+        <span className="pf-kicker"><Printer aria-hidden="true" /> Print on demand · free on every plan</span>
+        <h2>Sell your designs on tees, hoodies and mugs, with no stock to buy or parcels to pack.</h2>
+        <p className="pf-lede">Connect your Printful account once. You make the product here, your customer pays you, and Printful prints and ships it for you.</p>
+        <ol className="pf-how">
+          <li>
+            <span className="pf-how-icon"><Palette aria-hidden="true" /></span>
+            <div><strong>Make it here</strong><small>Choose a product from Printful&apos;s catalogue, add your artwork and set your price.</small></div>
+          </li>
+          <li>
+            <span className="pf-how-icon"><CreditCard aria-hidden="true" /></span>
+            <div><strong>Your customer pays you</strong><small>The order goes to Printful straight away, or waits until you approve it.</small></div>
+          </li>
+          <li>
+            <span className="pf-how-icon"><Truck aria-hidden="true" /></span>
+            <div><strong>Printful prints and ships it</strong><small>Printful charges you its cost for each order. Your customer gets tracking by email.</small></div>
+          </li>
+        </ol>
+        <div className="pf-cta">
+          <a className="action-btn is-primary pf-cta-main" href="/api/admin/printful/connect"><Plug aria-hidden="true" /> Connect Printful <ArrowRight aria-hidden="true" /></a>
+          <a className="pf-cta-alt" href="https://www.printful.com/auth/register" target="_blank" rel="noopener noreferrer">New to Printful? Create a free account <ExternalLink aria-hidden="true" /></a>
+        </div>
+        <p className="pf-trust"><ShieldCheck aria-hidden="true" /> You approve PodStore on Printful&apos;s own site. We never see your Printful password, and you can disconnect at any time.</p>
+      </div>
+
+      <div className="pf-hero-art" aria-hidden="true">
+        <div className="pf-art-link"><span>PodStore</span><i /><span>Printful</span></div>
+        <div className="pf-art-card">
+          <div className="pf-art-product"><Shirt strokeWidth={1.2} /><span className="pf-art-print" /></div>
+          <div className="pf-art-meta">
+            <strong>Your design tee</strong>
+            <span>S · M · L · XL · 4 colours</span>
+          </div>
+          <dl className="pf-art-money">
+            <div><dt>You charge</dt><dd>$24.99</dd></div>
+            <div><dt>Printful&apos;s cost</dt><dd>−$13.50</dd></div>
+            <div className="is-keep"><dt>You keep</dt><dd>$11.49</dd></div>
+          </dl>
+          <small className="pf-art-example">Example. You see the real costs while you make each product.</small>
+        </div>
+        <div className="pf-art-toast"><span className="pf-dot is-ok" /><div><strong>Shipped by Printful</strong><small>Tracking emailed to your customer</small></div></div>
+      </div>
+    </section>
   );
 }
 
@@ -209,7 +243,7 @@ function Builder({ storefronts, disabled, onCreated }: { storefronts: Storefront
   if (detail) return <Designer detail={detail} storefronts={storefronts} onBack={() => setDetail(null)} onCreated={onCreated} />;
   return (
     <section className="workspace-panel">
-      <div className="panel-heading"><div><span className="eyebrow">STEP 1 OF 4</span><h2>Choose a product</h2></div></div>
+      <div className="pf-head"><span className="pf-step">Step 1 of 4</span><h2>Choose a product</h2><p className="muted">Everything here ships to US customers. Open one to add your artwork.</p></div>
       <div className="pf-filters">
         <label className="pf-search"><Search size={15} aria-hidden="true" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search loaded products" aria-label="Search products" /></label>
         <select value={category ?? ""} aria-label="Category" onChange={(e) => { const v = e.target.value ? Number(e.target.value) : null; setCategory(v); void load(0, v, true); }}>
