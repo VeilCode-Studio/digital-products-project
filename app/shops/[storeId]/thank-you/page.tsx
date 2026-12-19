@@ -6,6 +6,8 @@ import { findOrder } from "@/lib/orders";
 import { storePath, STORE_UUID } from "@/lib/storefront-paths";
 import { digitalOffers } from "@/lib/thank-you-offers";
 import { ThankYouOffers } from "@/components/site/thank-you-offers";
+import { pinterestForStorefront } from "@/lib/pinterest";
+import { PinterestEvent } from "@/components/storefront/pinterest";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Your purchase", robots: { index: false, follow: false } };
 export default async function ThankYou({ params, searchParams }: { params: Promise<{ storeId: string }>; searchParams: Promise<{ ref?: string }> }) {
@@ -18,5 +20,13 @@ export default async function ThankYou({ params, searchParams }: { params: Promi
   const order = checkout?.stripe_session_id ? await findOrder(checkout.stripe_session_id) : null;
   const paid = order?.store_id === storeId;
   const offers = paid ? await digitalOffers(ref, storeId) : { code: null, products: [] };
-  return <main className="login-page"><section className="login-panel"><h1>{paid ? "Thank you for your purchase." : "Checking your payment"}</h1><p>{paid ? "Your download link will arrive at the email you used at checkout." : "Payment confirmation may take a moment. Your order email will confirm when it succeeds."}</p><ThankYouOffers offers={offers} /><Link href={storePath(storeId)}>Back to {store.name}</Link><p><a href={`mailto:${store.support_email}`}>Contact support</a></p></section></main>;
+  // The Pinterest tag's checkout, with the checkout id as event_id so it pairs with the server's event (lib/pinterest.ts).
+  const cart = paid ? checkout?.cart_snapshot : null;
+  const pinterest = cart?.storefrontId ? await pinterestForStorefront(storeId, cart.storefrontId).catch(() => null) : null;
+  const pinCheckout = pinterest?.tagId && cart && order && checkout ? {
+    event_id: checkout.id, order_id: order.id, currency: (order.currency ?? cart.currency).toUpperCase(),
+    value: (order.amount_total ?? checkout.amount) / 100, order_quantity: cart.lines.reduce((sum, line) => sum + line.quantity, 0),
+    line_items: cart.lines.map((line) => ({ product_id: line.variantId ?? line.productId, product_name: line.name, product_price: line.unitAmount / 100, product_quantity: line.quantity })),
+  } : null;
+  return <main className="login-page"><section className="login-panel"><h1>{paid ? "Thank you for your purchase." : "Checking your payment"}</h1><p>{paid ? "Your download link will arrive at the email you used at checkout." : "Payment confirmation may take a moment. Your order email will confirm when it succeeds."}</p><ThankYouOffers offers={offers} />{pinCheckout && <PinterestEvent event="checkout" data={pinCheckout} />}<Link href={storePath(storeId)}>Back to {store.name}</Link><p><a href={`mailto:${store.support_email}`}>Contact support</a></p></section></main>;
 }

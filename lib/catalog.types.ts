@@ -194,6 +194,10 @@ export type AdAttribution = {
   url: string | null;
   fbc?: string | null;
   fbp?: string | null;
+  /** Pinterest conversions were on for this checkout and the shopper had not opted out (lib/pinterest.ts). */
+  pinterest?: boolean;
+  /** Pinterest click id from the _epik cookie. */
+  epik?: string | null;
 };
 
 export type Checkout = {

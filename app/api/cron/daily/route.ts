@@ -9,6 +9,7 @@ import { sendExpiryNotices } from "@/lib/subscription-expiry";
 import { checkCjHealth } from "@/lib/integration-checks";
 import { checkCjWallet } from "@/lib/cj-wallet";
 import { syncPrintfulOrders } from "@/lib/printful";
+import { publishDuePins, refreshPinterestTokens, retryPinterestEvents } from "@/lib/pinterest";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -33,7 +34,7 @@ export async function GET(req: Request) {
   // CJ allows about a call a second, so its tasks share the minute: a health check (alerts the owner if the
   // key or API access stopped working), tracking, then prices.
   const tasks: [string, () => Promise<unknown>][] = [
-    ["reviewRequests", () => sendReviewRequests()], ["cjHealth", () => checkCjHealth()], ["cjWallet", () => checkCjWallet()], ["cjOrders", () => syncCjOrders(30, 15_000)], ["cjPrices", () => checkCjPrices(25, 25_000)], ["cjSubscriptions", () => renewCjSubscriptions()], ["cleanup", () => cleanupStaleRecords()], ["expiryNotices", () => sendExpiryNotices()], ["printfulOrders", () => syncPrintfulOrders(40, 20_000)],
+    ["reviewRequests", () => sendReviewRequests()], ["cjHealth", () => checkCjHealth()], ["cjWallet", () => checkCjWallet()], ["cjOrders", () => syncCjOrders(30, 15_000)], ["cjPrices", () => checkCjPrices(25, 25_000)], ["cjSubscriptions", () => renewCjSubscriptions()], ["cleanup", () => cleanupStaleRecords()], ["expiryNotices", () => sendExpiryNotices()], ["printfulOrders", () => syncPrintfulOrders(40, 20_000)], ["pinterestPins", () => publishDuePins(40)], ["pinterestEvents", () => retryPinterestEvents(50)], ["pinterestTokens", () => refreshPinterestTokens(25)],
   ];
   for (const [name, task] of tasks) {
     try { results[name] = await task(); }

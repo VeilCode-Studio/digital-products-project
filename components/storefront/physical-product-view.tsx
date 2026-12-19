@@ -1,3 +1,6 @@
+import { Fragment } from "react";
+import { pinterestForStorefront } from "@/lib/pinterest";
+import { PinterestEvent, PinterestSave } from "@/components/storefront/pinterest";
 import { shopperApps } from "@/lib/workspace-apps";
 import { STORE_ID } from "@/lib/store-config";
 import type { Storefront } from "@/lib/storefront";
@@ -91,6 +94,10 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
   ].filter((item): item is { href: string; label: string } => item !== null);
   const pixels = !sharedPreview && (store.brand.tiktokPixelId || store.brand.metaPixelId);
   const canonical = await publicProductUrl({ ...store.product, kind: "physical" });
+  // The Pinterest app, for storefront products: the optional Save button and the tag's product page visit.
+  const pinterest = !sharedPreview && !studio && !store.product.draft && store.product.storefront_id
+    ? await pinterestForStorefront(store.product.store_id ?? STORE_ID, store.product.storefront_id).catch(() => null) : null;
+  const pinMedia = hero.data.media.find((item) => item.kind === "image");
 
   return (
     <StoreFrame store={store} nav={nav} sharedPreview={sharedPreview} announcement={announcement?.type === "announcement" ? announcement.data.text : undefined} countdownEndsAt={announcement?.type === "announcement" && (await shopperApps(store.product.store_id ?? STORE_ID)).includes("countdown") ? announcement.data.endsAt : null} onStorePage>
@@ -101,11 +108,13 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
       {!store.product.draft && !sharedPreview && <JsonLd data={await productBreadcrumb(store.product, canonical)} />}
       <main id="top">
         {cancelled && <p className="st-shell st-notice" role="status">Checkout was cancelled and you haven&apos;t been charged.</p>}
+        {pinterest?.tagId && <PinterestEvent event="pagevisit" data={{ currency: store.product.currency.toUpperCase(), line_items: store.variants.slice(0, 1).map((v) => ({ product_id: v.id, product_name: store.product.name, product_price: v.price / 100 })) }} />}
         {sections.map((section) => section.type === "hero"
-          ? <ProductHero key={section.id} productId={store.product.id} name={store.product.name} tagline={store.product.tagline}
+          ? <Fragment key={section.id}><ProductHero productId={store.product.id} name={store.product.name} tagline={store.product.tagline}
               headline={section.data.headline} subheadline={section.data.subheadline} media={section.data.media}
               highlights={section.data.highlights} badges={section.data.badges} offers={section.data.offers} rating={rating} variants={store.variants} options={store.options}
               shipping={store.shipping} currency={store.product.currency} mediaBase={store.mediaBase} draft={store.product.draft} initialVariant={variant} freeShipping={freeShipping} stockAlertsStore={stockAlertsStore} />
+              {pinterest?.saveButton && pinMedia && <div className="st-shell st-pin-row"><PinterestSave url={canonical} media={store.mediaBase + pinMedia.path} description={store.product.tagline ? `${store.product.name} - ${store.product.tagline}` : store.product.name} /></div>}</Fragment>
           : section.type === "related"
             ? <RelatedProducts key={section.id} id={section.id} title={section.data.title} layout={section.data.layout}
                 products={related ? pickRelated(store.product.id, related.products, section.data, related.collections) : []} />

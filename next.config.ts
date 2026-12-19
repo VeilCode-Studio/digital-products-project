@@ -16,7 +16,7 @@ function storefrontImages(): NonNullable<NextConfig["images"]>["remotePatterns"]
 // can be checked before it's enforced.
 const CSP_REPORT_ONLY = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://js.stripe.com https://analytics.tiktok.com https://connect.facebook.net https://va.vercel-scripts.com",
+  "script-src 'self' 'unsafe-inline' https://js.stripe.com https://analytics.tiktok.com https://connect.facebook.net https://s.pinimg.com https://va.vercel-scripts.com",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "media-src 'self' blob: https:",

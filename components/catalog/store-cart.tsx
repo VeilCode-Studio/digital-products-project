@@ -14,6 +14,7 @@ import type { SiteProduct, StoreSite } from "@/lib/store-site";
 import { discountedUnit, offerFor } from "@/lib/store-page";
 import type { CartSelection } from "@/lib/cart-types";
 import { leftForFreeShipping, type FreeShipping } from "@/lib/free-shipping";
+import { pinterestCartData, trackPinterest } from "@/components/storefront/pinterest";
 
 // The shopper's bag and saved items for one storefront. Both live in this browser only (no account
 // needed), so the storefront's own styles drive everything here: no dashboard UI kit is involved.
@@ -229,6 +230,12 @@ export function StoreCartProvider({
     setError("");
     setSavedOpen(false);
     setOpened(true);
+    // The Pinterest tag (when the storefront has one and the shopper hasn't opted out); ids match the catalogue feed.
+    if (!demo) {
+      const chosen = product.variants.find((v) => v.id === variant);
+      const unit = chosen?.price ?? product.price;
+      trackPinterest("addtocart", pinterestCartData([{ product_id: (product.kind === "digital" ? null : variant) ?? product.id, product_name: product.name, product_price: unit != null ? unit / 100 : undefined, product_quantity: product.kind === "digital" ? 1 : quantity }], product.currency));
+    }
   }
   const live = (id: string) => products.find((p) => p.id === id && (demo || !p.draft));
   const resolved = items.map((item, index) => {

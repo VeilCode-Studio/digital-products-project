@@ -13,6 +13,8 @@ import { PageEffects } from "./page-effects";
 import { requestedPublishedSite } from "@/lib/storefront-request";
 import { siteBaseForRequest } from "@/lib/site-domains";
 import { SiteLegalPage } from "@/components/catalog/site-pages";
+import { pinterestForStorefront } from "@/lib/pinterest";
+import { AdChoices } from "@/components/storefront/tiktok";
 
 // One layout for /support, /privacy, /terms, /refunds and /data-deletion. Styles: app/studio.css (.vc-legal).
 
@@ -34,8 +36,22 @@ export async function LegalPage({ kind, storeId: requested }: { kind: LegalKind;
   const doc = legalDocument(kind, support, store?.name);
   // Inside a published storefront the policies wear the store's own look (the storefront layout wraps this page).
   const site = requested && store ? await requestedPublishedSite(storeId).catch(() => null) : null;
-  if (site)
-    return <SiteLegalPage site={site} kind={kind} doc={legalDocument(kind, support, site.name)} base={await siteBaseForRequest(storeId)} support={support} updated={dateFormat.format(new Date(LEGAL_UPDATED))} />;
+  if (site) {
+    const siteDoc = legalDocument(kind, support, site.name);
+    // A storefront using the Pinterest tag says so in its privacy policy and offers the opt-out there.
+    const pinterest = kind === "privacy" && site.id ? await pinterestForStorefront(storeId, site.id).catch(() => null) : null;
+    const pinterestTag = !!pinterest?.tagId && site.checkoutEnabled !== false;
+    if (pinterestTag) siteDoc.sections.push({
+      heading: "Pinterest advertising",
+      paragraphs: [
+        `${site.name} uses the Pinterest tag to measure its ads on Pinterest. When you visit, add something to your bag or check out, your browser tells Pinterest which page or product it was, and Pinterest may connect that to your Pinterest account if you have one. Pinterest's privacy policy explains how it uses this.`,
+        pinterest.conversions ? "When you place an order after coming from Pinterest, we also send Pinterest the order's value, the products and a scrambled (hashed) form of your email address, name and delivery area, so it can count the sale once. We never send these in readable form." : "",
+        "We don't load the Pinterest tag if your browser sends Global Privacy Control, or after you opt out below.",
+      ].filter(Boolean),
+    });
+    return <SiteLegalPage site={site} kind={kind} doc={siteDoc} base={await siteBaseForRequest(storeId)} support={support} updated={dateFormat.format(new Date(LEGAL_UPDATED))}
+      extra={pinterestTag ? <section id="choices"><h2>Your privacy choices</h2><p>You can opt out of us sharing your information with Pinterest for advertising. Your choice applies to this browser.</p><AdChoices platforms="Pinterest" /></section> : null} />;
+  }
   return (
     <div id={ROOT_ID} className={`vc ${monaSans.variable}`}>
       <PageEffects rootId={ROOT_ID} />

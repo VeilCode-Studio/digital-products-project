@@ -136,6 +136,7 @@ export function SiteLegalPage({
   base,
   support,
   updated,
+  extra,
 }: {
   site: StoreSite;
   kind: LegalKind;
@@ -143,6 +144,8 @@ export function SiteLegalPage({
   base: string;
   support: string;
   updated: string;
+  /** Anything the store adds after the policy text, such as ad choices. */
+  extra?: React.ReactNode;
 }) {
   return (
     <main className="catalog-legal">
@@ -184,6 +187,7 @@ export function SiteLegalPage({
               ))}
             </section>
           ))}
+          {extra}
           <aside className="catalog-legal-contact">
             <Mail size={20} aria-hidden="true" />
             <div>
