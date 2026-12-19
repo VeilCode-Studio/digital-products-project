@@ -2,6 +2,8 @@
 
 .pn-root .workspace-panel { padding: 24px 26px; }
 .pn-root a.action-btn { text-decoration: none; }
+/* app/globals.css gives every label a 23px bottom margin; these screens space their own fields. */
+.pn-root label { margin: 0; line-height: 1.4; }
 .pn-stack { display: grid; gap: 18px; min-width: 0; }
 .pn-head { display: grid; gap: 4px; margin-bottom: 14px; }
 .pn-head h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.025em; }
