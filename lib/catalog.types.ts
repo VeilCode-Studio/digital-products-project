@@ -110,7 +110,7 @@ export type ProductVariant = {
   /** Supplier costs and margin watch (lib/margins.ts), in the product's currency. */
   unit_cost?: number | null;
   supplier_shipping?: number | null;
-  cost_source?: "manual" | "order" | "cj" | null;
+  cost_source?: "manual" | "order" | "cj" | "printful" | null;
   cost_updated_at?: string | null;
   supplier_checked_at?: string | null;
   supplier_price_seen?: number | null;

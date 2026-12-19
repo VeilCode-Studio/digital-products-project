@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { marginPercent, positionFor, printDpi, printfulSku, printfulVariantId, suggestedPrice } from "@/lib/printful-shared";
+import { open, seal } from "@/lib/secret-box";
+
+describe("printful SKUs", () => {
+  it("round-trips a catalogue variant id", () => {
+    expect(printfulVariantId(printfulSku(4012))).toBe(4012);
+  });
+  it("ignores other suppliers and junk", () => {
+    expect(printfulVariantId("cj:123")).toBeNull();
+    expect(printfulVariantId("printful:abc")).toBeNull();
+    expect(printfulVariantId("printful:-3")).toBeNull();
+    expect(printfulVariantId(null)).toBeNull();
+  });
+});
+
+describe("positionFor", () => {
+  const area = { width: 12, height: 16 };
+  it("centres the artwork horizontally at the chosen scale", () => {
+    expect(positionFor(area, 0.5, 0, 1)).toEqual({ width: 6, height: 6, left: 3, top: 0 });
+  });
+  it("moves the artwork down with the offset", () => {
+    expect(positionFor(area, 0.5, 1, 1).top).toBe(10);
+  });
+  it("shrinks tall artwork to fit the print area's height", () => {
+    const p = positionFor(area, 1, 0, 2);
+    expect(p.height).toBe(16);
+    expect(p.width).toBe(8);
+    expect(p.left).toBe(2);
+  });
+  it("clamps bad input", () => {
+    const p = positionFor(area, Number.NaN, 5, -1);
+    expect(p.width).toBe(12);
+    expect(p.top).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("pricing", () => {
+  it("suggests a .99 price that leaves at least the margin", () => {
+    const price = suggestedPrice(1295);
+    expect(price % 100).toBe(99);
+    expect(marginPercent(price, 1295)).toBeGreaterThanOrEqual(40);
+  });
+  it("reports margin and dpi", () => {
+    expect(marginPercent(2000, 1500)).toBe(25);
+    expect(marginPercent(0, 100)).toBeNull();
+    expect(printDpi(3000, { width: 10, height: 10, top: 0, left: 0 })).toBe(300);
+  });
+});
+
+describe("secret box", () => {
+  it("opens what it sealed, only with the same secret and purpose", () => {
+    const sealed = seal("token-value", "secret-one", "printful-token");
+    expect(sealed.startsWith("v1.")).toBe(true);
+    expect(sealed).not.toContain("token-value");
+    expect(open(sealed, "secret-one", "printful-token")).toBe("token-value");
+    expect(open(sealed, "secret-two", "printful-token")).toBeNull();
+    expect(open(sealed, "secret-one", "other")).toBeNull();
+    expect(open("v1.garbage", "secret-one", "printful-token")).toBeNull();
+  });
+});

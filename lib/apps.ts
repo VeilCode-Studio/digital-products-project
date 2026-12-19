@@ -8,7 +8,7 @@ import type { StoreSite } from "./store-site";
 // settings, so installing it again picks up where it left off. Anything a customer already paid for keeps
 // working: gift cards that were sold can still be spent at checkout.
 
-export type AppCategory = "Sell more" | "Marketing";
+export type AppCategory = "Sell more" | "Marketing" | "Fulfilment";
 
 export type AppDefinition = {
   name: string;
@@ -24,7 +24,7 @@ export type AppDefinition = {
   keeps: string;
   /** A plan note, when part of the app needs one. */
   planNote?: string;
-  icon: "gift" | "users" | "timer" | "shopping-bag" | "search" | "truck" | "bell" | "popup";
+  icon: "gift" | "users" | "timer" | "shopping-bag" | "search" | "truck" | "bell" | "popup" | "printer";
   /** The date it became an app, YYYY-MM-DD. */
   added: string;
 };
@@ -149,6 +149,22 @@ export const APPS = {
     icon: "popup",
     added: "2026-12-19",
   },
+  printful: {
+    name: "Printful print-on-demand",
+    category: "Fulfilment",
+    tagline: "Put your designs on tees, hoodies, mugs and posters. Printful prints and ships each order for you.",
+    adds: [
+      "Connect your own Printful account in one click",
+      "Pick a product from Printful’s catalogue, upload your artwork and get mockup photos made for you",
+      "Printful’s cost and your margin beside every price, before you publish",
+      "Paid orders go to Printful automatically (or wait for your approval), and tracking comes back to your customer by email",
+    ],
+    setup: { label: "Connect Printful", href: "/admin/printful" },
+    stops: "New orders are no longer sent to Printful; you’d order them yourself.",
+    keeps: "Your Printful products, their designs and your connection stay, ready for when you install it again.",
+    icon: "printer",
+    added: "2026-12-19",
+  },
 } as const satisfies Record<string, AppDefinition>;
 
 export type AppKey = keyof typeof APPS;
@@ -161,6 +177,7 @@ export const APP_NAV: Partial<Record<string, AppKey>> = {
   "/admin/gift-cards": "gift_cards",
   "/admin/affiliates": "affiliates",
   "/admin/popups": "popups",
+  "/admin/printful": "printful",
 };
 
 /**

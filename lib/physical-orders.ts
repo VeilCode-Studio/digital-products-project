@@ -73,6 +73,8 @@ export async function recordPhysicalOrder(session: Stripe.Checkout.Session, chec
     await sendOrderConfirmation(order);
     await markConfirmationSent(order.id);
   }
+  // Printed items go to the merchant’s Printful store (lib/printful.ts); this never throws.
+  if (inserted) await (await import("./printful")).queuePrintfulOrder(order);
   if (inserted && checkout.attribution && checkout.store_id === STORE_ID) {
     // Ads measurement must never hold up an order: log and carry on.
     let brand = null;

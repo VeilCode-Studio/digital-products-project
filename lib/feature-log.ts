@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Printful print-on-demand", area: "Sell", added: "2026-12-19", href: "/admin/printful",
+    summary: "An app that connects each merchant’s own Printful account. Pick a product from Printful’s catalogue, upload artwork, place it, get mockup photos, and see Printful’s cost and the margin beside each price; it becomes a draft product with colour and size options. Paid orders go to Printful automatically (or wait for approval), failures email the owner with a Retry button, and shipments update the order and email tracking to the customer." },
   { name: "Pop-up campaigns", area: "Grow", added: "2026-12-19", href: "/admin/popups",
     summary: "An app for storefront pop-ups: start from templates like Black Friday, Christmas, a sign-up offer or an exit offer, in your brand colours. Choose a centred pop-up, corner slide-in, full-screen takeover or bar, add an image, a discount code, an email sign-up or a countdown, set dates, storefronts and who sees it, and see views, clicks, sign-ups and orders. Assistants can draft them too." },
   { name: "CJ wallet planner", area: "Platform", added: "2026-12-19", href: "/admin/platform#cj-wallet",
