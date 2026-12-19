@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import {
   ArrowRight, BadgeCheck, BookmarkPlus, CalendarClock, Check, ChevronDown, ChevronUp, Copy, ExternalLink, Eye, FileCheck2,
   Globe2, ImageIcon, LineChart, LoaderCircle, Pin, Plug, Plus, RefreshCw, Search, Send, ShieldAlert, ShoppingBag, Sparkles,
-  Trash2, TriangleAlert, Unplug, Users, X,
+  Trash2, TriangleAlert, Unplug, Users, X, Database, PencilLine,
 } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -196,7 +196,7 @@ function OverviewTab({ data, goTo }: { data: Overview; goTo: (tab: Tab) => void 
   return (
     <div className="pn-stack">
       {data.accessTier === "trial" && (
-        <p className="pn-notice is-info" role="status"><ShieldAlert size={15} /> PodStore&apos;s Pinterest app is on Trial access while Pinterest reviews it. Until then, Pins published from PodStore are visible only to you on Pinterest. Research, the feed, the tag and conversions work normally.</p>
+        <TrialCallout />
       )}
       <section className="workspace-panel">
         <div className="pn-head"><span className="pn-step">Set up</span><h2>Your storefronts on Pinterest</h2></div>
@@ -689,15 +689,41 @@ function CatalogueTab({ data, connected }: { data: Overview; connected: boolean 
         </ul>
       </section>
       <section className="workspace-panel">
-        <div className="pn-head"><span className="pn-step">In Pinterest</span><h2>Feeds Pinterest has</h2></div>
-        {!connected ? <p className="pn-muted">Connect Pinterest to see the feeds in your account and their status.</p> : feeds === null ? (
-          <button type="button" className="action-btn is-neutral" disabled={busy === "feeds"} onClick={() => void loadFeeds()}>{busy === "feeds" ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />} Check my Pinterest catalogues</button>
-        ) : feeds.length === 0 ? <p className="pn-muted">No feeds in your Pinterest account yet.</p> : (
+        <div className="pn-head-row">
+          <div className="pn-head"><span className="pn-step">In Pinterest</span><h2>Feeds Pinterest has</h2>
+            <p className="pn-muted">The data sources in your Pinterest catalogues, whether Pinterest is processing them, and which ones are PodStore feeds.</p></div>
+          {connected && <button type="button" className="action-btn is-neutral" disabled={busy === "feeds"} onClick={() => void loadFeeds()}>{busy === "feeds" ? <LoaderCircle size={15} className="spin" /> : <RefreshCw size={15} />} {feeds === null ? "Check my Pinterest catalogues" : "Check again"}</button>}
+        </div>
+        {!connected ? <EmptyState icon={<Plug size={18} />} title="Pinterest isn't connected">Connect Pinterest in the Settings tab to see the feeds in your account and their status.</EmptyState> : feeds === null ? (
+          <EmptyState icon={<Database size={18} />} title="Not checked yet">PodStore reads your catalogues from Pinterest only when you ask, so this stays quick.</EmptyState>
+        ) : feeds.length === 0 ? <EmptyState icon={<Database size={18} />} title="No feeds in Pinterest yet">Add a data source in Pinterest Catalogues with one of the feed addresses above, then check again.</EmptyState> : (
           <table className="pn-table"><thead><tr><th>Name</th><th>Address</th><th>Status</th></tr></thead>
             <tbody>{feeds.map((f) => <tr key={f.id}><td>{f.name}</td><td className="pn-break">{f.location}{data.storefronts.some((s) => s.feedUrl === f.location) && <small className="pn-badge is-ok">PodStore</small>}</td><td>{humanize(f.status || "unknown")}</td></tr>)}</tbody></table>
         )}
         {feedError && <p className="pn-notice is-error" role="alert"><TriangleAlert size={15} /> {feedError}</p>}
       </section>
+    </div>
+  );
+}
+
+function TrialCallout() {
+  return (
+    <div className="pn-callout" role="status">
+      <span className="pn-callout-icon"><ShieldAlert size={18} /></span>
+      <div>
+        <strong>Trial access: Pins are visible only to you for now</strong>
+        <p>Pinterest is reviewing PodStore&apos;s app. Until it&apos;s approved, Pins published from PodStore show only on your own Pinterest account. Trends, the catalogue feed, the tag and purchase tracking already work for everyone.</p>
+      </div>
+    </div>
+  );
+}
+
+function EmptyState({ icon, title, children, action }: { icon: React.ReactNode; title: string; children: React.ReactNode; action?: React.ReactNode }) {
+  return (
+    <div className="pn-empty-state">
+      <span className="pn-empty-icon">{icon}</span>
+      <div><strong>{title}</strong><p>{children}</p></div>
+      {action && <div className="pn-empty-action">{action}</div>}
     </div>
   );
 }
@@ -794,13 +820,20 @@ function PinsTab({ data, connected, busy, act, seed, clearSeed }: {
 
   return (
     <div className="pn-stack">
-      {data.accessTier === "trial" && <p className="pn-notice is-info" role="status"><ShieldAlert size={15} /> While PodStore&apos;s Pinterest app is on Trial access, Pins it publishes are visible only to you.</p>}
+      {data.accessTier === "trial" && <TrialCallout />}
       <section className="workspace-panel">
         <div className="pn-head-row">
           <div className="pn-head"><span className="pn-step">Content studio</span><h2>Pins from your products</h2>
             <p className="pn-muted">Write a Pin, then approve it and choose when it goes out. Nothing is published without your approval, and editing an approved Pin sends it back to draft.</p></div>
           {!draft && <button type="button" className="action-btn is-primary" disabled={loading === "products"} onClick={() => void start()}>{loading === "products" ? <LoaderCircle size={15} className="spin" /> : <Plus size={15} />} New Pin</button>}
         </div>
+        {!draft && (
+          <ol className="pn-flow" aria-label="How a Pin goes out">
+            <li><span className="pn-flow-icon"><PencilLine size={16} /></span><div><strong>Write</strong><small>Pick a product, one of its 2:3 designs, a title and a board.</small></div></li>
+            <li><span className="pn-flow-icon"><CalendarClock size={16} /></span><div><strong>Approve</strong><small>Choose the day and time. Edits send it back to draft.</small></div></li>
+            <li><span className="pn-flow-icon"><Send size={16} /></span><div><strong>Publish</strong><small>PodStore posts it at the next daily run, or now if you choose.</small></div></li>
+          </ol>
+        )}
         {seed && !draft && <p className="pn-notice is-info"><Sparkles size={15} /> Ready to use &ldquo;{seed.keyword}&rdquo; in a Pin. Press New Pin.</p>}
         {draft && products && (
           <div className="pn-composer">
@@ -853,7 +886,7 @@ function PinsTab({ data, connected, busy, act, seed, clearSeed }: {
           <div className="pn-head"><span className="pn-step">Calendar</span><h2>Your Pins</h2><p className="pn-muted">Scheduled Pins go out at the next publishing run after their time (PodStore runs it daily, about 15:00 UTC), up to {limit} a day. You can also publish one now.</p></div>
           {connected && data.pins.some((p) => p.status === "scheduled") && <button type="button" className="action-btn is-neutral" disabled={!!busy} onClick={() => void act("publishDue", {}, "due")}>{busy === "due" ? <LoaderCircle size={15} className="spin" /> : <Send size={15} />} Publish due Pins now</button>}
         </div>
-        {data.pins.length === 0 ? <p className="pn-muted pn-pad">No Pins yet. Press New Pin to make your first.</p> : groups.filter((g) => g.items.length).map((g) => (
+        {data.pins.length === 0 ? <EmptyState icon={<Pin size={18} />} title="No Pins yet" action={!draft ? <button type="button" className="action-btn is-primary" disabled={loading === "products"} onClick={() => void start()}>{loading === "products" ? <LoaderCircle size={15} className="spin" /> : <Plus size={15} />} New Pin</button> : undefined}>Drafts, scheduled and published Pins show here, grouped by status.</EmptyState> : groups.filter((g) => g.items.length).map((g) => (
           <div key={g.key} className="pn-pin-group">
             <h3>{g.title} <small>{g.items.length}</small>{g.key === "published" && connected && <button type="button" className="action-btn is-neutral pn-mini" disabled={loading === "stats"} onClick={() => void loadStats(g.items.slice(0, 10).map((p) => p.id))}>{loading === "stats" ? <LoaderCircle size={13} className="spin" /> : <LineChart size={13} />} Load stats (latest 10)</button>}</h3>
             <ul className="pn-pins">
