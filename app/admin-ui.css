@@ -228,3 +228,83 @@
 .golive-action { display: grid; gap: 6px; justify-items: start; margin-top: 10px; }
 .golive-action p { margin: 0; font-size: 12px; }
 .golive-note { margin: -10px 0 0; font-size: 12px; }
+
+/* Plan progress chip in the top bar: a quiet "Grow plan · Day 12 of 30" reminder. */
+.admin-shell .admin-topbar a.plan-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px 0 8px;
+  border: 1px solid #e6e9f0;
+  border-radius: 99px;
+  background: #fafbfd;
+  color: #5b6476;
+  font-size: 11.5px;
+  line-height: 1;
+  text-decoration: none;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+.admin-shell .admin-topbar a.plan-chip:hover {
+  border-color: #cdd6f6;
+  background: #f4f6ff;
+  color: #3d4556;
+}
+.plan-chip-track { fill: none; stroke: #e4e8f1; stroke-width: 2.4; }
+.plan-chip-fill { fill: none; stroke: #3458ee; stroke-width: 2.4; stroke-linecap: round; }
+.plan-chip-text { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.plan-chip-text b { font-weight: 600; color: #2a3142; }
+.plan-chip-text span::before { content: "·"; margin-right: 6px; color: #b7bfcd; }
+.plan-chip.is-ending .plan-chip-fill { stroke: #f79009; }
+.admin-shell .admin-topbar a.plan-chip.is-ending { border-color: #fbe3bf; background: #fffaf2; }
+.plan-chip-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 760px) {
+  .plan-chip-text b, .plan-chip-text span::before { display: none; }
+}
+@media (max-width: 420px) {
+  .plan-chip-text { display: none; }
+  .admin-shell .admin-topbar a.plan-chip { padding: 0 7px; }
+}
+
+/* Action buttons: outlined actions that still read as buttons (Refresh, Check now, Remove…). */
+.action-btn[data-slot="button"],
+button.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 36px;
+  padding: 0 14px;
+  border: 1px solid #dfe4ee;
+  border-radius: 10px;
+  background: #fff;
+  color: #1d2433;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
+  box-shadow: 0 1px 2px #0f172a0d, inset 0 -1px 0 #0f172a0a;
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+.action-btn svg { width: 15px; height: 15px; flex: none; }
+.action-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 4px 12px -4px #0f172a26, inset 0 -1px 0 #0f172a0a; }
+.action-btn:active:not(:disabled) { transform: none; }
+.action-btn:focus-visible { outline: 3px solid #3458ee40; outline-offset: 2px; }
+.action-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.action-btn.is-neutral svg { color: #3458ee; }
+.action-btn.is-neutral:hover:not(:disabled) { border-color: #c4cff6; background: #f6f8ff; }
+.action-btn.is-accent { border-color: #d6defd; background: #eef2ff; color: #2442c9; }
+.action-btn.is-accent:hover:not(:disabled) { border-color: #b9c7fb; background: #e3e9ff; }
+.action-btn.is-danger { border-color: #f4d3cf; color: #b42318; }
+.action-btn.is-danger:hover:not(:disabled) { border-color: #f0a8a0; background: #fef3f2; }
+.action-btn.is-primary { border-color: #2b4fdc; background: linear-gradient(180deg, #4a6ff7, #2f55e4); color: #fff; box-shadow: inset 0 1px 0 #ffffff2e, 0 6px 14px -6px #2f55e4aa; }
+.action-btn.is-primary:hover:not(:disabled) { background: linear-gradient(180deg, #5479fa, #3459ea); box-shadow: inset 0 1px 0 #ffffff2e, 0 10px 20px -8px #2f55e4cc; }
+.action-btn.is-primary:disabled { opacity: 1; border-color: #c9d4fb; background: #dfe6fd; color: #7d8fd6; box-shadow: none; }
+.action-btn .spin { animation: action-spin 0.9s linear infinite; }
+@keyframes action-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .action-btn { transition: none; }
+  .action-btn:hover:not(:disabled) { transform: none; }
+  .action-btn .spin { animation: none; }
+}

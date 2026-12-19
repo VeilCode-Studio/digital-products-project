@@ -8,9 +8,9 @@ import {
   Globe,
   ShieldCheck,
   History,
-  ArrowUpRight,
   Power,
   LoaderCircle,
+  RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -161,6 +161,7 @@ export function PlatformControls({ initial, partners, integrations, landingTheme
           </div>
           <Button
             variant="outline"
+            className="action-btn is-neutral"
             onClick={async () => {
               setError("");
               try {
@@ -177,8 +178,8 @@ export function PlatformControls({ initial, partners, integrations, landingTheme
               }
             }}
           >
+            <RefreshCw size={15} />
             Refresh
-            <ArrowUpRight size={14} />
           </Button>
         </header>
         {!data.history.length ? (

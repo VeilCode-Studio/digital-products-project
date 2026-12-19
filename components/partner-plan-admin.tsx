@@ -39,7 +39,7 @@ export function PartnerPlanAdmin({ initial }: { initial: Partner[] }) {
       <form className="partner-form" onSubmit={(e) => { e.preventDefault(); void send("POST", { email, note }); }}>
         <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Account email" aria-label="Account email" disabled={pending} />
         <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="Note (optional)" aria-label="Note" disabled={pending} />
-        <Button type="submit" disabled={pending || !email.trim()}><UserPlus size={15} />Add partner</Button>
+        <Button type="submit" className="action-btn is-primary" disabled={pending || !email.trim()}><UserPlus size={15} />Add partner</Button>
       </form>
       {error && <p role="alert" className="form-error">{error}</p>}
       {partners.length > 0 && (
@@ -48,7 +48,7 @@ export function PartnerPlanAdmin({ initial }: { initial: Partner[] }) {
             <article key={p.email}>
               <span className="is-on">Partner</span>
               <div><strong>{p.email}</strong>{p.note && <p>{p.note}</p>}</div>
-              <Button type="button" variant="outline" size="sm" disabled={pending} aria-label={`Remove ${p.email}`} onClick={() => void send("DELETE", { email: p.email })}><Trash2 size={14} />Remove</Button>
+              <Button type="button" variant="outline" className="action-btn is-danger" disabled={pending} aria-label={`Remove ${p.email}`} onClick={() => void send("DELETE", { email: p.email })}><Trash2 size={15} />Remove</Button>
             </article>
           ))}
         </div>
