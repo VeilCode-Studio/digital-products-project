@@ -4,6 +4,7 @@ import { STORE_ID } from "../lib/store-config";
 import { starterSite } from "../lib/store-site";
 import { GET as storeFeed } from "../app/feeds/stores/[file]/route";
 import { GET as siteFeed } from "../app/feeds/sites/[file]/route";
+import { GET as pinterestStoreFeed } from "../app/feeds/pinterest/stores/[file]/route";
 
 const ask = (route: typeof storeFeed, file: string) => route(new Request("https://delivery.example.com/x"), { params: Promise.resolve({ file }) });
 
@@ -18,6 +19,16 @@ describe("Google Shopping feeds", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("application/xml");
     expect(response.headers.get("x-robots-tag")).toBe("noindex");
+  });
+
+  it("serve a single-product store to Pinterest only with the Pinterest app", async () => {
+    seedPhysicalStore();
+    state.workspace_apps.push({ store_id: STORE_ID, app_key: "seo" });
+    expect((await ask(pinterestStoreFeed, "glow-lamp.xml")).status).toBe(404);
+    state.workspace_apps.push({ store_id: STORE_ID, app_key: "pinterest" });
+    const response = await ask(pinterestStoreFeed, "glow-lamp.xml");
+    expect(response.status).toBe(200);
+    expect(await response.text()).toContain("<g:id>");
   });
 
   it("list every option with its price, photo, brand, link and cheapest US shipping", async () => {

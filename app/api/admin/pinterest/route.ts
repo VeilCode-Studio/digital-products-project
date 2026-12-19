@@ -42,7 +42,7 @@ export async function POST(req: Request) {
       case "saveIdea": result = { idea: await saveTrendIdea(storeId, body) }; break;
       // Catalogue
       case "catalogFeeds": result = { feeds: await catalogFeeds(storeId) }; break;
-      case "feedCheck": result = await feedDiagnostics(storeId, body.storefrontId); break;
+      case "feedCheck": result = await feedDiagnostics(storeId, { storefrontId: body.storefrontId, productId: body.productId }); break;
       case "suppliers": result = await supplierMatches(storeId, body.type); break;
       // Pins
       case "products": result = { products: await pinnableProducts(storeId) }; break;
