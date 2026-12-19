@@ -14,9 +14,17 @@ describe("pop-up templates", () => {
       expect(normalizeContent(filled.content)).toEqual(filled.content);
       expect(normalizeRules(filled.rules)).toEqual(filled.rules);
       expect(filled.content.heading.length).toBeGreaterThan(0);
-      if (t.days) expect(Date.parse(filled.endsAt!) - NOW).toBe(t.days * DAY);
+      if (t.seasonEnd) expect(filled.endsAt).not.toBeNull();
+      else if (t.days) expect(Date.parse(filled.endsAt!) - NOW).toBe(t.days * DAY);
       else expect(filled.endsAt).toBeNull();
     }
+  });
+  it("ends Christmas on the 26th while it is ahead, otherwise after the suggested days", () => {
+    expect(fromTemplate("christmas", NOW).endsAt).toBe("2026-12-26T00:00:00.000Z");
+    const late = Date.parse("2026-12-25T12:00:00Z");
+    expect(Date.parse(fromTemplate("christmas", late).endsAt!) - late).toBe(21 * DAY);
+    const autumn = Date.parse("2026-11-01T00:00:00Z");
+    expect(fromTemplate("christmas", autumn).endsAt).toBe("2026-12-26T00:00:00.000Z");
   });
   it("falls back to a blank custom pop-up", () => {
     expect(fromTemplate("nope", NOW)).toMatchObject({ template: "custom", name: "New pop-up", endsAt: null });

@@ -20,16 +20,26 @@ export type PopupViewProps = {
 const price = (amount: number, currency: string) => new Intl.NumberFormat("en", { style: "currency", currency }).format(amount / 100);
 
 function CodeBox({ code }: { code: string }) {
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<"idle" | "copied" | "selected">("idle");
+  const value = useRef<HTMLSpanElement>(null);
   async function copy() {
-    try { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch {}
+    try {
+      await navigator.clipboard.writeText(code);
+      setState("copied");
+    } catch {
+      // Some in-app browsers block the clipboard: select the code so the shopper can copy it themselves.
+      const selection = window.getSelection();
+      if (value.current && selection) { selection.selectAllChildren(value.current); setState("selected"); }
+    }
+    setTimeout(() => setState("idle"), 2500);
   }
   return (
     <div className="popup-code">
-      <span className="popup-code-value" aria-label={`Discount code ${code}`}>{code}</span>
+      <span ref={value} className="popup-code-value" aria-label={`Discount code ${code}`}>{code}</span>
       <button type="button" onClick={() => void copy()} className="popup-code-copy">
-        {copied ? <><Check size={15} />Copied</> : <><Copy size={15} />Copy</>}
+        {state === "copied" ? <><Check size={15} />Copied</> : state === "selected" ? <><Check size={15} />Selected</> : <><Copy size={15} />Copy</>}
       </button>
+      <span className="popup-sr" aria-live="polite">{state === "copied" ? "Code copied" : state === "selected" ? "Code selected, copy it to use at checkout" : ""}</span>
     </div>
   );
 }

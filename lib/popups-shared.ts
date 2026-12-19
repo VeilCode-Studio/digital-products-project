@@ -117,6 +117,8 @@ export type PopupTemplate = {
   campaignName: string;
   /** Suggested length in days from today; null runs until switched off. */
   days: number | null;
+  /** A seasonal end (month, day; UTC midnight) used instead of days while it is still ahead, e.g. Christmas ends on the 26th. */
+  seasonEnd?: [month: number, day: number];
   content: Partial<PopupContent>;
   rules: Partial<PopupRules>;
 };
@@ -128,8 +130,8 @@ export const POPUP_TEMPLATES: PopupTemplate[] = [
     rules: { trigger: "delay", delaySeconds: 3, frequency: "day" },
   },
   {
-    key: "christmas", name: "Christmas", description: "Festive green and red with falling snow.", campaignName: "Christmas offer", days: 21,
-    content: { layout: "modal", theme: "festive", decoration: "snow", eyebrow: "HAPPY HOLIDAYS", heading: "Gifts they'll love, 15% off", body: "Order by December 18 for delivery before Christmas.", offer: "code", buttonLabel: "Shop gifts", countdown: false },
+    key: "christmas", name: "Christmas", description: "Festive green and red with falling snow.", campaignName: "Christmas offer", days: 21, seasonEnd: [12, 26],
+    content: { layout: "modal", theme: "festive", decoration: "snow", eyebrow: "HAPPY HOLIDAYS", heading: "Gifts they'll love, 15% off", body: "Treat everyone on your list, and yourself. Use the code at checkout.", offer: "code", buttonLabel: "Shop gifts", countdown: false },
     rules: { trigger: "delay", delaySeconds: 4, frequency: "day" },
   },
   {
@@ -172,7 +174,9 @@ export function fromTemplate(key: string, now = Date.now()) {
   const content = { ...DEFAULT_CONTENT, ...template?.content };
   const rules = { ...DEFAULT_RULES, ...template?.rules };
   const startsAt = new Date(now);
-  const endsAt = template?.days ? new Date(now + template.days * 86_400_000) : null;
+  const season = template?.seasonEnd ? Date.UTC(new Date(now).getUTCFullYear(), template.seasonEnd[0] - 1, template.seasonEnd[1]) : NaN;
+  // A season that ends within a day (or has passed) falls back to the suggested length.
+  const endsAt = season > now + 86_400_000 ? new Date(season) : template?.days ? new Date(now + template.days * 86_400_000) : null;
   return { name: template?.campaignName ?? "New pop-up", template: template?.key ?? "custom", content, rules, startsAt: startsAt.toISOString(), endsAt: endsAt?.toISOString() ?? null };
 }
 
