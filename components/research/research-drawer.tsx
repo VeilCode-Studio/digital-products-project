@@ -204,7 +204,7 @@ export function ResearchDrawer({ item, onClose, onSaved, onDeleted, cj, printful
           {printful && !digital && <div className="research-make">
             <p><Shirt size={15} aria-hidden="true" /> <span><strong>Make it with Printful.</strong> Open the product builder on a print-on-demand type that fits this idea, design it, and it&apos;s added as a product.</span></p>
             <div className="research-make-links">
-              {productFits(title).map(({ type }) => <Link key={type.key} className="button secondary" href={`/admin/printful?type=${type.key}`}>{type.label} <ArrowUpRight size={14} /></Link>)}
+              {productFits(title).map(({ type }) => <Link key={type.key} className="button secondary" href={`/admin/printful?type=${type.key}`}>{type.label} <ArrowRight size={14} /></Link>)}
             </div>
           </div>}
           {pinterest && item.store && <div className="research-make">

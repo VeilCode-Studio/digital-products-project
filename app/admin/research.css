@@ -171,5 +171,5 @@
 .admin-shell .research-make p strong { color: var(--ad-text); font-weight: 620; }
 .admin-shell .research-make-links { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin-shell .research-make-links .button { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; font-size: 13px; }
-.admin-shell .research-pinterest { padding: 18px 26px 22px; }
-@media (max-width: 720px) { .admin-shell .research-pinterest { padding: 16px 18px; } }
+.admin-shell .research-pinterest { padding: 18px 26px 0; }
+@media (max-width: 720px) { .admin-shell .research-pinterest { padding: 16px 18px 0; } }
