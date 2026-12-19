@@ -62,7 +62,7 @@ export async function AssistantSection() {
             and prepare drafts. You decide what gets published. Your assistant
             subscription is separate.
           </p>
-          <Link href="/admin/connections" className="ph-more">
+          <Link href="/admin/connections?tab=assistants" className="ph-more">
             See assistant connections <ArrowUpRight size={16} />
           </Link>
         </div>

@@ -964,7 +964,7 @@ export function StoreEditor({ data, apps = null, liveUrl, feedUrl }: {
                   <p>
                     Claude, ChatGPT or Codex can draft this store for you: copy,
                     sections, reviews you received, images.{" "}
-                    <Link href="/admin/connections">Connect an assistant</Link>,
+                    <Link href="/admin/connections?tab=assistants">Connect an assistant</Link>,
                     then ask it to edit <strong>{livePath}</strong>. It saves a
                     draft; you review and publish.
                   </p>

@@ -512,7 +512,7 @@ export function SetupGuide({
             <ArrowUpRight size={17} />
           </Link>
           {setup.assistantsEnabled !== false && (
-            <Link href="/admin/connections" className="setup-extra">
+            <Link href="/admin/connections?tab=assistants" className="setup-extra">
               <span className="setup-extra-logos" aria-hidden="true">
                 <Image
                   src="/brand/assistants/claude.svg"

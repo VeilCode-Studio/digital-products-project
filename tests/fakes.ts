@@ -89,6 +89,8 @@ export const state = {
   gift_cards: [] as Row[],
   gift_card_redemptions: [] as Row[],
   workspace_apps: [] as Row[],
+  printful_connections: [] as Row[],
+  pinterest_connections: [] as Row[],
   rate_limits: [] as Row[],
   saved_sections: [] as Row[],
   stock_alerts: [] as Row[],
@@ -259,6 +261,8 @@ function rows(table: string): Row[] {
       "gift_cards",
       "gift_card_redemptions",
       "workspace_apps",
+      "printful_connections",
+      "pinterest_connections",
       "rate_limits",
       "saved_sections",
       "stock_alerts",
@@ -1248,6 +1252,8 @@ export function resetFakes() {
   state.gift_cards = [];
   state.gift_card_redemptions = [];
   state.workspace_apps = [];
+  state.printful_connections = [];
+  state.pinterest_connections = [];
   state.rate_limits = [];
   state.saved_sections = [];
   state.stock_alerts = [];

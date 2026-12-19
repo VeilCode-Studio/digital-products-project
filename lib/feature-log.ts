@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Connections: Accounts and Assistants", area: "Grow", added: "2026-12-20", href: "/admin/connections",
+    summary: "Connections now opens on Accounts: Stripe, Printful, Pinterest and, on PodStore’s own workspace, CJ and the Meta Ad Library, each with its state (connected, needs attention, not connected, app not installed, built in), who it is, and a link to connect or manage it on its own page. Assistants (Claude, ChatGPT, Gemini and their tools) is the second tab, unchanged. Connections stays in the menu even when assistants are switched off." },
   { name: "Research hub: Pinterest Trends and next steps on every idea", area: "Grow", added: "2026-12-20", href: "/admin/research",
     summary: "Product research now brings every source together: Pinterest Trends (when the Pinterest app is installed) sits beside Meta ads, CJ suppliers and your own ideas, and a saved trend lands on the board at once. Each idea card shows where it came from. The idea drawer offers Make it with Printful on product types that fit the idea, and Draft a Pin once its product is published, which opens the Pin composer with that product filled in. The Pinterest app keeps account, catalogue, Pins and settings, and links to Trends research." },
   { name: "Pinterest: single-product stores and digital products", area: "Grow", added: "2026-12-20", href: "/admin/pinterest",
