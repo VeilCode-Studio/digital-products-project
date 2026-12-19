@@ -32,10 +32,12 @@ import type { platformControlData } from "@/lib/platform-admin";
 import { FeatureLog } from "./feature-log";
 import { PartnerPlanAdmin, type Partner } from "./partner-plan-admin";
 import { IntegrationHealthAdmin } from "./integration-health-admin";
+import { LandingThemeAdmin } from "./landing-theme-admin";
+import type { LandingTheme } from "@/lib/landing-theme-options";
 import type { IntegrationAlert } from "@/lib/integration-health";
 type Data = Awaited<ReturnType<typeof platformControlData>>;
 const icons = { store: Store, sparkles: Sparkles, radar: Radar, globe: Globe };
-export function PlatformControls({ initial, partners, integrations }: { initial: Data; partners: Partner[]; integrations: IntegrationAlert[] }) {
+export function PlatformControls({ initial, partners, integrations, landingTheme }: { initial: Data; partners: Partner[]; integrations: IntegrationAlert[]; landingTheme: LandingTheme }) {
   const [data, setData] = useState(initial),
     [selection, setSelection] = useState<{
       key: PlatformFeatureKey;
@@ -205,6 +207,7 @@ export function PlatformControls({ initial, partners, integrations }: { initial:
           </div>
         )}
       </section>
+      <LandingThemeAdmin initial={landingTheme} />
       <IntegrationHealthAdmin initial={integrations} />
       <PartnerPlanAdmin initial={partners} />
       <FeatureLog />
