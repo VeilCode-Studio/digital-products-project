@@ -100,7 +100,7 @@ it("renders real store and owner pages with an isolated catalog for browser revi
     "connections.html": <AdminShell active="/admin/connections"><div className="admin-page-heading conn-heading"><div className="conn-heading-copy"><span className="eyebrow">YOUR ASSISTANTS</span><h1>Connections</h1><p>Let Claude, ChatGPT, Gemini and their command-line tools read the store, research products and build drafts.</p></div><AssistantCluster /></div><ConnectionsView endpoint="https://delivery.example.com/api/mcp" initialConnections={[]} activity={[]} /></AdminShell>,
     "domains.html": <AdminShell active="/admin/domains"><div className="admin-page-heading"><div><span className="eyebrow">AN ADDRESS OF YOUR OWN</span><h1>Store domains</h1><p>Connect a memorable address to each product or physical store.</p></div></div><DomainsView domains={[]} products={[{ id: physical.id, name: physical.name, kind: "physical", status: "published" }]} ready purchasePreview purchaseMode="live" /></AdminShell>,
     "store-editor.html": <AdminShell active="/admin/stores">{await EditProduct({ params: Promise.resolve({ id: physical.id }), searchParams: Promise.resolve({}) })}</AdminShell>,
-    "index.html": await Home(),
+    "index.html": await Home({ searchParams: Promise.resolve({ "landing-theme": "classic" }) }),
     "dashboard.html": <AdminShell>{await Dashboard()}</AdminShell>,
     "products.html": <AdminShell active="/admin/products">{await ProductsPage()}</AdminShell>,
     "stores.html": <AdminShell active="/admin/stores">{await StoresPage()}</AdminShell>,

@@ -5,10 +5,13 @@ import { MerchantFooter, MerchantNav } from "@/components/site/merchant-nav";
 import { MerchantFaq } from "@/components/site/merchant-faq";
 import { NavSlot, ShopSection, StartLink } from "@/components/site/merchant-data";
 import { monaSans } from "../studio-fonts";
+import { landingTheme } from "@/lib/landing-theme";
+import { isLandingTheme } from "@/lib/landing-theme-options";
 import "../studio.css";
 import "../admin-ui.css";
 import "../admin/billing.css";
 import "../merchant-home.css";
+import "../merchant-home-themes.css";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
@@ -20,15 +23,18 @@ export const metadata: Metadata = {
 
 const STEPS = ["Add your first product", "Make it look like yours", "Connect Stripe"];
 
-// Nothing here waits for data: the hero and copy are sent first, and each Suspense part follows.
-export default function Home() {
+// Only the theme (cached) is read first: the hero and copy follow at once, and each Suspense part after.
+// ?landing-theme=dark|light|classic previews a theme without changing the saved choice.
+export default async function Home({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const preview = (await searchParams)["landing-theme"];
+  const theme = isLandingTheme(preview) ? preview : await landingTheme().catch(() => "classic" as const);
   return (
-    <div id="ph-home" className={monaSans.variable}>
+    <div id="ph-home" className={[monaSans.variable, theme !== "classic" && "ph-studio", theme === "light" && "ph-light"].filter(Boolean).join(" ")} data-landing-theme={theme}>
       <Suspense fallback={<MerchantNav />}>
         <NavSlot />
       </Suspense>
       <main>
-        <MerchantIntro />
+        <MerchantIntro theme={theme} />
         <MerchantFaq />
         <Suspense fallback={null}>
           <ShopSection />

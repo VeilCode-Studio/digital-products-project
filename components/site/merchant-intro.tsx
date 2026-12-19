@@ -13,6 +13,8 @@ import {
 import { MerchantHero } from "./merchant-hero";
 import { HERO_CLIPS } from "@/lib/hero-clips";
 import { AssistantSection, HeroActions, PricingPlans } from "./merchant-data";
+import { LandingMockup } from "./landing-mockup";
+import type { LandingTheme } from "@/lib/landing-theme-options";
 
 const SELL = [
   {
@@ -58,16 +60,18 @@ export function ToolList() {
   );
 }
 
-export function MerchantIntro() {
+export function MerchantIntro({ theme = "classic" }: { theme?: LandingTheme }) {
+  const studio = theme !== "classic";
   return (
     <>
-      <section className="ph-hero">
-        <MerchantHero clips={HERO_CLIPS} />
+      <section className={studio ? "ph-hero ph-hero-split" : "ph-hero"}>
+        {!studio && <MerchantHero clips={HERO_CLIPS} />}
         <div className="ph-hero-copy">
+          {studio && <span className="ph-hero-eyebrow">Digital downloads + physical products</span>}
           <h1>
             Sell what
             <br />
-            you make.
+            <span className="ph-grad">you make.</span>
           </h1>
           <p>
             Digital downloads and physical products, pages that look like you,
@@ -79,6 +83,7 @@ export function MerchantIntro() {
             </Suspense>
           </div>
         </div>
+        {studio && <LandingMockup />}
       </section>
 
       <section id="sell" className="ph-section">

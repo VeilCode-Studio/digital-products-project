@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Landing page themes", area: "Platform", added: "2026-12-19", href: "/admin/platform",
+    summary: "Choose how the public homepage looks from Platform controls: Classic (video hero), Studio Dark or Studio Light (a product-dashboard hero with titles beside bordered cards). Preview each in a new tab before making it live." },
   { name: "Supplier connection alerts", area: "Platform", added: "2026-12-19", href: "/admin/platform#integrations",
     summary: "If the CJ Dropshipping key stops working (API access disabled, key rejected), the platform owner gets an email with the fix (at most once a day, and once more when it recovers), a red banner across the admin, and a status card with Check now in Platform controls. The daily job checks CJ even on days with no orders." },
   { name: "Stores go offline when a plan ends", area: "Platform", added: "2026-12-17", href: "/admin/billing",
