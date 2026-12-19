@@ -48,3 +48,6 @@
 .dtf-chip:hover { border-color: #2b59ff; color: #2141c4; }
 .dtf-done { height: 30px; margin-left: auto; padding: 0 14px; border: 0; border-radius: 8px; background: #2b59ff; color: #fff; font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .dtf-done:hover { background: #2049e6; }
+
+/* 24 hours or 12 minute steps: keep the list short and scrollable instead of covering the page. */
+.dtf-select-list { max-height: min(240px, var(--available-height)); }
