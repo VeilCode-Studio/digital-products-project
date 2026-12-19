@@ -21,6 +21,7 @@ import { suggestedStripeCountry } from "@/lib/stripe-countries";
 import { SIDEBAR_COOKIE } from "@/components/sidebar-toggle";
 import { integrationAlerts } from "@/lib/integration-health";
 import { IntegrationAlertBanner } from "@/components/integration-alert-banner";
+import { planProgress } from "@/lib/plan-progress";
 import '../billing.css';
 
 /** What the Connect Stripe banner needs, or null when there's nothing to prompt (connected, original store, or Stripe unavailable). */
@@ -60,9 +61,10 @@ export default async function WorkspaceLayout({
   return (
     <AdminShell
       owner={owner}
-      platformAdmin={isPlatformAdmin(owner.id)}
+      platformAdmin={platformAdmin}
       featureFlags={flags}
       apps={apps}
+      planProgress={billing !== undefined && !platformAdmin && storeId !== STORE_ID && !expired ? planProgress(billing, store.workspace_trial_started_at ?? null) : null}
       sidebarCollapsed={(await cookies()).get(SIDEBAR_COOKIE)?.value === "collapsed"}
       storeName={store.name}
       storefrontHref={

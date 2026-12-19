@@ -44,7 +44,7 @@ export function LandingThemeAdmin({ initial }: { initial: LandingTheme }) {
         ))}
       </div>
       <div className="landing-theme-actions">
-        <Button type="button" disabled={pending || choice === saved} onClick={() => void save()}>{pending ? "Saving…" : choice === saved ? "This theme is live" : `Make ${LANDING_THEMES[choice].label} live`}</Button>
+        <Button type="button" className="action-btn is-primary" disabled={pending || choice === saved} onClick={() => void save()}>{pending ? "Saving…" : choice === saved ? "This theme is live" : `Make ${LANDING_THEMES[choice].label} live`}</Button>
         {message && <p role="status">{message}</p>}
         {error && <p role="alert" className="form-error">{error}</p>}
       </div>

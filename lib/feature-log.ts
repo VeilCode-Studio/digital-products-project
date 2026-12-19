@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Plan day counter", area: "Setup", added: "2026-12-19", href: "/admin/billing",
+    summary: "A small chip in the top bar shows the plan and how far into it you are, such as Free trial · Day 6 of 14 or Grow plan · Day 13 of 31, with a progress ring. It turns amber in the last three days of a trial or of a plan set to end, and opens Billing." },
   { name: "Landing page themes", area: "Platform", added: "2026-12-19", href: "/admin/platform",
     summary: "Choose how the public homepage looks from Platform controls: Classic (video hero), Studio Dark or Studio Light (a product-dashboard hero with titles beside bordered cards). Preview each in a new tab before making it live." },
   { name: "Supplier connection alerts", area: "Platform", added: "2026-12-19", href: "/admin/platform#integrations",

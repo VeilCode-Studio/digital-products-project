@@ -743,3 +743,5 @@
 @media (max-width: 800px) {
   .landing-theme-options { grid-template-columns: minmax(0, 1fr); }
 }
+/* The partner form's button matches its 48px inputs. */
+.platform-feature-history .partner-form > button.action-btn { height: 48px; padding-inline: 20px; font-size: 14px; }

@@ -7,6 +7,8 @@ import { Brand } from "./store";
 import { AdminProfileMenu, SignOutButton } from "./admin-account-menu";
 import { AdminNav, AdminNavProvider } from "./admin-nav";
 import { ownerProfile } from "@/lib/owner-profile";
+import { PlanProgressChip } from "./plan-progress-chip";
+import type { PlanProgress } from "@/lib/plan-progress";
 import { monaSans } from "@/app/studio-fonts";
 import { SidebarToggle } from "./sidebar-toggle";
 
@@ -23,6 +25,7 @@ export function AdminShell({
   featureFlags,
   apps,
   sidebarCollapsed = false,
+  planProgress,
 }: {
   children: React.ReactNode;
   /** Older callers named the active link; the nav now reads it from the URL. */
@@ -36,6 +39,8 @@ export function AdminShell({
   owner?: Pick<User, "email" | "user_metadata">;
   /** The owner folded the sidebar to icons last time. */
   sidebarCollapsed?: boolean;
+  /** The current trial or billing period, shown as a quiet "day 6 of 14" chip. */
+  planProgress?: PlanProgress | null;
 }) {
   const profile = ownerProfile(owner);
   return (
@@ -71,6 +76,7 @@ export function AdminShell({
               <span>Studio workspace</span>
             </div>
             <div className="admin-topbar-actions">
+              {planProgress && <PlanProgressChip progress={planProgress} />}
               <Link
                 href={storefrontHref}
                 target="_blank"

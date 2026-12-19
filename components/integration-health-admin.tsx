@@ -28,7 +28,7 @@ export function IntegrationHealthAdmin({ initial }: { initial: IntegrationAlert[
           <span className="eyebrow">INTEGRATION HEALTH</span>
           <h2 id="integrations-heading"><Activity size={20} />Supplier connections</h2>
         </div>
-        <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => void check()}><RefreshCw size={14} className={pending ? "spin" : undefined} />{pending ? "Checking…" : "Check now"}</Button>
+        <Button type="button" variant="outline" className="action-btn is-accent" disabled={pending} onClick={() => void check()}><RefreshCw size={15} className={pending ? "spin" : undefined} />{pending ? "Checking…" : "Check now"}</Button>
       </header>
       <p className="platform-history-empty">
         These run on one platform key for every workspace. If one stops working (a disabled API key, revoked access), you get an email at most once a day, a banner across the admin, and the details here. The daily job checks each one even on days with no orders.
