@@ -13,7 +13,8 @@ const MINUTES = Array.from({ length: 12 }, (_, i) => ({ value: String(i * 5), la
 
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-const label = (d: Date) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(d)
+// The year only shows when it is not this year, so the field stays readable in a narrow column.
+const label = (d: Date) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", ...(d.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" as const }) }).format(d)
   + ", " + new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(d);
 
 /** The 42 days shown for a month, starting on the Monday on or before the 1st. */
