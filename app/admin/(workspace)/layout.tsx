@@ -64,7 +64,7 @@ export default async function WorkspaceLayout({
       platformAdmin={platformAdmin}
       featureFlags={flags}
       apps={apps}
-      planProgress={billing !== undefined && !platformAdmin && storeId !== STORE_ID && !expired ? planProgress(billing, store.workspace_trial_started_at ?? null) : null}
+      planProgress={billing !== undefined && !expired ? planProgress(billing, store.workspace_trial_started_at ?? null) : null}
       sidebarCollapsed={(await cookies()).get(SIDEBAR_COOKIE)?.value === "collapsed"}
       storeName={store.name}
       storefrontHref={

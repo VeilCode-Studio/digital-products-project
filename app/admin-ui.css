@@ -229,41 +229,48 @@
 .golive-action p { margin: 0; font-size: 12px; }
 .golive-note { margin: -10px 0 0; font-size: 12px; }
 
-/* Plan progress chip in the top bar: a quiet "Grow plan · Day 12 of 30" reminder. */
+/* Plan progress chip in the top bar: a dark pill with a glowing ring, so the day count stands out on white. */
 .admin-shell .admin-topbar a.plan-chip {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  height: 32px;
-  padding: 0 12px 0 8px;
-  border: 1px solid #e6e9f0;
+  gap: 9px;
+  height: 34px;
+  padding: 0 14px 0 8px;
+  border: 1px solid #1e2a44;
   border-radius: 99px;
-  background: #fafbfd;
-  color: #5b6476;
-  font-size: 11.5px;
+  background: linear-gradient(135deg, #111a2e, #1b2b4d 60%, #18375c);
+  color: #a9b8d6;
+  font-size: 12px;
   line-height: 1;
   text-decoration: none;
-  transition: border-color 0.2s, background-color 0.2s;
+  box-shadow: 0 6px 16px -8px #0f1b3599, inset 0 1px 0 #ffffff14;
+  transition: transform 0.15s, box-shadow 0.15s;
 }
 .admin-shell .admin-topbar a.plan-chip:hover {
-  border-color: #cdd6f6;
-  background: #f4f6ff;
-  color: #3d4556;
+  color: #cdd8ee;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 22px -10px #0f1b35b3, inset 0 1px 0 #ffffff1f;
 }
-.plan-chip-track { fill: none; stroke: #e4e8f1; stroke-width: 2.4; }
-.plan-chip-fill { fill: none; stroke: #3458ee; stroke-width: 2.4; stroke-linecap: round; }
-.plan-chip-text { display: inline-flex; align-items: baseline; gap: 6px; white-space: nowrap; }
-.plan-chip-text b { font-weight: 600; color: #2a3142; }
-.plan-chip-text span::before { content: "·"; margin-right: 6px; color: #b7bfcd; }
-.plan-chip.is-ending .plan-chip-fill { stroke: #f79009; }
-.admin-shell .admin-topbar a.plan-chip.is-ending { border-color: #fbe3bf; background: #fffaf2; }
+.plan-chip svg { filter: drop-shadow(0 0 4px #34d39966); }
+.plan-chip-track { fill: none; stroke: #ffffff1f; stroke-width: 2.6; }
+.plan-chip-fill { fill: none; stroke: #34d399; stroke-width: 2.6; stroke-linecap: round; }
+.plan-chip-text { display: inline-flex; align-items: baseline; gap: 7px; white-space: nowrap; }
+.plan-chip-text b { font-weight: 650; color: #fff; letter-spacing: -0.01em; }
+.plan-chip-text span::before { content: "·"; margin-right: 7px; color: #5d6f93; }
+.admin-shell .admin-topbar a.plan-chip.is-ending { border-color: #4a2f0b; background: linear-gradient(135deg, #24170a, #3b250b 60%, #4a2c08); color: #f3c98b; }
+.plan-chip.is-ending svg { filter: drop-shadow(0 0 4px #fbbf2480); }
+.plan-chip.is-ending .plan-chip-fill { stroke: #fbbf24; }
+.plan-chip.is-ending .plan-chip-text span::before { color: #8a6a3a; }
 .plan-chip-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 760px) {
   .plan-chip-text b, .plan-chip-text span::before { display: none; }
 }
 @media (max-width: 420px) {
   .plan-chip-text { display: none; }
-  .admin-shell .admin-topbar a.plan-chip { padding: 0 7px; }
+  .admin-shell .admin-topbar a.plan-chip { padding: 0 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell .admin-topbar a.plan-chip, .admin-shell .admin-topbar a.plan-chip:hover { transition: none; transform: none; }
 }
 
 /* Action buttons: outlined actions that still read as buttons (Refresh, Check now, Remove…). */
@@ -307,4 +314,32 @@ button.action-btn {
   .action-btn { transition: none; }
   .action-btn:hover:not(:disabled) { transform: none; }
   .action-btn .spin { animation: none; }
+}
+
+/* Outline and secondary UI buttons across the admin get the action look (unless they opt in to .action-btn). The storefront builder keeps its own toggles.
+   The global "font: inherit" reset otherwise lets them take the surrounding text size. */
+.admin-shell [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]):not(.action-btn, .site-builder *) {
+  border-color: #dfe4ee;
+  background: #fff;
+  color: #1d2433;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  box-shadow: 0 1px 2px #0f172a0d, inset 0 -1px 0 #0f172a0a;
+  transition: background-color 0.15s, border-color 0.15s, box-shadow 0.15s, transform 0.15s, color 0.15s;
+}
+.admin-shell [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]):not(.action-btn, .site-builder *):is([data-size="default"], [data-size="lg"]) { font-size: 13px; }
+.admin-shell [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]):not(.action-btn, .site-builder *):is([data-size="sm"], [data-size="xs"]) { font-size: 12px; }
+.admin-shell [data-slot="button"][data-variant="secondary"]:not(.action-btn, .site-builder *) { border-color: #d6defd; background: #eef2ff; color: #2442c9; }
+.admin-shell [data-slot="button"][data-variant="outline"]:not(.action-btn, .site-builder *) svg { color: #3458ee; }
+.admin-shell [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]):not(.action-btn, .site-builder *):hover:not(:disabled) {
+  border-color: #c4cff6;
+  background: #f6f8ff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px -4px #0f172a26, inset 0 -1px 0 #0f172a0a;
+}
+.admin-shell [data-slot="button"][data-variant="secondary"]:not(.action-btn, .site-builder *):hover:not(:disabled) { background: #e3e9ff; border-color: #b9c7fb; }
+.admin-shell [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]):not(.action-btn, .site-builder *)[aria-pressed="true"] { border-color: #3458ee; background: #eef2ff; color: #2442c9; }
+@media (prefers-reduced-motion: reduce) {
+  .admin-shell [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]):not(.action-btn, .site-builder *) { transition: none; }
+  .admin-shell [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]):not(.action-btn, .site-builder *):hover:not(:disabled) { transform: none; }
 }
