@@ -109,11 +109,15 @@ const hidden = (product: ProductRow) => {
   return page?.seo?.hidden === true;
 };
 
-/** A published storefront's feed. Null when there's no such storefront or its workspace hasn't the app. */
-export async function storefrontFeed(storefrontId: string) {
+/**
+ * A published storefront's feed. Null when there's no such storefront or its workspace hasn't the app.
+ * Pinterest catalogues read the same Google-format RSS file, so /feeds/pinterest/<id>.xml is this feed
+ * behind the Pinterest app instead of Search & SEO.
+ */
+export async function storefrontFeed(storefrontId: string, app: "seo" | "pinterest" = "seo") {
   const { data: row, error } = await getSupabase().from("storefronts").select("id,store_id").eq("id", storefrontId).is("deleted_at", null).maybeSingle();
   if (error) throw new Error("Could not load the storefront for its feed");
-  if (!row || !(await shopperApps(row.store_id)).includes("seo") || !(await storeOnline(row.store_id))) return null;
+  if (!row || !(await shopperApps(row.store_id)).includes(app) || !(await storeOnline(row.store_id))) return null;
   const site = await publishedSite(row.store_id, row.id);
   if (!site) return null;
   const { data, error: productError } = await getSupabase().from("products").select(COLUMNS)

@@ -691,3 +691,12 @@ body > .environment-banner { position: relative; }
 .st-stock-alert-note { margin: 0; color: var(--st-muted); font-size: 12.5px; }
 .st-stock-alert.is-done { display: flex; align-items: center; gap: 8px; color: var(--st-text); font-size: 14px; }
 .st-stock-alert-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+
+/* Pinterest app: the optional Save button under a storefront product's hero (components/storefront/pinterest.tsx). */
+.st-pin-row { display: flex; justify-content: flex-end; margin-top: 10px; }
+.st-pin-save {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 14px; border-radius: 999px;
+  background: #e60023; color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; line-height: 1;
+}
+.st-pin-save:hover { background: #ad081b; }
+.st-pin-save:focus-visible { outline: 2px solid var(--st-text); outline-offset: 2px; }

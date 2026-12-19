@@ -24,7 +24,7 @@ export type AppDefinition = {
   keeps: string;
   /** A plan note, when part of the app needs one. */
   planNote?: string;
-  icon: "gift" | "users" | "timer" | "shopping-bag" | "search" | "truck" | "bell" | "popup" | "printer";
+  icon: "gift" | "users" | "timer" | "shopping-bag" | "search" | "truck" | "bell" | "popup" | "printer" | "pin";
   /** The date it became an app, YYYY-MM-DD. */
   added: string;
 };
@@ -165,6 +165,22 @@ export const APPS = {
     icon: "printer",
     added: "2026-12-19",
   },
+  pinterest: {
+    name: "Pinterest",
+    category: "Marketing",
+    tagline: "Find what people are searching for on Pinterest, list your products there and publish Pins you approve.",
+    adds: [
+      "Pinterest Trends inside PodStore: growing searches, seasonal interest and trending product categories, matched to products you can make",
+      "A Pinterest catalogue feed per storefront, so your products become shoppable Product Pins",
+      "Website claiming, an optional Save button, the Pinterest tag and server-side purchase tracking",
+      "Pin drafts from your products, published only when you approve each one and its time",
+    ],
+    setup: { label: "Set up Pinterest", href: "/admin/pinterest" },
+    stops: "The feed, tag, Save button and scheduled Pins stop; nothing new is sent to Pinterest.",
+    keeps: "Your connection, settings and Pin drafts stay, ready for when you install it again.",
+    icon: "pin",
+    added: "2026-12-19",
+  },
 } as const satisfies Record<string, AppDefinition>;
 
 export type AppKey = keyof typeof APPS;
@@ -178,6 +194,7 @@ export const APP_NAV: Partial<Record<string, AppKey>> = {
   "/admin/affiliates": "affiliates",
   "/admin/popups": "popups",
   "/admin/printful": "printful",
+  "/admin/pinterest": "pinterest",
 };
 
 /**

@@ -44,7 +44,10 @@ function put(url: string, file: File, contentType: string) {
 
 type Art = { url: string; width: number; height: number; scale: number; offset: number };
 
-export function PrintfulAdmin({ initial, notice, storefronts }: { initial: PrintfulOverview; notice: { kind: "ok" | "error" | "declined"; message: string } | null; storefronts: StorefrontOption[] }) {
+/** `start`: open the builder on a catalogue category or product, e.g. from a Pinterest trend's "Make it with Printful". */
+export type BuilderStart = { category: number | null; product: number | null } | null;
+
+export function PrintfulAdmin({ initial, notice, storefronts, start = null }: { initial: PrintfulOverview; notice: { kind: "ok" | "error" | "declined"; message: string } | null; storefronts: StorefrontOption[]; start?: BuilderStart }) {
   const [overview, setOverview] = useState(initial);
   const [tab, setTab] = useState<"build" | "orders" | "products">(initial.orders.some((o) => ["error", "failed", "draft"].includes(o.status)) ? "orders" : "build");
   const [busy, setBusy] = useState<string | null>(null);
@@ -111,7 +114,7 @@ export function PrintfulAdmin({ initial, notice, storefronts }: { initial: Print
       </div>
 
       {/* Kept mounted while hidden, so switching tabs keeps the catalogue and any design in progress. */}
-      <div hidden={tab !== "build"}><Builder storefronts={storefronts} disabled={c.status !== "connected"} onCreated={() => void act("overview")} /></div>
+      <div hidden={tab !== "build"}><Builder storefronts={storefronts} disabled={c.status !== "connected"} onCreated={() => void act("overview")} start={start} /></div>
       {tab === "orders" && <Orders overview={overview} busy={busy} act={act} />}
       {tab === "products" && (
         <section className="workspace-panel">
@@ -245,11 +248,12 @@ function saveCatalog() {
   catch { /* full or blocked: the in-memory copy still works */ }
 }
 
-function Builder({ storefronts, disabled, onCreated }: { storefronts: StorefrontOption[]; disabled: boolean; onCreated: () => void }) {
+function Builder({ storefronts, disabled, onCreated, start }: { storefronts: StorefrontOption[]; disabled: boolean; onCreated: () => void; start: BuilderStart }) {
+  const startCategory = () => (start?.category !== undefined && start?.category !== null ? start.category : catalogCache().category);
   const [categories, setCategories] = useState<CatalogCategory[]>(() => catalogCache().categories ?? []);
-  const [category, setCategory] = useState<number | null>(() => catalogCache().category);
-  const [page, setPage] = useState<CatalogPage | null>(() => catalogCache().pages[pageKey(catalogCache().category)] ?? null);
-  const [loading, setLoading] = useState<boolean>(() => !disabled && !catalogCache().pages[pageKey(catalogCache().category)]);
+  const [category, setCategory] = useState<number | null>(startCategory);
+  const [page, setPage] = useState<CatalogPage | null>(() => catalogCache().pages[pageKey(startCategory())] ?? null);
+  const [loading, setLoading] = useState<boolean>(() => !disabled && !catalogCache().pages[pageKey(startCategory())]);
   const [query, setQuery] = useState("");
   const [detail, setDetail] = useState<CatalogProductDetail | null>(null);
   const [opening, setOpening] = useState<number | null>(null);
@@ -290,6 +294,13 @@ function Builder({ storefronts, disabled, onCreated }: { storefronts: Storefront
       void fetchPage(0, wanted.current, true);
     }
   }, [disabled]);
+
+  // A deep link to one product opens it once the builder is ready.
+  const startProduct = start?.product ?? null;
+  useEffect(() => {
+    if (disabled || !startProduct) return;
+    void Promise.resolve().then(() => open(startProduct));
+  }, [disabled, startProduct]);
 
   function chooseCategory(cat: number | null) {
     wanted.current = cat;

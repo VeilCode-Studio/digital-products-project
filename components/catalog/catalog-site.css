@@ -1525,6 +1525,32 @@ body:has(.environment-banner) .catalog-header {
   font-size: 16px;
   line-height: 1.8;
 }
+/* Ad choices on the privacy page (components/storefront/tiktok.tsx, AdChoices) when the storefront uses the Pinterest tag. */
+.catalog-legal-doc .st-choices {
+  display: grid;
+  gap: 12px;
+  margin-top: 14px;
+}
+.catalog-legal-doc .st-choices-status {
+  margin: 0;
+  font-weight: 600;
+}
+.catalog-legal-doc .st-choices .st-button {
+  justify-self: start;
+  padding: 10px 16px;
+  border: 1px solid var(--site-text);
+  border-radius: var(--site-radius);
+  background: transparent;
+  color: var(--site-text);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.catalog-legal-doc .st-choices .st-button:hover {
+  background: var(--site-text);
+  color: var(--site-bg, #fff);
+}
 .catalog-legal-contact {
   display: flex;
   gap: 14px;

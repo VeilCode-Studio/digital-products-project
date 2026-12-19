@@ -15,6 +15,8 @@ export const LIMITS = {
   "popup-signup": { limit: 10, windowSeconds: 600 },
   "popup-track": { limit: 120, windowSeconds: 600 },
   "printful-mockups": { limit: 10, windowSeconds: 60 },
+  "pinterest-research": { limit: 40, windowSeconds: 60 },
+  "pinterest-publish": { limit: 20, windowSeconds: 60 },
 } as const;
 export type LimitName = keyof typeof LIMITS;
 

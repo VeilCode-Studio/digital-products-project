@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Pinterest", area: "Grow", added: "2026-12-19", href: "/admin/pinterest",
+    summary: "An app that connects each merchant’s own Pinterest account. Research what people search for with Pinterest Trends (by market, interest, age and gender), rising shopping categories, featured topics and audience insights, with each trend’s momentum, last year’s timing, who searches and products to make, matched to Printful and CJ products and checked for trademarks. Each storefront gets a catalogue feed for shoppable Pins, website claiming, an optional Save button, the Pinterest tag and server-side purchase events. Make Pins from your products with three ready-made 2:3 designs, approve and schedule each one, and see Pinterest’s figures beside what PodStore saw." },
   { name: "Printful print-on-demand", area: "Sell", added: "2026-12-19", href: "/admin/printful",
     summary: "An app that connects each merchant’s own Printful account. Pick a product from Printful’s catalogue, upload artwork, place it, get mockup photos, and see Printful’s cost and the margin beside each price; it becomes a draft product with colour and size options. Paid orders go to Printful automatically (or wait for approval), failures email the owner with a Retry button, and shipments update the order and email tracking to the customer." },
   { name: "Pop-up campaigns", area: "Grow", added: "2026-12-19", href: "/admin/popups",

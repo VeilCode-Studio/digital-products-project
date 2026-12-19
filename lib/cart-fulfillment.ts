@@ -296,4 +296,6 @@ export async function fulfillCart(
   if (order.email_status !== "sent") await deliverCartOrder(order);
   // Printed items go to the merchant’s Printful store (lib/printful.ts); this never throws.
   if (saved.data && order.kind === "physical") await (await import("./printful")).queuePrintfulOrder(order);
+  // Pinterest Conversions API for the storefront (lib/pinterest.ts): sent once per order; never throws.
+  if (saved.data) await (await import("./pinterest")).queuePinterestPurchase(order, checkout);
 }

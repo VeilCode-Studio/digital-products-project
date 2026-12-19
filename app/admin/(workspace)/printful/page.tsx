@@ -34,9 +34,11 @@ export default async function PrintfulPage({ searchParams }: { searchParams: Pro
     const site = row.site_published ?? row.site_draft;
     return site ? [{ id: row.id, name: site.name }] : [];
   });
+  const int = (value: unknown) => (typeof value === "string" && /^\d{1,9}$/.test(value) ? Number(value) : null);
+  const start = int(params.category) !== null || int(params.product) !== null ? { category: int(params.category), product: int(params.product) } : null;
   return <><NavSection href="/admin/printful" />
     {heading}
-    {overview ? <div className="pf-root"><PrintfulAdmin initial={overview} notice={notice} storefronts={storefronts} /></div>
+    {overview ? <div className="pf-root"><PrintfulAdmin initial={overview} notice={notice} storefronts={storefronts} start={start} /></div>
       : <section className="workspace-panel workspace-error" role="alert"><span className="eyebrow">TRY AGAIN SHORTLY</span><h1>Printful couldn&apos;t load.</h1><p>Reload the page in a moment.</p></section>}
   </>;
 }

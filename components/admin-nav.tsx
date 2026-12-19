@@ -31,6 +31,7 @@ import {
   CreditCard,
   Blocks,
   AppWindow,
+  Pin,
   Printer,
 } from "lucide-react";
 
@@ -59,6 +60,7 @@ export const ADMIN_GROUPS = [
       { href: "/admin/orders", label: "Orders", Icon: Receipt },
       { href: "/admin/fulfillment", label: "Fulfilment", Icon: Truck },
       { href: "/admin/printful", label: "Printful", Icon: Printer },
+      { href: "/admin/pinterest", label: "Pinterest", Icon: Pin },
       { href: "/admin/margins", label: "Margins", Icon: Percent },
     ],
   },

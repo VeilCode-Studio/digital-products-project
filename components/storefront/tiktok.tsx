@@ -75,7 +75,7 @@ export function AdChoices({ platforms }: { platforms: string }) {
   const set = (out: boolean) => {
     const secure = location.protocol === "https:" ? "; secure" : "";
     document.cookie = out ? `${OPT_OUT_COOKIE}=1; path=/; max-age=31536000; samesite=lax${secure}` : `${OPT_OUT_COOKIE}=; path=/; max-age=0; samesite=lax${secure}`;
-    if (out) for (const name of ["st_ttclid", "_fbc", "_fbp"]) document.cookie = `${name}=; path=/; max-age=0; samesite=lax${secure}`;
+    if (out) for (const name of ["st_ttclid", "_fbc", "_fbp", "_epik"]) document.cookie = `${name}=; path=/; max-age=0; samesite=lax${secure}`;
     // Reload so the pixel is loaded, or not, from a clean page.
     location.reload();
   };

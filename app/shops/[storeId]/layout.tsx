@@ -22,6 +22,9 @@ import { storeFontVariables } from "@/app/s/[slug]/fonts";
 import { shopperApps } from "@/lib/workspace-apps";
 import { livePopupsFor } from "@/lib/popups";
 import { StorefrontPopups } from "@/components/storefront-popups";
+import Script from "next/script";
+import { pinterestForStorefront } from "@/lib/pinterest";
+import { pinterestTagLoader } from "@/lib/pinterest-tag";
 import "@/components/catalog/catalog-site.css";
 export async function generateMetadata({
   params,
@@ -36,7 +39,10 @@ export async function generateMetadata({
     return { title: { absolute: `${store.name} is unavailable` }, robots: { index: false, follow: false } };
   const site = await requestedPublishedSite(storeId);
   const storefrontId = site?.id ?? (await requestedStorefrontId());
+  // The Pinterest app: the code Pinterest checks to confirm the merchant owns this storefront's address.
+  const pinterest = site && storefrontId ? await pinterestForStorefront(storeId, storefrontId).catch(() => null) : null;
   return {
+    ...(pinterest?.verifyCode ? { other: { "p:domain_verify": pinterest.verifyCode } } : {}),
     title: {
       default: site?.name ?? store.name,
       template: `%s | ${site?.name ?? store.name}`,
@@ -71,6 +77,8 @@ export default async function ShopLayout({
   const base = await siteBaseForRequest(storeId),
     products = await siteProducts(storeId, true, base);
   const popups = (await shopperApps(storeId)).includes("popups") ? await livePopupsFor(storeId, site, base, products) : [];
+  const pinterest = site.id ? await pinterestForStorefront(storeId, site.id).catch(() => null) : null;
+  const pinTag = pinterest?.tagId && site.checkoutEnabled !== false ? pinterestTagLoader(pinterest.tagId) : "";
   return (
     // The look's variables sit above the bag and saved-items drawers too, which render outside the frame.
     <div className={`catalog-root ${storeFontVariables}`} style={siteVariables(site.look) as React.CSSProperties}>
@@ -87,6 +95,7 @@ export default async function ShopLayout({
         <SiteFrame site={site} base={base} mediaUrls={publicSiteMediaUrls(site)}>
           {children}
         </SiteFrame>
+        {pinTag && <Script id="pinterest-tag" strategy="afterInteractive">{pinTag}</Script>}
         {popups.length > 0 && <StorefrontPopups popups={popups} storeId={storeId} storefrontId={site.id ?? null} base={base} />}
       </StoreCartProvider>
     </div>
