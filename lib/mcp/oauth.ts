@@ -90,7 +90,7 @@ export function authorizationServerMetadata() {
     authorization_response_iss_parameter_supported: true,
     // Claude uses its published client document when both this and "none" (above) are advertised.
     client_id_metadata_document_supported: true,
-    service_documentation: `${origin}/admin/connections`,
+    service_documentation: `${origin}/admin/connections?tab=assistants`,
   };
 }
 
@@ -101,7 +101,7 @@ export function protectedResourceMetadata() {
     scopes_supported: [...SCOPES],
     bearer_methods_supported: ["header"],
     resource_name: "PodStore",
-    resource_documentation: `${appOrigin()}/admin/connections`,
+    resource_documentation: `${appOrigin()}/admin/connections?tab=assistants`,
   };
 }
 

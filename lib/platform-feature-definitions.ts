@@ -66,7 +66,6 @@ export const featureKey = (value: unknown): value is PlatformFeatureKey =>
   typeof value === "string" && Object.hasOwn(PLATFORM_FEATURES, value);
 export const FEATURE_NAV: Partial<Record<string, PlatformFeatureKey>> = {
   "/admin/site": "storefronts",
-  "/admin/connections": "assistants",
   "/admin/research": "research",
 };
 

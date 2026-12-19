@@ -53,6 +53,12 @@ async function loadConnection(storeId: string): Promise<Connection | null> {
   return (data as Connection | null) ?? null;
 }
 
+/** The Printful account a workspace connected, without tokens (for Connections). */
+export async function printfulAccount(storeId: string) {
+  const row = await loadConnection(storeId);
+  return row ? { storeName: row.printful_store_name, status: row.status, lastError: row.last_error, connectedAt: row.connected_at } : null;
+}
+
 // ---------- OAuth ----------
 
 export function printfulAuthorizeUrl(state: string, redirectUrl: string) {

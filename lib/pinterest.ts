@@ -91,6 +91,12 @@ const storefrontSettings = () => getSupabase().from("pinterest_storefronts");
 const pins = () => getSupabase().from("pinterest_pins");
 const events = () => getSupabase().from("pinterest_events");
 
+/** The Pinterest account a workspace connected, without tokens (for Connections). */
+export async function pinterestAccount(storeId: string) {
+  const row = await loadConnection(storeId);
+  return row ? { username: row.username, accountType: row.account_type, status: row.status, lastError: row.last_error, connectedAt: row.connected_at } : null;
+}
+
 /** Whether the workspace's Pinterest account is connected and working (for pages outside the app). */
 export async function pinterestConnected(storeId: string) {
   return (await loadConnection(storeId).catch(() => null))?.status === "connected";
