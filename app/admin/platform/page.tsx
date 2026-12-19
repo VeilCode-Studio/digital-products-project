@@ -5,6 +5,7 @@ import { listPartners } from "@/lib/billing-partners";
 import { integrationAlerts } from "@/lib/integration-health";
 import { recheckOpenAlerts } from "@/lib/integration-checks";
 import { landingTheme } from "@/lib/landing-theme";
+import { cjWallet } from "@/lib/cj-wallet";
 import { AdminShell } from "@/components/admin-shell";
 import { PlatformControls } from "@/components/platform-controls";
 import "./platform.css";
@@ -17,10 +18,12 @@ export default async function PlatformPage() {
   const owner = await ownerUser();
   if (!owner) redirect("/admin/login");
   if (!isPlatformAdmin(owner.id)) notFound();
-  const [data, partners, integrations, theme] = await Promise.all([platformControlData(), listPartners(), integrationAlerts().then(recheckOpenAlerts).catch(() => []), landingTheme().catch(() => "classic" as const)]);
+  // The wallet card waits at most a few seconds for CJ; it can be refreshed from the page.
+  const wallet = Promise.race([cjWallet(), new Promise<null>((r) => setTimeout(() => r(null), 6000))]).catch(() => null);
+  const [data, partners, integrations, theme, walletData] = await Promise.all([platformControlData(), listPartners(), integrationAlerts().then(recheckOpenAlerts).catch(() => []), landingTheme().catch(() => "classic" as const), wallet]);
   return (
     <AdminShell owner={owner} platformAdmin featureFlags={data.flags}>
-      <PlatformControls initial={data} partners={partners} integrations={integrations} landingTheme={theme} />
+      <PlatformControls initial={data} partners={partners} integrations={integrations} landingTheme={theme} wallet={walletData} />
     </AdminShell>
   );
 }

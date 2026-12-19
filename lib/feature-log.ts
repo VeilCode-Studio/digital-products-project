@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "CJ wallet planner", area: "Platform", added: "2026-12-19", href: "/admin/platform#cj-wallet",
+    summary: "Platform controls shows the live CJ wallet balance, which CJ actions need credit first (placing orders) and which are free, what one order of each CJ product costs with postage, the smallest top-up and suggested amounts, with a link to the CJ wallet. When orders are waiting and the wallet cannot pay for them, the owner gets an email and a banner." },
   { name: "Plan day counter", area: "Setup", added: "2026-12-19", href: "/admin/billing",
     summary: "A small chip in the top bar shows the plan and how far into it you are, such as Free trial · Day 6 of 14 or Grow plan · Day 13 of 31, with a progress ring. It turns amber in the last three days of a trial or of a plan set to end, and opens Billing." },
   { name: "Landing page themes", area: "Platform", added: "2026-12-19", href: "/admin/platform",

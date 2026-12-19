@@ -745,3 +745,48 @@
 }
 /* The partner form's button matches its 48px inputs. */
 .platform-feature-history .partner-form > button.action-btn { height: 48px; padding-inline: 20px; font-size: 14px; }
+
+/* CJ wallet card */
+.cj-wallet-head-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.cj-wallet-link { text-decoration: none; }
+.cj-wallet .spin { animation: integration-spin 0.9s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .cj-wallet .spin { animation: none; } }
+.cj-wallet-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; }
+.cj-wallet-stats > div { display: grid; gap: 4px; padding: 16px 18px; border: 1px solid #e3e7ee; border-radius: 16px; background: #f8fafc; }
+.cj-wallet-stats span { font-size: 12px; font-weight: 600; color: #5b6475; }
+.cj-wallet-stats strong { font-size: 24px; line-height: 1.15; color: #0f172a; font-variant-numeric: tabular-nums; }
+.cj-wallet-stats em { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-style: normal; color: #5b6475; }
+.cj-wallet-balance.is-ok { background: #ecfdf3; border-color: #b7ebcd; }
+.cj-wallet-balance.is-ok em { color: #18794e; }
+.cj-wallet-balance.is-low { background: #fff8eb; border-color: #f6d9a8; }
+.cj-wallet-balance.is-low em { color: #9a5b00; }
+.cj-wallet-balance.is-short { background: #fdecea; border-color: #f5c2bd; }
+.cj-wallet-balance.is-short em { color: #b42318; }
+.cj-wallet-warn, .cj-wallet-info { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; padding: 10px 12px; border-radius: 12px; font-size: 13px; }
+.cj-wallet-warn { background: #fdecea; color: #9a3b32; }
+.cj-wallet-info { background: #eef2ff; color: #3446a8; }
+.cj-wallet-warn svg, .cj-wallet-info svg { flex: none; margin-top: 2px; }
+.cj-wallet-subhead { margin: 24px 0 10px; font-size: 14px; font-weight: 700; color: #0f172a; }
+.cj-wallet-actions { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.cj-wallet-actions li { display: flex; gap: 12px; padding: 14px 16px; border: 1px solid #f6d9a8; border-radius: 14px; background: #fffaf0; }
+.cj-wallet-actions li > svg { flex: none; margin-top: 2px; color: #9a5b00; }
+.cj-wallet-actions strong { display: block; font-size: 14px; color: #0f172a; }
+.cj-wallet-actions span { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: #9a5b00; }
+.cj-wallet-actions p { margin: 6px 0 0; font-size: 13px; color: #475569; }
+.cj-wallet-free { margin: 10px 0 0; font-size: 13px; color: #475569; }
+.cj-wallet-free strong { color: #18794e; }
+.cj-wallet-suggestions { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.cj-wallet-suggestions a { display: grid; gap: 3px; padding: 14px 16px; border: 1px solid #e3e7ee; border-radius: 14px; color: inherit; text-decoration: none; transition: border-color 0.15s, box-shadow 0.15s; }
+.cj-wallet-suggestions a:hover, .cj-wallet-suggestions a:focus-visible { border-color: #2b59ff; box-shadow: 0 6px 18px rgb(43 89 255 / 0.12); }
+.cj-wallet-suggestions span { font-size: 12px; font-weight: 600; color: #5b6475; }
+.cj-wallet-suggestions strong { font-size: 20px; color: #0f172a; font-variant-numeric: tabular-nums; }
+.cj-wallet-suggestions em { font-size: 12px; font-style: normal; color: #5b6475; }
+.cj-wallet-table { border: 1px solid #e3e7ee; border-radius: 14px; overflow: hidden; font-size: 13px; }
+.cj-wallet-table > div { display: grid; grid-template-columns: minmax(0, 2.4fr) repeat(3, minmax(0, 1fr)); gap: 10px; padding: 10px 14px; border-top: 1px solid #eef1f5; font-variant-numeric: tabular-nums; }
+.cj-wallet-table > div.is-head { border-top: 0; background: #f8fafc; font-size: 12px; font-weight: 600; color: #5b6475; }
+.cj-wallet-table small { color: #64748b; }
+.cj-wallet-footnote { margin: 14px 0 0; font-size: 12px; line-height: 1.55; color: #64748b; }
+@media (max-width: 720px) {
+  .cj-wallet-stats { grid-template-columns: 1fr; }
+  .cj-wallet-table > div { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); gap: 6px; padding: 10px; }
+}

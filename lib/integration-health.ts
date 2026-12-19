@@ -11,7 +11,7 @@ import { HttpError } from "./http";
 // and the platform owner gets an email (at most once a day while it lasts), a banner in the admin and a
 // status card in Platform controls. Reporting never throws: an alert must not break the call it watches.
 
-export type IntegrationProvider = "cj";
+export type IntegrationProvider = "cj" | "cj_wallet";
 export type IntegrationAlert = {
   provider: IntegrationProvider;
   status: "ok" | "failing";
@@ -23,7 +23,7 @@ export type IntegrationAlert = {
 };
 
 const DAY = 86_400_000;
-export const INTEGRATION_NAMES: Record<IntegrationProvider, string> = { cj: "CJ Dropshipping" };
+export const INTEGRATION_NAMES: Record<IntegrationProvider, string> = { cj: "CJ Dropshipping", cj_wallet: "CJ wallet" };
 
 /**
  * True for errors that mean the account or key itself no longer works (and will keep failing until
@@ -43,6 +43,7 @@ const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCode
 
 export function buildIntegrationEmail(input: { provider: IntegrationProvider; kind: "failing" | "recovered"; message: string; since: string | null; link: string }) {
   const name = INTEGRATION_NAMES[input.provider];
+  if (input.provider === "cj_wallet") return walletEmail(input);
   if (input.kind === "recovered") {
     const text = `${name} is working again on PodStore. Order syncing, tracking and price checks have resumed.\n\nPlatform controls: ${input.link}`;
     return {
@@ -69,11 +70,29 @@ export function buildIntegrationEmail(input: { provider: IntegrationProvider; ki
   return { subject: `Action needed: ${name} stopped working`, text, html };
 }
 
+function walletEmail(input: { kind: "failing" | "recovered"; message: string; link: string }) {
+  if (input.kind === "recovered") {
+    return {
+      subject: "Your CJ wallet can pay for orders again",
+      text: `Your CJ wallet now covers the orders waiting to be placed. Place them from Fulfilment.\n\nPlatform controls: ${input.link}`,
+      html: `<p><strong>Your CJ wallet now covers the orders waiting to be placed.</strong></p><p>Place them from Fulfilment.</p><p><a href="${input.link}">Open Platform controls</a></p>`,
+    };
+  }
+  const steps = ["Open your CJ wallet (My CJ → Wallet) and add at least the amount above.", "Back in PodStore, open Fulfilment and press Order on CJ on each waiting order."];
+  const text = ["Orders are waiting and your CJ wallet can't pay for them.", "", input.message, "", ...steps.map((s, i) => `${i + 1}. ${s}`), "", `Wallet details and suggested amounts: ${input.link}`].join("\n");
+  const html = `<p><strong>Orders are waiting and your CJ wallet can't pay for them.</strong></p>
+<p style="padding:12px 14px;border-radius:10px;background:#fff7e6;color:#7a4b00">${escape(input.message)}</p>
+<ol>${steps.map((s) => `<li>${escape(s)}</li>`).join("")}</ol>
+<p><a href="${input.link}">See suggested top-up amounts</a></p>
+<p style="color:#6b7280;font-size:12px">You'll get this at most once a day while orders are waiting, and one more email when the wallet covers them.</p>`;
+  return { subject: "Action needed: top up your CJ wallet", text, html };
+}
+
 async function emailOwner(provider: IntegrationProvider, kind: "failing" | "recovered", message: string, since: string | null) {
   const db = getSupabase(), deployment = getDeployment(), env = getEnv();
   const email = (await db.auth.admin.getUserById(getOwnerId())).data.user?.email;
   if (!email || (!deployment.production && !emailAllowed(email, deployment.emailAllowlist))) return false;
-  const body = buildIntegrationEmail({ provider, kind, message, since, link: new URL("/admin/platform#integrations", env.APP_URL).toString() });
+  const body = buildIntegrationEmail({ provider, kind, message, since, link: new URL(provider === "cj_wallet" ? "/admin/platform#cj-wallet" : "/admin/platform#integrations", env.APP_URL).toString() });
   const { error } = await new Resend(env.RESEND_API_KEY).emails.send({
     from: "PodStore <orders@mail.veilcode.studio>", to: email, ...body,
     subject: deployment.production ? body.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${body.subject}`,

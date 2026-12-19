@@ -1,10 +1,12 @@
 import Link from "next/link";
-import { ArrowUpRight, PlugZap, Wrench } from "lucide-react";
+import { ArrowUpRight, PlugZap, Wallet, Wrench } from "lucide-react";
+import { CJ_WALLET_URL } from "@/lib/cj-wallet-plan";
 import { INTEGRATION_NAMES, type IntegrationAlert } from "@/lib/integration-health";
 
 // Where each provider's owner fixes access. CJ also names the page in its own message; that link wins when it's CJ's.
 const FIX_URL: Record<IntegrationAlert["provider"], { href: string; label: string; host: RegExp }> = {
   cj: { href: "https://www.cjdropshipping.com/my.html#/authorize/APIStores", label: "Reactivate on CJ", host: /^(www\.)?cjdropshipping\.com$/i },
+  cj_wallet: { href: CJ_WALLET_URL, label: "Top up on CJ", host: /^$/ },
 };
 
 /** Split the provider's message into readable text and the fix link it mentions (only on the provider's own site). */
@@ -31,17 +33,18 @@ const since = (iso: string | null) =>
 export function IntegrationAlertBanner({ alert }: { alert: IntegrationAlert }) {
   const { href, label, text } = parse(alert);
   const from = since(alert.failing_since);
+  const wallet = alert.provider === "cj_wallet";
   return (
     <div role="alert" className="integration-alert">
-      <span className="integration-alert-icon" aria-hidden="true"><PlugZap size={20} /></span>
+      <span className="integration-alert-icon" aria-hidden="true">{wallet ? <Wallet size={20} /> : <PlugZap size={20} />}</span>
       <div className="integration-alert-copy">
         <span className="integration-alert-eyebrow"><i aria-hidden="true" />Action needed{from ? ` · since ${from}` : ""}</span>
-        <strong>{INTEGRATION_NAMES[alert.provider]} stopped working</strong>
-        <p>{text} Orders, tracking and supplier price checks are paused until it’s back.</p>
+        <strong>{wallet ? "Top up your CJ wallet" : `${INTEGRATION_NAMES[alert.provider]} stopped working`}</strong>
+        <p>{wallet ? `${text} Orders can’t be placed with CJ until it covers them.` : `${text} Orders, tracking and supplier price checks are paused until it’s back.`}</p>
       </div>
       <div className="integration-alert-actions">
         <a href={href} target="_blank" rel="noreferrer" className="integration-alert-primary">{label}<ArrowUpRight size={15} /></a>
-        <Link href="/admin/platform#integrations" className="integration-alert-secondary"><Wrench size={14} />Fix steps</Link>
+        <Link href={wallet ? "/admin/platform#cj-wallet" : "/admin/platform#integrations"} className="integration-alert-secondary"><Wrench size={14} />{wallet ? "Suggested amounts" : "Fix steps"}</Link>
       </div>
     </div>
   );

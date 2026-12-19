@@ -275,7 +275,8 @@
 
 /* Action buttons: outlined actions that still read as buttons (Refresh, Check now, Remove…). */
 .action-btn[data-slot="button"],
-button.action-btn {
+button.action-btn,
+a.action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
