@@ -111,11 +111,13 @@
 @media (max-width: 640px) { .pu-section { grid-template-columns: 1fr; padding: 18px 16px 20px; } }
 
 .pu-field { display: grid; align-content: start; gap: 7px; min-width: 0; }
+/* app/globals.css gives every label a 23px bottom margin; the editor spaces its own fields. */
+.pu-editor label { margin: 0; line-height: 1.4; }
 .pu-label { font-size: 12.5px; font-weight: 600; color: #3b4352; }
 .pu-hint { font-size: 12px; line-height: 1.45; color: #6b7385; }
 .pu-warn { margin: -6px 0 0; padding: 9px 12px; border-radius: 10px; background: #fff4f2; color: #a3261a; font-size: 12.5px; }
 
-.pu-editor .pu-field input:not([type="checkbox"]):not([type="color"]),
+.pu-editor .pu-field input:not([type="checkbox"]):not([type="color"]):not([type="file"]),
 .pu-editor .pu-field textarea {
   width: 100%;
   height: 42px;
@@ -132,7 +134,9 @@
 .pu-editor .pu-field textarea { height: auto; min-height: 84px; padding: 10px 13px; line-height: 1.5; resize: vertical; }
 .pu-editor .pu-field input:hover, .pu-editor .pu-field textarea:hover { border-color: #cbd3e1; }
 .pu-editor .pu-field input:focus, .pu-editor .pu-field textarea:focus { outline: none; border-color: #6f8af2; box-shadow: 0 0 0 3px #3458ee24; }
-.pu-editor .pu-field input.pu-short { width: 140px; }
+.pu-editor .pu-field input.pu-short:not([type="checkbox"]) { width: 140px; }
+/* A global input rule outranks the hidden attribute; the picker is opened from the drop zone. */
+.pu-editor input[type="file"][hidden] { display: none; }
 
 /* shadcn Select, sized and coloured like the text boxes. */
 .pu-editor .pu-select {
