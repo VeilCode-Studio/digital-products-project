@@ -71,7 +71,7 @@ export function AppNotInstalled({ app }: { app: AppKey }) {
         <ul>{def.adds.map((item) => <li key={item}><Check size={15} aria-hidden="true" />{item}</li>)}</ul>
         <div className="app-required-actions">
           <InstallAppButton app={app} />
-          <Link href="/admin/apps" className="button secondary">See all apps</Link>
+          <Button variant="outline" nativeButton={false} render={<Link href="/admin/apps" />}>See all apps</Button>
         </div>
       </div>
     </section>
