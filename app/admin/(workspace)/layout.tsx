@@ -20,6 +20,7 @@ import { STORE_ID } from "@/lib/store-config";
 import { suggestedStripeCountry } from "@/lib/stripe-countries";
 import { SIDEBAR_COOKIE } from "@/components/sidebar-toggle";
 import { integrationAlerts } from "@/lib/integration-health";
+import { recheckOpenAlerts } from "@/lib/integration-checks";
 import { IntegrationAlertBanner } from "@/components/integration-alert-banner";
 import { planProgress } from "@/lib/plan-progress";
 import '../billing.css';
@@ -56,7 +57,7 @@ export default async function WorkspaceLayout({
   const access = billing !== undefined ? await workspaceAccess(storeId) : null;
   const platformAdmin = isPlatformAdmin(owner.id);
   // Platform-wide keys (CJ) that stopped working: only the platform owner can fix them, so only they see it.
-  const failing = platformAdmin ? (await integrationAlerts().catch(() => [])).filter((a) => a.status === "failing") : [];
+  const failing = platformAdmin ? (await integrationAlerts().then(recheckOpenAlerts).catch(() => [])).filter((a) => a.status === "failing") : [];
   const expired = access && !access.allowed && !isPlatformAdmin(owner.id) ? (billing?.risk_hold ? ("hold" as const) : billing && billing.status !== "none" ? ("subscription" as const) : ("trial" as const)) : null;
   return (
     <AdminShell
