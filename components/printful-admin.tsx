@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
-  ArrowLeft, ArrowRight, Check, CreditCard, ExternalLink, ImagePlus, LoaderCircle, Palette, Plug, Printer, RefreshCw, Search, ShieldCheck, Shirt, Sparkles, TriangleAlert, Truck, Unplug,
+  ArrowLeft, ArrowRight, CalendarCheck, Check, CreditCard, ExternalLink, ImagePlus, LoaderCircle, Palette, Plug, Printer, Radio, RefreshCw, Search, ShieldCheck, Shirt, Sparkles, Store, TriangleAlert, Truck, Unplug,
 } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
@@ -72,20 +72,34 @@ export function PrintfulAdmin({ initial, notice, storefronts }: { initial: Print
     <>
       <section className={`workspace-panel pf-status${c.status === "reconnect" ? " is-warning" : ""}`}>
         <div className="pf-status-main">
-          <span className={`pf-dot${c.status === "connected" ? " is-ok" : ""}`} aria-hidden="true" />
-          <div>
+          <span className="pf-status-icon" aria-hidden="true">
+            <Printer />
+            <span className={`pf-status-badge${c.status === "connected" ? " is-ok" : ""}`}>{c.status === "connected" ? <Check /> : <TriangleAlert />}</span>
+          </span>
+          <div className="pf-status-text">
             <strong>{c.status === "connected" ? "Connected to Printful" : "Printful needs you to connect again"}</strong>
-            <small>{c.storeName ? `Printful store: ${c.storeName}` : "Your Printful store"} · since {when(c.connectedAt)}{!c.webhooks && c.status === "connected" ? " · tracking updates arrive once a day" : ""}</small>
-            {c.lastError && c.status === "reconnect" && <small className="pf-error">{c.lastError}</small>}
+            <div className="pf-status-chips">
+              <span className="pf-chip"><Store aria-hidden="true" /> {c.storeName || "Your Printful store"}</span>
+              <span className="pf-chip"><CalendarCheck aria-hidden="true" /> Connected {when(c.connectedAt)}</span>
+              {c.status === "connected" && (c.webhooks
+                ? <span className="pf-chip is-live"><Radio aria-hidden="true" /> Live tracking updates</span>
+                : <span className="pf-chip"><Radio aria-hidden="true" /> Tracking checked daily</span>)}
+            </div>
+            {c.lastError && c.status === "reconnect" && <small className="pf-error"><TriangleAlert size={13} aria-hidden="true" /> {c.lastError}</small>}
           </div>
         </div>
         <div className="pf-status-actions">
-          <label className="pf-toggle">
-            <input type="checkbox" checked={c.holdOrders} disabled={!!busy} onChange={(e) => void act("hold", { hold: e.target.checked }, "hold")} />
-            <span>Hold orders for my approval</span>
+          <label className="pf-switch">
+            <input type="checkbox" role="switch" checked={c.holdOrders} disabled={!!busy} onChange={(e) => void act("hold", { hold: e.target.checked }, "hold")} />
+            <span className="pf-switch-text">
+              <b>Hold orders for my approval</b>
+              <small>{c.holdOrders ? "You send each order to Printful yourself." : "Paid orders go to Printful straight away."}</small>
+            </span>
           </label>
-          {c.status === "reconnect" && <a className="action-btn is-primary" href="/api/admin/printful/connect"><Plug size={15} aria-hidden="true" /> Connect again</a>}
-          <button type="button" className="action-btn is-neutral" onClick={() => setConfirmDisconnect(true)}><Unplug size={15} aria-hidden="true" /> Disconnect</button>
+          <div className="pf-status-buttons">
+            {c.status === "reconnect" && <a className="action-btn is-primary" href="/api/admin/printful/connect"><Plug aria-hidden="true" /> Connect again</a>}
+            <button type="button" className="action-btn is-neutral pf-disconnect" onClick={() => setConfirmDisconnect(true)}><Unplug aria-hidden="true" /> Disconnect</button>
+          </div>
         </div>
       </section>
 
