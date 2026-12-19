@@ -52,6 +52,8 @@
 .pf-art-money .is-keep dd { color: #15803d; }
 .pf-art-example { padding: 0 2px; font-size: 10.5px; line-height: 1.4; color: #94a3b8; }
 .pf-art-toast { position: absolute; right: 18px; bottom: 26px; display: flex; gap: 10px; align-items: center; padding: 10px 14px 10px 12px; border: 1px solid #e3e7ef; border-radius: 12px; background: #fff; box-shadow: 0 16px 32px -20px #1e293b66; rotate: 1.5deg; }
+.pf-dot { width: 10px; height: 10px; flex: none; border-radius: 99px; background: #f59e0b; box-shadow: 0 0 0 4px #f59e0b26; }
+.pf-dot.is-ok { background: #16a34a; box-shadow: 0 0 0 4px #16a34a26; }
 .pf-art-toast div { display: grid; gap: 1px; }
 .pf-art-toast strong { font-size: 12.5px; font-weight: 600; color: #0f172a; }
 .pf-art-toast small { font-size: 11px; color: #64748b; }
@@ -59,16 +61,42 @@
 .pf-hint { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: #5b6475; }
 .pf-error { display: inline-flex; gap: 5px; align-items: center; color: #b42318; }
 
-.pf-status { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between; }
-.pf-status.is-warning { border-color: #f5c66b; background: #fffaf0; }
-.pf-status-main { display: flex; gap: 12px; align-items: center; }
-.pf-status-main > div { display: grid; gap: 2px; }
-.pf-status-main small { font-size: 12.5px; color: #5b6475; }
-.pf-dot { width: 10px; height: 10px; flex: none; border-radius: 99px; background: #f59e0b; box-shadow: 0 0 0 4px #f59e0b26; }
-.pf-dot.is-ok { background: #16a34a; box-shadow: 0 0 0 4px #16a34a26; }
-.pf-status-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.pf-root .pf-toggle { display: inline-flex; gap: 8px; align-items: center; height: 36px; margin: 0; color: #334155; font-size: 13px; font-weight: 500; cursor: pointer; }
-.pf-toggle input { width: 16px; height: 16px; accent-color: #3458ee; }
+/* Connection banner: identity on the left; the hold switch with Disconnect beneath it on the right. */
+.pf-root .workspace-panel.pf-status { display: flex; flex-wrap: wrap; gap: 20px 32px; align-items: center; justify-content: space-between; padding: 22px 26px; background: linear-gradient(100deg, #f3fbf6 0%, #fff 42%); }
+.pf-root .workspace-panel.pf-status.is-warning { border-color: #f5c66b; background: linear-gradient(100deg, #fff8ec 0%, #fff 42%); }
+.pf-status-main { display: flex; flex: 1 1 340px; gap: 16px; align-items: center; min-width: 0; }
+.pf-status-icon { position: relative; display: grid; flex: none; place-items: center; width: 52px; height: 52px; border: 1px solid #e3e8f0; border-radius: 14px; background: #fff; color: #0f172a; box-shadow: 0 6px 14px -10px #0f172a40; }
+.pf-status-icon > svg { width: 24px; height: 24px; }
+.pf-status-badge { position: absolute; right: -6px; bottom: -6px; display: grid; place-items: center; width: 22px; height: 22px; border: 2px solid #fff; border-radius: 99px; background: #f59e0b; color: #fff; }
+.pf-status-badge.is-ok { background: #16a34a; }
+.pf-status-badge svg { width: 12px; height: 12px; stroke-width: 3; }
+.pf-status-text { display: grid; gap: 8px; min-width: 0; }
+.pf-status-text strong { font-size: 17px; font-weight: 650; letter-spacing: -0.02em; color: #0f172a; }
+.pf-status-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pf-chip { display: inline-flex; gap: 6px; align-items: center; padding: 4px 10px; border: 1px solid #e3e7ef; border-radius: 99px; background: #fff; color: #475063; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.pf-chip svg { width: 13px; height: 13px; color: #8a93a6; }
+.pf-chip.is-live { border-color: #bbe5c9; background: #effaf3; color: #166534; }
+.pf-chip.is-live svg { color: #16a34a; }
+
+.pf-status-actions { display: grid; flex: 0 1 auto; gap: 12px; justify-items: end; }
+.pf-root .pf-switch { display: flex; gap: 12px; align-items: center; margin: 0; cursor: pointer; }
+.pf-switch input { position: relative; flex: none; width: 38px; height: 22px; margin: 0; border-radius: 99px; background: #cfd5e0; appearance: none; cursor: pointer; transition: background-color 0.18s; }
+.pf-switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 99px; background: #fff; box-shadow: 0 1px 3px #0f172a40; transition: transform 0.18s; }
+.pf-switch input:checked { background: #3458ee; }
+.pf-switch input:checked::after { transform: translateX(16px); }
+.pf-switch input:focus-visible { outline: 3px solid #3458ee40; outline-offset: 2px; }
+.pf-switch input:disabled { cursor: progress; opacity: 0.6; }
+.pf-switch-text { display: grid; gap: 2px; }
+.pf-switch-text b { font-size: 13.5px; font-weight: 600; line-height: 1.3; color: #1e293b; }
+.pf-switch-text small { font-size: 12px; line-height: 1.35; color: #64748b; }
+.pf-status-buttons { display: flex; gap: 8px; }
+.pf-root .action-btn.pf-disconnect { height: 32px; padding: 0 12px; color: #b42318; font-size: 12.5px; }
+.pf-root .action-btn.pf-disconnect svg { color: currentColor; }
+.pf-root .action-btn.pf-disconnect:hover:not(:disabled) { border-color: #f4c7c2; background: #fff6f5; }
+@media (prefers-reduced-motion: reduce) { .pf-switch input, .pf-switch input::after { transition: none; } }
+@media (max-width: 720px) {
+  .pf-status-actions { justify-items: start; width: 100%; padding-top: 16px; border-top: 1px solid #eef1f5; }
+}
 
 .pf-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 12px; }
 .pf-tabs button { padding: 8px 14px; border: 1px solid #e3e7ee; border-radius: 99px; background: #fff; color: #334155; font: inherit; font-size: 13.5px; cursor: pointer; }
