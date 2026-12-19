@@ -1,11 +1,61 @@
 /* /admin/printful: connection, the product builder (catalogue, artwork, prices, mockups) and Printful orders. */
 
-.pf-connect { display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: start; }
-.pf-connect h2 { margin: 2px 0 6px; }
-.pf-connect-icon { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 14px; background: #eef2ff; color: #3458ee; }
-.pf-steps { display: grid; gap: 6px; margin: 14px 0 18px; padding: 0; list-style: none; font-size: 14px; }
-.pf-steps li { display: flex; gap: 8px; align-items: center; }
-.pf-steps svg { color: #16a34a; flex: none; }
+/* .workspace-panel brings no padding of its own; every Printful panel gets the same inset. */
+.pf-root .workspace-panel { padding: 24px 26px; }
+.pf-root a.action-btn, .pf-root a.pf-cta-alt { text-decoration: none; }
+.pf-head { display: grid; gap: 4px; margin-bottom: 4px; }
+.pf-head h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -0.025em; }
+.pf-head p { margin: 0; }
+.pf-step { font-size: 11px; font-weight: 650; letter-spacing: 0.08em; text-transform: uppercase; color: #3458ee; }
+
+/* Connect screen: the pitch on the left, an example product on the right. */
+.pf-root .workspace-panel.pf-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(280px, 0.85fr); padding: 0; overflow: hidden; }
+.pf-hero-copy { display: grid; gap: 18px; align-content: start; padding: 34px 36px 30px; }
+.pf-kicker { display: inline-flex; gap: 8px; align-items: center; justify-self: start; padding: 5px 11px 5px 9px; border: 1px solid #dfe5ff; border-radius: 99px; background: #f4f6ff; color: #2f47c9; font-size: 12px; font-weight: 600; }
+.pf-kicker svg { width: 14px; height: 14px; }
+.pf-hero h2 { max-width: 30ch; margin: 0; font-size: clamp(21px, 2.1vw, 26px); font-weight: 650; line-height: 1.22; letter-spacing: -0.035em; color: #0f172a; }
+@supports (text-wrap: balance) { .pf-hero h2 { text-wrap: balance; } }
+.pf-lede { max-width: 56ch; margin: -6px 0 0; font-size: 14px; line-height: 1.65; color: #4b5466; }
+.pf-how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 0; padding: 0; list-style: none; counter-reset: pf-how; }
+.pf-how li { position: relative; display: grid; gap: 10px; align-content: start; padding: 14px 14px 15px; border: 1px solid #e8ebf2; border-radius: 12px; background: #fbfcfe; counter-increment: pf-how; }
+.pf-how li::after { content: counter(pf-how); position: absolute; top: 12px; right: 13px; font-size: 11px; font-weight: 650; color: #a3abbb; }
+.pf-how-icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: #eef2ff; color: #3458ee; }
+.pf-how-icon svg { width: 17px; height: 17px; }
+.pf-how li div { display: grid; gap: 4px; }
+.pf-how strong { font-size: 13.5px; font-weight: 600; letter-spacing: -0.01em; color: #0f172a; }
+.pf-how small { font-size: 12.5px; line-height: 1.5; color: #5b6475; }
+.pf-cta { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: center; margin-top: 4px; }
+.pf-root a.action-btn.pf-cta-main { height: 44px; padding: 0 18px; border-radius: 11px; font-size: 14px; }
+.pf-cta-main svg:last-child { transition: transform 0.15s; }
+.pf-cta-main:hover svg:last-child { transform: translateX(2px); }
+.pf-cta-alt { display: inline-flex; gap: 6px; align-items: center; color: #3458ee; font-size: 13.5px; font-weight: 550; }
+.pf-cta-alt:hover { text-decoration: underline; }
+.pf-cta-alt svg { width: 14px; height: 14px; }
+.pf-trust { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding-top: 16px; border-top: 1px solid #eef1f5; font-size: 12.5px; line-height: 1.5; color: #5b6475; }
+.pf-trust svg { width: 16px; height: 16px; flex: none; margin-top: 1px; color: #16a34a; }
+
+.pf-hero-art { position: relative; display: grid; place-items: center; gap: 0; padding: 40px 30px; border-left: 1px solid #eef1f5; background: radial-gradient(120% 80% at 80% 0%, #e7ecff 0%, transparent 60%), radial-gradient(90% 70% at 0% 100%, #fdf0e6 0%, transparent 55%), #f7f8fc; }
+.pf-art-link { position: absolute; top: 20px; left: 50%; display: flex; gap: 8px; align-items: center; padding: 6px 12px; border: 1px solid #e3e7ef; border-radius: 99px; background: #ffffffd9; font-size: 11.5px; font-weight: 600; color: #334155; translate: -50% 0; white-space: nowrap; }
+.pf-art-link i { width: 26px; height: 2px; border-radius: 2px; background: repeating-linear-gradient(90deg, #3458ee 0 4px, transparent 4px 7px); }
+.pf-art-card { display: grid; gap: 12px; width: min(100%, 250px); margin-top: 18px; padding: 12px 12px 14px; border: 1px solid #e6e9f0; border-radius: 16px; background: #fff; box-shadow: 0 24px 48px -28px #1e293b59, 0 2px 6px -2px #1e293b14; rotate: -1.5deg; }
+.pf-art-product { position: relative; display: grid; place-items: center; aspect-ratio: 5 / 4; border-radius: 11px; background: linear-gradient(160deg, #f1f3f8, #e6e9f1); color: #c4cada; }
+.pf-art-product svg { width: 62%; height: 62%; fill: #fff; }
+.pf-art-print { position: absolute; top: 40%; left: 50%; width: 17%; aspect-ratio: 1; border-radius: 50%; background: conic-gradient(from 200deg, #3458ee, #8b5cf6, #f97316, #3458ee); translate: -50% 0; box-shadow: 0 0 0 3px #fff; }
+.pf-art-meta { display: grid; gap: 2px; padding: 0 2px; }
+.pf-art-meta strong { font-size: 13.5px; font-weight: 600; color: #0f172a; }
+.pf-art-meta span { font-size: 11.5px; color: #64748b; }
+.pf-art-money { display: grid; gap: 6px; margin: 0; padding: 10px 2px 0; border-top: 1px dashed #e3e7ef; }
+.pf-art-money div { display: flex; justify-content: space-between; font-size: 12.5px; color: #5b6475; }
+.pf-art-money dt, .pf-art-money dd { margin: 0; }
+.pf-art-money dd { font-variant-numeric: tabular-nums; color: #334155; }
+.pf-art-money .is-keep { font-weight: 650; }
+.pf-art-money .is-keep dd { color: #15803d; }
+.pf-art-example { padding: 0 2px; font-size: 10.5px; line-height: 1.4; color: #94a3b8; }
+.pf-art-toast { position: absolute; right: 18px; bottom: 26px; display: flex; gap: 10px; align-items: center; padding: 10px 14px 10px 12px; border: 1px solid #e3e7ef; border-radius: 12px; background: #fff; box-shadow: 0 16px 32px -20px #1e293b66; rotate: 1.5deg; }
+.pf-art-toast div { display: grid; gap: 1px; }
+.pf-art-toast strong { font-size: 12.5px; font-weight: 600; color: #0f172a; }
+.pf-art-toast small { font-size: 11px; color: #64748b; }
+
 .pf-hint { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: #5b6475; }
 .pf-error { display: inline-flex; gap: 5px; align-items: center; color: #b42318; }
 
@@ -17,7 +67,7 @@
 .pf-dot { width: 10px; height: 10px; flex: none; border-radius: 99px; background: #f59e0b; box-shadow: 0 0 0 4px #f59e0b26; }
 .pf-dot.is-ok { background: #16a34a; box-shadow: 0 0 0 4px #16a34a26; }
 .pf-status-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.pf-toggle { display: inline-flex; gap: 8px; align-items: center; font-size: 13.5px; cursor: pointer; }
+.pf-root .pf-toggle { display: inline-flex; gap: 8px; align-items: center; height: 36px; margin: 0; color: #334155; font-size: 13px; font-weight: 500; cursor: pointer; }
 .pf-toggle input { width: 16px; height: 16px; accent-color: #3458ee; }
 
 .pf-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 18px 0 12px; }
@@ -97,10 +147,16 @@
 
 .pf-designer .spin, .pf-grid .spin, .pf-more .spin { animation: pf-spin 0.9s linear infinite; }
 @keyframes pf-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .pf-designer .spin, .pf-grid .spin, .pf-more .spin { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .pf-designer .spin, .pf-grid .spin, .pf-more .spin { animation: none; } .pf-cta-main svg:last-child { transition: none; } }
 
+@media (max-width: 1080px) {
+  .pf-root .workspace-panel.pf-hero { grid-template-columns: 1fr; }
+  .pf-hero-art { min-height: 380px; border-top: 1px solid #eef1f5; border-left: 0; }
+}
 @media (max-width: 720px) {
-  .pf-connect { grid-template-columns: 1fr; }
+  .pf-hero-copy { padding: 26px 22px 22px; }
+  .pf-how { grid-template-columns: 1fr; }
+  .pf-art-toast { right: 12px; bottom: 14px; }
   .pf-art { grid-template-columns: 1fr; }
   .pf-range { grid-template-columns: 54px 1fr 56px; }
 }

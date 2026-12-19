@@ -36,7 +36,7 @@ export default async function PrintfulPage({ searchParams }: { searchParams: Pro
   });
   return <><NavSection href="/admin/printful" />
     {heading}
-    {overview ? <PrintfulAdmin initial={overview} notice={notice} storefronts={storefronts} />
+    {overview ? <div className="pf-root"><PrintfulAdmin initial={overview} notice={notice} storefronts={storefronts} /></div>
       : <section className="workspace-panel workspace-error" role="alert"><span className="eyebrow">TRY AGAIN SHORTLY</span><h1>Printful couldn&apos;t load.</h1><p>Reload the page in a moment.</p></section>}
   </>;
 }
