@@ -3,6 +3,7 @@ import "server-only";
 import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
 import type { CjDetail, CjProduct } from "./research.types";
+import { isAccessFailure, reportIntegrationFailure, reportIntegrationOk } from "./integration-health";
 
 // CJ Dropshipping API 2.0 (developers.cjdropshipping.com), for supplier costs on the research board.
 // Needs CJ_API_KEY. CJ hands out an access token for the key and limits how often it may be asked for,
@@ -47,11 +48,19 @@ async function requestToken(apiKey: string) {
     accessTokenExpiryDate?: string;
   }>;
   const token = body.data?.accessToken;
-  if (!response.ok || !body.result || !token)
-    throw new HttpError(
+  // A CJ outage or the token rate limit isn't a key problem: say so, and don't raise the access alert.
+  if (response.status >= 500 || response.status === 429 || body.code === 1600200)
+    throw new HttpError(504, "CJ couldn't issue an access token right now. Try again in a moment.");
+  if (!response.ok || !body.result || !token) {
+    const error = new HttpError(
       502,
-      "CJ didn't accept the API key. Check CJ_API_KEY in this environment.",
+      body.message
+        ? `CJ didn't accept the API key: ${body.message.slice(0, 160)}`
+        : "CJ didn't accept the API key. Check CJ_API_KEY in this environment.",
     );
+    await reportIntegrationFailure("cj", error.message);
+    throw error;
+  }
   const expiry = Date.parse(body.data?.accessTokenExpiryDate ?? "");
   // CJ's tokens last 180 days; assume 14 if it doesn't say, so a bad date never pins a dead token.
   return {
@@ -146,13 +155,19 @@ async function cj<T>(
       504,
       "CJ is having trouble right now. Try again in a moment.",
     );
-  if (!response.ok || body.result === false || body.data === undefined)
-    throw new HttpError(
+  if (!response.ok || body.result === false || body.data === undefined) {
+    const error = new HttpError(
       502,
       body.message
         ? `CJ: ${body.message.slice(0, 160)}`
         : "CJ couldn't answer that request.",
     );
+    // Rejected even with a fresh token, or CJ says the account's API access is off: alert the platform owner.
+    if (response.status === 401 || response.status === 403 || body.code === 1600001 || isAccessFailure(error))
+      await reportIntegrationFailure("cj", error.message);
+    throw error;
+  }
+  await reportIntegrationOk("cj");
   return body.data;
 }
 

@@ -19,6 +19,7 @@ import { connectConfigured, connectEnabled, currentStripeConnection, oauthAvaila
 import { STORE_ID } from "@/lib/store-config";
 import { suggestedStripeCountry } from "@/lib/stripe-countries";
 import { SIDEBAR_COOKIE } from "@/components/sidebar-toggle";
+import { integrationAlerts, INTEGRATION_NAMES } from "@/lib/integration-health";
 import '../billing.css';
 
 /** What the Connect Stripe banner needs, or null when there's nothing to prompt (connected, original store, or Stripe unavailable). */
@@ -51,6 +52,9 @@ export default async function WorkspaceLayout({
   const apps = await installedApps(storeId).catch(() => undefined);
   const stripe = await stripeNotice(storeId);
   const access = billing !== undefined ? await workspaceAccess(storeId) : null;
+  const platformAdmin = isPlatformAdmin(owner.id);
+  // Platform-wide keys (CJ) that stopped working: only the platform owner can fix them, so only they see it.
+  const failing = platformAdmin ? (await integrationAlerts().catch(() => [])).filter((a) => a.status === "failing") : [];
   const expired = access && !access.allowed && !isPlatformAdmin(owner.id) ? (billing?.risk_hold ? ("hold" as const) : billing && billing.status !== "none" ? ("subscription" as const) : ("trial" as const)) : null;
   return (
     <AdminShell
@@ -66,6 +70,7 @@ export default async function WorkspaceLayout({
           : storePath(storeId) || "/"
       }
     >
+      {failing.map((a) => <div key={a.provider} role="alert" className="workspace-integration-alert"><span><strong>{INTEGRATION_NAMES[a.provider]} stopped working.</strong> {a.message}</span><Link href="/admin/platform#integrations">See how to fix it ↗</Link></div>)}
       {stripe && <ConnectStripeBanner status={stripe.status} country={stripe.country} oauthAvailable={oauthAvailable()} />}
       {billing!==undefined&&!hasSellingAccess(billing)&&<div className="workspace-billing-notice"><span>Your workspace has a 14-day trial. Choose a subscription to continue afterwards. Your login and saved work stay available.</span><Link href="/admin/billing">Plans & billing ↗</Link></div>}
       {expired && <SubscriptionExpiredDialog kind={expired} storeId={storeId} />}
