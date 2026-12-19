@@ -1,9 +1,12 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  ArrowLeft, Copy, ImagePlus, Monitor, MousePointerClick, Pause, Pencil, Play, Plus, Smartphone, Sparkles, Trash2, Eye, Mail, Receipt, X,
+  ArrowLeft, Check, Copy, ImagePlus, LoaderCircle, Monitor, MousePointerClick, Pause, Pencil, Play, Plus, RefreshCw, Smartphone, Sparkles, Trash2, Eye, Mail, Receipt,
 } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { DateTimeField } from "@/components/date-time-field";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
@@ -25,14 +28,6 @@ type Draft = {
 
 const money = (cents: number, currency: string | null) => new Intl.NumberFormat("en", { style: "currency", currency: (currency ?? "usd").toUpperCase() }).format(cents / 100);
 const when = (iso: string | null) => iso ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso)) : null;
-/** ISO ↔ the value of a datetime-local input, in the owner's own time zone. */
-const toLocal = (iso: string | null) => {
-  if (!iso) return "";
-  const d = new Date(iso);
-  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-};
-const fromLocal = (value: string) => (value ? new Date(value).toISOString() : null);
-
 async function call(body: Record<string, unknown>) {
   const res = await fetch("/api/admin/popups", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
@@ -55,20 +50,104 @@ function draftFrom(row: PopupRow): Draft {
   return { id: row.id, template: row.template, name: row.name, status: row.status, content: row.content, rules: row.rules, startsAt: row.starts_at, endsAt: row.ends_at, storefrontIds: row.storefront_ids, discountCode: row.discount_code, priority: row.priority };
 }
 
-function Field({ label, hint, children, wide }: { label: string; hint?: string; children: React.ReactNode; wide?: boolean }) {
-  return <label className={`pu-field${wide ? " is-wide" : ""}`}><span className="pu-label">{label}</span>{children}{hint && <small className="pu-hint">{hint}</small>}</label>;
-}
-function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string; hint?: string }[]; onChange: (v: T) => void; label: string }) {
+function Field({ label, hint, children, wide, htmlFor }: { label: string; hint?: string; children: React.ReactNode; wide?: boolean; htmlFor?: string }) {
   return (
-    <div className="pu-segmented" role="radiogroup" aria-label={label}>
-      {options.map((o) => (
-        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} className={value === o.value ? "is-on" : undefined} onClick={() => onChange(o.value)}>
-          <strong>{o.label}</strong>{o.hint && <small>{o.hint}</small>}
-        </button>
-      ))}
+    <div className={`pu-field${wide ? " is-wide" : ""}`}>
+      <label className="pu-label" htmlFor={htmlFor}>{label}</label>
+      {children}
+      {hint && <small className="pu-hint">{hint}</small>}
     </div>
   );
 }
+
+/** A labelled shadcn Select. Values are strings; "" is stored as NONE so the Select always has a value. */
+const NONE = "__none";
+function Choice({ label, hint, value, options, onChange, wide }: {
+  label: string; hint?: string; value: string; options: { value: string; label: string }[]; onChange: (v: string) => void; wide?: boolean;
+}) {
+  const id = useId();
+  const items = options.map((o) => ({ value: o.value || NONE, label: o.label }));
+  return (
+    <Field label={label} hint={hint} wide={wide} htmlFor={id}>
+      <Select items={items} value={value || NONE} onValueChange={(v) => { if (v !== null) onChange(v === NONE ? "" : String(v)); }}>
+        <SelectTrigger id={id} className="pu-select"><SelectValue /></SelectTrigger>
+        <SelectContent>{items.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
+      </Select>
+    </Field>
+  );
+}
+
+function Segmented<T extends string>({ value, options, onChange, label, compact }: { value: T; options: { value: T; label: string; hint?: string }[]; onChange: (v: T) => void; label: string; compact?: boolean }) {
+  return (
+    <div className="pu-field is-wide">
+      <span className="pu-label" id={`pu-seg-${label}`}>{label}</span>
+      <div className={`pu-segmented${compact ? " is-compact" : ""}`} role="radiogroup" aria-labelledby={`pu-seg-${label}`} style={{ "--pu-cols": options.length } as React.CSSProperties}>
+        {options.map((o) => (
+          <button key={o.value} type="button" role="radio" aria-checked={value === o.value} className={value === o.value ? "is-on" : undefined} onClick={() => onChange(o.value)}>
+            <span className="pu-radio" aria-hidden="true" />
+            <span className="pu-seg-text"><strong>{o.label}</strong>{o.hint && <small>{o.hint}</small>}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
+const IMAGE_MAX = 4 * 1024 * 1024;
+
+/** Drop an image or browse for one; once set, a large preview with Replace and Remove, and where it sits. */
+function ImageField({ src, uploading, onFile, onRemove, placement, onPlacement }: {
+  src: string | null; uploading: boolean; onFile: (file: File) => void; onRemove: () => void;
+  placement: PopupContent["imagePlacement"]; onPlacement: (p: PopupContent["imagePlacement"]) => void;
+}) {
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  const take = (file: File | undefined) => {
+    if (!file) return;
+    if (!IMAGE_TYPES.includes(file.type)) { toast.error("Use a JPG, PNG, WebP or AVIF image."); return; }
+    if (file.size > IMAGE_MAX) { toast.error("Choose an image smaller than 4 MB."); return; }
+    onFile(file);
+  };
+  const drop = {
+    onDragOver: (e: React.DragEvent) => { e.preventDefault(); setOver(true); },
+    onDragLeave: () => setOver(false),
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files?.[0]); },
+  };
+  return (
+    <div className="pu-field is-wide">
+      <span className="pu-label">Image</span>
+      {src ? (
+        <div className={`pu-image-card${over ? " is-over" : ""}`} {...drop}>
+          <div className="pu-image-frame">
+            {/* eslint-disable-next-line @next/next/no-img-element -- uploaded image preview from storage */}
+            <img src={src} alt="" />
+            {uploading && <span className="pu-image-busy"><LoaderCircle size={20} className="spin" />Uploading…</span>}
+          </div>
+          <div className="pu-image-side">
+            <Segmented label="Placement" compact value={placement} onChange={onPlacement} options={[
+              { value: "side", label: "Beside" }, { value: "top", label: "On top" }, { value: "background", label: "Behind" },
+            ]} />
+            <div className="pu-image-actions">
+              <button type="button" className="action-btn is-neutral" disabled={uploading} onClick={() => fileRef.current?.click()}><RefreshCw size={14} />Replace</button>
+              <button type="button" className="action-btn is-neutral pu-danger-text" disabled={uploading} onClick={onRemove}><Trash2 size={14} />Remove</button>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <button type="button" className={`pu-drop${over ? " is-over" : ""}`} disabled={uploading} onClick={() => fileRef.current?.click()} {...drop}>
+          <span className="pu-drop-icon">{uploading ? <LoaderCircle size={20} className="spin" /> : <ImagePlus size={20} />}</span>
+          <strong>{uploading ? "Uploading…" : over ? "Drop to upload" : "Drop an image here, or click to browse"}</strong>
+          <small>JPG, PNG, WebP or AVIF, up to 4 MB. A landscape photo works best beside or behind the text.</small>
+        </button>
+      )}
+      <input ref={fileRef} type="file" accept={IMAGE_TYPES.join(",")} hidden onChange={(e) => { take(e.target.files?.[0]); e.target.value = ""; }} />
+    </div>
+  );
+}
+
+const nextAt = (days: number, hour: number, minute = 0) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hour, minute, 0, 0); return d; };
+const endOfWeek = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7)); d.setHours(23, 59, 0, 0); return d; };
 
 /** /admin/popups: start from a template, edit with a live preview, schedule, go live, and see results. */
 export function PopupsAdmin({ initial, brands, products, codes: initialCodes, mediaBase, fontClass }: {
@@ -184,13 +263,13 @@ function PopupEditor({ draft, setDraft, brands, products, codes, setCodes, media
   const [uploading, setUploading] = useState(false);
   const [newCode, setNewCode] = useState(""), [newPercent, setNewPercent] = useState("15"), [codeBusy, setCodeBusy] = useState(false), [showNewCode, setShowNewCode] = useState(false);
   const [previewKey, setPreviewKey] = useState(0);
-  const fileRef = useRef<HTMLInputElement>(null);
   const c = draft.content, r = draft.rules;
   const setC = (patch: Partial<PopupContent>) => setDraft({ ...draft, content: { ...c, ...patch } });
   const setR = (patch: Partial<PopupRules>) => setDraft({ ...draft, rules: { ...r, ...patch } });
   const previewBrand = brands.find((b) => draft.storefrontIds.includes(b.id)) ?? brands[0];
   const problems = liveProblems({ content: c, discount_code: draft.discountCode, starts_at: draft.startsAt, ends_at: draft.endsAt });
   const product = c.productId ? products.find((p) => p.id === c.productId) : null;
+  const isLink = c.buttonTarget.startsWith("https://") || c.buttonTarget.startsWith("/");
 
   const previewPopup = useMemo(() => ({
     content: c, endsAt: draft.endsAt,
@@ -209,7 +288,7 @@ function PopupEditor({ draft, setDraft, brands, products, codes, setCodes, media
       if (!res.ok) throw new Error(data.error || "The image couldn't be uploaded.");
       setC({ imagePath: data.path });
     } catch (e) { toast.error((e as Error).message); }
-    finally { setUploading(false); if (fileRef.current) fileRef.current.value = ""; }
+    finally { setUploading(false); }
   }
 
   async function createCode() {
@@ -260,169 +339,152 @@ function PopupEditor({ draft, setDraft, brands, products, codes, setCodes, media
         <div className="pu-form">
           <fieldset className="pu-section">
             <legend>Words</legend>
-            <Field label="Small line above" hint="Optional, like BLACK FRIDAY"><input value={c.eyebrow} maxLength={40} onChange={(e) => setC({ eyebrow: e.target.value })} /></Field>
-            <Field label="Heading"><input value={c.heading} maxLength={120} onChange={(e) => setC({ heading: e.target.value })} /></Field>
-            {c.layout !== "bar" && <Field label="Text" wide><textarea rows={3} value={c.body} maxLength={400} onChange={(e) => setC({ body: e.target.value })} /></Field>}
-            <Field label="Button"><input value={c.buttonLabel} maxLength={40} onChange={(e) => setC({ buttonLabel: e.target.value })} placeholder="Leave empty for no button" /></Field>
+            <Field label="Small line above" hint="Optional, like BLACK FRIDAY" htmlFor="pu-eyebrow"><input id="pu-eyebrow" value={c.eyebrow} maxLength={40} onChange={(e) => setC({ eyebrow: e.target.value })} /></Field>
+            <Field label="Heading" htmlFor="pu-heading"><input id="pu-heading" value={c.heading} maxLength={120} onChange={(e) => setC({ heading: e.target.value })} /></Field>
+            {c.layout !== "bar" && <Field label="Text" wide htmlFor="pu-body"><textarea id="pu-body" rows={3} value={c.body} maxLength={400} onChange={(e) => setC({ body: e.target.value })} /></Field>}
+            <Field label="Button" hint="Leave empty for no button" htmlFor="pu-button"><input id="pu-button" value={c.buttonLabel} maxLength={40} onChange={(e) => setC({ buttonLabel: e.target.value })} /></Field>
+            {c.layout !== "bar" && <Field label="Close link" hint="Optional, like “No thanks”" htmlFor="pu-dismiss"><input id="pu-dismiss" value={c.dismissLabel} maxLength={40} onChange={(e) => setC({ dismissLabel: e.target.value })} /></Field>}
             {c.offer !== "email" && (
-              <Field label="Button goes to">
-                <select value={c.buttonTarget.startsWith("https://") || c.buttonTarget.startsWith("/") ? "link" : c.buttonTarget} onChange={(e) => setC({ buttonTarget: e.target.value === "link" ? "https://" : e.target.value })}>
-                  <option value="shop">The shop</option>
-                  <option value="home">Home page</option>
-                  {products.map((p) => <option key={p.id} value={`product:${p.id}`}>Product: {p.name}</option>)}
-                  <option value="link">A link…</option>
-                </select>
-              </Field>
+              <Choice label="Button goes to" value={isLink ? "link" : c.buttonTarget} onChange={(v) => setC({ buttonTarget: v === "link" ? "https://" : v })} options={[
+                { value: "shop", label: "The shop" }, { value: "home", label: "Home page" },
+                ...products.map((p) => ({ value: `product:${p.id}`, label: `Product: ${p.name}` })),
+                { value: "link", label: "A link…" },
+              ]} />
             )}
-            {c.offer !== "email" && (c.buttonTarget.startsWith("https://") || c.buttonTarget.startsWith("/")) && (
-              <Field label="Link" hint="https://… or a page on your storefront like /collections/sale"><input value={c.buttonTarget} onChange={(e) => setC({ buttonTarget: e.target.value })} /></Field>
+            {c.offer !== "email" && isLink && (
+              <Field label="Link" hint="https://… or a storefront page like /collections/sale" htmlFor="pu-link"><input id="pu-link" value={c.buttonTarget} onChange={(e) => setC({ buttonTarget: e.target.value })} /></Field>
             )}
-            {c.layout !== "bar" && <Field label="Close link" hint="Optional, like “No thanks”"><input value={c.dismissLabel} maxLength={40} onChange={(e) => setC({ dismissLabel: e.target.value })} /></Field>}
           </fieldset>
 
           <fieldset className="pu-section">
             <legend>Offer</legend>
-            <Segmented label="Offer" value={c.offer} onChange={(offer) => setC({ offer })} options={[
-              { value: "none", label: "No offer" }, { value: "code", label: "Show a code", hint: "Copy button" }, { value: "email", label: "Code for an email", hint: "Grows your list" },
+            <Segmented label="What it offers" value={c.offer} onChange={(offer) => setC({ offer })} options={[
+              { value: "none", label: "No offer", hint: "Just the message" }, { value: "code", label: "Show a code", hint: "With a copy button" }, { value: "email", label: "Code for an email", hint: "Grows your list" },
             ]} />
             {c.offer !== "none" && (
-              <div className="pu-code-pick">
-                <Field label="Discount code" hint={c.offer === "email" ? "Shown after they sign up. Leave empty to just collect emails." : "Shoppers copy it and enter it at checkout."}>
-                  <select value={draft.discountCode ?? ""} onChange={(e) => setDraft({ ...draft, discountCode: e.target.value || null })}>
-                    <option value="">{c.offer === "email" ? "No code" : "Choose a code"}</option>
-                    {codes.map((code) => <option key={code.code} value={code.code}>{code.label}{code.usable ? "" : " (paused or used up)"}</option>)}
-                  </select>
-                </Field>
+              <div className="pu-field is-wide pu-code-pick">
+                <Choice label="Discount code" wide value={draft.discountCode ?? ""} onChange={(v) => setDraft({ ...draft, discountCode: v || null })}
+                  hint={c.offer === "email" ? "Shown after they sign up. Choose “No code” to just collect emails." : "Shoppers copy it and enter it at checkout."}
+                  options={[{ value: "", label: c.offer === "email" ? "No code" : "Choose a code" }, ...codes.map((code) => ({ value: code.code, label: `${code.label}${code.usable ? "" : " (paused or used up)"}` }))]} />
                 {showNewCode ? (
                   <div className="pu-new-code">
-                    <input aria-label="New code" placeholder="BLACKFRIDAY25" value={newCode} maxLength={24} onChange={(e) => setNewCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ""))} />
-                    <span className="pu-percent"><input aria-label="Percent off" type="number" min={1} max={90} value={newPercent} onChange={(e) => setNewPercent(e.target.value)} />% off</span>
-                    <button type="button" className="action-btn is-accent" disabled={codeBusy || newCode.length < 3} onClick={() => void createCode()}>{codeBusy ? "Creating…" : "Create"}</button>
-                    <button type="button" className="action-btn is-neutral" aria-label="Cancel" onClick={() => setShowNewCode(false)}><X size={14} /></button>
+                    <div className="pu-field"><label className="pu-label" htmlFor="pu-new-code">New code</label><input id="pu-new-code" placeholder="BLACKFRIDAY25" value={newCode} maxLength={24} onChange={(e) => setNewCode(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, ""))} /></div>
+                    <div className="pu-field pu-percent"><label className="pu-label" htmlFor="pu-new-percent">Percent off</label><span className="pu-suffix"><input id="pu-new-percent" type="number" min={1} max={90} value={newPercent} onChange={(e) => setNewPercent(e.target.value)} /><b>%</b></span></div>
+                    <div className="pu-new-code-actions">
+                      <button type="button" className="action-btn is-primary" disabled={codeBusy || newCode.length < 3} onClick={() => void createCode()}>{codeBusy ? "Creating…" : "Create code"}</button>
+                      <button type="button" className="action-btn is-neutral" onClick={() => setShowNewCode(false)}>Cancel</button>
+                    </div>
                   </div>
                 ) : <button type="button" className="pu-link-button" onClick={() => setShowNewCode(true)}><Plus size={14} />Create a new code</button>}
               </div>
             )}
             {c.offer === "email" && <>
-              <Field label="Email box placeholder"><input value={c.emailPlaceholder} maxLength={40} onChange={(e) => setC({ emailPlaceholder: e.target.value })} /></Field>
-              <Field label="After they sign up: heading"><input value={c.successHeading} maxLength={80} onChange={(e) => setC({ successHeading: e.target.value })} /></Field>
-              <Field label="After they sign up: text" wide><textarea rows={2} value={c.successBody} maxLength={300} onChange={(e) => setC({ successBody: e.target.value })} /></Field>
+              <Field label="Email box placeholder" htmlFor="pu-email-ph"><input id="pu-email-ph" value={c.emailPlaceholder} maxLength={40} onChange={(e) => setC({ emailPlaceholder: e.target.value })} /></Field>
+              <Field label="After they sign up: heading" htmlFor="pu-success-h"><input id="pu-success-h" value={c.successHeading} maxLength={80} onChange={(e) => setC({ successHeading: e.target.value })} /></Field>
+              <Field label="After they sign up: text" wide htmlFor="pu-success-b"><textarea id="pu-success-b" rows={2} value={c.successBody} maxLength={300} onChange={(e) => setC({ successBody: e.target.value })} /></Field>
             </>}
-            <label className="pu-check"><input type="checkbox" checked={c.countdown} onChange={(e) => setC({ countdown: e.target.checked })} />Show a countdown to the end date</label>
             {c.layout !== "bar" && (
-              <Field label="Feature a product" hint="Shows its photo and price as a small card.">
-                <select value={c.productId ?? ""} onChange={(e) => setC({ productId: e.target.value || null })}>
-                  <option value="">None</option>
-                  {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-              </Field>
+              <Choice label="Feature a product" hint="Shows its photo and price as a small card." value={c.productId ?? ""} onChange={(v) => setC({ productId: v || null })}
+                options={[{ value: "", label: "None" }, ...products.map((p) => ({ value: p.id, label: p.name }))]} />
             )}
+            <label className={`pu-switch-row${c.layout !== "bar" ? "" : " is-wide"}`}>
+              <Switch checked={c.countdown} onCheckedChange={(v) => setC({ countdown: v === true })} />
+              <span><strong>Countdown</strong><small>{draft.endsAt ? `Counts down to ${when(draft.endsAt)}.` : "Counts down to the end date: set one below."}</small></span>
+            </label>
           </fieldset>
 
           <fieldset className="pu-section">
             <legend>Design</legend>
             <Segmented label="Layout" value={c.layout} onChange={(layout) => setC({ layout, position: layout === "slide" ? "bottom-right" : layout === "bar" ? "top" : "center" })} options={LAYOUTS} />
-            {positions && <Segmented label="Position" value={c.position} onChange={(position) => setC({ position })} options={positions} />}
-            <div className="pu-themes" role="radiogroup" aria-label="Colours">
-              {THEMES.map((t) => {
-                const col = themeColors({ theme: t.value, colors: c.colors });
-                return (
-                  <button key={t.value} type="button" role="radio" aria-checked={c.theme === t.value} className={c.theme === t.value ? "is-on" : undefined} onClick={() => setC({ theme: t.value })} style={previewBrand?.vars as React.CSSProperties}>
-                    <span style={{ background: col.background, color: col.text }}><i style={{ background: col.accent }} /></span>{t.label}
-                  </button>
-                );
-              })}
+            {positions && <Segmented label="Position" compact value={c.position} onChange={(position) => setC({ position })} options={positions} />}
+            <div className="pu-field is-wide">
+              <span className="pu-label" id="pu-colours">Colours</span>
+              <div className="pu-themes" role="radiogroup" aria-labelledby="pu-colours">
+                {THEMES.map((t) => {
+                  const col = themeColors({ theme: t.value, colors: c.colors });
+                  return (
+                    <button key={t.value} type="button" role="radio" aria-checked={c.theme === t.value} className={c.theme === t.value ? "is-on" : undefined} onClick={() => setC({ theme: t.value })} style={previewBrand?.vars as React.CSSProperties}>
+                      <span style={{ background: col.background, color: col.text }}><i style={{ background: col.accent }} /></span>{t.label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
             {c.theme === "custom" && (
-              <div className="pu-colors">
+              <div className="pu-colors is-wide">
                 {(["background", "text", "accent"] as const).map((k) => (
-                  <label key={k} className="pu-color"><input type="color" value={c.colors[k]} onChange={(e) => setC({ colors: { ...c.colors, [k]: e.target.value } })} />{k === "accent" ? "Button" : k[0].toUpperCase() + k.slice(1)}</label>
+                  <label key={k} className="pu-color"><input type="color" value={c.colors[k]} onChange={(e) => setC({ colors: { ...c.colors, [k]: e.target.value } })} /><span>{k === "accent" ? "Button" : k[0].toUpperCase() + k.slice(1)}<small>{c.colors[k].toUpperCase()}</small></span></label>
                 ))}
               </div>
             )}
-            <Field label="Decoration">
-              <select value={c.decoration} onChange={(e) => setC({ decoration: e.target.value as PopupContent["decoration"] })}>
-                <option value="none">None</option><option value="snow">Falling snow</option><option value="confetti">Confetti</option><option value="sparkle">Sparkles</option><option value="stripes">Bold stripes</option>
-              </select>
-            </Field>
+            <Choice label="Decoration" value={c.decoration} onChange={(v) => setC({ decoration: v as PopupContent["decoration"] })} options={[
+              { value: "none", label: "None" }, { value: "snow", label: "Falling snow" }, { value: "confetti", label: "Confetti" }, { value: "sparkle", label: "Sparkles" }, { value: "stripes", label: "Bold stripes" },
+            ]} />
             {c.layout !== "bar" && (
-              <div className="pu-image">
-                <span className="pu-label">Image</span>
-                {c.imagePath ? (
-                  <div className="pu-image-row">
-                    {/* eslint-disable-next-line @next/next/no-img-element -- uploaded image preview */}
-                    <img src={mediaBase + c.imagePath} alt="" />
-                    <Segmented label="Image placement" value={c.imagePlacement} onChange={(imagePlacement) => setC({ imagePlacement })} options={[{ value: "side", label: "Beside" }, { value: "top", label: "On top" }, { value: "background", label: "Behind" }]} />
-                    <button type="button" className="action-btn is-danger" onClick={() => setC({ imagePath: null })}><Trash2 size={14} />Remove</button>
-                  </div>
-                ) : (
-                  <button type="button" className="pu-upload" disabled={uploading} onClick={() => fileRef.current?.click()}><ImagePlus size={18} />{uploading ? "Uploading…" : "Add an image (JPG, PNG or WebP, up to 4 MB)"}</button>
-                )}
-                <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,image/avif" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
-              </div>
+              <ImageField src={c.imagePath ? mediaBase + c.imagePath : null} uploading={uploading} onFile={(f) => void upload(f)} onRemove={() => setC({ imagePath: null })}
+                placement={c.imagePlacement} onPlacement={(imagePlacement) => setC({ imagePlacement })} />
             )}
           </fieldset>
 
           <fieldset className="pu-section">
             <legend>Dates and storefronts</legend>
-            <Field label="Starts" hint="Empty starts as soon as it's live."><input type="datetime-local" value={toLocal(draft.startsAt)} onChange={(e) => setDraft({ ...draft, startsAt: fromLocal(e.target.value) })} /></Field>
-            <Field label="Ends" hint="It switches itself off. Empty runs until you pause it."><input type="datetime-local" value={toLocal(draft.endsAt)} onChange={(e) => setDraft({ ...draft, endsAt: fromLocal(e.target.value) })} /></Field>
+            <Field label="Starts" hint="Empty starts as soon as it's live.">
+              <DateTimeField label="Starts" placeholder="As soon as it's live" value={draft.startsAt} onChange={(startsAt) => setDraft({ ...draft, startsAt })} defaultTime={{ hour: 9, minute: 0 }}
+                presets={[{ label: "Now", value: () => new Date() }, { label: "Tomorrow 9 AM", value: () => nextAt(1, 9) }]} />
+            </Field>
+            <Field label="Ends" hint="It switches itself off. Empty runs until you pause it.">
+              <DateTimeField label="Ends" placeholder="No end date" value={draft.endsAt} min={draft.startsAt} onChange={(endsAt) => setDraft({ ...draft, endsAt })} defaultTime={{ hour: 23, minute: 59 }}
+                presets={[{ label: "In 24 hours", value: () => new Date(Date.now() + 86_400_000) }, { label: "End of Sunday", value: endOfWeek }]} />
+            </Field>
+            {draft.startsAt && draft.endsAt && Date.parse(draft.endsAt) <= Date.parse(draft.startsAt) && <p className="pu-warn is-wide">The end is before the start, so it would never show.</p>}
             {brands.length > 1 && (
               <div className="pu-field is-wide">
-                <span className="pu-label">Storefronts</span>
-                <div className="pu-chips">
-                  <button type="button" className={!draft.storefrontIds.length ? "is-on" : undefined} onClick={() => setDraft({ ...draft, storefrontIds: [] })}>Every storefront</button>
+                <span className="pu-label" id="pu-storefronts">Storefronts</span>
+                <div className="pu-chips" role="group" aria-labelledby="pu-storefronts">
+                  <button type="button" aria-pressed={!draft.storefrontIds.length} className={!draft.storefrontIds.length ? "is-on" : undefined} onClick={() => setDraft({ ...draft, storefrontIds: [] })}>{!draft.storefrontIds.length && <Check size={14} />}Every storefront</button>
                   {brands.map((b) => {
                     const on = draft.storefrontIds.includes(b.id);
-                    return <button key={b.id} type="button" aria-pressed={on} className={on ? "is-on" : undefined} onClick={() => setDraft({ ...draft, storefrontIds: on ? draft.storefrontIds.filter((id) => id !== b.id) : [...draft.storefrontIds, b.id] })}>{b.name}</button>;
+                    return <button key={b.id} type="button" aria-pressed={on} className={on ? "is-on" : undefined} onClick={() => setDraft({ ...draft, storefrontIds: on ? draft.storefrontIds.filter((id) => id !== b.id) : [...draft.storefrontIds, b.id] })}>{on && <Check size={14} />}{b.name}</button>;
                   })}
                 </div>
               </div>
             )}
-            <Field label="Priority" hint="When two pop-ups fit the same page, the higher number shows."><input type="number" min={0} max={100} value={draft.priority} onChange={(e) => setDraft({ ...draft, priority: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} /></Field>
+            <Field label="Priority" hint="When two pop-ups fit the same page, the higher number shows (0–100)." htmlFor="pu-priority" wide>
+              <input id="pu-priority" className="pu-short" type="number" min={0} max={100} value={draft.priority} onChange={(e) => setDraft({ ...draft, priority: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} />
+            </Field>
           </fieldset>
 
           <fieldset className="pu-section">
             <legend>Who sees it, and when</legend>
-            <Field label="Shows">
-              <select value={r.trigger} onChange={(e) => setR({ trigger: e.target.value as PopupRules["trigger"] })}>
-                <option value="immediate">As the page opens</option><option value="delay">After a few seconds</option><option value="scroll">After scrolling down</option><option value="exit">When they&apos;re about to leave</option>
-              </select>
-            </Field>
-            {r.trigger === "delay" && <Field label="Seconds"><input type="number" min={0} max={120} value={r.delaySeconds} onChange={(e) => setR({ delaySeconds: Number(e.target.value) || 0 })} /></Field>}
-            {r.trigger === "scroll" && <Field label="Scrolled (%)"><input type="number" min={5} max={100} value={r.scrollPercent} onChange={(e) => setR({ scrollPercent: Number(e.target.value) || 40 })} /></Field>}
-            {r.trigger === "exit" && <p className="pu-hint is-wide">On phones, where there&apos;s no pointer, it shows after 25 seconds instead.</p>}
-            <Field label="On">
-              <select value={r.pages} onChange={(e) => setR({ pages: e.target.value as PopupRules["pages"] })}>
-                <option value="all">Every page</option><option value="home">The home page</option><option value="products">Product pages</option><option value="selected">Chosen products</option>
-              </select>
-            </Field>
+            <Choice label="Shows" value={r.trigger} onChange={(v) => setR({ trigger: v as PopupRules["trigger"] })} options={[
+              { value: "immediate", label: "As the page opens" }, { value: "delay", label: "After a few seconds" }, { value: "scroll", label: "After scrolling down" }, { value: "exit", label: "When they're about to leave" },
+            ]} hint={r.trigger === "exit" ? "On phones, where there's no pointer, it shows after 25 seconds instead." : undefined} />
+            {r.trigger === "delay" && <Field label="Seconds" htmlFor="pu-delay"><input id="pu-delay" type="number" min={0} max={120} value={r.delaySeconds} onChange={(e) => setR({ delaySeconds: Number(e.target.value) || 0 })} /></Field>}
+            {r.trigger === "scroll" && <Field label="Scrolled (%)" htmlFor="pu-scroll"><input id="pu-scroll" type="number" min={5} max={100} value={r.scrollPercent} onChange={(e) => setR({ scrollPercent: Number(e.target.value) || 40 })} /></Field>}
+            {(r.trigger === "immediate" || r.trigger === "exit") && <span aria-hidden="true" />}
+            <Choice label="On" value={r.pages} onChange={(v) => setR({ pages: v as PopupRules["pages"] })} options={[
+              { value: "all", label: "Every page" }, { value: "home", label: "The home page" }, { value: "products", label: "Product pages" }, { value: "selected", label: "Chosen products" },
+            ]} />
+            <Choice label="Visitors" value={r.visitors} onChange={(v) => setR({ visitors: v as PopupRules["visitors"] })} options={[
+              { value: "all", label: "Everyone" }, { value: "new", label: "First-time visitors" }, { value: "returning", label: "Returning visitors" },
+            ]} />
             {r.pages === "selected" && (
               <div className="pu-field is-wide">
-                <span className="pu-label">Products</span>
-                <div className="pu-chips">
+                <span className="pu-label" id="pu-products">Products</span>
+                <div className="pu-chips" role="group" aria-labelledby="pu-products">
                   {products.map((p) => {
                     const on = r.productIds.includes(p.id);
-                    return <button key={p.id} type="button" aria-pressed={on} className={on ? "is-on" : undefined} onClick={() => setR({ productIds: on ? r.productIds.filter((id) => id !== p.id) : [...r.productIds, p.id] })}>{p.name}</button>;
+                    return <button key={p.id} type="button" aria-pressed={on} className={on ? "is-on" : undefined} onClick={() => setR({ productIds: on ? r.productIds.filter((id) => id !== p.id) : [...r.productIds, p.id] })}>{on && <Check size={14} />}{p.name}</button>;
                   })}
                 </div>
               </div>
             )}
-            <Field label="Visitors">
-              <select value={r.visitors} onChange={(e) => setR({ visitors: e.target.value as PopupRules["visitors"] })}>
-                <option value="all">Everyone</option><option value="new">First-time visitors</option><option value="returning">Returning visitors</option>
-              </select>
-            </Field>
-            <Field label="How often">
-              <select value={r.frequency} onChange={(e) => setR({ frequency: e.target.value as PopupRules["frequency"] })}>
-                <option value="once">Once per visitor</option><option value="day">At most once a day</option><option value="session">Once per visit</option>
-              </select>
-            </Field>
-            <Field label="Devices">
-              <select value={r.devices} onChange={(e) => setR({ devices: e.target.value as PopupRules["devices"] })}>
-                <option value="all">Phones and computers</option><option value="desktop">Computers only</option><option value="mobile">Phones only</option>
-              </select>
-            </Field>
+            <Choice label="How often" value={r.frequency} onChange={(v) => setR({ frequency: v as PopupRules["frequency"] })} options={[
+              { value: "once", label: "Once per visitor" }, { value: "day", label: "At most once a day" }, { value: "session", label: "Once per visit" },
+            ]} />
+            <Choice label="Devices" value={r.devices} onChange={(v) => setR({ devices: v as PopupRules["devices"] })} options={[
+              { value: "all", label: "Phones and computers" }, { value: "desktop", label: "Computers only" }, { value: "mobile", label: "Phones only" },
+            ]} />
           </fieldset>
         </div>
 
