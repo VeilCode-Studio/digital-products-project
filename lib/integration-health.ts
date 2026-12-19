@@ -53,7 +53,7 @@ export function buildIntegrationEmail(input: { provider: IntegrationProvider; ki
   }
   const since = input.since ? new Date(input.since).toUTCString() : "just now";
   const steps = input.provider === "cj"
-    ? ["Sign in to CJ Dropshipping and open Authorization → API.", "Re-enable API access, or generate a new API key.", "If the key changed, update CJ_API_KEY in Vercel (Production) and redeploy.", "Press “Check now” in Platform controls to confirm."]
+    ? ["Sign in to CJ Dropshipping and open Authorization → API Stores.", "If it says API Permission Frozen, press Unfreeze Access. Your keys can show Activated while the account permission is frozen.", "If the key changed, update CJ_API_KEY in Vercel (Production) and redeploy.", "Press “Check now” in Platform controls to confirm."]
     : [];
   const text = [
     `${name} stopped working on PodStore.`, "", `What it said: ${input.message}`, `Failing since: ${since}`, "",
