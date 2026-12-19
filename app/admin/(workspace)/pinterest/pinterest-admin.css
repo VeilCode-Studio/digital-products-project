@@ -227,3 +227,31 @@ textarea.pn-input { resize: vertical; line-height: 1.5; }
   .pn-pin-actions { grid-column: 1 / -1; justify-content: flex-start; max-width: none; }
   .pn-status-actions { justify-items: start; }
 }
+
+/* One control height for every input and the buttons beside it. The global input rules add their own padding, so these are explicit. */
+.pn-root input.pn-input, .pn-root select.pn-input { height: 44px; min-height: 44px; margin: 0; padding: 0 12px; line-height: 44px; box-sizing: border-box; }
+.pn-root .pn-filters .pn-go, .pn-root .pn-copy > .action-btn, .pn-root .pn-inline > .action-btn { height: 44px; min-height: 44px; margin: 0; padding: 0 16px; box-sizing: border-box; }
+.pn-root .pn-copy { align-items: center; }
+.pn-root .pn-filters { align-items: flex-end; }
+.pn-stack > * { margin: 0; }
+
+/* Trial callout */
+.pn-callout { display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; border: 1px solid #dfe5ff; border-radius: 14px; background: linear-gradient(180deg, #f7f9ff, #f1f4ff); color: #2f3f99; }
+.pn-callout-icon { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: #fff; box-shadow: 0 1px 2px #2b59ff1f, inset 0 0 0 1px #dfe5ff; color: #2b59ff; }
+.pn-callout strong { display: block; color: #1e2a6e; font-size: 14px; font-weight: 650; }
+.pn-callout p { margin: 3px 0 0; color: #43519f; font-size: 13.5px; line-height: 1.55; }
+
+/* Empty states */
+.pn-empty-state { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 18px; border: 1px dashed #d9dee8; border-radius: 12px; background: #fafbfd; }
+.pn-empty-state > div:not(.pn-empty-action) { flex: 1 1 260px; min-width: 0; }
+.pn-empty-icon { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: #fff; box-shadow: inset 0 0 0 1px #e3e7ef; color: #c8102e; }
+.pn-empty-state strong { display: block; color: #0f172a; font-size: 14px; font-weight: 600; }
+.pn-empty-state p { margin: 2px 0 0; color: #5b6475; font-size: 13.5px; line-height: 1.5; }
+
+/* How a Pin goes out */
+.pn-flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 4px 0 0; padding: 0; list-style: none; counter-reset: pn-flow; }
+.pn-flow li { display: flex; gap: 12px; align-items: flex-start; padding: 14px; border: 1px solid #eceff5; border-radius: 12px; background: #fafbfd; }
+.pn-flow-icon { display: grid; flex: none; place-items: center; width: 32px; height: 32px; border-radius: 9px; background: #fff1f3; color: #c8102e; }
+.pn-flow strong { display: block; color: #0f172a; font-size: 13.5px; font-weight: 600; }
+.pn-flow small { display: block; margin-top: 2px; color: #5b6475; font-size: 12.5px; line-height: 1.45; }
+@media (max-width: 760px) { .pn-flow { grid-template-columns: 1fr; } }
