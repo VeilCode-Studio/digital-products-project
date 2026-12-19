@@ -19,6 +19,9 @@ import { siteVariables } from "@/lib/store-site";
 import { publicSiteMediaUrls } from "@/lib/site-media";
 import { StoreCartProvider } from "@/components/catalog/store-cart";
 import { storeFontVariables } from "@/app/s/[slug]/fonts";
+import { shopperApps } from "@/lib/workspace-apps";
+import { livePopupsFor } from "@/lib/popups";
+import { StorefrontPopups } from "@/components/storefront-popups";
 import "@/components/catalog/catalog-site.css";
 export async function generateMetadata({
   params,
@@ -67,6 +70,7 @@ export default async function ShopLayout({
     return children;
   const base = await siteBaseForRequest(storeId),
     products = await siteProducts(storeId, true, base);
+  const popups = (await shopperApps(storeId)).includes("popups") ? await livePopupsFor(storeId, site, base, products) : [];
   return (
     // The look's variables sit above the bag and saved-items drawers too, which render outside the frame.
     <div className={`catalog-root ${storeFontVariables}`} style={siteVariables(site.look) as React.CSSProperties}>
@@ -83,6 +87,7 @@ export default async function ShopLayout({
         <SiteFrame site={site} base={base} mediaUrls={publicSiteMediaUrls(site)}>
           {children}
         </SiteFrame>
+        {popups.length > 0 && <StorefrontPopups popups={popups} storeId={storeId} storefrontId={site.id ?? null} base={base} />}
       </StoreCartProvider>
     </div>
   );

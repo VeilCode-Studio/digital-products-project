@@ -12,6 +12,8 @@ export const LIMITS = {
   checkout: { limit: 20, windowSeconds: 600 },
   "oauth-register": { limit: 10, windowSeconds: 3600 },
   "stock-alert": { limit: 10, windowSeconds: 600 },
+  "popup-signup": { limit: 10, windowSeconds: 600 },
+  "popup-track": { limit: 120, windowSeconds: 600 },
 } as const;
 export type LimitName = keyof typeof LIMITS;
 

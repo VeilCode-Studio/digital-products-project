@@ -24,7 +24,7 @@ export type AppDefinition = {
   keeps: string;
   /** A plan note, when part of the app needs one. */
   planNote?: string;
-  icon: "gift" | "users" | "timer" | "shopping-bag" | "search" | "truck" | "bell";
+  icon: "gift" | "users" | "timer" | "shopping-bag" | "search" | "truck" | "bell" | "popup";
   /** The date it became an app, YYYY-MM-DD. */
   added: string;
 };
@@ -133,6 +133,22 @@ export const APPS = {
     icon: "bell",
     added: "2026-12-06",
   },
+  popups: {
+    name: "Pop-up campaigns",
+    category: "Marketing",
+    tagline: "Black Friday, Christmas or a sign-up offer: designed pop-ups that switch themselves on and off.",
+    adds: [
+      "Ready-made templates (Black Friday, Christmas, sign-up offer, exit offer, flash sale and more) in your brand's colours",
+      "Centred pop-ups, corner slide-ins, full-screen takeovers and top or bottom bars, with images, codes and countdowns",
+      "Start and end dates, and rules for which pages, visitors and devices see it, and how often",
+      "Views, clicks, sign-ups and the orders each campaign's code brought in",
+    ],
+    setup: { label: "Create your first pop-up", href: "/admin/popups" },
+    stops: "No pop-ups show on your storefronts.",
+    keeps: "Every campaign, with its design, dates and results, is kept for when you install it again.",
+    icon: "popup",
+    added: "2026-12-19",
+  },
 } as const satisfies Record<string, AppDefinition>;
 
 export type AppKey = keyof typeof APPS;
@@ -144,6 +160,7 @@ export const isAppKey = (value: unknown): value is AppKey =>
 export const APP_NAV: Partial<Record<string, AppKey>> = {
   "/admin/gift-cards": "gift_cards",
   "/admin/affiliates": "affiliates",
+  "/admin/popups": "popups",
 };
 
 /**

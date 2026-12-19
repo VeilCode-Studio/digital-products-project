@@ -30,6 +30,7 @@ import {
   Truck,
   CreditCard,
   Blocks,
+  AppWindow,
 } from "lucide-react";
 
 // The sidebar, grouped in the order the work flows: find and build, sell and ship, grow, then setup.
@@ -70,6 +71,7 @@ export const ADMIN_GROUPS = [
       },
       { href: "/admin/subscribers", label: "Subscribers", Icon: Mail },
       { href: "/admin/campaigns", label: "Email campaigns", Icon: Send },
+      { href: "/admin/popups", label: "Pop-ups", Icon: AppWindow },
       { href: "/admin/affiliates", label: "Affiliates", Icon: UsersRound },
       { href: "/admin/gift-cards", label: "Gift cards", Icon: Gift },
       { href: "/admin/reviews", label: "Reviews", Icon: MessageSquareQuote },
