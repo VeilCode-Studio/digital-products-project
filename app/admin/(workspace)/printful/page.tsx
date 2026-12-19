@@ -6,6 +6,7 @@ import { printfulOverview, type PrintfulOverview } from "@/lib/printful";
 import { NavSection } from "@/components/admin-nav";
 import { AppNotInstalled } from "@/components/apps-view";
 import { PrintfulAdmin } from "@/components/printful-admin";
+import { printfulCategoryFor } from "@/lib/pinterest";
 import "./printful-admin.css";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +36,11 @@ export default async function PrintfulPage({ searchParams }: { searchParams: Pro
     return site ? [{ id: row.id, name: site.name }] : [];
   });
   const int = (value: unknown) => (typeof value === "string" && /^\d{1,9}$/.test(value) ? Number(value) : null);
-  const start = int(params.category) !== null || int(params.product) !== null ? { category: int(params.category), product: int(params.product) } : null;
+  // ?type= comes from Research ("Make it"): open the builder on that product type's Printful category.
+  const typeKey = typeof params.type === "string" && /^[a-z-]{2,30}$/.test(params.type) ? params.type : null;
+  const typeCategory = typeKey && overview && int(params.category) === null ? (await printfulCategoryFor(storeId, typeKey).catch(() => null))?.id ?? null : null;
+  const category = int(params.category) ?? typeCategory;
+  const start = category !== null || int(params.product) !== null ? { category, product: int(params.product) } : null;
   return <><NavSection href="/admin/printful" />
     {heading}
     {overview ? <div className="pf-root"><PrintfulAdmin initial={overview} notice={notice} storefronts={storefronts} start={start} /></div>

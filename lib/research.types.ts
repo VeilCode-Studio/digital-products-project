@@ -97,6 +97,16 @@ export function unitEconomics(item: Pick<ResearchProduct, "target_price" | "supp
 }
 
 /** The longest-running ad: the strongest single sign that a product sells. */
+export type IdeaSource = "pinterest" | "meta" | "cj" | "own";
+export const IDEA_SOURCE_LABELS: Record<IdeaSource, string> = { pinterest: "Pinterest", meta: "Meta ads", cj: "CJ", own: "Your idea" };
+/** Where an idea came from: a Pinterest trend saves its note, Meta and CJ leave their source on the ad and supplier. */
+export function ideaSource(item: { notes: string | null; ads: { source: string }[]; supplier: { source: string } | null }): IdeaSource {
+  if (item.notes?.startsWith("From Pinterest Trends")) return "pinterest";
+  if (item.ads.some((ad) => ad.source === "meta")) return "meta";
+  if (item.supplier?.source === "cj") return "cj";
+  return "own";
+}
+
 export function longestRunning(ads: ResearchAd[], now = Date.now()) {
   return ads.reduce<number | null>((best, ad) => {
     const days = daysSince(ad.startedAt, now);

@@ -91,6 +91,11 @@ const storefrontSettings = () => getSupabase().from("pinterest_storefronts");
 const pins = () => getSupabase().from("pinterest_pins");
 const events = () => getSupabase().from("pinterest_events");
 
+/** Whether the workspace's Pinterest account is connected and working (for pages outside the app). */
+export async function pinterestConnected(storeId: string) {
+  return (await loadConnection(storeId).catch(() => null))?.status === "connected";
+}
+
 async function loadConnection(storeId: string): Promise<PinterestConnection | null> {
   const { data, error } = await connections().select("*").eq("store_id", storeId).maybeSingle();
   if (error) throw new HttpError(503, "Your Pinterest connection couldn't be loaded. Please try again.");
@@ -1001,6 +1006,17 @@ export async function feedDiagnostics(storeId: string, target: { storefrontId?: 
  * connection) and CJdropshipping (where PodStore's CJ account serves this workspace). Each side reports
  * why it has nothing rather than guessing.
  */
+/** The Printful catalogue category for one of our product types (word match on Printful's titles), or null. */
+export async function printfulCategoryFor(storeId: string, typeKey: string) {
+  const { PRODUCT_TYPES } = await import("./pinterest-shared");
+  const type = PRODUCT_TYPES.find((t) => t.key === typeKey);
+  if (!type) return null;
+  const pf = await import("./printful");
+  const categories = await pf.catalogCategories(storeId);
+  const word = type.printful.toLowerCase();
+  return categories.find((c) => c.title.toLowerCase().includes(word)) ?? categories.find((c) => word.split(/[\s-]+/).some((w) => w.length > 2 && c.title.toLowerCase().includes(w))) ?? null;
+}
+
 export async function supplierMatches(storeId: string, rawType: unknown) {
   const { PRODUCT_TYPES } = await import("./pinterest-shared");
   const type = PRODUCT_TYPES.find((t) => t.key === rawType);
@@ -1010,9 +1026,7 @@ export async function supplierMatches(storeId: string, rawType: unknown) {
     if (!(await appInstalled(storeId, "printful"))) return { status: "not_installed" as const };
     try {
       const pf = await import("./printful");
-      const categories = await pf.catalogCategories(storeId);
-      const word = type.printful.toLowerCase();
-      const category = categories.find((c) => c.title.toLowerCase().includes(word)) ?? categories.find((c) => word.split(/[\s-]+/).some((w) => w.length > 2 && c.title.toLowerCase().includes(w)));
+      const category = await printfulCategoryFor(storeId, type.key);
       if (!category) return { status: "no_match" as const };
       const page = await pf.catalogPage(storeId, 0, category.id);
       return {

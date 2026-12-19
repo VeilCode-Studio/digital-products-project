@@ -159,3 +159,17 @@
 /* The delete confirmation opens over the drawer, which sits above the environment banner. */
 .research-confirm { z-index: 1011; }
 [data-slot="alert-dialog-overlay"]:has(~ .research-confirm) { z-index: 1010; }
+
+/* Where an idea came from, and its next steps toward selling. */
+.admin-shell .research-signals .signal.source { font-weight: 640; }
+.admin-shell .research-signals .signal.source.is-pinterest { background: #fdecee; color: #a3102a; }
+.admin-shell .research-signals .signal.source.is-meta { background: #e9effe; color: #1f45c9; }
+.admin-shell .research-signals .signal.source.is-cj { background: #fff3e0; color: #8a4b00; }
+.admin-shell .research-make { display: grid; gap: 10px; padding: 14px 0 12px; border-top: 1px solid var(--ad-edge); }
+.admin-shell .research-make p { display: flex; gap: 8px; align-items: flex-start; margin: 0; font-size: 13px; line-height: 1.5; color: var(--ad-soft); }
+.admin-shell .research-make p svg { flex: none; margin-top: 2px; color: var(--ad-text); }
+.admin-shell .research-make p strong { color: var(--ad-text); font-weight: 620; }
+.admin-shell .research-make-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-shell .research-make-links .button { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; font-size: 13px; }
+.admin-shell .research-pinterest { padding: 18px 26px 22px; }
+@media (max-width: 720px) { .admin-shell .research-pinterest { padding: 16px 18px; } }

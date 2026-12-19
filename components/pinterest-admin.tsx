@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- Pinterest images, Printful catalogue pictures and generated Pin designs come from many hosts; next/image would need each one allowlisted. */
 /* eslint-disable @next/next/no-html-link-for-pages -- Connecting must be a full page load: the route redirects to Pinterest. */
-import { useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
@@ -26,7 +26,7 @@ import {
 
 type Overview = PinterestOverview;
 type Notice = { kind: "ok" | "error" | "declined"; message: string } | null;
-type Tab = "overview" | "research" | "catalogue" | "pins" | "settings";
+type Tab = "overview" | "catalogue" | "pins" | "settings";
 
 async function call<T>(body: Record<string, unknown>): Promise<T> {
   const response = await fetch("/api/admin/pinterest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -104,12 +104,22 @@ function SourceLine({ result, extra }: { result: { retrievedAt: string; source: 
 
 // ---------- Main ----------
 
-export function PinterestAdmin({ initial, notice, printfulInstalled }: { initial: Overview; notice: Notice; printfulInstalled: boolean }) {
+export type PinSeed = { keyword?: string; productId?: string };
+export type PinterestTab = "overview" | "catalogue" | "pins" | "settings";
+/** Lets the Research hub put a trend saved from Pinterest straight onto its board. */
+const IdeaSavedContext = createContext<((idea: unknown) => void) | null>(null);
+
+/** Pinterest Trends for the Research hub (/admin/research): the same four views, saving to the board there. */
+export function PinterestResearch({ connected, printfulInstalled, onDraftPin, onIdeaSaved }: { connected: boolean; printfulInstalled: boolean; onDraftPin: (keyword: string) => void; onIdeaSaved: (idea: unknown) => void }) {
+  return <IdeaSavedContext.Provider value={onIdeaSaved}><Research connected={connected} printfulInstalled={printfulInstalled} onDraftPin={onDraftPin} /></IdeaSavedContext.Provider>;
+}
+
+export function PinterestAdmin({ initial, notice, initialTab = "overview", initialSeed = null }: { initial: Overview; notice: Notice; initialTab?: PinterestTab; initialSeed?: PinSeed | null }) {
   const [data, setData] = useState(initial);
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [busy, setBusy] = useState<string | null>(null);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
-  const [pinSeed, setPinSeed] = useState<{ keyword: string } | null>(null);
+  const [pinSeed, setPinSeed] = useState<PinSeed | null>(initialSeed);
   const c = data.connection;
   const connected = c?.status === "connected";
 
@@ -132,8 +142,7 @@ export function PinterestAdmin({ initial, notice, printfulInstalled }: { initial
   }
 
   const tabs: { key: Tab; label: string }[] = [
-    { key: "overview", label: "Overview" }, { key: "research", label: "Product research" }, { key: "catalogue", label: "Catalogue" },
-    { key: "pins", label: "Pins" }, { key: "settings", label: "Settings" },
+    { key: "overview", label: "Overview" }, { key: "catalogue", label: "Catalogue" }, { key: "pins", label: "Pins" }, { key: "settings", label: "Settings" },
   ];
   return (
     <div className="pn-stack">
@@ -158,12 +167,10 @@ export function PinterestAdmin({ initial, notice, printfulInstalled }: { initial
 
       <nav className="pn-tabs" aria-label="Pinterest sections">
         {tabs.map((t) => <button key={t.key} type="button" aria-current={tab === t.key ? "page" : undefined} className={tab === t.key ? "is-active" : ""} onClick={() => setTab(t.key)}>{t.label}</button>)}
+        <Link href="/admin/research?source=pinterest" className="pn-tab-link">Trends research <ArrowRight size={14} /></Link>
       </nav>
 
       {tab === "overview" && <OverviewTab data={data} goTo={setTab} />}
-      <div hidden={tab !== "research"}>
-        <Research connected={connected} printfulInstalled={printfulInstalled} onDraftPin={(keyword) => { setPinSeed({ keyword }); setTab("pins"); }} />
-      </div>
       {tab === "catalogue" && <CatalogueTab data={data} connected={connected} />}
       {tab === "pins" && <PinsTab data={data} connected={connected} busy={busy} act={act} seed={pinSeed} clearSeed={() => setPinSeed(null)} />}
       {tab === "settings" && <SettingsTab data={data} busy={busy} act={act} />}
@@ -253,7 +260,7 @@ function OverviewTab({ data, goTo }: { data: Overview; goTo: (tab: Tab) => void 
       <section className="workspace-panel pn-pins-summary">
         <div className="pn-head"><span className="pn-step">Pins</span><h2>{published} published · {scheduled} scheduled{failed ? ` · ${failed} need attention` : ""}</h2></div>
         <div className="pn-row-actions">
-          <button type="button" className="action-btn is-primary" onClick={() => goTo("research")}><Sparkles size={15} /> Find a trend</button>
+          <Link className="action-btn is-primary" href="/admin/research?source=pinterest"><Sparkles size={15} /> Find a trend</Link>
           <button type="button" className="action-btn is-neutral" onClick={() => goTo("pins")}><Pin size={15} /> Make a Pin</button>
         </div>
       </section>
@@ -369,6 +376,7 @@ function Opportunity({ trend, region, interest, printfulInstalled, onDraftPin }:
   const blocked = protectedTerms(trend.keyword);
   const season = seasonalNote(trend.series);
   const [saving, setSaving] = useState(false);
+  const onIdeaSaved = useContext(IdeaSavedContext);
   const momentum = [
     trend.wow !== null ? `week on week ${growthLabel(trend.wow)}` : null,
     trend.mom !== null ? `month on month ${growthLabel(trend.mom)}` : null,
@@ -376,7 +384,7 @@ function Opportunity({ trend, region, interest, printfulInstalled, onDraftPin }:
   ].filter(Boolean).join(", ");
   async function save() {
     setSaving(true);
-    try { await call({ action: "saveIdea", keyword: trend.keyword, region, kind: "search trend" }); toast.success("Saved to your research board."); }
+    try { const r = await call<{ idea: unknown }>({ action: "saveIdea", keyword: trend.keyword, region, kind: "search trend" }); onIdeaSaved?.(r.idea); toast.success("Saved to your research board."); }
     catch (e) { toast.error((e as Error).message); } finally { setSaving(false); }
   }
   return (
@@ -739,7 +747,7 @@ const CAMPAIGNS = ["Christmas", "Valentine's Day", "Mother's Day", "Father's Day
 const blankDraft: Draft = { productId: "", imageUrl: "", title: "", description: "", altText: "", boardId: "", boardName: "", campaign: "" };
 
 function PinsTab({ data, connected, busy, act, seed, clearSeed }: {
-  data: Overview; connected: boolean; busy: string | null; seed: { keyword: string } | null; clearSeed: () => void;
+  data: Overview; connected: boolean; busy: string | null; seed: PinSeed | null; clearSeed: () => void;
   act: (action: string, body?: Record<string, unknown>, key?: string, success?: string) => Promise<boolean>;
 }) {
   const [products, setProducts] = useState<Product[] | null>(null);
@@ -763,10 +771,24 @@ function PinsTab({ data, connected, busy, act, seed, clearSeed }: {
       setProducts(p.products); setBoards(b.boards);
       setSuggestions(null);
       if (existing) setDraft({ id: existing.id, productId: existing.productId ?? "", imageUrl: existing.imageUrl, title: existing.title, description: existing.description, altText: existing.altText, boardId: existing.boardId ?? "", boardName: existing.boardName ?? "", campaign: existing.campaign ?? "" });
-      else setDraft({ ...blankDraft, description: seed ? `${seed.keyword} ` : "" });
+      else {
+        const chosen = seed?.productId ? p.products.find((x) => x.id === seed.productId) : undefined;
+        setDraft(chosen
+          ? { ...blankDraft, productId: chosen.id, imageUrl: chosen.images[0]?.url ?? "", title: chosen.name.slice(0, PIN_TITLE_MAX), description: (seed?.keyword ? `${seed.keyword} ` : chosen.tagline).slice(0, PIN_DESCRIPTION_MAX), altText: `${chosen.name}${chosen.tagline ? `: ${chosen.tagline}` : ""}`.slice(0, PIN_ALT_MAX) }
+          : { ...blankDraft, description: seed?.keyword ? `${seed.keyword} ` : "" });
+        if (seed?.productId && !chosen) toast.error("That product isn't published, so it can't have a Pin yet.");
+      }
       clearSeed();
     } catch (e) { toast.error((e as Error).message); } finally { setLoading(null); }
   }
+  // "Draft a Pin" from the Research hub arrives with a product: open the composer on it once, after mount.
+  useEffect(() => {
+    if (!seed?.productId) return;
+    const timer = setTimeout(() => void start(), 0);
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- runs once for the product in the link
+  }, []);
+
   function chooseProduct(id: string) {
     const p = products?.find((x) => x.id === id);
     if (!p || !draft) return;
@@ -835,7 +857,7 @@ function PinsTab({ data, connected, busy, act, seed, clearSeed }: {
             <li><span className="pn-flow-icon"><Send size={16} /></span><div><strong>Publish</strong><small>PodStore posts it at the next daily run, or now if you choose.</small></div></li>
           </ol>
         )}
-        {seed && !draft && <p className="pn-notice is-info"><Sparkles size={15} /> Ready to use &ldquo;{seed.keyword}&rdquo; in a Pin. Press New Pin.</p>}
+        {seed?.keyword && !seed.productId && !draft && <p className="pn-notice is-info"><Sparkles size={15} /> Ready to use &ldquo;{seed.keyword}&rdquo; in a Pin. Press New Pin.</p>}
         {draft && products && (
           <div className="pn-composer">
             {products.length === 0 ? <p className="pn-muted">Publish a product first: a storefront product, a single-product store or a digital product. Pins link to its page.</p> : (
