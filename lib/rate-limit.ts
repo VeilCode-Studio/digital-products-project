@@ -14,6 +14,7 @@ export const LIMITS = {
   "stock-alert": { limit: 10, windowSeconds: 600 },
   "popup-signup": { limit: 10, windowSeconds: 600 },
   "popup-track": { limit: 120, windowSeconds: 600 },
+  "printful-mockups": { limit: 10, windowSeconds: 60 },
 } as const;
 export type LimitName = keyof typeof LIMITS;
 

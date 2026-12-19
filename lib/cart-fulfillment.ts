@@ -294,4 +294,6 @@ export async function fulfillCart(
   )
     throw Error("Cart order ownership does not match");
   if (order.email_status !== "sent") await deliverCartOrder(order);
+  // Printed items go to the merchant’s Printful store (lib/printful.ts); this never throws.
+  if (saved.data && order.kind === "physical") await (await import("./printful")).queuePrintfulOrder(order);
 }

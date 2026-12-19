@@ -187,6 +187,12 @@ export type Order = {
   cancelled_by?: "owner" | "customer" | null;
   refund_id?: string | null;
   refunded_amount?: number | null;
+  // Printful print-on-demand (lib/printful.ts).
+  printful_order_id?: number | null;
+  printful_status?: string | null;
+  printful_error?: string | null;
+  printful_attempts?: number;
+  printful_alerted_at?: string | null;
 };
 export type DelayNotice = { sentAt: string; shipBy: string; reason: string };
 export type FulfillmentStatus =
@@ -226,6 +232,8 @@ export type Database = {
       billing_founders: { Row: {store_id:string;livemode:boolean;reserved_until:string;paid_at:string|null}; Insert: {store_id:string;livemode:boolean;reserved_until:string;paid_at?:string|null}; Update: {reserved_until?:string;paid_at?:string}; Relationships: [] };
       billing_expiry_notices: { Row: {store_id:string;livemode:boolean;kind:string;period_end:string;sent_at:string}; Insert: {store_id:string;livemode:boolean;kind:string;period_end:string}; Update: never; Relationships: [] };
       integration_alerts: { Row: import("./integration-health").IntegrationAlert & {updated_at:string}; Insert: Partial<import("./integration-health").IntegrationAlert> & {provider:string;status:"ok"|"failing";updated_at?:string}; Update: Partial<import("./integration-health").IntegrationAlert> & {updated_at?:string}; Relationships: [] };
+      printful_connections: { Row: import("./printful").PrintfulConnection; Insert: Partial<import("./printful").PrintfulConnection> & Pick<import("./printful").PrintfulConnection, "store_id" | "printful_store_id" | "access_token" | "refresh_token" | "expires_at">; Update: Partial<import("./printful").PrintfulConnection>; Relationships: [] };
+      printful_products: { Row: import("./printful").PrintfulDesign; Insert: Omit<import("./printful").PrintfulDesign, "created_at"> & { created_at?: string }; Update: Partial<import("./printful").PrintfulDesign>; Relationships: [] };
       popup_campaigns: { Row: import("./popups-shared").PopupCampaign; Insert: Partial<import("./popups-shared").PopupCampaign> & {store_id:string;name:string}; Update: Partial<import("./popups-shared").PopupCampaign>; Relationships: [] };
       platform_settings: { Row: {environment:string;key:string;value:unknown;updated_at:string;updated_by:string|null}; Insert: {environment:string;key:string;value:unknown;updated_at?:string;updated_by?:string|null}; Update: {value?:unknown;updated_at?:string;updated_by?:string|null}; Relationships: [] };
       billing_partners: { Row: {email:string;note:string;created_at:string}; Insert: {email:string;note?:string}; Update: {note?:string}; Relationships: [] };
