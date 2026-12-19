@@ -81,7 +81,7 @@ function Segmented<T extends string>({ value, options, onChange, label, compact 
   return (
     <div className="pu-field is-wide">
       <span className="pu-label" id={`pu-seg-${label}`}>{label}</span>
-      <div className={`pu-segmented${compact ? " is-compact" : ""}`} role="radiogroup" aria-labelledby={`pu-seg-${label}`} style={{ "--pu-cols": options.length } as React.CSSProperties}>
+      <div className={`pu-segmented${compact ? " is-compact" : ""}`} role="radiogroup" aria-labelledby={`pu-seg-${label}`} style={{ "--pu-cols": !compact && options.length > 3 ? 2 : options.length } as React.CSSProperties}>
         {options.map((o) => (
           <button key={o.value} type="button" role="radio" aria-checked={value === o.value} className={value === o.value ? "is-on" : undefined} onClick={() => onChange(o.value)}>
             <span className="pu-radio" aria-hidden="true" />

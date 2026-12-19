@@ -134,7 +134,7 @@
 .pu-editor .pu-field textarea { height: auto; min-height: 84px; padding: 10px 13px; line-height: 1.5; resize: vertical; }
 .pu-editor .pu-field input:hover, .pu-editor .pu-field textarea:hover { border-color: #cbd3e1; }
 .pu-editor .pu-field input:focus, .pu-editor .pu-field textarea:focus { outline: none; border-color: #6f8af2; box-shadow: 0 0 0 3px #3458ee24; }
-.pu-editor .pu-field input.pu-short:not([type="checkbox"]) { width: 140px; }
+.pu-editor .pu-field input.pu-short:not([type="checkbox"]):not([type="color"]):not([type="file"]) { width: 140px; }
 /* A global input rule outranks the hidden attribute; the picker is opened from the drop zone. */
 .pu-editor input[type="file"][hidden] { display: none; }
 

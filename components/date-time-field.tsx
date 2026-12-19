@@ -13,7 +13,7 @@ const MINUTES = Array.from({ length: 12 }, (_, i) => ({ value: String(i * 5), la
 
 const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
-const label = (d: Date) => new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }).format(d)
+const label = (d: Date) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(d)
   + ", " + new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" }).format(d);
 
 /** The 42 days shown for a month, starting on the Monday on or before the 1st. */
@@ -88,12 +88,12 @@ export function DateTimeField({ value, onChange, placeholder, min, defaultTime =
             <span>Time</span>
             <Select items={HOURS} value={current ? String(current.getHours()) : null} onValueChange={(v) => { if (v !== null) setTime(Number(v), null); }}>
               <SelectTrigger aria-label="Hour" className="dtf-select"><SelectValue placeholder="Hour" /></SelectTrigger>
-              <SelectContent>{HOURS.map((h) => <SelectItem key={h.value} value={h.value}>{h.label}</SelectItem>)}</SelectContent>
+              <SelectContent alignItemWithTrigger={false} className="dtf-select-list">{HOURS.map((h) => <SelectItem key={h.value} value={h.value}>{h.label}</SelectItem>)}</SelectContent>
             </Select>
             <b aria-hidden="true">:</b>
             <Select items={minuteItems} value={current ? String(current.getMinutes()) : null} onValueChange={(v) => { if (v !== null) setTime(null, Number(v)); }}>
               <SelectTrigger aria-label="Minute" className="dtf-select"><SelectValue placeholder="Min" /></SelectTrigger>
-              <SelectContent>{minuteItems.map((m) => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}</SelectContent>
+              <SelectContent alignItemWithTrigger={false} className="dtf-select-list">{minuteItems.map((m) => <SelectItem key={m.value} value={m.value}>{m.label}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div className="dtf-foot">
