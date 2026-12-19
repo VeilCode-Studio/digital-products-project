@@ -131,13 +131,16 @@ export async function storefrontFeed(storefrontId: string, app: "seo" | "pintere
   return { title: site.name, link: base, items };
 }
 
-/** A published single-product store's feed. Null when there's no such store or its workspace hasn't the app. */
-export async function standaloneFeed(productId: string) {
+/**
+ * A published single-product store's feed. Null when there's no such store or its workspace hasn't the app.
+ * /feeds/pinterest/stores/<id>.xml is this feed behind the Pinterest app instead of Search & SEO.
+ */
+export async function standaloneFeed(productId: string, app: "seo" | "pinterest" = "seo") {
   const { data, error } = await getSupabase().from("products").select(COLUMNS)
     .eq("id", productId).eq("kind", "physical").eq("status", "published").is("storefront_id", null).is("deleted_at", null).maybeSingle();
   if (error) throw new Error("Could not load the store for its feed");
   const product = data as ProductRow | null;
-  if (!product || !(await shopperApps(product.store_id)).includes("seo") || !(await storeOnline(product.store_id))) return null;
+  if (!product || !(await shopperApps(product.store_id)).includes(app) || !(await storeOnline(product.store_id))) return null;
   const link = await publicProductUrl({ ...product, kind: "physical" });
   const brand = (() => {
     try {

@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Pinterest: single-product stores and digital products", area: "Grow", added: "2026-12-20", href: "/admin/pinterest",
+    summary: "Each single-product store now has its own Pinterest catalogue feed with a feed check, beside the storefront feeds. Pins can link to any published product: storefront products, single-product stores and digital products, each with the three 2:3 designs. Digital products stay out of feeds and get ordinary Pins." },
   { name: "Pinterest", area: "Grow", added: "2026-12-19", href: "/admin/pinterest",
     summary: "An app that connects each merchant’s own Pinterest account. Research what people search for with Pinterest Trends (by market, interest, age and gender), rising shopping categories, featured topics and audience insights, with each trend’s momentum, last year’s timing, who searches and products to make, matched to Printful and CJ products and checked for trademarks. Each storefront gets a catalogue feed for shoppable Pins, website claiming, an optional Save button, the Pinterest tag and server-side purchase events. Make Pins from your products with three ready-made 2:3 designs, approve and schedule each one, and see Pinterest’s figures beside what PodStore saw." },
   { name: "Printful print-on-demand", area: "Sell", added: "2026-12-19", href: "/admin/printful",

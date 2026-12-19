@@ -3,12 +3,15 @@ import { ImageResponse } from "next/og";
 import { getSupabase } from "@/lib/supabase";
 import { shopperApps } from "@/lib/workspace-apps";
 import { storeOnline } from "@/lib/store-availability";
-import { publishedSite } from "@/lib/storefronts";
+import { listStorefronts, publishedSite } from "@/lib/storefronts";
+import { parseBrand } from "@/lib/store-themes";
+import { getEnv } from "@/lib/env";
 import { parseStorePage } from "@/lib/store-page";
 import { storefrontMediaBase } from "@/lib/storefront";
 import { PIN_STYLES, type PinStyle } from "@/lib/pinterest-shared";
 
-// A 1000 × 1500 Pin picture for a published storefront product (Pinterest's recommended 2:3), in one of
+// A 1000 × 1500 Pin picture for a published product (Pinterest's recommended 2:3): a storefront product,
+// a single-product store or a digital product, in one of
 // three distinct designs, so a merchant has more than one fresh picture per product without copying a
 // mockup. Pinterest downloads it when an approved Pin is published. Only for workspaces with the
 // Pinterest app; nothing private is drawn: the product's public name, tagline, price, photo and store name.
@@ -41,20 +44,41 @@ export async function GET(req: Request, { params }: { params: Promise<{ productI
   const style: PinStyle = (PIN_STYLES as readonly string[]).includes(styleParam ?? "") ? (styleParam as PinStyle) : "card";
   if (!/^[\w-]{1,80}$/.test(productId)) return new Response("Not found", { status: 404 });
   const db = getSupabase();
-  const { data: product } = await db.from("products").select("id,store_id,storefront_id,name,tagline,currency,page,kind")
-    .eq("id", productId).eq("status", "published").eq("kind", "physical").is("deleted_at", null).maybeSingle();
-  const row = product as { id: string; store_id: string; storefront_id: string | null; name: string; tagline: string | null; currency: string; page: unknown } | null;
-  if (!row?.storefront_id || !(await shopperApps(row.store_id)).includes("pinterest") || !(await storeOnline(row.store_id)))
+  const { data: product } = await db.from("products").select("id,store_id,storefront_id,name,tagline,currency,page,kind,brand,price_amount,cover_path,revision")
+    .eq("id", productId).eq("status", "published").is("deleted_at", null).maybeSingle();
+  const row = product as {
+    id: string; store_id: string; storefront_id: string | null; name: string; tagline: string | null; currency: string; page: unknown; kind: string;
+    brand: unknown; price_amount: number | null; cover_path: string | null; revision: number;
+  } | null;
+  if (!row || !(await shopperApps(row.store_id)).includes("pinterest") || !(await storeOnline(row.store_id)))
     return new Response("Not found", { status: 404 });
-  const site = await publishedSite(row.store_id, row.storefront_id).catch(() => null);
-  if (!site || !site.productIds.includes(row.id)) return new Response("Not found", { status: 404 });
+  // The brand line: the storefront the product is listed on, else the single-product store's brand.
+  let brandName = "";
+  if (row.storefront_id) {
+    const site = await publishedSite(row.store_id, row.storefront_id).catch(() => null);
+    if (!site || !site.productIds.includes(row.id)) return new Response("Not found", { status: 404 });
+    brandName = site.name;
+  } else {
+    for (const front of (await listStorefronts(row.store_id)).filter((f) => f.site_published).slice(0, 10)) {
+      const site = await publishedSite(row.store_id, front.id).catch(() => null);
+      if (site?.productIds.includes(row.id)) { brandName = site.name; break; }
+    }
+    if (!brandName && row.kind === "physical") {
+      try { brandName = parseBrand(row.brand, row.store_id, row.id).name; } catch { /* the name below stands in */ }
+    }
+    if (!brandName) brandName = row.kind === "digital" ? "Digital download" : row.name;
+  }
 
-  const { data: variants } = await db.from("product_variants").select("price_amount,image_path").eq("product_id", row.id).eq("store_id", row.store_id).eq("active", true);
+  const { data: variants } = row.kind === "physical"
+    ? await db.from("product_variants").select("price_amount,image_path").eq("product_id", row.id).eq("store_id", row.store_id).eq("active", true)
+    : { data: [] };
   const list = (variants ?? []) as { price_amount: number; image_path: string | null }[];
-  const price = list.length ? Math.min(...list.map((v) => v.price_amount)) : null;
-  let photos: string[] = [];
+  const price = row.kind === "digital" ? row.price_amount : list.length ? Math.min(...list.map((v) => v.price_amount)) : null;
+  let photos: string[] = row.kind === "digital" && row.cover_path
+    ? [new URL(`/api/products/${encodeURIComponent(row.id)}/cover/${row.revision}`, getEnv().APP_URL).toString()]
+    : [];
   let subheadline = "";
-  try {
+  if (row.kind === "physical") try {
     const hero = parseStorePage(row.page, row.store_id, row.id).sections.find((section) => section.type === "hero");
     if (hero?.type === "hero") {
       photos = hero.data.media.filter((item) => item.kind === "image").map((item) => storefrontMediaBase() + item.path);
@@ -68,7 +92,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ productI
   const name = row.name.slice(0, 90);
   const line = (row.tagline || subheadline || "").replace(/\s+/g, " ").trim().slice(0, 120);
   const priceText = price !== null ? money(price, row.currency) : "";
-  const brand = site.name.slice(0, 60);
+  const brand = brandName.slice(0, 60);
 
   const card = (
     <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: "#f5f1ea", color: "#1a1a1a" }}>

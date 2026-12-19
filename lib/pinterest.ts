@@ -672,23 +672,45 @@ const contentKey = (imageUrl: string, link: string) => createHash("sha256").upda
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
 const BOARD_ID = /^\d{1,30}$/;
 
-/** The products a Pin can point to: published, on a published storefront, with the pictures it may use. */
-export async function pinnableProducts(storeId: string) {
+export type PinnableProduct = {
+  id: string; storefrontId: string | null; storefrontName: string; kind: "physical" | "digital"; name: string; tagline: string; url: string;
+  price: number | null; currency: string; images: { url: string; label: string }[];
+};
+
+/**
+ * The products a Pin can point to, with the pictures it may use: published products on a published
+ * storefront (physical or digital), then single-product stores and digital products with a page of
+ * their own. Ordinary Pins link to any of them; only physical products go in catalogue feeds.
+ */
+export async function pinnableProducts(storeId: string): Promise<PinnableProduct[]> {
+  const [{ publishedSite }, { publicProductUrl }] = await Promise.all([import("./storefronts"), import("./domains")]);
   const fronts = (await listStorefronts(storeId)).filter((s) => s.site_published);
-  const out: { id: string; storefrontId: string; storefrontName: string; name: string; tagline: string; url: string; price: number | null; currency: string; images: { url: string; label: string }[] }[] = [];
+  const products = (await siteProducts(storeId, true)).filter((p) => !p.draft);
+  const app = getEnv().APP_URL;
+  const absolute = (u: string) => (u.startsWith("https://") ? u : u.startsWith("/") ? new URL(u, app).toString() : "");
+  const entry = (p: (typeof products)[number], storefrontId: string | null, storefrontName: string, url: string): PinnableProduct => {
+    const photos = [...new Set([...(p.images ?? []), ...(p.image ? [p.image] : []), ...p.variants.map((v) => v.image).filter((i): i is string => !!i)])]
+      .map(absolute).filter((u) => u.startsWith("https://")).slice(0, 12);
+    return {
+      id: p.id, storefrontId, storefrontName, kind: p.kind === "digital" ? "digital" : "physical", name: p.name, tagline: p.tagline, url,
+      price: p.price, currency: p.currency,
+      images: [...PIN_STYLES.map((style) => ({ url: pinImageUrl(p.id, style), label: `PodStore pin design: ${style}` })), ...photos.map((u, i) => ({ url: u, label: `Product photo ${i + 1}` }))],
+    };
+  };
+  const out: PinnableProduct[] = [];
+  const seen = new Set<string>();
   for (const front of fronts.slice(0, 10)) {
+    const site = await publishedSite(storeId, front.id).catch(() => null);
+    if (!site) continue;
     const base = await publicSiteUrl(storeId, front.id);
-    const products = (await siteProducts(storeId, true, base)).filter((p) => !p.draft && p.storefrontId === front.id && p.kind === "physical");
-    const name = (front.site_published as { name?: string } | null)?.name ?? "Storefront";
-    for (const p of products.slice(0, 200)) {
-      const photos = [...new Set([...(p.images ?? []), ...(p.image ? [p.image] : []), ...p.variants.map((v) => v.image).filter((i): i is string => !!i)])]
-        .filter((u) => u.startsWith("https://")).slice(0, 12);
-      out.push({
-        id: p.id, storefrontId: front.id, storefrontName: name, name: p.name, tagline: p.tagline, url: p.href.startsWith("http") ? p.href : new URL(p.href, base).toString(),
-        price: p.price, currency: p.currency,
-        images: [...PIN_STYLES.map((style) => ({ url: pinImageUrl(p.id, style), label: `PodStore pin design: ${style}` })), ...photos.map((url, i) => ({ url, label: `Product photo ${i + 1}` }))],
-      });
+    for (const p of products.filter((x) => site.productIds.includes(x.id) && !seen.has(x.id)).slice(0, 200)) {
+      seen.add(p.id);
+      out.push(entry(p, front.id, site.name, `${base}/${p.kind === "physical" ? "s" : "p"}/${encodeURIComponent(p.slug)}`));
     }
+  }
+  for (const p of products.filter((x) => !seen.has(x.id) && !x.storefrontId).slice(0, 200)) {
+    const url = await publicProductUrl({ id: p.id, slug: p.slug, kind: p.kind, store_id: storeId, storefront_id: null });
+    out.push(entry(p, null, p.kind === "digital" ? "Digital product" : "Single-product store", url));
   }
   return out;
 }
@@ -696,7 +718,7 @@ export async function pinnableProducts(storeId: string) {
 async function validDraft(storeId: string, input: Record<string, unknown>) {
   const productId = typeof input.productId === "string" ? input.productId : "";
   const product = (await pinnableProducts(storeId)).find((p) => p.id === productId);
-  if (!product) throw new HttpError(400, "Choose a published product from one of your live storefronts.");
+  if (!product) throw new HttpError(400, "Choose one of your published products.");
   const imageUrl = typeof input.imageUrl === "string" ? input.imageUrl : "";
   if (!product.images.some((i) => i.url === imageUrl)) throw new HttpError(400, "Choose one of this product's pictures.");
   const campaign = text(input.campaign, 60);
@@ -884,6 +906,7 @@ export async function pinterestOverview(storeId: string) {
       hasConversionToken: !!s?.conversion_token,
     };
   }));
+  const stores = await singleProductStores(storeId);
   const eventsList = (eventRows.data ?? []) as PinterestEventRow[];
   const live = connection?.status === "connected";
   const [account, websites, boards] = live
@@ -900,6 +923,7 @@ export async function pinterestOverview(storeId: string) {
       missingScopes: granted.length ? PINTEREST_SCOPES.filter((scope) => !granted.includes(scope)).map((scope) => ({ scope, use: SCOPE_USES[scope] })) : [],
     } : null,
     storefronts,
+    stores,
     account, websites, boards,
     pins: ((pinRows.data ?? []) as PinterestPinRow[]).map((p) => ({
       id: p.id, productId: p.product_id, storefrontId: p.storefront_id, imageUrl: p.image_url, title: p.title, description: p.description,
@@ -917,15 +941,40 @@ export async function pinterestOverview(storeId: string) {
   };
 }
 
+/** Physical single-product stores: each has its own Pinterest feed. Digital products never go in a feed. */
+async function singleProductStores(storeId: string) {
+  const { data, error } = await getSupabase().from("products").select("id,store_id,storefront_id,slug,kind,name,status,brand")
+    .eq("store_id", storeId).eq("kind", "physical").is("storefront_id", null).is("deleted_at", null).order("created_at", { ascending: true }).limit(100);
+  if (error) throw new HttpError(503, "Your single-product stores couldn't be loaded.");
+  const [{ publicProductUrl }, { parseBrand }] = await Promise.all([import("./domains"), import("./store-themes")]);
+  const rows = (data ?? []) as { id: string; store_id: string; storefront_id: null; slug: string; kind: "physical"; name: string; status: string; brand: unknown }[];
+  return Promise.all(rows.map(async (row) => {
+    let name = row.name;
+    try { name = parseBrand(row.brand, row.store_id, row.id).name || row.name; } catch { /* the product name stands in */ }
+    return {
+      id: row.id, name, productName: row.name, published: row.status === "published", url: await publicProductUrl(row),
+      feedUrl: new URL(`/feeds/pinterest/stores/${encodeURIComponent(row.id)}.xml`, getEnv().APP_URL).toString(),
+    };
+  }));
+}
+
 // ---------- Catalogue feed diagnostics ----------
 
-/** What Pinterest will find in a storefront's feed: counts and the items it would reject or flag. */
-export async function feedDiagnostics(storeId: string, storefrontId: unknown) {
-  const front = (await listStorefronts(storeId)).find((s) => s.id === storefrontId);
-  if (!front) throw new HttpError(404, "Choose one of your storefronts.");
-  const { storefrontFeed } = await import("./google-feed");
-  const feed = await storefrontFeed(front.id, "pinterest");
-  if (!feed) return { available: false as const, reason: front.site_published ? "The store is offline, so the feed is empty to Pinterest." : "Publish this storefront first: Pinterest only lists published products." };
+/** What Pinterest will find in a storefront's or single-product store's feed: counts and the items it would reject or flag. */
+export async function feedDiagnostics(storeId: string, target: { storefrontId?: unknown; productId?: unknown }) {
+  const { storefrontFeed, standaloneFeed } = await import("./google-feed");
+  let feed: Awaited<ReturnType<typeof storefrontFeed>>;
+  if (typeof target.productId === "string") {
+    const store = (await singleProductStores(storeId)).find((s) => s.id === target.productId);
+    if (!store) throw new HttpError(404, "Choose one of your single-product stores.");
+    feed = await standaloneFeed(store.id, "pinterest");
+    if (!feed) return { available: false as const, reason: store.published ? "The store is offline, so the feed is empty to Pinterest." : "Publish this store first: Pinterest only lists published products." };
+  } else {
+    const front = (await listStorefronts(storeId)).find((s) => s.id === target.storefrontId);
+    if (!front) throw new HttpError(404, "Choose one of your storefronts.");
+    feed = await storefrontFeed(front.id, "pinterest");
+    if (!feed) return { available: false as const, reason: front.site_published ? "The store is offline, so the feed is empty to Pinterest." : "Publish this storefront first: Pinterest only lists published products." };
+  }
   const items = feed.items;
   const products = new Set(items.map((i) => i.groupId ?? i.id)).size;
   const problems: { level: "error" | "warning"; text: string; count: number }[] = [];

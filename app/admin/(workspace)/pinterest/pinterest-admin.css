@@ -257,3 +257,4 @@ textarea.pn-input { resize: vertical; line-height: 1.5; }
 @media (max-width: 760px) { .pn-flow { grid-template-columns: 1fr; } }
 /* Selects in a filter row match the inputs and the button beside them. */
 .pn-root .pn-trigger { height: 44px; min-height: 44px; box-sizing: border-box; }
+.pn-badge.is-kind { background: #eef2ff; color: #3341a8; }

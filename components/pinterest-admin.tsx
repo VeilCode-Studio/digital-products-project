@@ -647,9 +647,9 @@ function CatalogueTab({ data, connected }: { data: Overview; connected: boolean 
   const [busy, setBusy] = useState<string | null>(null);
   const [feeds, setFeeds] = useState<{ id: string; name: string; location: string; status: string; format: string }[] | null>(null);
   const [feedError, setFeedError] = useState<string | null>(null);
-  async function check(storefrontId: string) {
-    setBusy(storefrontId);
-    try { const r = await call<FeedCheck>({ action: "feedCheck", storefrontId }); setChecks((c) => ({ ...c, [storefrontId]: r })); }
+  async function check(id: string, kind: "storefront" | "store" = "storefront") {
+    setBusy(id);
+    try { const r = await call<FeedCheck>({ action: "feedCheck", ...(kind === "store" ? { productId: id } : { storefrontId: id }) }); setChecks((c) => ({ ...c, [id]: r })); }
     catch (e) { toast.error((e as Error).message); } finally { setBusy(null); }
   }
   async function loadFeeds() {
@@ -668,14 +668,15 @@ function CatalogueTab({ data, connected }: { data: Overview; connected: boolean 
           <li>In Pinterest, open <a href="https://www.pinterest.com/business/catalogs/" target="_blank" rel="noreferrer">Catalogues <ExternalLink size={12} /></a> and choose <b>Add data source</b>.</li>
           <li>Paste the feed address below, choose <b>XML</b>, your currency and country, and save.</li>
         </ol>
+        <p className="pn-fine">Each storefront and each single-product store has its own feed. Digital products aren&apos;t in feeds: Product Pins are for things that ship, and Pinterest reviews catalogues against its merchant rules. Promote digital products with ordinary Pins from the Pins tab instead.</p>
         <ul className="pn-feeds">
-          {data.storefronts.map((s) => {
+          {[...data.storefronts.map((s) => ({ ...s, type: "storefront" as const })), ...data.stores.map((s) => ({ ...s, type: "store" as const }))].map((s) => {
             const result = checks[s.id];
             return (
               <li key={s.id}>
-                <div className="pn-feed-head"><strong>{s.name}</strong>{!s.published && <span className="pn-badge">Not published</span>}</div>
+                <div className="pn-feed-head"><strong>{s.name}</strong><span className="pn-badge is-kind">{s.type === "store" ? "Single-product store" : "Storefront"}</span>{!s.published && <span className="pn-badge">Not published</span>}</div>
                 <div className="pn-copy"><input className="pn-input" readOnly value={s.feedUrl} aria-label={`${s.name} feed address`} onFocus={(e) => e.currentTarget.select()} /><button type="button" className="action-btn is-neutral" onClick={() => void copy(s.feedUrl)}><Copy size={15} /> Copy</button>
-                  <button type="button" className="action-btn is-neutral" disabled={busy === s.id} onClick={() => void check(s.id)}>{busy === s.id ? <LoaderCircle size={15} className="spin" /> : <FileCheck2 size={15} />} Check feed</button></div>
+                  <button type="button" className="action-btn is-neutral" disabled={busy === s.id} onClick={() => void check(s.id, s.type)}>{busy === s.id ? <LoaderCircle size={15} className="spin" /> : <FileCheck2 size={15} />} Check feed</button></div>
                 {result && (!result.available ? <p className="pn-muted">{result.reason}</p> : (
                   <div className="pn-feed-check">
                     <p><b>{result.items}</b> items from <b>{result.products}</b> products{result.currency ? ` in ${result.currency}` : ""}. {result.problems.length === 0 ? "No problems found." : ""}</p>
@@ -730,7 +731,7 @@ function EmptyState({ icon, title, children, action }: { icon: React.ReactNode; 
 
 // ---------- Pins ----------
 
-type Product = { id: string; storefrontId: string; storefrontName: string; name: string; tagline: string; url: string; price: number | null; currency: string; images: { url: string; label: string }[] };
+type Product = { id: string; storefrontId: string | null; storefrontName: string; kind: "physical" | "digital"; name: string; tagline: string; url: string; price: number | null; currency: string; images: { url: string; label: string }[] };
 type Board = { id: string; name: string; privacy: string; pins: number | null };
 type PinItem = Overview["pins"][number];
 type Draft = { id?: string; productId: string; imageUrl: string; title: string; description: string; altText: string; boardId: string; boardName: string; campaign: string };
@@ -837,9 +838,10 @@ function PinsTab({ data, connected, busy, act, seed, clearSeed }: {
         {seed && !draft && <p className="pn-notice is-info"><Sparkles size={15} /> Ready to use &ldquo;{seed.keyword}&rdquo; in a Pin. Press New Pin.</p>}
         {draft && products && (
           <div className="pn-composer">
-            {products.length === 0 ? <p className="pn-muted">Publish a physical product on a published storefront first; Pins link to it.</p> : (
+            {products.length === 0 ? <p className="pn-muted">Publish a product first: a storefront product, a single-product store or a digital product. Pins link to its page.</p> : (
               <>
                 <Pick label="Product" value={draft.productId || "none"} onChange={(v) => chooseProduct(v)} options={[{ value: "none", label: "Choose a product" }, ...products.map((p) => ({ value: p.id, label: `${p.name} · ${p.storefrontName}` }))]} />
+                {product?.kind === "digital" && <p className="pn-fine">A digital product gets an ordinary Pin linking to its page. It isn&apos;t a Product Pin: those come from catalogue feeds, which only list things that ship.</p>}
                 {product && (
                   <>
                     <fieldset className="pn-pictures"><legend>Picture</legend>
