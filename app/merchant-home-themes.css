@@ -12,12 +12,14 @@
   --panel: #0f111a;
   --panel-2: #151826;
   --line: #ffffff14;
-  --blue: #3b6bff;
-  --sky: #9aa9ff;
-  --violet: #8b5cf6;
+  --blue: #2dd4bf;
+  --sky: #5eead4;
+  --violet: #14b8a6;
+  --on-accent: #04211d;
+  --glow: #14b8a6;
   --card-shadow: 0 1px 0 #ffffff08 inset;
   background:
-    radial-gradient(60% 40% at 78% 6%, #4f46e526, transparent 70%),
+    radial-gradient(60% 40% at 78% 6%, color-mix(in srgb, var(--glow) 14%, transparent), transparent 70%),
     var(--base);
 }
 
@@ -32,6 +34,8 @@
   --blue: #2f5bea;
   --sky: #2f5bea;
   --violet: #2f5bea;
+  --on-accent: #fff;
+  --glow: #2f5bea;
   --card-shadow: 0 1px 2px #0f172a0a;
   background: var(--base);
 }
@@ -67,6 +71,13 @@
 #ph-home.ph-studio .ph-pill:hover {
   background: color-mix(in srgb, var(--blue) 86%, #000);
 }
+/* Studio Dark's teal accent is light, so text on it is dark. */
+#ph-home.ph-studio :is(.ph-pill, .ph-mock-head em, .ph-mock-cart em, .ph-card em, .ph-pricing .is-featured > [data-slot="button"]) {
+  color: var(--on-accent);
+}
+#ph-home.ph-studio:not(.ph-light) .ph-pill:hover {
+  background: #5eead4;
+}
 #ph-home.ph-studio .ph-pill-lg {
   padding: 13px 22px;
   font-size: 14px;
@@ -99,7 +110,7 @@
   letter-spacing: -0.045em;
 }
 #ph-home.ph-studio .ph-grad {
-  background: linear-gradient(90deg, #b4a5ff, #7c8cff 55%, #5b8bff);
+  background: linear-gradient(90deg, #d1fae5, #5eead4 55%, #2dd4bf);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -142,7 +153,7 @@
   content: "";
   position: absolute;
   inset: -12% -8% 0 4%;
-  background: radial-gradient(closest-side, #6d5dfc4d, transparent);
+  background: radial-gradient(closest-side, #14b8a640, transparent);
   filter: blur(20px);
   pointer-events: none;
 }
@@ -256,8 +267,8 @@
   aspect-ratio: 4 / 3;
   margin-bottom: 5px;
   border-radius: 6px;
-  background: linear-gradient(150deg, #2a2f4a, #161a2b);
-  color: #c7cffc;
+  background: linear-gradient(150deg, #1d2b2c, #12191b);
+  color: #99f6e4;
 }
 #ph-home.ph-light .ph-mock-art {
   background: linear-gradient(150deg, #eef2ff, #e2e8f6);
@@ -425,7 +436,7 @@
   padding: clamp(24px, 4vw, 44px);
   border-radius: 18px;
   background:
-    radial-gradient(70% 140% at 100% 0%, #5b4cf033, transparent 65%),
+    radial-gradient(70% 140% at 100% 0%, #14b8a62e, transparent 65%),
     var(--panel);
 }
 #ph-home.ph-light .ph-assistant {
@@ -513,7 +524,7 @@
   border-radius: 18px;
   text-align: center;
   background:
-    radial-gradient(80% 160% at 50% 0%, #5b4cf04d, transparent 65%),
+    radial-gradient(80% 160% at 50% 0%, #14b8a640, transparent 65%),
     var(--panel);
 }
 #ph-home.ph-studio .ph-start .ph-title { max-width: none; margin-bottom: 20px; font-size: clamp(26px, 3vw, 36px); }
