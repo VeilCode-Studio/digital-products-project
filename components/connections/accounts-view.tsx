@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CreditCard, Megaphone, PackageSearch, Plug } from "lucide-react";
+import { ArrowRight, CreditCard, Megaphone, PackageSearch } from "lucide-react";
 import { AppIcon } from "@/components/apps-view";
 import type { AccountState, ConnectedAccount } from "@/lib/connected-accounts";
 
@@ -36,7 +36,7 @@ export function AccountsView({ accounts }: { accounts: ConnectedAccount[] }) {
             </div>
             {account.action && (account.action.href.startsWith("/api/")
               // The OAuth start is a route handler, not a page: a plain link so the browser follows its redirect.
-              ? <a className={`button ${account.state === "connected" || account.state === "built_in" ? "secondary" : "primary"} conn-account-action`} href={account.action.href}><Plug size={15} aria-hidden="true" /> {account.action.label}</a>
+              ? <a className={`button ${account.state === "connected" || account.state === "built_in" ? "secondary" : "primary"} conn-account-action`} href={account.action.href}>{account.action.label} <ArrowRight size={15} aria-hidden="true" /></a>
               : <Link className={`button ${account.state === "connected" || account.state === "built_in" ? "secondary" : "primary"} conn-account-action`} href={account.action.href}>{account.action.label} <ArrowRight size={15} aria-hidden="true" /></Link>)}
           </li>
         ))}
