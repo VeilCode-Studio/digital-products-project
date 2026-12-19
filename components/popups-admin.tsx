@@ -483,7 +483,7 @@ function PopupEditor({ draft, setDraft, brands, products, codes, setCodes, media
               { value: "once", label: "Once per visitor" }, { value: "day", label: "At most once a day" }, { value: "session", label: "Once per visit" },
             ]} />
             <Choice label="Devices" value={r.devices} onChange={(v) => setR({ devices: v as PopupRules["devices"] })} options={[
-              { value: "all", label: "Phones and computers" }, { value: "desktop", label: "Computers only" }, { value: "mobile", label: "Phones only" },
+              { value: "all", label: "All devices" }, { value: "desktop", label: "Computers only" }, { value: "mobile", label: "Phones only" },
             ]} />
           </fieldset>
         </div>
