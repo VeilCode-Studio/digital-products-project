@@ -4,7 +4,7 @@ import { Activity, CircleAlert, CircleCheck, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { IntegrationAlert } from "@/lib/integration-health";
 
-const NAMES: Record<string, string> = { cj: "CJ Dropshipping" };
+const NAMES: Record<string, string> = { cj: "CJ Dropshipping", cj_wallet: "CJ wallet (can it pay for waiting orders?)" };
 const when = (iso: string | null) => iso ? new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)) : "—";
 
 /** Platform-wide integrations: whether each still works, since when it's failing, and a "Check now" button. */

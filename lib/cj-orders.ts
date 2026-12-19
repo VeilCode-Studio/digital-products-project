@@ -3,6 +3,7 @@ import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
 import { STORE_ID } from "./store-config";
 import { getDeployment } from "./env";
+import { reportIntegrationFailure } from "./integration-health";
 import { applyFulfillment, parseFulfillmentAction } from "./fulfillment";
 import { matchCjVariant } from "./margins";
 import { cjBalance, cjConfigured, cjCreateOrder, cjOrderDetail, cjPidFromUrl, cjShippingQuotes, cjVariantPrices, type CjQuote } from "./cj";
@@ -122,6 +123,8 @@ export async function placeCjOrder(orderId: string, logisticName: unknown) {
   if (!method) throw new HttpError(409, "That shipping method isn't available for this order any more. Get the CJ price again.");
   const estimate = plan.productTotal + method.cost;
   if (plan.balance !== null && plan.balance < estimate) {
+    // Tell the owner everywhere (banner, email), not only in this dialog: the next order would fail too.
+    await reportIntegrationFailure("cj_wallet", `Your CJ balance is ${(plan.balance / 100).toFixed(2)}; an order waiting in Fulfilment needs about ${(estimate / 100).toFixed(2)}. Add at least ${(Math.ceil((estimate - plan.balance) / 500) * 5).toFixed(2)}.`);
     throw new HttpError(409, `Your CJ balance is $${(plan.balance / 100).toFixed(2)}; this order needs about $${(estimate / 100).toFixed(2)}. Top up your CJ wallet, then try again.`);
   }
 

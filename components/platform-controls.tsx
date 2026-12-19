@@ -32,12 +32,14 @@ import type { platformControlData } from "@/lib/platform-admin";
 import { FeatureLog } from "./feature-log";
 import { PartnerPlanAdmin, type Partner } from "./partner-plan-admin";
 import { IntegrationHealthAdmin } from "./integration-health-admin";
+import { CjWalletAdmin } from "./cj-wallet-admin";
+import type { CjWallet } from "@/lib/cj-wallet";
 import { LandingThemeAdmin } from "./landing-theme-admin";
 import type { LandingTheme } from "@/lib/landing-theme-options";
 import type { IntegrationAlert } from "@/lib/integration-health";
 type Data = Awaited<ReturnType<typeof platformControlData>>;
 const icons = { store: Store, sparkles: Sparkles, radar: Radar, globe: Globe };
-export function PlatformControls({ initial, partners, integrations, landingTheme }: { initial: Data; partners: Partner[]; integrations: IntegrationAlert[]; landingTheme: LandingTheme }) {
+export function PlatformControls({ initial, partners, integrations, landingTheme, wallet }: { initial: Data; partners: Partner[]; integrations: IntegrationAlert[]; landingTheme: LandingTheme; wallet: CjWallet | null }) {
   const [data, setData] = useState(initial),
     [selection, setSelection] = useState<{
       key: PlatformFeatureKey;
@@ -210,6 +212,7 @@ export function PlatformControls({ initial, partners, integrations, landingTheme
       </section>
       <LandingThemeAdmin initial={landingTheme} />
       <IntegrationHealthAdmin initial={integrations} />
+      <CjWalletAdmin initial={wallet} />
       <PartnerPlanAdmin initial={partners} />
       <FeatureLog />
       <p className="platform-control-footnote">
