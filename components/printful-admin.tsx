@@ -10,6 +10,7 @@ import {
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { PrintfulOverview } from "@/lib/printful";
 import {
   MAX_MOCKUP_COLORS, MAX_PRINTFUL_VARIANTS, marginPercent, positionFor, printDpi, suggestedPrice,
@@ -109,7 +110,8 @@ export function PrintfulAdmin({ initial, notice, storefronts }: { initial: Print
         ))}
       </div>
 
-      {tab === "build" && <Builder storefronts={storefronts} disabled={c.status !== "connected"} onCreated={() => void act("overview")} />}
+      {/* Kept mounted while hidden, so switching tabs keeps the catalogue and any design in progress. */}
+      <div hidden={tab !== "build"}><Builder storefronts={storefronts} disabled={c.status !== "connected"} onCreated={() => void act("overview")} /></div>
       {tab === "orders" && <Orders overview={overview} busy={busy} act={act} />}
       {tab === "products" && (
         <section className="workspace-panel">
@@ -215,43 +217,117 @@ function Orders({ overview, busy, act }: { overview: PrintfulOverview; busy: str
   );
 }
 
+/*
+ * The Printful catalogue barely changes, so the builder keeps what it has fetched: in memory for moves between tabs
+ * and pages in this visit, and in sessionStorage so a reload or a return later in the session shows it at once.
+ * Anything older than CATALOG_FRESH_MS is still shown straight away and refreshed quietly behind it.
+ */
+type CatalogPage = { products: CatalogProductSummary[]; next: number | null; at: number };
+const CATALOG_FRESH_MS = 30 * 60_000;
+const CATALOG_KEY = "podstore:printful-catalog:v1";
+const catalogMemory: { loaded: boolean; categories: CatalogCategory[] | null; categoriesAt: number; category: number | null; pages: Partial<Record<string, CatalogPage>>; details: Map<number, CatalogProductDetail> } =
+  { loaded: false, categories: null, categoriesAt: 0, category: null, pages: {}, details: new Map() };
+const pageKey = (category: number | null) => String(category ?? "all");
+
+function catalogCache() {
+  if (!catalogMemory.loaded && typeof window !== "undefined") {
+    catalogMemory.loaded = true;
+    try {
+      const saved = JSON.parse(window.sessionStorage.getItem(CATALOG_KEY) ?? "null") as Pick<typeof catalogMemory, "categories" | "categoriesAt" | "category" | "pages"> | null;
+      if (saved) Object.assign(catalogMemory, { categories: saved.categories, categoriesAt: saved.categoriesAt, category: saved.category, pages: saved.pages ?? {} });
+    } catch { /* storage blocked or damaged: start empty */ }
+  }
+  return catalogMemory;
+}
+function saveCatalog() {
+  const { categories, categoriesAt, category, pages } = catalogMemory;
+  try { window.sessionStorage.setItem(CATALOG_KEY, JSON.stringify({ categories, categoriesAt, category, pages })); }
+  catch { /* full or blocked: the in-memory copy still works */ }
+}
+
 function Builder({ storefronts, disabled, onCreated }: { storefronts: StorefrontOption[]; disabled: boolean; onCreated: () => void }) {
-  const [categories, setCategories] = useState<CatalogCategory[]>([]);
-  const [category, setCategory] = useState<number | null>(null);
-  const [products, setProducts] = useState<CatalogProductSummary[]>([]);
-  const [next, setNext] = useState<number | null>(0);
-  const [loading, setLoading] = useState(!disabled);
+  const [categories, setCategories] = useState<CatalogCategory[]>(() => catalogCache().categories ?? []);
+  const [category, setCategory] = useState<number | null>(() => catalogCache().category);
+  const [page, setPage] = useState<CatalogPage | null>(() => catalogCache().pages[pageKey(catalogCache().category)] ?? null);
+  const [loading, setLoading] = useState<boolean>(() => !disabled && !catalogCache().pages[pageKey(catalogCache().category)]);
   const [query, setQuery] = useState("");
   const [detail, setDetail] = useState<CatalogProductDetail | null>(null);
   const [opening, setOpening] = useState<number | null>(null);
+  const wanted = useRef(category);
 
-  async function load(offset: number, cat: number | null, replace: boolean) {
-    setLoading(true);
+  async function fetchPage(offset: number, cat: number | null, quiet = false) {
+    if (!quiet) setLoading(true);
     try {
-      const page = await call<{ products: CatalogProductSummary[]; next: number | null }>({ action: "catalog", offset, categoryId: cat });
-      setProducts((list) => replace ? page.products : [...list, ...page.products]);
-      setNext(page.next);
-    } catch (error) { toast.error((error as Error).message); }
-    finally { setLoading(false); }
+      const result = await call<{ products: CatalogProductSummary[]; next: number | null }>({ action: "catalog", offset, categoryId: cat });
+      const cache = catalogCache();
+      const before = offset > 0 ? cache.pages[pageKey(cat)] : undefined;
+      const merged: CatalogPage = { products: before ? [...before.products, ...result.products.filter((p) => !before.products.some((b) => b.id === p.id))] : result.products, next: result.next, at: before?.at ?? Date.now() };
+      cache.pages[pageKey(cat)] = merged;
+      saveCatalog();
+      if (wanted.current === cat) setPage(merged);
+      return merged;
+    } catch (error) { if (!quiet) toast.error((error as Error).message); return null; }
+    finally { if (!quiet) setLoading(false); }
   }
+
+  // First visit fetches; later visits show the saved copy and refresh it only when it has gone stale.
   useEffect(() => {
     if (disabled) return;
-    void call<{ categories: CatalogCategory[] }>({ action: "categories" }).then((r) => setCategories(r.categories)).catch(() => {});
-    void call<{ products: CatalogProductSummary[]; next: number | null }>({ action: "catalog", offset: 0, categoryId: null })
-      .then((page) => { setProducts(page.products); setNext(page.next); })
-      .catch((error: Error) => toast.error(error.message))
-      .finally(() => setLoading(false));
+    const cache = catalogCache();
+    if (!cache.categories || Date.now() - cache.categoriesAt > CATALOG_FRESH_MS) {
+      void call<{ categories: CatalogCategory[] }>({ action: "categories" })
+        .then((r) => { cache.categories = r.categories; cache.categoriesAt = Date.now(); saveCatalog(); setCategories(r.categories); })
+        .catch(() => {});
+    }
+    const saved = cache.pages[pageKey(wanted.current)];
+    if (!saved) {
+      void call<{ products: CatalogProductSummary[]; next: number | null }>({ action: "catalog", offset: 0, categoryId: wanted.current })
+        .then((r) => { const fresh = { ...r, at: Date.now() }; cache.pages[pageKey(wanted.current)] = fresh; saveCatalog(); setPage(fresh); })
+        .catch((error: Error) => toast.error(error.message))
+        .finally(() => setLoading(false));
+    } else if (Date.now() - saved.at > CATALOG_FRESH_MS) {
+      delete cache.pages[pageKey(wanted.current)];
+      void fetchPage(0, wanted.current, true);
+    }
   }, [disabled]);
 
+  function chooseCategory(cat: number | null) {
+    wanted.current = cat;
+    setCategory(cat);
+    const cache = catalogCache();
+    cache.category = cat;
+    saveCatalog();
+    const saved = cache.pages[pageKey(cat)];
+    setPage(saved ?? null);
+    if (!saved) void fetchPage(0, cat);
+    else if (Date.now() - saved.at > CATALOG_FRESH_MS) { delete cache.pages[pageKey(cat)]; void fetchPage(0, cat, true); }
+  }
+
+  // Searching covers the whole category: the pages not fetched yet are fetched (and kept) behind the search.
+  const searching = query.trim().length > 0;
+  useEffect(() => {
+    if (!searching || disabled || !page || page.next === null || loading) return;
+    void fetchPage(page.next, wanted.current);
+  }, [searching, page, loading, disabled]);
+
   async function open(id: number) {
+    const cached = catalogCache().details.get(id);
+    if (cached) { setDetail(cached); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     setOpening(id);
-    try { setDetail(await call<CatalogProductDetail>({ action: "product", id })); window.scrollTo({ top: 0, behavior: "smooth" }); }
-    catch (error) { toast.error((error as Error).message); }
+    try {
+      const fresh = await call<CatalogProductDetail>({ action: "product", id });
+      catalogCache().details.set(id, fresh);
+      setDetail(fresh);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (error) { toast.error((error as Error).message); }
     finally { setOpening(null); }
   }
 
+  const products = page?.products ?? [];
   const top = categories.filter((c) => c.parentId === null || !categories.some((p) => p.id === c.parentId));
-  const shown = query.trim() ? products.filter((p) => `${p.name} ${p.brand ?? ""} ${p.model ?? ""}`.toLowerCase().includes(query.trim().toLowerCase())) : products;
+  const categoryItems = [{ value: "all", label: "All categories" }, ...top.map((cat) => ({ value: String(cat.id), label: cat.title }))];
+  const needle = query.trim().toLowerCase();
+  const shown = needle ? products.filter((p) => `${p.name} ${p.brand ?? ""} ${p.model ?? ""}`.toLowerCase().includes(needle)) : products;
 
   if (disabled) return <section className="workspace-panel"><p className="muted">Connect Printful again to make products.</p></section>;
   if (detail) return <Designer detail={detail} storefronts={storefronts} onBack={() => setDetail(null)} onCreated={onCreated} />;
@@ -259,12 +335,16 @@ function Builder({ storefronts, disabled, onCreated }: { storefronts: Storefront
     <section className="workspace-panel">
       <div className="pf-head"><span className="pf-step">Step 1 of 4</span><h2>Choose a product</h2><p className="muted">Everything here ships to US customers. Open one to add your artwork.</p></div>
       <div className="pf-filters">
-        <label className="pf-search"><Search size={15} aria-hidden="true" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search loaded products" aria-label="Search products" /></label>
-        <select value={category ?? ""} aria-label="Category" onChange={(e) => { const v = e.target.value ? Number(e.target.value) : null; setCategory(v); void load(0, v, true); }}>
-          <option value="">All categories</option>
-          {top.map((cat) => <option key={cat.id} value={cat.id}>{cat.title}</option>)}
-        </select>
+        <label className="pf-search">
+          <Search aria-hidden="true" />
+          <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search products, brands or models" aria-label="Search products" />
+        </label>
+        <Select items={categoryItems} value={category === null ? "all" : String(category)} onValueChange={(next) => { if (next !== null) chooseCategory(next === "all" ? null : Number(next)); }}>
+          <SelectTrigger aria-label="Category" className="pf-cat-trigger"><SelectValue /></SelectTrigger>
+          <SelectContent>{categoryItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+        </Select>
       </div>
+      {searching && <p className="pf-hint pf-search-note">{shown.length} match{shown.length === 1 ? "" : "es"}{page?.next !== null && page ? " so far, still looking…" : ""}</p>}
       <div className="pf-grid">
         {shown.map((p) => (
           <button key={p.id} type="button" className="pf-product" onClick={() => void open(p.id)} disabled={opening !== null}>
@@ -274,9 +354,9 @@ function Builder({ storefronts, disabled, onCreated }: { storefronts: Storefront
           </button>
         ))}
       </div>
-      {!shown.length && !loading && <p className="muted">No products match. Try another category or search.</p>}
+      {!shown.length && !loading && page && page.next === null && <p className="muted">No products match. Try another category or search.</p>}
       <div className="pf-more">
-        {loading ? <LoaderCircle className="spin" size={20} aria-label="Loading" /> : next !== null && <button type="button" className="action-btn is-neutral" onClick={() => void load(next, category, false)}>Load more</button>}
+        {loading ? <LoaderCircle className="spin" size={20} aria-label="Loading" /> : !searching && page && page.next !== null && <button type="button" className="action-btn is-neutral" onClick={() => void fetchPage(page.next ?? 0, wanted.current)}>Load more</button>}
       </div>
     </section>
   );

@@ -103,10 +103,15 @@
 .pf-tabs button.is-active { border-color: #0f172a; background: #0f172a; color: #fff; }
 .pf-tabs button:focus-visible, .pf-chips button:focus-visible, .pf-swatches button:focus-visible, .pf-product:focus-visible { outline: 3px solid #3458ee40; outline-offset: 2px; }
 
-.pf-filters { display: flex; flex-wrap: wrap; gap: 10px; margin: 12px 0 16px; }
-.pf-filters select { min-height: 38px; padding: 0 10px; border: 1px solid #d8dee8; border-radius: 10px; background: #fff; font: inherit; }
-.pf-search { display: inline-flex; flex: 1 1 240px; gap: 8px; align-items: center; padding: 0 12px; border: 1px solid #d8dee8; border-radius: 10px; background: #fff; color: #64748b; }
-.pf-search input { flex: 1; min-height: 36px; border: 0; outline: 0; background: transparent; font: inherit; }
+.pf-filters { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 14px 0 18px; }
+.pf-root .pf-search { display: flex; flex: 1 1 260px; gap: 10px; align-items: center; height: 42px; margin: 0; padding: 0 14px; border: 1px solid #d8dee8; border-radius: 10px; background: #fff; color: #8a93a6; transition: border-color 0.15s, box-shadow 0.15s; }
+.pf-root .pf-search:focus-within { border-color: #3458ee; box-shadow: 0 0 0 3px #3458ee26; }
+.pf-search svg { width: 16px; height: 16px; flex: none; }
+/* The admin styles every input as a boxed field; inside this wrapper the input is bare. */
+.pf-root .pf-search input { flex: 1; min-width: 0; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; background: transparent; box-shadow: none; color: #0f172a; font: inherit; font-size: 13.5px; }
+.pf-root .pf-search input::placeholder { color: #8a93a6; }
+.admin-shell .pf-root .pf-cat-trigger { display: flex; gap: 8px; align-items: center; justify-content: space-between; width: 220px; height: 42px; padding: 0 12px 0 14px; border: 1px solid #d8dee8; box-shadow: none; border-radius: 10px; background: #fff; color: #0f172a; font-size: 13.5px; }
+.pf-search-note { margin: -8px 0 12px; }
 .pf-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
 .pf-product { display: grid; gap: 4px; align-content: start; padding: 8px 8px 12px; border: 1px solid #e3e7ee; border-radius: 14px; background: #fff; color: #0f172a; font: inherit; text-align: left; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s; }
 .pf-product:hover { border-color: #3458ee; box-shadow: 0 10px 24px -16px rgb(52 88 238 / 0.55); }
@@ -182,9 +187,11 @@
   .pf-hero-art { min-height: 380px; border-top: 1px solid #eef1f5; border-left: 0; }
 }
 @media (max-width: 720px) {
+  .admin-shell .pf-root .pf-cat-trigger { width: 100%; }
   .pf-hero-copy { padding: 26px 22px 22px; }
   .pf-how { grid-template-columns: 1fr; }
   .pf-art-toast { right: 12px; bottom: 14px; }
   .pf-art { grid-template-columns: 1fr; }
   .pf-range { grid-template-columns: 54px 1fr 56px; }
 }
+.admin-shell .pf-root .pf-cat-trigger:focus-visible { border-color: #3458ee; box-shadow: 0 0 0 3px #3458ee26; }
