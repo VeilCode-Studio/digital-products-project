@@ -685,10 +685,12 @@ export type PinnableProduct = {
 export async function pinnableProducts(storeId: string): Promise<PinnableProduct[]> {
   const [{ publishedSite }, { publicProductUrl }] = await Promise.all([import("./storefronts"), import("./domains")]);
   const fronts = (await listStorefronts(storeId)).filter((s) => s.site_published);
+  // Without a storefront, siteProducts returns only products that aren't on one; each storefront's own
+  // list comes from asking with that storefront.
   const products = (await siteProducts(storeId, true)).filter((p) => !p.draft);
   const app = getEnv().APP_URL;
   const absolute = (u: string) => (u.startsWith("https://") ? u : u.startsWith("/") ? new URL(u, app).toString() : "");
-  const entry = (p: (typeof products)[number], storefrontId: string | null, storefrontName: string, url: string): PinnableProduct => {
+  const entry = (p: Awaited<ReturnType<typeof siteProducts>>[number], storefrontId: string | null, storefrontName: string, url: string): PinnableProduct => {
     const photos = [...new Set([...(p.images ?? []), ...(p.image ? [p.image] : []), ...p.variants.map((v) => v.image).filter((i): i is string => !!i)])]
       .map(absolute).filter((u) => u.startsWith("https://")).slice(0, 12);
     return {
@@ -703,7 +705,8 @@ export async function pinnableProducts(storeId: string): Promise<PinnableProduct
     const site = await publishedSite(storeId, front.id).catch(() => null);
     if (!site) continue;
     const base = await publicSiteUrl(storeId, front.id);
-    for (const p of products.filter((x) => site.productIds.includes(x.id) && !seen.has(x.id)).slice(0, 200)) {
+    const listed = (await siteProducts(storeId, true, base, site).catch(() => [])).filter((p) => !p.draft);
+    for (const p of listed.filter((x) => !seen.has(x.id)).slice(0, 200)) {
       seen.add(p.id);
       out.push(entry(p, front.id, site.name, `${base}/${p.kind === "physical" ? "s" : "p"}/${encodeURIComponent(p.slug)}`));
     }
