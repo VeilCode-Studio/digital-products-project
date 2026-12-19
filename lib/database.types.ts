@@ -226,6 +226,7 @@ export type Database = {
       billing_founders: { Row: {store_id:string;livemode:boolean;reserved_until:string;paid_at:string|null}; Insert: {store_id:string;livemode:boolean;reserved_until:string;paid_at?:string|null}; Update: {reserved_until?:string;paid_at?:string}; Relationships: [] };
       billing_expiry_notices: { Row: {store_id:string;livemode:boolean;kind:string;period_end:string;sent_at:string}; Insert: {store_id:string;livemode:boolean;kind:string;period_end:string}; Update: never; Relationships: [] };
       integration_alerts: { Row: import("./integration-health").IntegrationAlert & {updated_at:string}; Insert: Partial<import("./integration-health").IntegrationAlert> & {provider:string;status:"ok"|"failing";updated_at?:string}; Update: Partial<import("./integration-health").IntegrationAlert> & {updated_at?:string}; Relationships: [] };
+      popup_campaigns: { Row: import("./popups-shared").PopupCampaign; Insert: Partial<import("./popups-shared").PopupCampaign> & {store_id:string;name:string}; Update: Partial<import("./popups-shared").PopupCampaign>; Relationships: [] };
       platform_settings: { Row: {environment:string;key:string;value:unknown;updated_at:string;updated_by:string|null}; Insert: {environment:string;key:string;value:unknown;updated_at?:string;updated_by?:string|null}; Update: {value?:unknown;updated_at?:string;updated_by?:string|null}; Relationships: [] };
       billing_partners: { Row: {email:string;note:string;created_at:string}; Insert: {email:string;note?:string}; Update: {note?:string}; Relationships: [] };
       billing_events: { Row: {event_id:string;livemode:boolean;store_id:string;kind:string;object_id:string;created_at:string}; Insert: {event_id:string;livemode:boolean;store_id:string;kind:string;object_id:string}; Update: never; Relationships: [] };
@@ -547,6 +548,7 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      popup_campaign_count: { Args: { p_id: string; p_store: string; p_kind: string }; Returns: undefined };
       record_affiliate_click: { Args: { p_affiliate_id: string }; Returns: undefined };
       hit_rate_limit: { Args: { p_key: string; p_limit: number; p_window_seconds: number }; Returns: boolean };
       workspace_billing_usage: {Args:{p_store_id:string};Returns:{products:number;researchIdeas:number;storedBytes:number}};

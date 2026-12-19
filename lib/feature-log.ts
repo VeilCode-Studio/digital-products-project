@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Pop-up campaigns", area: "Grow", added: "2026-12-19", href: "/admin/popups",
+    summary: "An app for storefront pop-ups: start from templates like Black Friday, Christmas, a sign-up offer or an exit offer, in your brand colours. Choose a centred pop-up, corner slide-in, full-screen takeover or bar, add an image, a discount code, an email sign-up or a countdown, set dates, storefronts and who sees it, and see views, clicks, sign-ups and orders. Assistants can draft them too." },
   { name: "CJ wallet planner", area: "Platform", added: "2026-12-19", href: "/admin/platform#cj-wallet",
     summary: "Platform controls shows the live CJ wallet balance, which CJ actions need credit first (placing orders) and which are free, what one order of each CJ product costs with postage, the smallest top-up and suggested amounts, with a link to the CJ wallet. When orders are waiting and the wallet cannot pay for them, the owner gets an email and a banner." },
   { name: "Plan day counter", area: "Setup", added: "2026-12-19", href: "/admin/billing",

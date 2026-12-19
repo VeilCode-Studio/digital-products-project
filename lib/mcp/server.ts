@@ -41,6 +41,8 @@ import {
 } from "./insights";
 import { addStoreMedia, editableStore, saveStoreDraft } from "./stores";
 import { assistantCampaigns, assistantSaveCampaign } from "./campaigns";
+import { assistantPopups, assistantSavePopup } from "./popups";
+import { POPUP_DECORATIONS, POPUP_DEVICES, POPUP_FREQUENCIES, POPUP_IMAGE_PLACEMENTS, POPUP_LAYOUTS, POPUP_OFFERS, POPUP_PAGES, POPUP_POSITIONS, POPUP_TEMPLATES, POPUP_THEMES, POPUP_TRIGGERS, POPUP_VISITORS } from "../popups-shared";
 import {
   attachDigitalFile,
   createDigitalDraft,
@@ -80,6 +82,7 @@ Use these tools to report on the store, research products, and build drafts:
 - Performance and orders: get_store_overview, list_orders, get_order. Lists leave out customer names and addresses; get_order shows them for one order.
 - Research: search_meta_ads (UK/EU only — for US ads use another Meta Ad Library source and save what you find), search_cj_products and get_cj_product_costs for supplier costs, then save_research_idea. Research done anywhere (web, TikTok, Amazon, other tools) belongs on the board too: save it with save_research_idea and keep it current with update_research_idea.
 - Building: create_store (optionally from a research idea), get_store, edit the document, save_store_draft. Add images with import_file (a link, an uploaded file, or pieces via start_file_upload/upload_file_part). Digital products: create_digital_product_draft, update_digital_product_draft, and import_file for the cover and the PDF/ZIP.
+- Pop-up campaigns (if the Pop-up campaigns app is installed): list_popups, then save_popup_draft from a template (Black Friday, Christmas, sign-up offer, exit offer, flash sale, new arrivals, free shipping, announcement) with dates, storefronts, a discount code and display rules. Drafts only: the owner goes live from the admin.
 - Email campaigns: list_email_campaigns (with digital/physical list and brand sizes), save_email_campaign_draft (subject, body, lists, brands, optional button, up to 3 published products to showcase). Drafts only: the owner sends from the admin.
 
 Storefront Studio supports MULTIPLE branded storefronts per workspace. Start with list_storefronts and pass storefront_id on reads, edits, previews and publishing; never overwrite another brand. Use create_storefront_product for catalog items; create_store is only for standalone product stores. site.productIds is the complete membership list; featuredIds is only homepage curation, never the shop catalog. Categories must select from productIds. create_storefront_preview_link returns an external, login-free draft URL. get_storefront reads the Spotlight/Catalog design and its revision. create_storefront_draft starts a brand site; save_storefront_draft edits colors, fonts, layout, homepage, products, collections, pages and navigation. generate_storefront_look composes a custom look. Add logos/photos with import_storefront_image (or start_storefront_image_upload, upload_file_part, import_storefront_image for larger files). Call preview_storefront to show the design inside assistants supporting MCP Apps; other clients receive a text result.
@@ -723,6 +726,71 @@ export function buildMcpServer(
       },
     },
     (input) => assistantSaveCampaign(input, storeId),
+  );
+
+  tool(
+    "read",
+    "list_popups",
+    {
+      title: "List pop-up campaigns",
+      annotations: read,
+      description:
+        "The workspace's storefront pop-up campaigns (Pop-up campaigns app) with their state (Draft, Scheduled, Running, Paused, Ended), content, display rules and results (views, clicks, sign-ups, orders from their code), plus the templates, storefronts and discount codes to use in save_popup_draft.",
+      input: {},
+    },
+    () => assistantPopups(storeId),
+  );
+
+  tool(
+    "build",
+    "save_popup_draft",
+    {
+      title: "Save a pop-up campaign draft",
+      annotations: write,
+      description:
+        "Creates a storefront pop-up as a draft from a template (filled in with good defaults), or revises a draft or paused one by popup_id. Only fields you pass change. Use discount codes listed by list_popups (offer 'code' shows the code with a copy button; offer 'email' reveals it after the visitor signs up for the email list). Dates are ISO 8601; a countdown needs ends_at. Never goes live: the owner previews it and presses Go live in the admin.",
+      input: {
+        popup_id: z.string().optional().describe("A draft or paused pop-up to revise"),
+        template: z.enum(POPUP_TEMPLATES.map((t) => t.key) as [string, ...string[]]).optional().describe("For a new pop-up: the template to start from"),
+        name: z.string().min(1).max(80).optional(),
+        content: z.object({
+          layout: z.enum(POPUP_LAYOUTS).optional(),
+          position: z.enum(POPUP_POSITIONS).optional().describe("slide: bottom-right/bottom-left; bar: top/bottom"),
+          theme: z.enum(POPUP_THEMES).optional().describe("brand uses the storefront's own colours"),
+          colors: z.object({ background: z.string(), text: z.string(), accent: z.string() }).optional().describe("#rrggbb, for theme custom"),
+          imagePlacement: z.enum(POPUP_IMAGE_PLACEMENTS).optional(),
+          eyebrow: z.string().max(40).optional(),
+          heading: z.string().max(120).optional(),
+          body: z.string().max(400).optional(),
+          buttonLabel: z.string().max(40).optional(),
+          buttonTarget: z.string().max(500).optional().describe("shop, home, product:<id>, collection:<id>, a /path on the storefront, or an https:// link"),
+          dismissLabel: z.string().max(40).optional(),
+          offer: z.enum(POPUP_OFFERS).optional(),
+          emailPlaceholder: z.string().max(40).optional(),
+          successHeading: z.string().max(80).optional(),
+          successBody: z.string().max(300).optional(),
+          countdown: z.boolean().optional(),
+          productId: z.string().nullable().optional().describe("A product to feature as a card"),
+          decoration: z.enum(POPUP_DECORATIONS).optional(),
+        }).optional(),
+        rules: z.object({
+          trigger: z.enum(POPUP_TRIGGERS).optional(),
+          delaySeconds: z.number().int().min(0).max(120).optional(),
+          scrollPercent: z.number().int().min(5).max(100).optional(),
+          pages: z.enum(POPUP_PAGES).optional(),
+          productIds: z.array(z.string()).max(50).optional().describe("For pages = selected"),
+          visitors: z.enum(POPUP_VISITORS).optional(),
+          frequency: z.enum(POPUP_FREQUENCIES).optional(),
+          devices: z.enum(POPUP_DEVICES).optional(),
+        }).optional(),
+        starts_at: z.string().nullable().optional(),
+        ends_at: z.string().nullable().optional(),
+        storefront_ids: z.array(z.string()).max(20).optional().describe("Storefronts it shows on; empty for every storefront"),
+        discount_code: z.string().nullable().optional(),
+        priority: z.number().int().min(0).max(100).optional(),
+      },
+    },
+    (input) => assistantSavePopup(input, storeId),
   );
 
   tool(
