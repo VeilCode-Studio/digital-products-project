@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Supplier connection alerts", area: "Platform", added: "2026-12-19", href: "/admin/platform#integrations",
+    summary: "If the CJ Dropshipping key stops working (API access disabled, key rejected), the platform owner gets an email with the fix (at most once a day, and once more when it recovers), a red banner across the admin, and a status card with Check now in Platform controls. The daily job checks CJ even on days with no orders." },
   { name: "Stores go offline when a plan ends", area: "Platform", added: "2026-12-17", href: "/admin/billing",
     summary: "When a trial or subscription ends, the workspace's stores show a designed unavailable page to visitors. Owners get emails 3 days and 1 day before, and when it happens, plus a popup when they sign in. Downloads for existing orders keep working." },
   { name: "Partner price", area: "Platform", added: "2026-12-17", href: "/admin/platform",

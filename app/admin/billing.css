@@ -457,3 +457,25 @@ body:has(.environment-banner) .pricing-header {
 .expired-dialog-list li { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border-radius: 14px; background: #f6f8fd; font-size: 13px; line-height: 1.55; color: #526078; }
 .expired-dialog-list svg { flex: none; margin-top: 2px; color: #2b59ff; }
 .expired-dialog-list strong { color: #1d2433; font-weight: 600; }
+.workspace-integration-alert {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 18px;
+  border: 1px solid #f6cfca;
+  border-radius: 13px;
+  background: #fff4f2;
+  color: #8a2a20;
+  font-size: 12px;
+  line-height: 1.7;
+  margin-bottom: 24px;
+}
+.workspace-integration-alert strong {
+  font-weight: 700;
+}
+.workspace-integration-alert a {
+  color: #b42318;
+  font-weight: 600;
+}

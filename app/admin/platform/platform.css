@@ -606,3 +606,29 @@
 /* The global input rule adds margin-top: 8px, which pushes the inputs below the button. */
 .platform-feature-history .partner-form { align-items: center; }
 .platform-feature-history .partner-form > input, .platform-feature-history .partner-form > button { margin: 0; align-self: center; }
+.integration-health .platform-history-list article > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.platform-history-list article > span.is-off {
+  background: #fdecea;
+  color: #b42318;
+}
+.integration-health article.is-failing p {
+  color: #9a3b32;
+}
+.integration-health-note {
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: #50618d;
+}
+.integration-health .spin {
+  animation: integration-spin 0.9s linear infinite;
+}
+@keyframes integration-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .integration-health .spin { animation: none; }
+}
