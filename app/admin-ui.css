@@ -127,7 +127,11 @@
   .fulfil-card-head { flex-direction: column; }
   .fulfil-fields { grid-template-columns: 1fr; }
 }
-@media (max-width: 600px) { .admin-sidebar nav { grid-template-columns: repeat(5, minmax(0, 1fr)) !important; } }
+/* Phone menu: four across so whole words like "Subscribers" and "Connections" fit without breaking. */
+@media (max-width: 600px) {
+  .admin-sidebar nav { grid-template-columns: repeat(4, minmax(0, 1fr)) !important; }
+  .admin-sidebar nav a, .admin-sidebar nav a * { overflow-wrap: normal; word-break: normal; hyphens: manual; }
+}
 
 .admin-heading-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .catalog-price { white-space: nowrap; }
