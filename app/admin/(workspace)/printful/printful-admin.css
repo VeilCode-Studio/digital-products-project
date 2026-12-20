@@ -47,7 +47,7 @@
 .pf-art-money { display: grid; gap: 6px; margin: 0; padding: 10px 2px 0; border-top: 1px dashed #e3e7ef; }
 .pf-art-money div { display: flex; justify-content: space-between; font-size: 12.5px; color: #5b6475; }
 .pf-art-money dt, .pf-art-money dd { margin: 0; }
-.pf-art-money dd { font-variant-numeric: tabular-nums; color: #334155; }
+.pf-art-money dd { color: #334155; }
 .pf-art-money .is-keep { font-weight: 650; }
 .pf-art-money .is-keep dd { color: #15803d; }
 .pf-art-example { padding: 0 2px; font-size: 10.5px; line-height: 1.4; color: #94a3b8; }

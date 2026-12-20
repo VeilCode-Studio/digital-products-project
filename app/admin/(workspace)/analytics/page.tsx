@@ -18,7 +18,7 @@ export default async function AnalyticsPage({ searchParams }: { searchParams: Pr
   return <><NavSection href="/admin/analytics" />
     <div className="admin-page-heading">
       <div><span className="eyebrow">HOW THE STORE IS DOING</span><h1>Analytics</h1><p>Sales over time, what sells, and where shoppers drop off.</p></div>
-      <div className="admin-heading-actions"><a href={`/api/admin/analytics/export?${exportQuery}`} className="button secondary"><Download size={17} /> Export CSV</a></div>
+      <div className="admin-heading-actions"><a href={`/api/admin/analytics/export?${exportQuery}`} className="button secondary an-export"><Download size={16} /> Export CSV</a></div>
     </div>
     <AnalyticsFrame filters={filters} products={products.map((product) => ({ id: product.id, name: product.name }))}>
       <AnalyticsReport data={data} />

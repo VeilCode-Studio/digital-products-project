@@ -2,7 +2,7 @@
 .setup-hero { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 38px; align-items: center; padding: 2px 2px 30px; }
 .admin-shell .setup-hero h1 { max-width: 580px; margin: 12px 0 14px; font-size: clamp(30px, 3.3vw, 42px); font-weight: 600; letter-spacing: -.05em; line-height: 1.12; text-wrap: balance; }
 .setup-hero p { max-width: 52ch; margin: 0 0 24px; color: #64718a; font-size: 13px; line-height: 1.75; }
-.setup-progress-label { display: flex; justify-content: space-between; gap: 16px; max-width: 440px; margin-bottom: 10px; font-size: 11.5px; color: #5d6b88; font-variant-numeric: tabular-nums; }
+.setup-progress-label { display: flex; justify-content: space-between; gap: 16px; max-width: 440px; margin-bottom: 10px; font-size: 11.5px; color: #5d6b88; }
 .setup-progress-label strong { font-weight: 550; }
 .setup-progress { max-width: 440px; }
 .setup-progress [data-slot="progress-track"] { height: 7px; border-radius: 7px; background: #dce3f4; }

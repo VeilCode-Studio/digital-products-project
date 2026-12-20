@@ -15,7 +15,7 @@ function Delta({ metric, invert = false }: { metric: Metric; invert?: boolean })
 }
 
 function Kpi({ label, value, metric, note }: { label: string; value: string; metric: Metric; note?: string }) {
-  return <div className="an-kpi"><span>{label}</span><strong>{value}</strong><Delta metric={metric} />{note && <small>{note}</small>}</div>;
+  return <div className="an-kpi"><span>{label}</span><strong>{value}</strong><Delta metric={metric} /><small>{note ?? "\u00a0"}</small></div>;
 }
 
 /** The analytics page body: headline numbers, the trend, and the breakdowns below it. */
@@ -27,10 +27,10 @@ export function AnalyticsReport({ data }: { data: Analytics & { truncated?: bool
   const weekdayPeak = Math.max(1, ...data.weekdays.map((day) => day.revenue));
   const bestDay = data.weekdays.reduce((best, day) => (day.revenue > best.revenue ? day : best), data.weekdays[0]);
   const funnelSteps = [
-    { label: "Checkouts started", value: funnel.started },
-    { label: "Paid orders", value: funnel.paid },
-    { label: "Abandoned", value: funnel.abandoned },
-    { label: "Recovered by link", value: funnel.recovered },
+    { label: "Checkouts started", value: funnel.started, tone: "is-start" },
+    { label: "Paid orders", value: funnel.paid, tone: "is-paid" },
+    { label: "Abandoned", value: funnel.abandoned, tone: "is-lost" },
+    { label: "Recovered by link", value: funnel.recovered, tone: "is-recovered" },
   ];
   const funnelPeak = Math.max(1, ...funnelSteps.map((step) => step.value));
 
@@ -47,8 +47,7 @@ export function AnalyticsReport({ data }: { data: Analytics & { truncated?: bool
     </p>}
 
     <section className="workspace-panel an-trend">
-      <div className="panel-heading"><div><h2>Sales trend</h2><p>By {data.granularity}, compared with the period just before.</p></div></div>
-      {empty ? <div className="empty-state"><ShoppingBag size={28} /><h3>No sales in this period yet.</h3><p>Try a longer period, or clear the type and product filters.</p></div>
+      {empty ? <><div className="panel-heading"><div><h2>Sales trend</h2><p>By {data.granularity}, compared with the period just before.</p></div></div><div className="empty-state"><ShoppingBag size={28} /><h3>No sales in this period yet.</h3><p>Try a longer period, or clear the type and product filters.</p></div></>
         : <TrendChart points={data.trend} currency={data.currency} granularity={data.granularity} />}
     </section>
 
@@ -60,19 +59,19 @@ export function AnalyticsReport({ data }: { data: Analytics & { truncated?: bool
         {data.products.length ? <div className="table-scroll"><table className="an-table">
           <thead><tr><th>Product</th><th>Orders</th><th>Revenue</th><th>Share</th></tr></thead>
           <tbody>{data.products.slice(0, 8).map((product) => <tr key={product.id}>
-            <td><strong>{product.name}</strong><span>{product.kind === "physical" ? `Physical · ${product.units} ${product.units === 1 ? "item" : "items"}` : "Digital"}</span></td>
+            <td><strong>{product.name}</strong><span className="an-type-line"><span className={`an-type is-${product.kind === "physical" ? "physical" : "digital"}`}>{product.kind === "physical" ? "Physical" : "Digital"}</span>{product.kind === "physical" && <>{product.units} {product.units === 1 ? "item" : "items"}</>}</span></td>
             <td>{product.orders}</td>
             <td>{money(product.revenue)}</td>
-            <td><span className="an-share"><i style={{ width: `${Math.max(2, product.share * 100)}%` }} /></span><small>{percent(product.share)}</small></td>
+            <td><span className="an-share-cell"><span className="an-share"><i style={{ width: `${Math.max(2, product.share * 100)}%` }} /></span><small>{percent(product.share)}</small></span></td>
           </tr>)}</tbody>
         </table></div> : <p className="an-empty">No products sold in this period.</p>}
       </section>
 
       <section className="workspace-panel">
         <div className="panel-heading"><div><h2>Checkout funnel</h2><p>{funnel.conversion === null ? "No checkouts started in this period." : `${percent(funnel.conversion)} of checkouts became orders.`}</p></div></div>
-        <ul className="an-bars">{funnelSteps.map((step) => <li key={step.label}>
+        <ul className="an-bars an-funnel">{funnelSteps.map((step) => <li key={step.label} className={step.tone}>
           <span>{step.label}</span><b>{step.value.toLocaleString("en-US")}</b>
-          <span className="an-bar"><i style={{ width: `${(step.value / funnelPeak) * 100}%` }} /></span>
+          <span className="an-bar"><i style={{ width: `${step.value ? Math.max(1.5, (step.value / funnelPeak) * 100) : 0}%` }} /></span>
         </li>)}</ul>
       </section>
     </div>
@@ -90,7 +89,7 @@ export function AnalyticsReport({ data }: { data: Analytics & { truncated?: bool
       <section className="workspace-panel an-card">
         <h2>Best days to sell</h2>
         <ol className="an-week" aria-label="Revenue by day of the week">{data.weekdays.map((day) => <li key={day.label} title={`${day.label}: ${money(day.revenue)}, ${day.orders} ${day.orders === 1 ? "order" : "orders"}`}>
-          <span className="an-week-bar"><i data-best={day === bestDay && day.revenue > 0 ? true : undefined} style={{ height: `${Math.max(4, (day.revenue / weekdayPeak) * 100)}%` }} /></span>
+          <span className="an-week-bar"><i data-best={day === bestDay && day.revenue > 0 ? true : undefined} data-zero={day.revenue ? undefined : true} style={day.revenue ? { height: `${Math.max(8, (day.revenue / weekdayPeak) * 100)}%` } : undefined} /></span>
           <span>{day.label}</span>
         </li>)}</ol>
         <p className="an-caption">{bestDay.revenue ? `${bestDay.label} brings in the most (${money(bestDay.revenue)}).` : "No sales yet to compare days."}</p>
@@ -100,7 +99,7 @@ export function AnalyticsReport({ data }: { data: Analytics & { truncated?: bool
         <h2>Customers</h2>
         <dl className="an-dl">
           <div><dt>Customers</dt><dd>{data.customers.unique.toLocaleString("en-US")} <Delta metric={kpis.customers} /></dd></div>
-          <div><dt>Bought more than once</dt><dd>{data.customers.repeat} <small>{percent(data.customers.repeatRate)}</small></dd></div>
+          <div><dt>Bought more than once</dt><dd>{data.customers.repeat} <small>· {percent(data.customers.repeatRate)}</small></dd></div>
           {data.fulfilment.physicalOrders > 0 && <>
             <div><dt>Physical orders shipped</dt><dd>{data.fulfilment.shipped} of {data.fulfilment.physicalOrders}</dd></div>
             <div><dt>Typical time to ship</dt><dd>{data.fulfilment.medianHoursToShip === null ? "—" : data.fulfilment.medianHoursToShip < 48 ? `${Math.round(data.fulfilment.medianHoursToShip)} hours` : `${(data.fulfilment.medianHoursToShip / 24).toFixed(1)} days`}</dd></div>
@@ -118,6 +117,6 @@ export function AnalyticsReport({ data }: { data: Analytics & { truncated?: bool
       </li>)}</ul>
     </section>}
 
-    <p className="workspace-note">Gross amounts are what customers paid, before Stripe fees. Dates are in UTC.</p>
+    <p className="an-footnote">Gross amounts are what customers paid, before Stripe fees. Dates are in UTC.</p>
   </>;
 }

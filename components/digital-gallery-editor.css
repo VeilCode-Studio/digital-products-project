@@ -10,7 +10,7 @@
 .digital-gallery-editor-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
 .digital-gallery-editor-heading h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .625rem; margin: 0; font-size: 1rem; font-weight: 650; line-height: 1.4; }
 .digital-gallery-editor-heading h3 span, .digital-gallery-count { color: var(--muted); font-size: .8rem; font-weight: 450; }
-.digital-gallery-count { flex: none; font-variant-numeric: tabular-nums; }
+.digital-gallery-count { flex: none; }
 
 .digital-gallery-drop {
   display: grid;
