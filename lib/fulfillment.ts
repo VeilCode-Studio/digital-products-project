@@ -82,6 +82,15 @@ export async function listPhysicalOrders(status: FulfillmentStatus, storeId = ST
   return (data ?? []) as Order[];
 }
 
+/** Printful orders waiting on the owner (held for approval, or refused), whatever their Fulfilment tab. */
+export async function printfulAttention(storeId = STORE_ID) {
+  const { data, error } = await getSupabase().from("orders").select("id,stripe_session_id,fulfillment_status,printful_status")
+    .eq("store_id", storeId).eq("kind", "physical").in("printful_status", ["draft", "error", "failed"]).is("cancelled_at", null)
+    .order("created_at", { ascending: true }).limit(20);
+  if (error) return [];
+  return (data ?? []) as { id: string; stripe_session_id: string; fulfillment_status: FulfillmentStatus | null; printful_status: string }[];
+}
+
 export async function fulfillmentCounts(storeId = STORE_ID) {
   const { data, error } = await getSupabase().from("orders").select("fulfillment_status")
     .eq("store_id", storeId).eq("kind", "physical").limit(10000);

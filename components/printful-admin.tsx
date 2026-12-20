@@ -210,7 +210,7 @@ function Orders({ overview, busy, act }: { overview: PrintfulOverview; busy: str
                 {o.status === "draft" && <button type="button" className="action-btn is-primary" disabled={!!busy} onClick={() => void act("approve", { orderId: o.id }, `a${o.id}`)}>{busy === `a${o.id}` ? <LoaderCircle className="spin" size={15} /> : <Check size={15} />} Send to Printful</button>}
                 {problem && <button type="button" className="action-btn is-primary" disabled={!!busy} onClick={() => void act("retry", { orderId: o.id }, `r${o.id}`)}>{busy === `r${o.id}` ? <LoaderCircle className="spin" size={15} /> : <RefreshCw size={15} />} Retry</button>}
                 {o.printfulId && !problem && o.status !== "draft" && <button type="button" className="action-btn is-neutral" disabled={!!busy} onClick={() => void act("sync", { orderId: o.id }, `s${o.id}`)} aria-label="Check for updates"><RefreshCw size={15} className={busy === `s${o.id}` ? "spin" : ""} /></button>}
-                <Link className="action-btn is-neutral" href="/admin/fulfillment">Fulfilment</Link>
+                <Link className="action-btn is-neutral" href={`/admin/fulfillment?status=${o.fulfillment ?? "needs_ordering"}#order-${o.id}`}>Open in Fulfilment</Link>
               </span>
             </li>
           );

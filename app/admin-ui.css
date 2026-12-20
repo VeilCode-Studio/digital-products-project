@@ -344,3 +344,28 @@ a.action-btn {
   .admin-shell [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]):not(.action-btn, .site-builder *) { transition: none; }
   .admin-shell [data-slot="button"]:is([data-variant="outline"], [data-variant="secondary"]):not(.action-btn, .site-builder *):hover:not(:disabled) { transform: none; }
 }
+
+/* Printful on a Fulfilment card: its state, what it means, and the one action it needs. */
+.pf-fulfil { display: grid; gap: 8px; padding: 14px 16px; margin-bottom: 14px; border: 1px solid var(--line); border-left-width: 3px; border-radius: 12px; background: #fafbfd; }
+.pf-fulfil.is-moving { border-left-color: #3458ee; }
+.pf-fulfil.is-waiting { border-left-color: #c27a00; background: #fffaf0; }
+.pf-fulfil.is-problem { border-left-color: #c8102e; background: #fff6f7; }
+.pf-fulfil.is-done { border-left-color: #11834d; }
+.pf-fulfil-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.pf-fulfil-by { font-size: 13px; font-weight: 650; }
+.pf-fulfil-by small { font-weight: 500; color: var(--muted, #6b7385); }
+.pf-fulfil-status { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; font-weight: 620; background: #eef2ff; color: #2443c4; }
+.is-waiting .pf-fulfil-status { background: #fff1d6; color: #7a4a00; }
+.is-problem .pf-fulfil-status { background: #fdecee; color: #a62434; }
+.is-done .pf-fulfil-status { background: #e6f6ee; color: #11683f; }
+.pf-fulfil-note { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--muted, #5b6475); }
+.pf-fulfil-error { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: 12.5px; line-height: 1.5; color: #a62434; }
+.pf-fulfil-error svg { flex: none; margin-top: 2px; }
+.pf-fulfil-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-fulfil-actions:empty { display: none; }
+.pf-fulfil-actions .button { display: inline-flex; align-items: center; gap: 6px; }
+.fulfil-printed { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; font-weight: 550; color: #2443c4; }
+.fulfil-attention { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px 18px; margin-bottom: 18px; border: 1px solid #f3c7cd; border-radius: 14px; background: #fff6f7; font-size: 13.5px; }
+.fulfil-attention svg { color: #c8102e; flex: none; }
+.fulfil-attention strong { font-weight: 650; }
+.fulfil-attention a { font-weight: 600; }
