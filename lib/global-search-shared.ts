@@ -42,8 +42,11 @@ export const EXTRA_PAGES: readonly SearchPage[] = [
   { href: "/admin/orders", title: "Abandoned checkouts", hint: "Orders · Recovery", keywords: "recovery abandoned cart recover", group: "pages" },
   { href: "/admin/tracking", title: "TikTok and Meta pixels", hint: "Ads tracking", keywords: "pixel tiktok meta facebook instagram tag conversions capi", group: "pages" },
   { href: "/admin/tracking", title: "Google Merchant feed", hint: "Ads tracking", keywords: "google shopping feed merchant center", group: "pages" },
-  { href: "/admin/settings", title: "Store name, policies and tax", hint: "Store settings", keywords: "name support email shipping policy refund policy tax markets", group: "pages" },
+  { href: "/admin/settings", title: "Store name and policies", hint: "Store settings", keywords: "name support email shipping policy refund policy markets", group: "pages" },
   { href: "/admin/domains", title: "Custom domain", hint: "Domains", keywords: "dns domain connect buy register ssl", group: "pages" },
+  { href: "/admin/tax", title: "Tax registrations", hint: "Sales tax", keywords: "vat gst sales tax registration register oss nexus collect", group: "pages" },
+  { href: "/admin/tax?tab=thresholds", title: "Tax thresholds", hint: "Sales tax", keywords: "nexus threshold economic register state", group: "pages" },
+  { href: "/admin/tax?tab=report", title: "Tax report", hint: "Sales tax", keywords: "vat return filing collected csv accountant", group: "pages" },
   { href: "/admin/billing", title: "Plan, invoices and subscription", hint: "Plans & billing", keywords: "subscription trial invoice upgrade cancel plan", group: "pages" },
 ];
 

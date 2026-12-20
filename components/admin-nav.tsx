@@ -33,6 +33,7 @@ import {
   Pin,
   Printer,
   Crosshair,
+  Landmark,
 } from "lucide-react";
 
 // The sidebar, grouped in the order the work flows: find and build, sell and ship, grow, then setup.
@@ -89,6 +90,7 @@ export const ADMIN_GROUPS = [
       { href: "/admin/domains", label: "Domains", Icon: Globe },
       { href: "/admin/connections", label: "Connections", Icon: Plug },
       { href: "/admin/settings", label: "Store settings", Icon: Settings },
+      { href: "/admin/tax", label: "Sales tax", Icon: Landmark },
       { href: "/admin/billing", label: "Plans & billing", Icon: CreditCard },
       {
         href: "/admin/go-live",

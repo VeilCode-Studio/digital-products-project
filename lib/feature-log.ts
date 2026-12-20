@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Sales tax page", area: "Setup", added: "2026-12-20", href: "/admin/tax",
+    summary: "A new Sales tax page under Setup. The merchant stays the seller and files their own returns; PodStore does the rest. Add your business address and the places you're registered (US states, UK VAT, EU One Stop Shop, Canada, Australia and more) without leaving PodStore, and tax is added at checkout only there. Thresholds shows sales by place over the last year against each US state's registration threshold, flagging places that are close or over. Report gives tax collected by month and place, with a CSV for your return or accountant. New orders now record the buyer's country and state." },
   { name: "Workspace search", area: "Setup", added: "2026-12-20", href: "/admin",
     summary: "Press Ctrl+K (or Cmd+K, or / ) anywhere in the admin, or use Search in the top bar, to find anything in your workspace: pages and settings sections by name, create shortcuts, and your own products, stores, storefronts, orders, discount codes, subscribers, email campaigns, short links, reviews, research ideas, and affiliates and gift cards when those apps are installed. Arrow keys and Enter to open, and your last five picks are remembered. It only ever searches your own workspace." },
   { name: "Ads tracking: search, filters, paging and a side drawer", area: "Grow", added: "2026-12-20", href: "/admin/tracking",

@@ -17,7 +17,7 @@ import {
   type Order,
 } from "./orders";
 import { issueToken } from "./tokens";
-import { taxColumns } from "./tax";
+import { buyerLocation, taxColumns } from "./tax";
 import { senderName } from "./physical-email";
 import { emailAllowed } from "./deployment-rules";
 import { assertDownloadAvailable } from "./product-files";
@@ -264,6 +264,7 @@ export async function fulfillCart(
       email: session.customer_details.email,
       amount_total: session.amount_total,
       ...taxColumns(session),
+      ...buyerLocation(session, cart.physical ? address : null),
       currency: session.currency,
       download_token_hash: cart.physical ? null : token.hash,
       token_expires_at: cart.physical ? null : token.expiresAt,

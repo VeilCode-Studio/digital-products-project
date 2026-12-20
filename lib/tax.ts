@@ -84,6 +84,20 @@ export const TAX_CODES = {
 /** The code for one cart line, or nothing when tax is off. */
 export const lineTaxCode = (tax: unknown, digital: boolean) => (tax ? { tax_code: digital ? TAX_CODES.digital : TAX_CODES.goods } : {});
 
+type SessionAddress = { country?: string | null; state?: string | null } | null | undefined;
+/**
+ * Where the buyer is, for tax by place: the shipping address for goods (that's where tax applies), otherwise
+ * the billing address Stripe collected. Two-letter codes only; anything else is left out.
+ */
+export function buyerLocation(session: { customer_details?: { address?: SessionAddress } | null; collected_information?: { shipping_details?: { address?: SessionAddress } | null } | null }, shipping?: SessionAddress) {
+  const shipped = session.collected_information?.shipping_details?.address;
+  const address = shipping?.country ? shipping : shipped?.country ? shipped : session.customer_details?.address;
+  const country = typeof address?.country === "string" && /^[A-Z]{2}$/i.test(address.country) ? address.country.toUpperCase() : null;
+  if (!country) return {};
+  const state = typeof address?.state === "string" ? address.state.trim().toUpperCase() : "";
+  return { buyer_country: country, ...(state && /^[A-Z0-9-]{1,6}$/.test(state) ? { buyer_region: state } : {}) };
+}
+
 /** The tax Stripe charged on a paid session, for the order record; only orders with tax carry it. */
 export function taxColumns(session: { total_details?: { amount_tax?: number | null } | null }) {
   const tax = session.total_details?.amount_tax ?? 0;

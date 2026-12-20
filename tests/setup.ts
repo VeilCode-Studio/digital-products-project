@@ -42,7 +42,7 @@ vi.mock("stripe", async () => {
         },
       };
       shippingRates = { retrieve: fakes.shippingRatesRetrieve };
-      tax = { settings: { retrieve: fakes.taxSettingsRetrieve } };
+      tax = { settings: { retrieve: fakes.taxSettingsRetrieve, update: fakes.taxSettingsUpdate }, registrations: { list: fakes.taxRegistrationsList, create: fakes.taxRegistrationsCreate, update: fakes.taxRegistrationsUpdate } };
       refunds = {
         create: fakes.refundsCreate,
         retrieve: fakes.refundsRetrieve,

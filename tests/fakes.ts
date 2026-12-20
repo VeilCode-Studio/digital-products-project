@@ -1171,6 +1171,18 @@ export const sessionsListLineItems = vi.fn();
 export const shippingRatesRetrieve = vi.fn();
 /** Stripe Tax settings; pending (not set up) unless a test turns it on. */
 export const taxSettingsRetrieve = vi.fn();
+export const taxSettingsUpdate = vi.fn();
+/** Stripe Tax registrations on whatever account is asked; tests read and seed this list. */
+export const stripeTaxRegistrations: Row[] = [];
+export const taxRegistrationsCreate = vi.fn();
+export const taxRegistrationsUpdate = vi.fn();
+export const taxRegistrationsList = vi.fn();
+function listResult(rows: Row[]) {
+  const page = { object: "list", data: rows, has_more: false };
+  return Object.assign(Promise.resolve(page), {
+    async *[Symbol.asyncIterator]() { for (const row of rows) yield row; },
+  });
+}
 export const refundsCreate = vi.fn();
 export const refundsRetrieve = vi.fn();
 export const accountsV2Create = vi.fn();
@@ -1285,6 +1297,19 @@ export function resetFakes() {
     .mockReset()
     .mockImplementation(async (id: string, input: Row) => ({ id, ...input }));
   taxSettingsRetrieve.mockReset().mockResolvedValue({ status: "pending", status_details: { pending: { missing_fields: ["head_office"] } }, defaults: { tax_behavior: null } });
+  taxSettingsUpdate.mockReset().mockImplementation(async () => ({ status: "active" }));
+  stripeTaxRegistrations.length = 0;
+  taxRegistrationsList.mockReset().mockImplementation(() => listResult([...stripeTaxRegistrations]));
+  taxRegistrationsCreate.mockReset().mockImplementation(async (params: Row) => {
+    const row = { id: "taxreg_" + (stripeTaxRegistrations.length + 1), object: "tax.registration", country: params.country, country_options: params.country_options, active_from: 1_797_000_000, expires_at: null, status: "active" };
+    stripeTaxRegistrations.push(row);
+    return row;
+  });
+  taxRegistrationsUpdate.mockReset().mockImplementation(async (id: string, params: Row) => {
+    const row = stripeTaxRegistrations.find((r) => r.id === id);
+    if (row && params.expires_at === "now") Object.assign(row, { expires_at: 1_797_000_100, status: "expired" });
+    return row;
+  });
   shippingRatesRetrieve.mockReset().mockImplementation(async (id: string) => {
     const rate = state.stripeShippingRates.get(id);
     if (!rate) throw { code: "resource_missing" };
