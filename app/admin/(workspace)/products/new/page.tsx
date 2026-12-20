@@ -36,7 +36,7 @@ export default async function NewProduct({
         className="back-link"
       >
         <ArrowLeft size={15} />{" "}
-        {storefrontId ? "Back to storefront" : "All digital products"}
+        {storefrontId ? "Back to storefront" : "All products"}
       </Link>
       <div className="admin-page-heading">
         <div>

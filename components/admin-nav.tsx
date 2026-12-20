@@ -22,7 +22,6 @@ import {
   Radar,
   Receipt,
   Settings,
-  Store,
   TicketPercent,
   Send,
   Gift,
@@ -51,8 +50,7 @@ export const ADMIN_GROUPS = [
       { href: "/admin/site", label: "Storefronts", Icon: LayoutDashboard },
       { href: "/admin/templates", label: "Templates", Icon: LayoutTemplate },
       { href: "/admin/research", label: "Research", Icon: Radar },
-      { href: "/admin/products", label: "Digital products", Icon: Package },
-      { href: "/admin/stores", label: "Single-product stores", Icon: Store },
+      { href: "/admin/products", label: "Products", Icon: Package },
     ],
   },
   {
