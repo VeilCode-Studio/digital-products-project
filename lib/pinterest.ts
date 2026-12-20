@@ -97,6 +97,13 @@ export async function pinterestAccount(storeId: string) {
   return row ? { username: row.username, accountType: row.account_type, status: row.status, lastError: row.last_error, connectedAt: row.connected_at } : null;
 }
 
+/** Each storefront's Pinterest tag, and whether purchases also go to Pinterest from the server (for Ads tracking). */
+export async function pinterestTracking(storeId: string) {
+  const { data } = await storefrontSettings().select("storefront_id,tag_id,ad_account_id,conversion_token").eq("store_id", storeId);
+  return new Map(((data ?? []) as { storefront_id: string; tag_id: string | null; ad_account_id: string | null; conversion_token: string | null }[])
+    .map((r) => [r.storefront_id, { tagId: r.tag_id, server: !!(r.tag_id && r.ad_account_id && r.conversion_token) }]));
+}
+
 /** Whether the workspace's Pinterest account is connected and working (for pages outside the app). */
 export async function pinterestConnected(storeId: string) {
   return (await loadConnection(storeId).catch(() => null))?.status === "connected";

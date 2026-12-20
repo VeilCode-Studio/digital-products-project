@@ -1,6 +1,7 @@
 "use client";
 import { Check, CreditCard, Megaphone, Palette, RotateCcw } from "lucide-react";
 import { contrastRatio, statementSuffix, THEME_TOKENS, THEMES, type ThemeId } from "@/lib/store-themes";
+import Link from "next/link";
 import { ImagePathField } from "./media";
 import { TextField } from "./fields";
 import type { Draft } from "./draft";
@@ -63,7 +64,7 @@ export function BrandTab({ draft, update, serverPixels = [], metaServerPixels = 
       <p className="se-note"><CreditCard size={15} aria-hidden /><span>{suffix ? <>Card statements end in <strong>{suffix}</strong>, after your Stripe account&apos;s prefix.</> : "Add a brand name with letters to show it on card statements."}</span></p>
     </section>
     <section className="workspace-panel form-panel">
-      <div className="form-section-heading"><span className="step-number"><Megaphone size={15} aria-hidden /></span><div><h2>Ads measurement</h2><p>Let TikTok and Meta see views, checkouts and purchases, so your ads optimise for sales.</p></div></div>
+      <div className="form-section-heading"><span className="step-number"><Megaphone size={15} aria-hidden /></span><div><h2>Ads measurement</h2><p>Let TikTok and Meta see views, checkouts and purchases, so your ads optimise for sales. <Link href="/admin/tracking" className="text-link">See tracking for all your stores</Link></p></div></div>
       <TextField label="TikTok pixel ID" optional max={32} value={draft.brand.tiktokPixelId} placeholder="C4ABCD1234EFGH5678IJ"
         help="In TikTok Ads Manager: Tools › Events › Web events. Leave empty to turn tracking off." onChange={(tiktokPixelId) => setBrand({ tiktokPixelId: tiktokPixelId.trim().toUpperCase() })} />
       {draft.brand.tiktokPixelId.trim() && <p className="se-note"><span>{serverPixels.includes(draft.brand.tiktokPixelId.trim().toUpperCase())
