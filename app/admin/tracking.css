@@ -1,80 +1,148 @@
-/* Ads tracking (/admin/tracking): one view of every pixel, tag and feed. Theme tokens from app/admin-theme.css. */
-.admin-shell .trk-channels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
-.admin-shell .trk-channel { display: grid; gap: 10px; align-content: start; padding: 18px 18px 16px; border: 1px solid var(--ad-edge); border-radius: 16px; background: var(--ad-card); }
-.admin-shell .trk-channel header { display: flex; align-items: center; gap: 10px; }
-.admin-shell .trk-channel h2 { margin: 0; font-size: 14.5px; font-weight: 640; letter-spacing: -.01em; }
-.admin-shell .trk-channel-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; }
-.admin-shell .trk-channel.is-tiktok .trk-channel-icon { background: #eef0f4; color: #111827; }
-.admin-shell .trk-channel.is-meta .trk-channel-icon { background: #e9effe; color: #1f45c9; }
-.admin-shell .trk-channel.is-pinterest .trk-channel-icon { background: #fdecee; color: #c8102e; }
-.admin-shell .trk-channel.is-google .trk-channel-icon { background: #e7f5ec; color: #137a43; }
-.admin-shell .trk-channel-count { margin: 0; font-size: 13px; color: var(--ad-soft); }
-.admin-shell .trk-channel-count strong { font-size: 24px; font-weight: 650; letter-spacing: -.03em; color: var(--ad-text); margin-right: 2px; }
-.admin-shell .trk-meter { height: 6px; border-radius: 999px; background: #eef0f5; overflow: hidden; }
-.admin-shell .trk-meter span { display: block; height: 100%; border-radius: inherit; background: var(--ad-cobalt, #2b59ff); }
-.admin-shell .trk-channel-what { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--ad-soft); }
-.admin-shell .trk-channel footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-top: 2px; }
-.admin-shell .trk-channel-link { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; text-decoration: none; }
-.admin-shell .trk-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 11.5px; font-weight: 620; }
-.admin-shell .trk-tag.is-server { background: #e6f6ee; color: #11683f; }
-.admin-shell .trk-tag.is-browser { background: #fff1d6; color: #7a4a00; }
-.admin-shell .trk-tag.is-off { background: #f1f3f7; color: #4b5466; }
+/* Ads tracking: compact channel cards, one searchable table with a sticky header, and a side drawer to configure a place. */
 
-.admin-shell .trk-panel { padding-bottom: 8px; }
-.admin-shell .trk-table { display: grid; padding: 0 26px 18px; }
-.admin-shell .trk-row { display: grid; grid-template-columns: minmax(200px, 1.3fr) repeat(4, minmax(0, 1fr)); gap: 10px; align-items: stretch; padding: 10px 0; border-top: 1px solid var(--ad-edge); }
-.admin-shell .trk-head { padding: 6px 0 8px; border-top: 0; font-size: 11.5px; font-weight: 640; letter-spacing: .04em; text-transform: uppercase; color: var(--ad-soft); }
-.admin-shell .trk-site { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.admin-shell .trk-site-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: #f1f3f7; color: #4b5466; }
-.admin-shell .trk-site > span:last-child { display: grid; min-width: 0; }
-.admin-shell .trk-site strong { font-size: 14px; font-weight: 620; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.admin-shell .trk-site small { font-size: 12px; color: var(--ad-soft); }
-.admin-shell .trk-cell { position: relative; display: flex; align-items: flex-start; gap: 8px; height: 100%; box-sizing: border-box; padding: 10px 26px 10px 11px; border: 1px solid transparent; border-radius: 11px; color: inherit; text-decoration: none; transition: background-color .15s, border-color .15s; }
-.admin-shell a.trk-cell:hover { background: #f6f8ff; border-color: #dfe5f5; }
-.admin-shell a.trk-cell:focus-visible { outline: 2px solid #3458ee; outline-offset: 1px; }
-.admin-shell .trk-dot { flex: none; width: 8px; height: 8px; margin-top: 5px; border-radius: 50%; background: #c3c8d4; }
-.admin-shell .trk-cell.is-server .trk-dot { background: #11a35b; box-shadow: 0 0 0 3px #11a35b22; }
-.admin-shell .trk-cell.is-browser .trk-dot { background: #e09a00; box-shadow: 0 0 0 3px #e09a0022; }
-.admin-shell .trk-cell.is-none .trk-dot { background: transparent; border: 1.5px dashed #c3c8d4; box-sizing: border-box; }
-.admin-shell .trk-cell-text { display: grid; gap: 2px; min-width: 0; }
-.admin-shell .trk-cell-label { font-size: 13px; font-weight: 600; }
-.admin-shell .trk-cell.is-off .trk-cell-label, .admin-shell .trk-cell.is-none .trk-cell-label { color: var(--ad-soft); font-weight: 550; }
-.admin-shell .trk-cell small { font-size: 11.5px; line-height: 1.4; color: #7a8193; overflow-wrap: anywhere; }
-.admin-shell .trk-go { position: absolute; top: 11px; right: 8px; color: #9aa2b3; opacity: 0; transition: opacity .15s; }
-.admin-shell a.trk-cell:hover .trk-go, .admin-shell a.trk-cell:focus-visible .trk-go { opacity: 1; }
+/* Summary cards: 110px, one row of identity and count, the bar, one line of context */
+.admin-shell .trk-channels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+.admin-shell .trk-channel { display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; height: 110px; padding: 16px 18px 14px; border: 1px solid var(--ad-edge); border-radius: 12px; background: #fff; }
+.admin-shell .trk-channel header { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.admin-shell .trk-channel-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 10px; background: #f6f7fa; border: 1px solid #eef0f5; }
+.admin-shell .trk-channel h2 { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 620; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.admin-shell .trk-channel-count { margin: 0; white-space: nowrap; font-size: 14px; color: var(--ad-soft); }
+.admin-shell .trk-channel-count strong { font-size: 17px; font-weight: 650; letter-spacing: -.02em; color: var(--ad-text); }
+.admin-shell .trk-meter { height: 6px; border-radius: 99px; background: #eceef3; overflow: hidden; }
+.admin-shell .trk-meter span { display: block; height: 100%; border-radius: 99px; background: var(--ad-cobalt); transition: width .5s var(--ad-ease, ease); }
+.admin-shell .trk-channel-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; min-height: 16px; font-size: 12.5px; line-height: 1.3; color: var(--ad-soft); }
+.admin-shell .trk-channel-note .is-server { color: #067647; font-weight: 600; }
+.admin-shell .trk-channel-note .is-browser { color: #93610a; font-weight: 600; }
+.admin-shell .trk-channel-note a { font-weight: 600; color: var(--ad-cobalt); white-space: nowrap; text-decoration: none; }
+.admin-shell .trk-channel-note a:hover { text-decoration: underline; }
 
-@media (max-width: 1180px) {
+/* The table card */
+.admin-shell .trk-panel { padding: 0; overflow: hidden; border-radius: 12px; }
+.admin-shell .trk-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 6px 24px 0; border-bottom: 1px solid var(--ad-edge); }
+.admin-shell .trk-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
+.admin-shell .trk-tabs button { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 16px 14px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ad-soft); font: inherit; font-size: 14px; font-weight: 560; white-space: nowrap; cursor: pointer; transition: color .2s ease, border-color .2s ease; }
+.admin-shell .trk-tabs button span { font-size: 14px; font-weight: 500; color: #8a93a6; }
+.admin-shell .trk-tabs button:hover { color: var(--ad-text); }
+.admin-shell .trk-tabs button.is-active { color: var(--ad-cobalt); border-bottom-color: var(--ad-cobalt); font-weight: 650; }
+.admin-shell .trk-tabs button.is-active span { color: var(--ad-cobalt); }
+.admin-shell .trk-search { display: flex; align-items: center; gap: 8px; width: min(320px, 100%); height: 40px; margin: 0 0 8px; padding: 0 12px; border: 1px solid var(--ad-edge); border-radius: 10px; background: #fff; color: var(--ad-soft); transition: border-color .2s ease, box-shadow .2s ease; }
+.admin-shell .trk-search:focus-within { border-color: var(--ad-cobalt); box-shadow: 0 0 0 3px #2b59ff1f; }
+.admin-shell .trk-search input { flex: 1; min-width: 0; height: auto; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; box-shadow: none; appearance: none; background: transparent; font: inherit; font-size: 14px; color: var(--ad-text); }
+
+.admin-shell .trk-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 14px 24px; border-bottom: 1px solid var(--ad-edge); }
+.admin-shell .trk-filters label { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 500; color: var(--ad-soft); }
+.admin-shell .trk-filters select, .admin-shell .trk-size select {
+  height: 38px; margin: 0; padding: 0 32px 0 12px; border: 1px solid var(--ad-edge); border-radius: 10px; background: #fff no-repeat right 10px center / 14px; font: inherit; font-size: 13.5px; color: var(--ad-ink); cursor: pointer; appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%236b7385' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+.admin-shell .trk-filters select:focus-visible, .admin-shell .trk-size select:focus-visible { outline: 0; border-color: var(--ad-cobalt); box-shadow: 0 0 0 3px #2b59ff1f; }
+.admin-shell .trk-clear { height: 38px; padding: 0 12px; border: 0; background: transparent; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ad-cobalt); cursor: pointer; }
+.admin-shell .trk-clear:hover { text-decoration: underline; }
+
+/* The rows scroll inside the card, so the page is the same height at 10 places or 10,000 and the header stays in view */
+.admin-shell .trk-scroll { max-height: min(700px, calc(100dvh - 240px)); min-height: 120px; overflow: auto; transition: opacity .2s ease; }
+.admin-shell .trk-scroll[data-pending] { opacity: .55; }
+.admin-shell .trk-table { width: 100%; min-width: 820px; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.admin-shell .trk-table thead th { position: sticky; top: 0; z-index: 2; height: 48px; padding: 0 14px; background: #fff; border-bottom: 1px solid var(--ad-edge); font-size: 14px; font-weight: 560; text-align: left; color: var(--ad-soft); white-space: nowrap; }
+.admin-shell .trk-table tbody tr { cursor: pointer; transition: background .15s ease; }
+.admin-shell .trk-table tbody tr:hover > td { background: #fafbfd; }
+.admin-shell .trk-table td { height: 64px; padding: 0 14px; border-bottom: 1px solid #eef0f5; vertical-align: middle; font-size: 14px; background: #fff; }
+.admin-shell .trk-table tbody tr:last-child td { border-bottom: 0; }
+.admin-shell .trk-th-site, .admin-shell .trk-td-site { padding-left: 24px !important; min-width: 280px; }
+.admin-shell .trk-th-go, .admin-shell .trk-td-go { width: 52px; padding-right: 24px !important; text-align: right; color: #8a93a6; }
+.admin-shell .trk-td-go svg { vertical-align: middle; }
+
+.admin-shell .trk-site { display: flex; align-items: center; gap: 14px; width: 100%; padding: 0; border: 0; background: transparent; font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.admin-shell .trk-site:focus-visible { outline: 2px solid var(--ad-cobalt); outline-offset: 4px; border-radius: 8px; }
+.admin-shell .trk-site > span:last-child { display: grid; gap: 1px; min-width: 0; }
+.admin-shell .trk-site strong { font-size: 14px; font-weight: 640; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.admin-shell .trk-site small { font-size: 12.5px; color: var(--ad-soft); }
+.admin-shell .trk-site-icon, .trk-drawer .trk-site-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 10px; background: #f3f4f8; border: 1px solid #eef0f5; color: #3f4658; }
+
+.admin-shell .trk-status { display: inline-flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 8px; margin: -6px -8px; border: 0; border-radius: 8px; background: transparent; font: inherit; font-size: 14px; text-align: left; cursor: pointer; transition: background .15s ease; }
+.admin-shell .trk-status:hover { background: #f1f4fb; }
+.admin-shell .trk-status:focus-visible { outline: 2px solid var(--ad-cobalt); outline-offset: 1px; }
+.admin-shell .trk-status-line { display: inline-flex; align-items: center; gap: 8px; font-weight: 600; white-space: nowrap; }
+.admin-shell .trk-status small { padding-left: 16px; font-size: 12px; font-weight: 500; color: var(--ad-soft); }
+.admin-shell .trk-status.is-action { color: #1650e6; font-weight: 650; }
+.admin-shell .trk-status.is-action small { padding-left: 0; }
+.admin-shell .trk-dot { width: 8px; height: 8px; border-radius: 50%; background: #98a2b3; flex: none; }
+.admin-shell .trk-status.is-server { color: #067647; }
+.admin-shell .trk-status.is-server .trk-dot { background: #12b76a; }
+.admin-shell .trk-status.is-browser { color: #93610a; }
+.admin-shell .trk-status.is-browser .trk-dot { background: #e09a00; }
+.admin-shell .trk-status.is-off { color: #4b5466; }
+.admin-shell .trk-na { color: #8a93a6; font-weight: 500; }
+
+.admin-shell .trk-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 56px 20px; text-align: center; color: var(--ad-soft); }
+.admin-shell .trk-empty h3 { margin: 4px 0 0; font-size: 16px; font-weight: 640; color: var(--ad-text); }
+.admin-shell .trk-empty p { margin: 0 0 8px; font-size: 14px; }
+
+.admin-shell .trk-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 24px; border-top: 1px solid var(--ad-edge); font-size: 14px; color: var(--ad-soft); }
+.admin-shell .trk-pager-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+.admin-shell .trk-size { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 14px; font-weight: 500; }
+.admin-shell .trk-size-select { display: inline-flex; }
+.admin-shell .trk-size-select svg { display: none; }
+.admin-shell .trk-size select { height: 36px; min-width: 70px; font-size: 14px; }
+.admin-shell .trk-pager nav { display: flex; align-items: center; gap: 6px; }
+.admin-shell .trk-page { display: inline-grid; place-items: center; min-width: 36px; height: 36px; padding: 0 8px; border: 1px solid var(--ad-edge); border-radius: 8px; background: #fff; font: inherit; font-size: 14px; font-weight: 560; color: var(--ad-text); cursor: pointer; transition: background .15s ease, border-color .15s ease; }
+.admin-shell .trk-page:hover:not(:disabled):not(.is-current) { background: #f6f8ff; border-color: #cfd8f2; }
+.admin-shell .trk-page:disabled { opacity: .4; cursor: default; }
+.admin-shell .trk-page.is-current { background: var(--ad-cobalt); border-color: var(--ad-cobalt); color: #fff; }
+.admin-shell .trk-gap { padding: 0 4px; color: #8a93a6; }
+
+@media (max-width: 1100px) {
   .admin-shell .trk-channels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .admin-shell .trk-head { display: none; }
-  .admin-shell .trk-row { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px 0; }
-  .admin-shell .trk-site { grid-column: 1 / -1; }
-  .admin-shell .trk-cell { border-color: var(--ad-edge); }
-  .admin-shell .trk-cell::before { content: attr(data-channel); position: absolute; top: -8px; left: 10px; padding: 0 5px; background: var(--ad-card); font-size: 10.5px; font-weight: 640; letter-spacing: .03em; text-transform: uppercase; color: var(--ad-soft); }
-  .admin-shell .trk-cell { margin-top: 6px; padding-top: 14px; }
 }
-@media (max-width: 640px) {
-  .admin-shell .trk-channels { grid-template-columns: 1fr; }
-  .admin-shell .trk-table { padding: 0 18px 14px; }
-  .admin-shell .trk-row { grid-template-columns: 1fr; }
+@media (max-width: 720px) {
+  .admin-shell .trk-channels { gap: 10px; }
+  .admin-shell .trk-bar, .admin-shell .trk-filters, .admin-shell .trk-pager { padding-inline: 16px; }
+  .admin-shell .trk-search { width: 100%; }
+  .admin-shell .trk-bar { padding-top: 0; }
+  .admin-shell .trk-filters label { flex: 1 1 100%; justify-content: space-between; }
+  .admin-shell .trk-filters select { flex: 1; max-width: 220px; }
+  .admin-shell .trk-th-site, .admin-shell .trk-td-site { position: sticky; left: 0; z-index: 1; min-width: 220px; padding-left: 16px !important; box-shadow: 1px 0 0 #eef0f5; }
+  .admin-shell .trk-table thead .trk-th-site { z-index: 3; }
 }
-.admin-shell .trk-channel-count.is-none { display: flex; align-items: center; min-height: 31px; line-height: 1.35; }
+@media (max-width: 560px) { .admin-shell .trk-channels { grid-template-columns: 1fr; } }
 
-/* The storefront pixel editor (rendered in a portal, outside .admin-shell) */
-.admin-shell button.trk-cell { width: 100%; border: 1px solid transparent; background: transparent; font: inherit; text-align: left; cursor: pointer; }
-.admin-shell button.trk-cell:hover { background: #f6f8ff; border-color: #dfe5f5; }
-.admin-shell button.trk-cell:focus-visible { outline: 2px solid #3458ee; outline-offset: 1px; }
-/* An empty pixel you can add reads as an action, not a status. */
-.admin-shell button.trk-cell.is-off .trk-cell-label { color: #3458ee; font-weight: 600; }
-.trk-dialog { max-width: 460px; padding: 22px; border-radius: 16px; font-family: var(--font-mona), system-ui, sans-serif; }
-.trk-dialog [data-slot="dialog-title"] { font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
-.trk-dialog [data-slot="dialog-description"] { font-size: 13px; line-height: 1.55; color: #6b707b; }
-.trk-dialog-form { display: grid; gap: 10px; }
-.trk-dialog-field { display: grid; gap: 6px; margin: 0; font-size: 12.5px; font-weight: 600; color: #20232b; }
-.trk-dialog-field input { height: 40px; margin: 0; padding: 0 12px; border: 1px solid #e3e6ec; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 500; letter-spacing: .02em; color: #20232b; outline: 0; transition: border-color .2s ease, box-shadow .2s ease; }
-.trk-dialog-field input:focus { border-color: #2b59ff; box-shadow: 0 0 0 3px #2b59ff1f; }
-.trk-dialog-field input[aria-invalid] { border-color: #d92d20; }
-.trk-dialog-help { margin: 0; padding: 10px 12px; border-radius: 10px; background: #f6f7fa; font-size: 12px; line-height: 1.5; color: #6b707b; }
-.trk-dialog-error { margin: 0; font-size: 12.5px; color: #b42318; }
-.trk-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 6px; }
-.trk-dialog-actions .trk-remove { margin-right: auto; color: #b42318; }
-@media (max-width: 1180px) { .admin-shell button.trk-cell { border-color: var(--ad-edge); } }
+/* The drawer renders in a portal, outside .admin-shell, so these are not scoped to it */
+.trk-drawer-backdrop { position: fixed; inset: 0; z-index: 70; background: rgba(15, 18, 28, .32); transition: opacity .25s ease; }
+.trk-drawer-backdrop[data-starting-style], .trk-drawer-backdrop[data-ending-style] { opacity: 0; }
+.trk-drawer {
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 71; display: flex; flex-direction: column; box-sizing: border-box; width: min(440px, 100vw); background: #fff;
+  box-shadow: -18px 0 48px -12px rgba(15, 18, 28, .22); font-family: var(--font-mona), system-ui, sans-serif; color: #20232b; outline: 0;
+  transition: transform .32s cubic-bezier(.2, .8, .2, 1);
+}
+.trk-drawer[data-starting-style], .trk-drawer[data-ending-style] { transform: translateX(100%); }
+.trk-drawer-head { display: flex; align-items: center; gap: 14px; padding: 22px 24px 18px; border-bottom: 1px solid #e6e9f0; }
+.trk-drawer-head > div { flex: 1; min-width: 0; }
+.trk-drawer-title { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.trk-drawer-head p { margin: 2px 0 0; font-size: 13px; color: #6b707b; }
+.trk-drawer-close { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: #6b707b; cursor: pointer; transition: background .15s ease; }
+.trk-drawer-close:hover { background: #f1f3f7; color: #20232b; }
+.trk-drawer-close:focus-visible { outline: 2px solid #2b59ff; outline-offset: 1px; }
+.trk-drawer-body { flex: 1; min-height: 0; overflow-y: auto; display: grid; align-content: start; gap: 12px; padding: 18px 24px 24px; background: #fafbfd; }
+.trk-drawer-foot { display: flex; padding: 16px 24px; border-top: 1px solid #e6e9f0; background: #fff; }
+.trk-drawer-foot .button { flex: 1; justify-content: center; }
+
+.trk-sec { display: grid; gap: 10px; padding: 16px; border: 1px solid #e6e9f0; border-radius: 12px; background: #fff; transition: border-color .2s ease, box-shadow .2s ease; }
+.trk-sec.is-focus { border-color: #2b59ff; box-shadow: 0 0 0 3px #2b59ff1f; }
+.trk-sec header { display: flex; align-items: center; gap: 10px; }
+.trk-sec-logo { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 8px; background: #f6f7fa; border: 1px solid #eef0f5; }
+.trk-sec h3 { flex: 1; margin: 0; font-size: 15px; font-weight: 640; letter-spacing: -.01em; }
+.trk-sec p { margin: 0; font-size: 13.5px; line-height: 1.5; color: #5a6072; }
+.trk-pill { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: #f1f3f7; color: #4b5466; font-size: 12px; font-weight: 620; white-space: nowrap; }
+.trk-pill.is-server { background: #e3f6ea; color: #067647; }
+.trk-pill.is-browser { background: #fff3d6; color: #93610a; }
+.trk-sec-link { justify-self: start; display: inline-flex; align-items: center; gap: 6px; }
+
+.trk-editor { display: grid; gap: 10px; }
+.trk-editor label { display: grid; gap: 6px; margin: 0; font-size: 12.5px; font-weight: 600; color: #20232b; }
+.trk-editor input { height: 40px; margin: 0; padding: 0 12px; border: 1px solid #e3e6ec; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 500; letter-spacing: .02em; color: #20232b; outline: 0; transition: border-color .2s ease, box-shadow .2s ease; }
+.trk-editor input:focus { border-color: #2b59ff; box-shadow: 0 0 0 3px #2b59ff1f; }
+.trk-editor input[aria-invalid] { border-color: #d92d20; }
+.trk-editor-help { padding: 10px 12px; border-radius: 10px; background: #f6f7fa; font-size: 12px !important; line-height: 1.5; color: #6b707b !important; }
+.trk-editor-error { font-size: 12.5px !important; color: #b42318 !important; }
+.trk-editor-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.trk-editor-actions .trk-remove { margin-right: auto; color: #b42318; }
