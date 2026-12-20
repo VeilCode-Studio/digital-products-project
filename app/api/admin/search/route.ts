@@ -8,8 +8,15 @@ export const runtime = "nodejs";
 /** Workspace search (the Ctrl+K palette): records from the signed-in owner's own workspace only. */
 export async function GET(req: Request) {
   try {
+    const started = performance.now();
     const { storeId } = await requireWorkspace();
+    const authed = performance.now();
     const q = cleanQuery(new URL(req.url).searchParams.get("q"));
-    return Response.json({ q, hits: await searchWorkspace(storeId, q) }, { headers: { "Cache-Control": "no-store" } });
+    const hits = await searchWorkspace(storeId, q);
+    const done = performance.now();
+    return Response.json({ q, hits }, { headers: {
+      "Cache-Control": "no-store",
+      "Server-Timing": `auth;dur=${Math.round(authed - started)}, search;dur=${Math.round(done - authed)}`,
+    } });
   } catch (error) { return apiError(error); }
 }
