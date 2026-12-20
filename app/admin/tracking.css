@@ -57,3 +57,4 @@
   .admin-shell .trk-table { padding: 0 18px 14px; }
   .admin-shell .trk-row { grid-template-columns: 1fr; }
 }
+.admin-shell .trk-channel-count.is-none { display: flex; align-items: center; min-height: 31px; line-height: 1.35; }
