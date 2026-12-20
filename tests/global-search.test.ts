@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { resetFakes, seedOrder, seedPhysicalStore, seedProduct, seedStorefront, state } from "./fakes";
+import { resetFakes, seedOrder, seedPhysicalOrder, seedPhysicalStore, seedProduct, seedStorefront, state } from "./fakes";
 import { STORE_ID } from "../lib/store-config";
 import { starterSite } from "../lib/store-site";
 import { searchWorkspace } from "../lib/global-search";
@@ -40,7 +40,7 @@ describe("workspace search", () => {
   it("finds records across the workspace and links to the right page", async () => {
     seedProduct({ name: "Launch Planner" });
     seedPhysicalStore({ name: "Launch Lamp" });
-    seedOrder({ email: "launch.fan@example.com" });
+    const order = seedOrder({ email: "launch.fan@example.com" });
     state.discount_codes.push({ id: "d1", store_id: STORE_ID, code: "LAUNCH20", label: "Launch week", percent_off: 20, active: true, created_at: new Date().toISOString() });
     state.subscribers.push({ id: "s1", store_id: STORE_ID, email: "launch@list.test", created_at: new Date().toISOString() });
     seedStorefront({ ...starterSite("Launchpad Studio", "catalog"), id: "3aacc3d6-21c6-4223-b0ff-f87918085caf" });
@@ -49,10 +49,16 @@ describe("workspace search", () => {
     expect(by("products").map((h) => h.title).sort()).toEqual(["Launch Lamp", "Launch Planner"]);
     expect(by("products")[0].href).toMatch(/^\/admin\/products\//);
     expect(by("orders")).toHaveLength(1);
-    expect(by("orders")[0].href).toBe("/admin/orders");
+    expect(by("orders")[0].href).toBe(`/admin/orders?order=${order.id}`);
     expect(by("discounts")[0]).toMatchObject({ title: "LAUNCH20", href: "/admin/discounts", badge: "Active" });
     expect(by("subscribers")[0].title).toBe("launch@list.test");
     expect(by("storefronts")[0]).toMatchObject({ title: "Launchpad Studio", href: "/admin/site/3aacc3d6-21c6-4223-b0ff-f87918085caf" });
+  });
+
+  it("sends a physical order to its card in Fulfilment", async () => {
+    const order = seedPhysicalOrder({ email: "lamp.buyer@example.com", fulfillment_status: "shipped" });
+    const hit = (await searchWorkspace(STORE_ID, "lamp.buyer")).find((h) => h.group === "orders")!;
+    expect(hit.href).toBe(`/admin/fulfillment?status=shipped#order-${order.id}`);
   });
 
   it("never returns another workspace's records", async () => {

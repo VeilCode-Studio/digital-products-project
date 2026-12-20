@@ -61,6 +61,8 @@ type Props = {
   storeName: string;
   now: number;
   days: number;
+  /** An order to land on (from workspace search): the list narrows to it and its details open. */
+  focus?: string;
 };
 const day = 86400000;
 const dates = new Intl.DateTimeFormat("en-GB", {
@@ -159,9 +161,9 @@ function exportRows(rows: Row[], lost: boolean) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-function Details({ order: o, number = false }: { order: Purchase; number?: boolean }) {
+function Details({ order: o, number = false, open = false }: { order: Purchase; number?: boolean; open?: boolean }) {
   return (
-    <Popover>
+    <Popover defaultOpen={open}>
       <PopoverTrigger
         className={number ? "oh-ref" : "oh-more"}
         aria-label={(number ? "View order " : "Actions for ") + o.reference}
@@ -198,12 +200,12 @@ function Product({ row }: { row: Row }) {
     </div>
   );
 }
-function PurchaseRow({ row: r }: { row: Purchase }) {
+function PurchaseRow({ row: r, focused = false }: { row: Purchase; focused?: boolean }) {
   const [first, ...rest] = r.customer.split(/\s+/);
   return (
     <TableRow>
       <TableCell>
-        <Details order={r} number />
+        <Details order={r} number open={focused} />
       </TableCell>
       <TableCell title={r.email}>
         {first ? first + (rest.length ? " " + rest.at(-1)?.[0] + "." : "") : r.email}
@@ -246,13 +248,14 @@ function RecoveryRow({ row: r, days, storeName }: { row: Recovery; days: number;
   );
 }
 
-export function OrdersTable({ orders, abandoned, stores, storeName, now, days }: Props) {
+export function OrdersTable({ orders, abandoned, stores, storeName, now, days, focus }: Props) {
+  const target = focus ? orders.find((o) => o.id === focus) : undefined;
   const [lost, setLost] = useState(false),
     [store, setStore] = useState("all"),
     [filter, setFilter] = useState("all"),
     [period, setPeriod] = useState("all");
-  const [text, setText] = useState(""),
-    [query, setQuery] = useState("");
+  const [text, setText] = useState(target?.reference ?? ""),
+    [query, setQuery] = useState(target?.reference.toLowerCase() ?? "");
   const [page, setPage] = useState(1),
     [size, setSize] = useState(5),
     [asc, setAsc] = useState(false);
@@ -420,7 +423,7 @@ export function OrdersTable({ orders, abandoned, stores, storeName, now, days }:
                       <TableBody>
                         {visible.map((r) =>
                           "session" in r ? (
-                            <PurchaseRow key={r.id} row={r} />
+                            <PurchaseRow key={r.id} row={r} focused={r.id === focus} />
                           ) : (
                             <RecoveryRow
                               key={r.id}

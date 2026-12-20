@@ -87,7 +87,9 @@ async function recoveries(storeId: string, now: number) {
     if (data.length < batch) return rows;
   }
 }
-export default async function OrdersPage() {
+export default async function OrdersPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const requested = (await searchParams).order;
+  const focus = typeof requested === "string" && /^[0-9a-f-]{36}$/i.test(requested) ? requested : undefined;
   const owner = await ownerPage();
   const { storeId } = await workspaceForUser(owner.id);
   const now = new Date().getTime();
@@ -114,6 +116,8 @@ export default async function OrdersPage() {
     <>
       <NavSection href="/admin/orders" />
       <OrdersTable
+        key={focus ?? "all"}
+        focus={focus}
         orders={orders.map(decorate)}
         abandoned={abandoned.map(decorate)}
         now={now}

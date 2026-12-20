@@ -43,7 +43,8 @@ const SOURCES: Source[] = [
         const physical = row.kind === "physical";
         return { id: `order:${text(row.id)}`, group: "orders", title: text(row.customer_name) || text(row.email) || "Order",
           subtitle: join(text(row.customer_name) ? row.email : "", text(item?.name), money(row.amount_total, row.currency), day(row.created_at)),
-          href: physical ? "/admin/fulfillment" : "/admin/orders", badge: physical ? text(row.fulfillment_status) || undefined : undefined };
+          // The exact order: the Orders page narrows to it and opens its details; Fulfilment scrolls to its card.
+          href: physical ? `/admin/fulfillment?status=${text(row.fulfillment_status) || "needs_ordering"}#order-${text(row.id)}` : `/admin/orders?order=${text(row.id)}`, badge: physical ? text(row.fulfillment_status) || undefined : undefined };
       }) },
   { group: "discounts", run: (storeId, q) => table("discount_codes", "id,code,label,percent_off,amount_off,currency,active", storeId, q, ["code", "label"],
       (row) => ({ id: `discount:${text(row.id)}`, group: "discounts", title: text(row.code), href: "/admin/discounts",

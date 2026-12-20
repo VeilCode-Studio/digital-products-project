@@ -1,4 +1,4 @@
-﻿import { expect, it, vi } from "vitest";
+﻿﻿import { expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { resetFakes, seedOrder, seedProduct, state } from "./fakes";
 import { STORE_ID } from "../lib/store-config";
@@ -20,7 +20,7 @@ it("scopes both tabs to the workspace, omits secrets and paginates beyond the or
   };
   for(let i=0;i<51;i++) state.checkouts.push({...checkout,id:String(i)});
   state.checkouts.push({...checkout,store_id:"other"}, {...checkout,recovered_at:date}, {...checkout,expired_at:"2020-01-01T00:00:00Z"});
-  const view = await OrdersPage();
+  const view = await OrdersPage({ searchParams: Promise.resolve({}) });
   const markup = renderToStaticMarkup(view);
   expect(markup).toContain("Design guide");
   expect(markup).toContain("1 to 5 of 501 orders");
@@ -29,4 +29,16 @@ it("scopes both tabs to the workspace, omits secrets and paginates beyond the or
   expect(payload).not.toContain("other@example.com");
   expect(payload).not.toContain("private@example.com");
   expect(payload).not.toContain("download_token_hash");
+});
+
+it("lands on one exact order when asked, and ignores a malformed id", async () => {
+  resetFakes();
+  const p = seedProduct({ name: "Design guide" });
+  const wanted = seedOrder({ product_id: p.id, stripe_session_id: "cs_test_wanted_ABCD1234", email: "wanted@example.com" });
+  for (let i = 0; i < 6; i++) seedOrder({ product_id: p.id, stripe_session_id: "cs_test_other_" + i });
+  const one = renderToStaticMarkup(await OrdersPage({ searchParams: Promise.resolve({ order: wanted.id }) }));
+  expect(one).toContain("1 to 1 of 1 order");
+  expect(one).toContain("#ABCD1234");
+  const all = renderToStaticMarkup(await OrdersPage({ searchParams: Promise.resolve({ order: "not-an-id\"><x" }) }));
+  expect(all).toContain("1 to 5 of 7 orders");
 });
