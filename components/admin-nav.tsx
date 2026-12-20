@@ -33,6 +33,7 @@ import {
   AppWindow,
   Pin,
   Printer,
+  Crosshair,
 } from "lucide-react";
 
 // The sidebar, grouped in the order the work flows: find and build, sell and ship, grow, then setup.
@@ -68,6 +69,7 @@ export const ADMIN_GROUPS = [
     label: "Grow",
     links: [
       { href: "/admin/analytics", label: "Analytics", Icon: BarChart3 },
+      { href: "/admin/tracking", label: "Ads tracking", Icon: Crosshair },
       {
         href: "/admin/discounts",
         label: "Discount codes",
