@@ -11,6 +11,7 @@ import { PlanProgressChip } from "./plan-progress-chip";
 import type { PlanProgress } from "@/lib/plan-progress";
 import { monaSans } from "@/app/studio-fonts";
 import { SidebarToggle } from "./sidebar-toggle";
+import { MobileAdminMenu } from "./mobile-admin-menu";
 
 /**
  * The workspace frame: sidebar, top bar and content area. It is rendered once by the workspace layout
@@ -46,45 +47,43 @@ export function AdminShell({
   planProgress?: PlanProgress | null;
 }) {
   const profile = ownerProfile(owner);
+  const navigation = (
+    <>
+      <Brand name={storeName} />
+      <AdminNav featureFlags={featureFlags} apps={apps} platformWorkspace={platformWorkspace} />
+      <div className="sidebar-bottom">
+        {platformAdmin && (
+          <Link href="/admin/platform">
+            <ShieldCheck size={17} />
+            Platform controls
+          </Link>
+        )}
+        <Link href={storefrontHref} target="_blank" rel="noopener noreferrer">
+          View your store <ArrowUpRight size={17} />
+        </Link>
+        <SignOutButton />
+        <span className="sidebar-footnote">A little structure. More good work.</span>
+      </div>
+    </>
+  );
   return (
     <AdminNavProvider>
-      <div className={`admin-shell ${monaSans.variable}`} data-sidebar={sidebarCollapsed ? "collapsed" : "open"}>
-        <aside className="admin-sidebar">
-          <Brand name={storeName} />
-          <AdminNav featureFlags={featureFlags} apps={apps} platformWorkspace={platformWorkspace} />
-          <div className="sidebar-bottom">
-            {platformAdmin && (
-              <Link href="/admin/platform">
-                <ShieldCheck size={17} />
-                Platform controls
-              </Link>
-            )}
-            <Link
-              href={storefrontHref}
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              View your store <ArrowUpRight size={17} />
-            </Link>
-            <SignOutButton />
-            <span className="sidebar-footnote">
-              A little structure. More good work.
-            </span>
-          </div>
-        </aside>
+      <div
+        className={`admin-shell ${monaSans.variable}`}
+        data-sidebar={sidebarCollapsed ? "collapsed" : "open"}
+      >
+        <aside className="admin-sidebar">{navigation}</aside>
         <div className="admin-main">
           <header className="admin-topbar">
             <div className="admin-topbar-title">
               <SidebarToggle initialCollapsed={sidebarCollapsed} />
+              <MobileAdminMenu font={monaSans.variable}>{navigation}</MobileAdminMenu>
               <span>Studio workspace</span>
+              <span className="mobile-store-name">{storeName}</span>
             </div>
             <div className="admin-topbar-actions">
               {planProgress && <PlanProgressChip progress={planProgress} />}
-              <Link
-                href={storefrontHref}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
+              <Link href={storefrontHref} target="_blank" rel="noopener noreferrer">
                 Your storefront <ArrowUpRight size={14} />
               </Link>
               <AdminProfileMenu profile={profile} storeName={storeName} />
