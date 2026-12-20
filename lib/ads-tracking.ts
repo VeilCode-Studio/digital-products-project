@@ -41,9 +41,11 @@ export async function adsTracking(storeId: string): Promise<{ sites: TrackedSite
   const none = (detail: string): ChannelCell => ({ state: "none", detail, href: null });
   const sites: TrackedSite[] = [];
   // Storefront pixels run in the browser; server purchase events exist only for single-product stores' pixels.
+  // Pixel IDs run to 20 characters and would break across lines in a table cell; the last six identify it.
+  const tail = (id: string) => id.length > 8 ? `…${id.slice(-6)}` : id;
   const sitePixel = (storefrontId: string, channel: "tiktok" | "meta", id: string | null): ChannelCell => ({
     state: id ? "browser" : "off", href: null, edit: { storefrontId, channel, pixelId: id },
-    detail: id ? `Pixel ${id} · browser only` : `Add your ${channel === "tiktok" ? "TikTok" : "Meta"} pixel ID`,
+    detail: id ? `Pixel ${tail(id)}` : `Add your ${channel === "tiktok" ? "TikTok" : "Meta"} pixel ID`,
   });
 
   for (const row of storefronts) {
@@ -71,7 +73,7 @@ export async function adsTracking(storeId: string): Promise<{ sites: TrackedSite
     try { brand = parseBrand(product.brand, storeId, product.id); } catch { brand = null; }
     const published = product.status === "published";
     const pixel = (id: string | null | undefined, server: Set<string>, label: string): ChannelCell => id
-      ? { state: server.has(id) ? "server" : "browser", detail: server.has(id) ? `${label} ${id} · server purchases too` : `${label} ${id} · browser only`, href: `/admin/products/${product.id}#brand` }
+      ? { state: server.has(id) ? "server" : "browser", detail: server.has(id) ? `${label} ${tail(id)} · server purchases too` : `${label} ${tail(id)}`, href: `/admin/products/${product.id}#brand` }
       : { state: "off", detail: `Add your ${label} ID in the store's Brand tab.`, href: `/admin/products/${product.id}#brand` };
     sites.push({
       id: product.id, name: brand?.name || product.name, kind: "store", published,
