@@ -461,31 +461,35 @@
   .ws-tools .ws-filter {
     width: 100%;
   }
-  .ws-tools form {
+  .ws-search {
     display: flex;
     align-items: center;
-    position: relative;
-  }
-  .ws-tools form button {
-    position: absolute;
-    width: 44px;
-    height: 100%;
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-    background: none;
-    border: 0;
-    color: inherit;
-  }
-  .ws-tools input[type="search"] {
-    width: 100%;
+    gap: 10px;
     min-width: 0;
     height: 40px;
-    padding: 0 10px 0 44px;
+    padding: 0 14px;
     border: 1px solid #cdd6e6;
     border-radius: 10px;
-    font: inherit;
     background: white;
+  }
+  .ws-search:focus-within {
+    border-color: var(--blue);
+    box-shadow: 0 0 0 3px #2b59ff1f;
+  }
+  .ws-search svg {
+    flex: none;
+  }
+  .ws-search input[type="search"] {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: none;
+    box-shadow: none;
+    outline: none;
+    background: transparent;
+    font: inherit;
   }
   .ws-tools input::placeholder {
     color: #55637b;
@@ -698,7 +702,7 @@
       padding: 10px 0;
       grid-template-columns: 1fr 1fr;
     }
-    .ws-tools form,
+    .ws-search,
     .ws-tools .ws-filter:last-of-type {
       grid-column: 1/-1;
     }

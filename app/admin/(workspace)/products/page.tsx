@@ -17,7 +17,7 @@ import { CatalogList, artwork } from "@/components/catalog-list";
 import { ProductRows } from "@/components/products/product-rows";
 import { NewProductMenu } from "@/components/products/new-product-menu";
 import { WorkspaceFilter } from "@/components/workspace-filter";
-import { Input } from "@/components/ui/input";
+import { ProductSearch } from "@/components/products/product-search";
 import "../../products.css";
 import "../../workspace-summary.css";
 
@@ -152,22 +152,7 @@ export default async function ProductsPage({
                 </div>
               </div>
               <div className="ws-tools">
-                <form role="search" action="/admin/products" key={filters.q}>
-                  {Object.entries(state).map(
-                    ([k, v]) => k !== "q" && <input key={k} type="hidden" name={k} value={v} />,
-                  )}
-                  <button aria-label="Search">
-                    <Search size={18} />
-                  </button>
-                  <Input
-                    type="search"
-                    name="q"
-                    aria-label="Search by name or SKU"
-                    placeholder="Search by name or SKU"
-                    defaultValue={filters.q}
-                    maxLength={80}
-                  />
-                </form>
+                <ProductSearch query={filters.q} />
                 <WorkspaceFilter
                   icon="store"
                   label="Store"

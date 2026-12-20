@@ -17,10 +17,10 @@
 .admin-shell .trk-channel-note a:hover { text-decoration: underline; }
 
 /* The table card */
-.admin-shell .trk-panel { padding: 0; overflow: hidden; border-radius: 12px; }
+.admin-shell .trk-panel { padding: 0; overflow: clip; border-radius: 12px; container-type: inline-size; }
 .admin-shell .trk-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 6px 24px 0; border-bottom: 1px solid var(--ad-edge); }
-.admin-shell .trk-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: thin; }
-.admin-shell .trk-tabs button { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 16px 14px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ad-soft); font: inherit; font-size: 14px; font-weight: 560; white-space: nowrap; cursor: pointer; transition: color .2s ease, border-color .2s ease; }
+.admin-shell .trk-tabs { display: flex; gap: 4px; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+.admin-shell .trk-tabs button { display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 16px 14px 14px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ad-soft); font: inherit; font-size: 14px; font-weight: 560; white-space: nowrap; cursor: pointer; transition: color .2s ease, border-color .2s ease; }
 .admin-shell .trk-tabs button span { font-size: 14px; font-weight: 500; color: #8a93a6; }
 .admin-shell .trk-tabs button:hover { color: var(--ad-text); }
 .admin-shell .trk-tabs button.is-active { color: var(--ad-cobalt); border-bottom-color: var(--ad-cobalt); font-weight: 650; }
@@ -39,11 +39,17 @@
 .admin-shell .trk-clear { height: 38px; padding: 0 12px; border: 0; background: transparent; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--ad-cobalt); cursor: pointer; }
 .admin-shell .trk-clear:hover { text-decoration: underline; }
 
-/* The rows scroll inside the card, so the page is the same height at 10 places or 10,000 and the header stays in view */
-.admin-shell .trk-scroll { max-height: min(700px, calc(100dvh - 240px)); min-height: 120px; overflow: auto; transition: opacity .2s ease; }
+/* The page scrolls vertically. Only narrow panels need horizontal scrolling. */
+.admin-shell .trk-scroll { min-height: 120px; transition: opacity .2s ease; }
+@container (max-width: 950px) {
+  .admin-shell .trk-scroll { overflow-x: auto; overflow-y: hidden; }
+}
 .admin-shell .trk-scroll[data-pending] { opacity: .55; }
 .admin-shell .trk-table { width: 100%; min-width: 820px; border-collapse: separate; border-spacing: 0; font-size: 14px; }
 .admin-shell .trk-table thead th { position: sticky; top: 0; z-index: 2; height: 48px; padding: 0 14px; background: #fff; border-bottom: 1px solid var(--ad-edge); font-size: 14px; font-weight: 560; text-align: left; color: var(--ad-soft); white-space: nowrap; }
+@container (width > 950px) {
+  .admin-shell .trk-table thead th { top: calc(66px + var(--env-banner, 0px)); }
+}
 .admin-shell .trk-table tbody tr { cursor: pointer; transition: background .15s ease; }
 .admin-shell .trk-table tbody tr:hover > td { background: #fafbfd; }
 .admin-shell .trk-table td { height: 64px; padding: 0 14px; border-bottom: 1px solid #eef0f5; vertical-align: middle; font-size: 14px; background: #fff; }
