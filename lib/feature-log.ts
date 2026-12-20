@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "TikTok and Meta pixels on storefronts", area: "Grow", added: "2026-12-20", href: "/admin/tracking",
+    summary: "Each storefront can now have its own TikTok and Meta pixel, added from Ads tracking. They load on every page of the storefront and report product views, items added to the bag, checkouts and purchases (counted once per order), with the storefront’s privacy policy and opt-out updated to match." },
   { name: "Products: one list for everything you sell", area: "Build", added: "2026-12-20", href: "/admin/products",
     summary: "Digital products, single-product stores, print-on-demand products and storefront products now share one Products list, filtered by type, by where they sell (standalone or each storefront) and by status, with search by name. Each card shows its type and place, and New product starts any kind of product from one menu. The old Single-product stores address opens the list filtered to them." },
   { name: "Analytics: where sales came from", area: "Grow", added: "2026-12-20", href: "/admin/analytics",

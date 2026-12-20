@@ -3,6 +3,7 @@ import { resetFakes, seedPhysicalStore, seedStorefront, state } from "./fakes";
 import { STORE_ID } from "../lib/store-config";
 import { starterSite } from "../lib/store-site";
 import { adsTracking } from "../lib/ads-tracking";
+import { saveStorefrontPixel, storefrontPixels } from "../lib/storefront-pixels";
 
 beforeEach(() => { resetFakes(); vi.stubEnv("PINTEREST_APP_ID", ""); });
 afterEach(() => vi.unstubAllEnvs());
@@ -19,9 +20,9 @@ describe("ads tracking across storefronts and stores", () => {
     expect(store.channels.meta.state).toBe("off");
     expect(store.channels.pinterest.state).toBe("none");
     const storefront = sites.find((s) => s.kind === "storefront")!;
-    expect(storefront.channels.tiktok.state).toBe("none");
-    expect(channels.find((c) => c.key === "tiktok")).toMatchObject({ on: 1, of: 1 });
-    expect(channels.find((c) => c.key === "meta")).toMatchObject({ on: 0, of: 1 });
+    expect(storefront.channels.tiktok).toMatchObject({ state: "off", edit: { storefrontId: site.id, channel: "tiktok", pixelId: null } });
+    expect(channels.find((c) => c.key === "tiktok")).toMatchObject({ on: 1, of: 2 });
+    expect(channels.find((c) => c.key === "meta")).toMatchObject({ on: 0, of: 2 });
   });
 
   it("offers the Google feed once Search & SEO is installed and the store is published", async () => {
@@ -29,5 +30,19 @@ describe("ads tracking across storefronts and stores", () => {
     state.workspace_apps.push({ store_id: STORE_ID, app_key: "seo" });
     const { sites } = await adsTracking(STORE_ID);
     expect(sites[0].channels.google).toMatchObject({ state: "server", href: "/feeds/stores/glow-lamp.xml", external: true });
+  });
+
+  it("saves, validates and clears a storefront's pixels, only in its own workspace", async () => {
+    const site = { ...starterSite("Lumora", "catalog"), id: "3aacc3d6-21c6-4223-b0ff-f87918085caf" };
+    seedStorefront(site);
+    await expect(saveStorefrontPixel({ storefrontId: site.id, channel: "tiktok", pixelId: "c4abcd1234efgh5678ij" }, STORE_ID)).resolves.toEqual({ pixelId: "C4ABCD1234EFGH5678IJ" });
+    await saveStorefrontPixel({ storefrontId: site.id, channel: "meta", pixelId: "1234 5678 9012 3456" }, STORE_ID);
+    expect(await storefrontPixels(STORE_ID, site.id)).toEqual({ tiktokPixelId: "C4ABCD1234EFGH5678IJ", metaPixelId: "1234567890123456" });
+    await expect(saveStorefrontPixel({ storefrontId: site.id, channel: "meta", pixelId: "abc" }, STORE_ID)).rejects.toThrow("Meta pixel ID");
+    await expect(saveStorefrontPixel({ storefrontId: site.id, channel: "tiktok", pixelId: "C4ABCD1234EFGH5678IJ" }, "c0ffee00-0000-4000-8000-000000000000")).rejects.toThrow("Storefront not found");
+    await saveStorefrontPixel({ storefrontId: site.id, channel: "tiktok", pixelId: "" }, STORE_ID);
+    const { sites } = await adsTracking(STORE_ID);
+    expect(sites[0].channels.tiktok.state).toBe("off");
+    expect(sites[0].channels.meta).toMatchObject({ state: "browser", edit: { pixelId: "1234567890123456" } });
   });
 });

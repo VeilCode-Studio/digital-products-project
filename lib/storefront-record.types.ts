@@ -9,6 +9,9 @@ export type StorefrontRecord = {
   published_at: string | null;
   deleted_at: string | null;
   created_at: string;
+  /** Ad pixels for the whole storefront (lib/storefront-pixels.ts). */
+  tiktok_pixel_id?: string | null;
+  meta_pixel_id?: string | null;
 };
 export type StorefrontPreviewLink = {
   id: string;

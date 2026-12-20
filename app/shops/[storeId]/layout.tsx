@@ -25,6 +25,8 @@ import { StorefrontPopups } from "@/components/storefront-popups";
 import Script from "next/script";
 import { pinterestForStorefront } from "@/lib/pinterest";
 import { pinterestTagLoader } from "@/lib/pinterest-tag";
+import { metaPixelLoader, pixelLoader } from "@/lib/tiktok-pixel";
+import { storefrontPixels } from "@/lib/storefront-pixels";
 import "@/components/catalog/catalog-site.css";
 export async function generateMetadata({
   params,
@@ -79,6 +81,7 @@ export default async function ShopLayout({
   const popups = (await shopperApps(storeId)).includes("popups") ? await livePopupsFor(storeId, site, base, products) : [];
   const pinterest = site.id ? await pinterestForStorefront(storeId, site.id).catch(() => null) : null;
   const pinTag = pinterest?.tagId && site.checkoutEnabled !== false ? pinterestTagLoader(pinterest.tagId) : "";
+  const pixels = site.id && site.checkoutEnabled !== false ? await storefrontPixels(storeId, site.id) : null;
   return (
     // The look's variables sit above the bag and saved-items drawers too, which render outside the frame.
     <div className={`catalog-root ${storeFontVariables}`} style={siteVariables(site.look) as React.CSSProperties}>
@@ -96,6 +99,8 @@ export default async function ShopLayout({
           {children}
         </SiteFrame>
         {pinTag && <Script id="pinterest-tag" strategy="afterInteractive">{pinTag}</Script>}
+        {pixels?.tiktokPixelId && <Script id="tiktok-pixel" strategy="afterInteractive">{pixelLoader(pixels.tiktokPixelId)}</Script>}
+        {pixels?.metaPixelId && <Script id="meta-pixel" strategy="afterInteractive">{metaPixelLoader(pixels.metaPixelId)}</Script>}
         {popups.length > 0 && <StorefrontPopups popups={popups} storeId={storeId} storefrontId={site.id ?? null} base={base} />}
       </StoreCartProvider>
     </div>

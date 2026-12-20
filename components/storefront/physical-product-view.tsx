@@ -9,6 +9,7 @@ import { reviewSummary, StoreSection } from "@/components/storefront/sections";
 import { StoreFrame } from "@/components/storefront/store-frame";
 import { RelatedProducts } from "@/components/storefront/related-products";
 import { AdEvent } from "@/components/storefront/tiktok";
+import { storefrontPixels } from "@/lib/storefront-pixels";
 import { JsonLd } from "@/components/site/json-ld";
 import { physicalProductLd } from "@/lib/seo";
 import { publicProductUrl } from "@/lib/domains";
@@ -92,7 +93,8 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
     rating ? { href: "#reviews", label: "Reviews" } : null,
     has("faq") ? { href: `#${sections.find((section) => section.type === "faq")!.id}`, label: "FAQ" } : null,
   ].filter((item): item is { href: string; label: string } => item !== null);
-  const pixels = !sharedPreview && (store.brand.tiktokPixelId || store.brand.metaPixelId);
+  const sitePixels = store.product.storefront_id && !sharedPreview && !studio && !store.product.draft ? await storefrontPixels(store.product.store_id ?? STORE_ID, store.product.storefront_id) : null;
+  const pixels = !sharedPreview && (store.brand.tiktokPixelId || store.brand.metaPixelId || sitePixels?.tiktokPixelId || sitePixels?.metaPixelId);
   const canonical = await publicProductUrl({ ...store.product, kind: "physical" });
   // The Pinterest app, for storefront products: the optional Save button and the tag's product page visit.
   const pinterest = !sharedPreview && !studio && !store.product.draft && store.product.storefront_id

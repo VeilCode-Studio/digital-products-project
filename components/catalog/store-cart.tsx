@@ -15,6 +15,7 @@ import { discountedUnit, offerFor } from "@/lib/store-page";
 import type { CartSelection } from "@/lib/cart-types";
 import { leftForFreeShipping, type FreeShipping } from "@/lib/free-shipping";
 import { pinterestCartData, trackPinterest } from "@/components/storefront/pinterest";
+import { trackAds } from "@/components/storefront/tiktok";
 
 // The shopper's bag and saved items for one storefront. Both live in this browser only (no account
 // needed), so the storefront's own styles drive everything here: no dashboard UI kit is involved.
@@ -234,6 +235,9 @@ export function StoreCartProvider({
     if (!demo) {
       const chosen = product.variants.find((v) => v.id === variant);
       const unit = chosen?.price ?? product.price;
+      // TikTok and Meta, when the storefront has them (lib/storefront-pixels.ts); events queue until a pixel loads.
+      trackAds("AddToCart", { content_type: "product", currency: product.currency.toUpperCase(), value: unit != null ? (unit * (product.kind === "digital" ? 1 : quantity)) / 100 : undefined,
+        contents: [{ content_id: (product.kind === "digital" ? null : variant) ?? product.id, content_name: product.name, quantity: product.kind === "digital" ? 1 : quantity, price: unit != null ? unit / 100 : 0 }] });
       trackPinterest("addtocart", pinterestCartData([{ product_id: (product.kind === "digital" ? null : variant) ?? product.id, product_name: product.name, product_price: unit != null ? unit / 100 : undefined, product_quantity: product.kind === "digital" ? 1 : quantity }], product.currency));
     }
   }
@@ -278,6 +282,7 @@ export function StoreCartProvider({
     if (reservation.current?.key !== signature)
       reservation.current = { key: signature, id: crypto.randomUUID() };
     try {
+      trackAds("InitiateCheckout", { content_type: "product", contents: items.map((item) => ({ content_id: item.variantId ?? item.productId, quantity: item.quantity, price: 0 })) });
       const response = await fetch("/api/cart/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

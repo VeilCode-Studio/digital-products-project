@@ -335,8 +335,9 @@ export async function getStorefront(
       logo: brand.logoPath,
       accent: brand.accent,
       supportEmail: brand.supportEmail,
-      tiktokPixelId: brand.tiktokPixelId,
-      metaPixelId: brand.metaPixelId,
+      // Storefront products use the storefront's pixels, loaded once by its layout (app/shops/[storeId]/layout.tsx).
+      tiktokPixelId: product.storefront_id ? null : brand.tiktokPixelId,
+      metaPixelId: product.storefront_id ? null : brand.metaPixelId,
       ...(brand.look ? { look: brand.look } : {}),
     },
     page,
