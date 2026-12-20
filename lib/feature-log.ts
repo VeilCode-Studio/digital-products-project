@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Workspace search", area: "Setup", added: "2026-12-20", href: "/admin",
+    summary: "Press Ctrl+K (or Cmd+K, or / ) anywhere in the admin, or use Search in the top bar, to find anything in your workspace: pages and settings sections by name, create shortcuts, and your own products, stores, storefronts, orders, discount codes, subscribers, email campaigns, short links, reviews, research ideas, and affiliates and gift cards when those apps are installed. Arrow keys and Enter to open, and your last five picks are remembered. It only ever searches your own workspace." },
   { name: "Ads tracking: search, filters, paging and a side drawer", area: "Grow", added: "2026-12-20", href: "/admin/tracking",
     summary: "Ads tracking is now one compact table that stays the same height at 10 stores or 10,000: tabs for storefronts and single-product stores, search by name, product or ID, platform, setup and publication filters, 5 to 50 rows per page held in the address, a sticky header, and a short ID on every row so stores with the same name can be told apart. Open a row to set its pixels in a side drawer without leaving the list." },
   { name: "Margins: one searchable product list", area: "Sell", added: "2026-12-20", href: "/admin/margins",
