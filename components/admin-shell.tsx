@@ -22,6 +22,7 @@ export function AdminShell({
   owner,
   storefrontHref = "/",
   platformAdmin = false,
+  platformWorkspace = false,
   featureFlags,
   apps,
   sidebarCollapsed = false,
@@ -33,6 +34,8 @@ export function AdminShell({
   storeName?: string;
   storefrontHref?: string;
   platformAdmin?: boolean;
+  /** PodStore's own workspace (STORE_ID), which has a few pages others don't. */
+  platformWorkspace?: boolean;
   featureFlags?: PlatformFeatureFlags;
   /** Installed apps (lib/apps.ts); their pages join the sidebar. */
   apps?: readonly AppKey[];
@@ -48,7 +51,7 @@ export function AdminShell({
       <div className={`admin-shell ${monaSans.variable}`} data-sidebar={sidebarCollapsed ? "collapsed" : "open"}>
         <aside className="admin-sidebar">
           <Brand name={storeName} />
-          <AdminNav featureFlags={featureFlags} apps={apps} />
+          <AdminNav featureFlags={featureFlags} apps={apps} platformWorkspace={platformWorkspace} />
           <div className="sidebar-bottom">
             {platformAdmin && (
               <Link href="/admin/platform">

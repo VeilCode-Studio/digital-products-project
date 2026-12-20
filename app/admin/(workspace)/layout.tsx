@@ -63,6 +63,7 @@ export default async function WorkspaceLayout({
     <AdminShell
       owner={owner}
       platformAdmin={platformAdmin}
+      platformWorkspace={storeId === STORE_ID}
       featureFlags={flags}
       apps={apps}
       planProgress={billing !== undefined && !expired ? planProgress(billing, store.workspace_trial_started_at ?? null) : null}
