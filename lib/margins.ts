@@ -4,7 +4,8 @@ import { HttpError } from "./http";
 import { STORE_ID } from "./store-config";
 import { cardFee } from "./research.types";
 import { cjConfigured, cjPidFromUrl, cjVariantPrices, type CjVariantPrice } from "./cj";
-import { variantLabel } from "./storefront";
+import { variantLabel, storefrontMediaBase } from "./storefront";
+import { parseStorePage } from "./store-page";
 import type { CatalogProduct, ProductVariant } from "./catalog.types";
 import type { Order } from "./database.types";
 
@@ -25,7 +26,7 @@ const DAY = 86400_000;
 export type CostVariant = ProductVariant;
 export type Supplier = "cj" | "aliexpress" | "alibaba" | "other" | null;
 export type MarginRow = {
-  variantId: string; productId: string; productName: string; productSlug: string; live: boolean; label: string;
+  variantId: string; productId: string; productName: string; productSlug: string; productImage: string | null; sku: string | null; live: boolean; label: string;
   price: number; currency: string; unitCost: number | null; supplierShipping: number | null; margin: number | null; profit: number | null;
   costSource: CostVariant["cost_source"] | null; costUpdatedAt: string | null;
   supplierUrl: string | null; supplier: Supplier; checkedAt: string | null; checkDue: boolean; alert: string | null;
@@ -55,6 +56,15 @@ export function checkDue(variant: Pick<CostVariant, "supplier_url" | "supplier_c
   return !variant.supplier_checked_at || now - Date.parse(variant.supplier_checked_at) >= CHECK_EVERY_DAYS * DAY;
 }
 
+/** The product’s first hero image, for the thumbnail in the list. */
+function productImage(product: CatalogProduct): string | null {
+  try {
+    const hero = parseStorePage(product.page, product.store_id, product.id).sections.find((section) => section.type === "hero" && section.enabled);
+    const image = hero?.type === "hero" ? hero.data.media.find((item) => item.kind === "image") : undefined;
+    return image ? storefrontMediaBase() + image.path : null;
+  } catch { return null; }
+}
+
 export async function listMarginRows(now = Date.now(), storeId = STORE_ID): Promise<MarginRow[]> {
   const db = getSupabase();
   const { data: products, error } = await db.from("products").select("*").eq("store_id", storeId).eq("kind", "physical").order("sort_order");
@@ -64,12 +74,13 @@ export async function listMarginRows(now = Date.now(), storeId = STORE_ID): Prom
   const { data: variants, error: variantError } = await db.from("product_variants").select("*").eq("store_id", storeId).in("product_id", list.map((product) => product.id)).order("position");
   if (variantError) throw new HttpError(503, "Margins are temporarily unavailable.");
   const byProduct = new Map(list.map((product) => [product.id, product]));
+  const images = new Map(list.map((product) => [product.id, productImage(product)]));
   return ((variants ?? []) as CostVariant[]).filter((variant) => variant.active).flatMap((variant) => {
     const product = byProduct.get(variant.product_id);
     if (!product) return [];
     const { profit, margin } = unitMargin(variant.price_amount, variant.unit_cost, variant.supplier_shipping);
     return [{
-      variantId: variant.id, productId: product.id, productName: product.name, productSlug: product.slug, live: product.status === "published",
+      variantId: variant.id, productId: product.id, productName: product.name, productSlug: product.slug, productImage: images.get(product.id) ?? null, sku: variant.sku ?? null, live: product.status === "published",
       label: variantLabel(variant.options ?? {}) || "Default", price: variant.price_amount, currency: product.currency,
       unitCost: variant.unit_cost ?? null, supplierShipping: variant.supplier_shipping ?? null, margin, profit,
       costSource: variant.cost_source ?? null, costUpdatedAt: variant.cost_updated_at ?? null,

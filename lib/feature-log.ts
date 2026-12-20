@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Margins: one searchable product list", area: "Sell", added: "2026-12-20", href: "/admin/margins",
+    summary: "Margins is now one compact list with a row per product, however many you have: tabs for low margin, loss making, healthy, needs a cost and needs a check, search by name or SKU, supplier filter, sorting, paging, a target margin you choose, and CSV export. Open a row to edit each variant’s cost and supplier shipping." },
   { name: "Suppliers on Connections", area: "Sell", added: "2026-12-20", href: "/admin/connections",
     summary: "Connections → Accounts now has a Suppliers section on PodStore’s own workspace: the CJ wallet balance, orders waiting and what they need, what one order costs, any failing CJ alert, and links to top up, the wallet details and the fulfilment queue." },
   { name: "TikTok and Meta pixels on storefronts", area: "Grow", added: "2026-12-20", href: "/admin/tracking",
