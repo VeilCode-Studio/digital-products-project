@@ -103,5 +103,17 @@
   .admin-shell .mg-name-cell { min-width: 0; gap: 6px; }
   .admin-shell .mg-edit, .admin-shell .mg-list th:last-child, .admin-shell .mg-hide-xs, .admin-shell .mg-thumb, .admin-shell .mg-flagdot { display: none; }
   .admin-shell .mg-detail > td { padding: 0 14px 14px !important; }
+  /* Variants stack as cards: name, then cost and shipping side by side, then margin and supplier. */
+  .admin-shell .mg-variants, .admin-shell .mg-variants tbody { display: block; border: 0; background: transparent; }
+  .admin-shell .mg-variants thead { display: none; }
+  .admin-shell .mg-variants tr { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 10px; padding: 14px; border: 1px solid var(--ad-edge); border-radius: 12px; background: #fff; }
+  .admin-shell .mg-variants td { display: block; padding: 0; border: 0; min-width: 0; }
+  .admin-shell .mg-variants td:first-child, .admin-shell .mg-variants td.mg-act { grid-column: 1 / -1; }
+  .admin-shell .mg-variants td.mg-act { text-align: left; }
+  .admin-shell .mg-variants td.mg-act:empty { display: none; }
+  .admin-shell .mg-variants td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 5px; font-size: 11.5px; font-weight: 600; color: var(--ad-soft); }
+  .admin-shell .mg-variants .mg-money { width: 100%; }
+  .admin-shell .mg-variants tr.mg-flag td:first-child { box-shadow: none; }
+  .admin-shell .mg-variants tr.mg-flag { border-color: #f4a09a; }
   .admin-shell .mg-pager { padding-inline: 18px; }
 }
