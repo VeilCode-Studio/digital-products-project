@@ -2,6 +2,7 @@
 // checkout attempts; dates are UTC, like the rest of the workspace. The maths lives in computeAnalytics
 // so it can be checked without a database.
 import type { Order } from "./database.types";
+import { saleSource, SALE_SOURCE_LABELS, type Arrival, type SaleSource } from "./arrival";
 import type { Checkout } from "./catalog.types";
 
 export const RANGES = { "7d": "Last 7 days", "30d": "Last 30 days", "90d": "Last 90 days", "12m": "Last 12 months", custom: "Custom range" } as const;
@@ -66,8 +67,12 @@ function nextBucket(time: number, granularity: Granularity) {
   return date.getTime();
 }
 
-export type AnalyticsOrder = Pick<Order, "id" | "product_id" | "email" | "amount_total" | "currency" | "created_at" | "kind" | "product_snapshot" | "physical_snapshot" | "shipping_address" | "fulfillment_status" | "shipped_at" | "cancelled_at" | "refunded_amount">;
+export type AnalyticsOrder = Pick<Order, "id" | "stripe_session_id" | "discount_code" | "product_id" | "email" | "amount_total" | "currency" | "created_at" | "kind" | "product_snapshot" | "physical_snapshot" | "shipping_address" | "fulfillment_status" | "shipped_at" | "cancelled_at" | "refunded_amount">;
 export type AnalyticsCheckout = Pick<Checkout, "id" | "product_id" | "created_at" | "kind" | "expired_at" | "recovered_at" | "stripe_session_id">;
+
+/** What each order's checkout recorded about where the shopper came from, and which codes belong to pop-ups. */
+export type SourceLookups = { checkouts: Map<string, { affiliate_code: string | null; link_slug: string | null; arrival: Arrival | null }>; popupCodes: Set<string> };
+export type SourceRow = { key: SaleSource; label: string; orders: number; revenue: number; share: number; top: { name: string; orders: number }[] };
 
 export type TrendPoint = { key: string; label: string; revenue: number; orders: number; previousRevenue: number; previousOrders: number };
 export type Metric = { value: number; previous: number; change: number | null };
@@ -86,6 +91,8 @@ export type Analytics = {
   customers: { unique: number; repeat: number; repeatRate: number | null };
   fulfilment: { physicalOrders: number; shipped: number; cancelled: number; medianHoursToShip: number | null };
   regions: { name: string; orders: number; revenue: number }[];
+  /** Sales by the one source each is credited to (lib/arrival.ts), most revenue first. */
+  sources: SourceRow[];
   refunds: { amount: number; orders: number };
 };
 
@@ -96,7 +103,7 @@ const change = (value: number, previous: number) => (previous ? (value - previou
 const metric = (value: number, previous: number): Metric => ({ value, previous, change: change(value, previous) });
 
 /** Everything the analytics page shows, from orders covering both periods and the period's checkouts. */
-export function computeAnalytics(allOrders: AnalyticsOrder[], allCheckouts: AnalyticsCheckout[], filters: Filters): Analytics {
+export function computeAnalytics(allOrders: AnalyticsOrder[], allCheckouts: AnalyticsCheckout[], filters: Filters, lookups: SourceLookups = { checkouts: new Map(), popupCodes: new Set() }): Analytics {
   const { start, end, prevStart, days } = periods(filters);
   const wanted = (item: { kind?: "digital" | "physical" | null; product_id: string }) =>
     (filters.kind === "all" || kindOf(item) === filters.kind) && (filters.product === "all" || item.product_id === filters.product);
@@ -180,8 +187,25 @@ export function computeAnalytics(allOrders: AnalyticsOrder[], allCheckouts: Anal
     regionMap.set(name, entry);
   }
 
+  const sourceMap = new Map<SaleSource, { orders: number; revenue: number; details: Map<string, number> }>();
+  for (const order of current) {
+    const checkout = lookups.checkouts.get(order.stripe_session_id);
+    const { source, detail } = saleSource({
+      affiliate: checkout?.affiliate_code ?? null, linkSlug: checkout?.link_slug ?? null, discountCode: order.discount_code ?? null,
+      popupCodes: lookups.popupCodes, arrival: checkout?.arrival ?? null, createdAt: order.created_at,
+    });
+    const entry = sourceMap.get(source) ?? { orders: 0, revenue: 0, details: new Map() };
+    entry.orders += 1; entry.revenue += order.amount_total ?? 0;
+    if (detail) entry.details.set(detail, (entry.details.get(detail) ?? 0) + 1);
+    sourceMap.set(source, entry);
+  }
+  const sources: SourceRow[] = [...sourceMap].map(([key, e]) => ({
+    key, label: SALE_SOURCE_LABELS[key], orders: e.orders, revenue: e.revenue, share: revenue ? e.revenue / revenue : 0,
+    top: [...e.details].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, orders]) => ({ name, orders })),
+  })).sort((a, b) => b.revenue - a.revenue || b.orders - a.orders);
+
   return {
-    currency, otherCurrencies: ranked.slice(1), granularity, trend, kpis, products,
+    currency, otherCurrencies: ranked.slice(1), granularity, trend, kpis, products, sources,
     split: { digital: gross(current.filter((order) => kindOf(order) === "digital")), physical: gross(physical) },
     weekdays, funnel,
     customers: { unique: counts.size, repeat, repeatRate: counts.size ? repeat / counts.size : null },

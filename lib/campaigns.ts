@@ -82,6 +82,29 @@ export async function showcaseProducts(ids: string[], storeId: string): Promise<
   })));
 }
 
+/**
+ * Tags the links that lead to this store (its products, and a button pointing at the same sites) so sales they
+ * bring in are credited to the campaign in Analytics (lib/arrival.ts). Links to other sites are left as written.
+ */
+export function tagCampaignLinks<T extends Pick<EmailCampaign, "subject" | "button_url">>(campaign: T, products: ShowcaseProduct[]): { campaign: T; products: ShowcaseProduct[] } {
+  const name = campaign.subject.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "campaign";
+  const hosts = new Set<string>();
+  const tagged = (url: string) => {
+    try {
+      const u = new URL(url);
+      u.searchParams.set("utm_source", "email"); u.searchParams.set("utm_medium", "email"); u.searchParams.set("utm_campaign", name);
+      return u.toString();
+    } catch { return url; }
+  };
+  for (const p of products) { try { hosts.add(new URL(p.url).host); } catch { /* not a link */ } }
+  try { hosts.add(new URL(getEnv().APP_URL).host); } catch { /* not configured */ }
+  const ownButton = (() => { try { return !!campaign.button_url && hosts.has(new URL(campaign.button_url).host); } catch { return false; } })();
+  return {
+    campaign: ownButton && campaign.button_url ? { ...campaign, button_url: tagged(campaign.button_url) } : campaign,
+    products: products.map((p) => ({ ...p, url: tagged(p.url) })),
+  };
+}
+
 /** The email itself: paragraphs from blank lines, an optional button, and the unsubscribe footer. */
 export function buildCampaignEmail(
   campaign: Pick<EmailCampaign, "subject" | "body" | "button_label" | "button_url">,
@@ -282,7 +305,8 @@ export async function sendTestCampaign(id: unknown, to: unknown, storeId: string
   if (!deployment.production && !emailAllowed(to, deployment.emailAllowlist)) throw new HttpError(403, "Test emails outside production only go to addresses on the email allowlist.");
   const store = await getStore(storeId);
   const name = await senderFor(campaign, store.name, storeId);
-  const message = buildCampaignEmail(campaign, name, unsubscribeUrl("test"), await showcaseProducts(campaign.product_ids ?? [], storeId));
+  const linked = tagCampaignLinks(campaign, await showcaseProducts(campaign.product_ids ?? [], storeId));
+  const message = buildCampaignEmail(linked.campaign, name, unsubscribeUrl("test"), linked.products);
   const { error } = await resend.emails.send({
     from: `${senderName(name)} <orders@mail.veilcode.studio>`, replyTo: store.support_email || "support@veilcode.studio", to: to.trim(),
     ...message, subject: tag(`[Test] ${message.subject}`, deployment),
@@ -314,7 +338,9 @@ export async function sendCampaign(id: unknown, storeId: string) {
       ? "Nobody on the lists you chose can receive this yet. Choose another list, or wait for subscribers to confirm."
       : "Nobody can receive this yet. Subscribers appear here once they confirm they want your emails.");
   await db.from("email_campaigns").update({ status: "sending", recipients: eligible.length, updated_at: new Date().toISOString() }).eq("id", campaign.id).eq("store_id", storeId);
-  const [store, products] = await Promise.all([getStore(storeId), showcaseProducts(campaign.product_ids ?? [], storeId)]);
+  const [store, showcase] = await Promise.all([getStore(storeId), showcaseProducts(campaign.product_ids ?? [], storeId)]);
+  const linked = tagCampaignLinks(campaign, showcase);
+  const products = linked.products;
   const name = await senderFor(campaign, store.name, storeId);
   const from = `${senderName(name)} <orders@mail.veilcode.studio>`;
   const app = getEnv().APP_URL;
@@ -322,7 +348,7 @@ export async function sendCampaign(id: unknown, storeId: string) {
   for (let start = 0; start < Math.min(waiting.length, PER_REQUEST); start += BATCH) {
     const group = waiting.slice(start, Math.min(start + BATCH, PER_REQUEST));
     const { error } = await resend.batch.send(group.map((person) => {
-      const message = buildCampaignEmail(campaign, name, unsubscribeUrl(person.unsubscribe_token), products);
+      const message = buildCampaignEmail(linked.campaign, name, unsubscribeUrl(person.unsubscribe_token), products);
       const oneClick = new URL("/api/unsubscribe", app);
       oneClick.searchParams.set("token", person.unsubscribe_token);
       return {

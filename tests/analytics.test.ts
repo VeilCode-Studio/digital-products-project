@@ -5,7 +5,7 @@ const NOW = new Date("2026-11-19T15:00:00Z");
 let id = 0;
 function order(day: string, amount: number, extra: Partial<AnalyticsOrder> = {}): AnalyticsOrder {
   id += 1;
-  return { id: `o${id}`, product_id: "p1", email: `buyer${id}@example.com`, amount_total: amount, currency: "usd", created_at: `${day}T12:00:00Z`, kind: "digital",
+  return { id: `o${id}`, stripe_session_id: `cs_${id}`, discount_code: null, product_id: "p1", email: `buyer${id}@example.com`, amount_total: amount, currency: "usd", created_at: `${day}T12:00:00Z`, kind: "digital",
     product_snapshot: { name: "Guide", shortName: "Guide", emailSubject: "", storagePath: "", downloadFilename: "", templatesUrl: null },
     physical_snapshot: null, shipping_address: null, fulfillment_status: null, shipped_at: null, cancelled_at: null, refunded_amount: null, ...extra };
 }
