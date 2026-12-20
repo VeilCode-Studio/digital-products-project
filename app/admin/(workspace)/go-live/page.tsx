@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { workspaceForUser } from "@/lib/workspace";
+import { STORE_ID } from "@/lib/store-config";
 import { ownerPage } from "@/lib/auth";
 import { liveChecks } from "@/lib/go-live";
 import { NavSection } from "@/components/admin-nav";
@@ -10,6 +12,8 @@ export const metadata = { title: "Go-live checklist" };
 export default async function GoLivePage() {
   const owner = await ownerPage();
   const { storeId } = await workspaceForUser(owner.id);
+  // This checklist is about CJ and PodStore's own hosting; other workspaces follow the Setup guide.
+  if (storeId !== STORE_ID) redirect("/admin/setup");
   let live: Awaited<ReturnType<typeof liveChecks>> | null = null;
   try { live = await liveChecks(storeId); }
   catch (error) { console.error("Go-live checks unavailable", error instanceof Error ? error.message.slice(0, 200) : ""); }

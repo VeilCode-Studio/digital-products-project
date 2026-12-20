@@ -145,10 +145,14 @@ export function NavSection({ href }: { href: string }) {
   return null;
 }
 
+/** Pages only PodStore's own workspace has: its checklist covers CJ and the platform's hosting. */
+const PLATFORM_WORKSPACE_ONLY = new Set(["/admin/go-live"]);
+
 export function AdminNav({
   featureFlags,
   apps,
-}: { featureFlags?: PlatformFeatureFlags; apps?: readonly AppKey[] } = {}) {
+  platformWorkspace = false,
+}: { featureFlags?: PlatformFeatureFlags; apps?: readonly AppKey[]; platformWorkspace?: boolean } = {}) {
   const pathname = usePathname();
   const { override } = useContext(SectionContext);
   const fromUrl = sectionFor(pathname);
@@ -185,6 +189,7 @@ export function AdminNav({
           {group.links
             .filter(
               ({ href }) =>
+                (platformWorkspace || !PLATFORM_WORKSPACE_ONLY.has(href)) &&
                 (!FEATURE_NAV[href] ||
                   featureFlags?.[FEATURE_NAV[href]!] !== false) &&
                 // An app's page is listed once it's installed; until apps load, keep the link.
