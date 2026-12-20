@@ -11,6 +11,7 @@ import { PlanProgressChip } from "./plan-progress-chip";
 import type { PlanProgress } from "@/lib/plan-progress";
 import { monaSans } from "@/app/studio-fonts";
 import { SidebarToggle } from "./sidebar-toggle";
+import { GlobalSearch } from "./global-search";
 
 /**
  * The workspace frame: sidebar, top bar and content area. It is rendered once by the workspace layout
@@ -79,6 +80,7 @@ export function AdminShell({
               <span>Studio workspace</span>
             </div>
             <div className="admin-topbar-actions">
+              <GlobalSearch featureFlags={featureFlags} apps={apps} platformWorkspace={platformWorkspace} />
               {planProgress && <PlanProgressChip progress={planProgress} />}
               <Link
                 href={storefrontHref}

@@ -279,6 +279,7 @@ class Query implements PromiseLike<Result> {
   rowLimit = Infinity;
   within: [string, unknown[]][] = [];
   notNull: string[] = [];
+  anyOf: string[] = [];
   greater: [string, unknown][] = [];
   atLeast: [string, unknown][] = [];
   less: [string, unknown][] = [];
@@ -346,6 +347,11 @@ class Query implements PromiseLike<Result> {
   }
   not(key: string, operator: string, value: unknown) {
     if (operator === "is" && value === null) this.notNull.push(key);
+    return this;
+  }
+  // Only the `column.ilike.%text%` form, comma separated: all the search needs.
+  or(expression: string) {
+    this.anyOf.push(expression);
     return this;
   }
   order(key: string, options?: { ascending?: boolean }) {
@@ -614,7 +620,14 @@ class Query implements PromiseLike<Result> {
         ) &&
         this.nulls.every(([key, value]) => (row[key] ?? null) === value) &&
         this.within.every(([key, values]) => values.includes(row[key])) &&
-        this.notNull.every((key) => row[key] != null),
+        this.notNull.every((key) => row[key] != null) &&
+        this.anyOf.every((expression) =>
+          expression.split(",").some((term) => {
+            const [column, , pattern] = term.split(/\.(ilike)\./);
+            const needle = (pattern ?? "").replace(/%/g, "").toLowerCase();
+            return String(row[column] ?? "").toLowerCase().includes(needle);
+          }),
+        ),
     );
     if (this.operation === "delete") {
       const doomed = new Set(matches);
