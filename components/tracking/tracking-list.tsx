@@ -3,8 +3,8 @@
 import { useEffect, useState, useTransition } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, Search, Store } from "lucide-react";
-import { CHANNEL_NAMES, type ChannelCell, type ChannelKey, type TrackedSite } from "@/lib/ads-tracking";
-import { hasFilters, PAGE_SIZES, trackingHref, TRACKING_KEYS, type TrackingQuery, type TrackingTab } from "@/lib/ads-tracking-query";
+import type { ChannelCell, ChannelKey, TrackedSite } from "@/lib/ads-tracking";
+import { CHANNEL_NAMES, hasFilters, PAGE_SIZES, trackingHref, TRACKING_KEYS, type TrackingQuery, type TrackingTab } from "@/lib/ads-tracking-query";
 import { TrackingDrawer } from "./tracking-drawer";
 
 export type TrackingListData = {

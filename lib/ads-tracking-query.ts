@@ -4,6 +4,7 @@ import type { ChannelKey, TrackedSite } from "./ads-tracking";
 // Client-safe: the server filters with it and the page builds its links with it.
 
 export const TRACKING_KEYS: ChannelKey[] = ["tiktok", "meta", "pinterest", "google"];
+export const CHANNEL_NAMES: Record<ChannelKey, string> = { tiktok: "TikTok pixel", meta: "Meta pixel", pinterest: "Pinterest tag", google: "Google feed" };
 export const PAGE_SIZES = [5, 10, 25, 50] as const;
 export const DEFAULT_PAGE_SIZE = 10;
 

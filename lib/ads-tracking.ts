@@ -7,7 +7,7 @@ import { pixelsWithServerEvents } from "./tiktok";
 import { metaPixelsWithServerEvents } from "./meta";
 import { pinterestConfigured, pinterestTracking } from "./pinterest";
 import { feedPath } from "./google-feed";
-import { filterSites, paginate, type TrackingQuery } from "./ads-tracking-query";
+import { CHANNEL_NAMES, filterSites, paginate, type TrackingQuery } from "./ads-tracking-query";
 
 export type ChannelKey = "tiktok" | "meta" | "pinterest" | "google";
 /** server: browser and server events; browser: browser only; off: not set up; none: this channel doesn't apply here. */
@@ -31,7 +31,7 @@ export type TrackedSite = {
 };
 export type ChannelSummary = { key: ChannelKey; name: string; what: string; on: number; of: number; server: boolean; setupHref: string | null; setupLabel: string | null };
 
-export const CHANNEL_NAMES: Record<ChannelKey, string> = { tiktok: "TikTok pixel", meta: "Meta pixel", pinterest: "Pinterest tag", google: "Google feed" };
+export { CHANNEL_NAMES };
 
 type StorefrontRow = {
   id: string; tiktok_pixel_id?: string | null; meta_pixel_id?: string | null;
