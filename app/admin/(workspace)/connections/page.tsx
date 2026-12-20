@@ -8,6 +8,8 @@ import { connectedAccounts } from "@/lib/connected-accounts";
 import { NavSection } from "@/components/admin-nav";
 import { ConnectionsView } from "@/components/connections/connections-view";
 import { AccountsView } from "@/components/connections/accounts-view";
+import { SuppliersView } from "@/components/connections/suppliers-view";
+import { supplierSummary } from "@/lib/suppliers";
 import { AssistantCluster } from "@/components/connections/assistant-cluster";
 import "../../connections.css";
 
@@ -38,9 +40,14 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
       <nav className="conn-page-tabs" aria-label="Connections">
         {tabs.map((t) => <Link key={t.key} href={t.href} aria-current={tab === t.key ? "page" : undefined} className={tab === t.key ? "is-active" : ""}>{t.label}</Link>)}
       </nav>
-      {tab === "accounts" ? <AccountsView accounts={await connectedAccounts(storeId)} /> : await assistants(storeId)}
+      {tab === "accounts" ? await accounts(storeId) : await assistants(storeId)}
     </>
   );
+}
+
+async function accounts(storeId: string) {
+  const [list, suppliers] = await Promise.all([connectedAccounts(storeId), supplierSummary(storeId)]);
+  return <><AccountsView accounts={list} />{suppliers && <SuppliersView summary={suppliers} />}</>;
 }
 
 async function assistants(storeId: string) {
