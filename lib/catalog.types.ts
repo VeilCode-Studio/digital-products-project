@@ -228,6 +228,8 @@ export type Checkout = {
   link_slug?: string | null;
   /** The affiliate whose link the shopper came through (lib/affiliates.ts). */
   affiliate_code?: string | null;
+  /** Where the shopper arrived from: link tags, ad click, referring site (lib/arrival.ts). */
+  arrival?: import("./arrival").Arrival | null;
   /** An address given in the storefront bag for one reminder if checkout isn't finished (lib/bag-reminders.ts). */
   reminder_email?: string | null;
   reminder_sent_at?: string | null;

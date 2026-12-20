@@ -1,6 +1,7 @@
 import { ArrowDownRight, ArrowUpRight, Minus, ShoppingBag } from "lucide-react";
 import type { Analytics, Metric } from "@/lib/analytics";
 import { formatMoney } from "@/lib/store-config";
+import { SaleSources } from "./sale-sources";
 import { TrendChart } from "./trend-chart";
 
 const percent = (value: number | null, digits = 0) => (value === null ? "—" : `${(value * 100).toFixed(digits)}%`);
@@ -50,6 +51,8 @@ export function AnalyticsReport({ data }: { data: Analytics & { truncated?: bool
       {empty ? <div className="empty-state"><ShoppingBag size={28} /><h3>No sales in this period yet.</h3><p>Try a longer period, or clear the type and product filters.</p></div>
         : <TrendChart points={data.trend} currency={data.currency} granularity={data.granularity} />}
     </section>
+
+    {!empty && <SaleSources rows={data.sources} money={money} />}
 
     <div className="an-split">
       <section className="workspace-panel">

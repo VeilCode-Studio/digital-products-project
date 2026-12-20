@@ -192,7 +192,7 @@ export async function popupSignup(body: Record<string, unknown>, storeId: string
   if (typeof body.website === "string" && body.website.trim()) return { ok: true, code: null };
   const popup = await ownPopup(body.popupId, storeId).catch(() => null);
   if (!popup || !campaignRunning(popup) || popup.content.offer !== "email") throw new HttpError(410, "This offer has ended.");
-  await subscribeNewsletter({ email: body.email, storefrontId: body.storefrontId }, storeId);
+  await subscribeNewsletter({ email: body.email, storefrontId: body.storefrontId }, storeId, "popup");
   await getSupabase().rpc("popup_campaign_count", { p_id: popup.id, p_store: storeId, p_kind: "signup" });
   return { ok: true, code: popup.discount_code };
 }

@@ -14,6 +14,12 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Analytics: where sales came from", area: "Grow", added: "2026-12-20", href: "/admin/analytics",
+    summary: "Analytics shows the revenue each source brings in: affiliates, pop-ups, short links, email campaigns, Pinterest, TikTok, Facebook and Instagram, Google, other websites and discount codes, with the campaigns, codes and links behind each. Each sale counts once, for the most specific source. Shoppers’ arrivals (link tags, ad clicks and referring sites) are recorded from 20 December 2026, email campaign links to your store are tagged automatically, and pop-up sign-ups are now labelled apart from newsletter ones." },
+  { name: "Ads tracking", area: "Grow", added: "2026-12-20", href: "/admin/tracking",
+    summary: "One page for every pixel, tag and product feed: TikTok, Meta, Pinterest and Google, across every storefront and single-product store, showing which send server events, which run in the browser only and which are not set up, with a link straight to the setting." },
+  { name: "Fulfilment: one queue with Printful", area: "Sell", added: "2026-12-20", href: "/admin/fulfillment",
+    summary: "Fulfilment now handles every physical order, CJ and Printful alike. Printful orders show their state on the card with Send to Printful, Try again and Check for updates, a banner lists the ones waiting on you, and Printful items are no longer flagged as missing a supplier link." },
   { name: "Connections: Accounts and Assistants", area: "Grow", added: "2026-12-20", href: "/admin/connections",
     summary: "Connections now opens on Accounts: Stripe, Printful, Pinterest and, on PodStore’s own workspace, CJ and the Meta Ad Library, each with its state (connected, needs attention, not connected, app not installed, built in), who it is, and a link to connect or manage it on its own page. Assistants (Claude, ChatGPT, Gemini and their tools) is the second tab, unchanged. Connections stays in the menu even when assistants are switched off." },
   { name: "Research hub: Pinterest Trends and next steps on every idea", area: "Grow", added: "2026-12-20", href: "/admin/research",
