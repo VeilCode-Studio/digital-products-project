@@ -4,6 +4,7 @@ import { ownerPage } from "@/lib/auth";
 import { workspaceForUser } from "@/lib/workspace";
 import { adsTracking, CHANNEL_NAMES, type ChannelCell, type ChannelKey } from "@/lib/ads-tracking";
 import { NavSection } from "@/components/admin-nav";
+import { PixelCell } from "@/components/tracking/pixel-cell";
 import "../../tracking.css";
 
 export const dynamic = "force-dynamic";
@@ -13,8 +14,10 @@ const ICONS: Record<ChannelKey, typeof Pin> = { tiktok: Clapperboard, meta: Mega
 const KEYS: ChannelKey[] = ["tiktok", "meta", "pinterest", "google"];
 const STATE_LABELS = { server: "Browser + server", browser: "Browser only", off: "Off", none: "Not here" } as const;
 
-function Cell({ cell, channel }: { cell: ChannelCell; channel: ChannelKey }) {
+function Cell({ cell, channel, siteName }: { cell: ChannelCell; channel: ChannelKey; siteName: string }) {
   const label = channel === "google" && cell.state === "server" ? "Feed ready" : STATE_LABELS[cell.state];
+  if (cell.edit) return <PixelCell storefrontId={cell.edit.storefrontId} storefrontName={siteName} channel={cell.edit.channel} pixelId={cell.edit.pixelId}
+    label={cell.edit.pixelId ? label : "Add pixel"} detail={cell.detail} state={cell.state} channelName={CHANNEL_NAMES[channel]} />;
   const body = <><span className="trk-dot" aria-hidden="true" /><span className="trk-cell-text"><span className="trk-cell-label">{label}</span><small>{cell.detail}</small></span></>;
   const props = { className: `trk-cell is-${cell.state}`, "data-channel": CHANNEL_NAMES[channel] };
   if (!cell.href) return <div {...props}>{body}</div>;
@@ -40,12 +43,12 @@ export default async function TrackingPage() {
         const share = c.of ? c.on / c.of : 0;
         return <article key={c.key} className={`trk-channel is-${c.key}`}>
           <header><span className="trk-channel-icon"><Icon size={18} aria-hidden="true" /></span><h2>{c.name}</h2></header>
-          {c.of === 0 ? <p className="trk-channel-count is-none">No single-product stores yet</p>
+          {c.of === 0 ? <p className="trk-channel-count is-none">Nowhere to add it yet</p>
             : <p className="trk-channel-count"><strong>{c.on}</strong> of {c.of} {c.of === 1 ? "place" : "places"}</p>}
           <div className="trk-meter" role="img" aria-label={`${c.on} of ${c.of} set up`}><span style={{ width: `${Math.round(share * 100)}%` }} /></div>
           <p className="trk-channel-what">{c.what}</p>
           <footer>
-            <span className={`trk-tag ${c.server ? "is-server" : c.on ? "is-browser" : "is-off"}`}>{c.server ? (c.key === "google" ? "Feed live" : "Server events on") : c.on ? "Browser only" : c.of === 0 ? "Not available here" : "Not set up"}</span>
+            <span className={`trk-tag ${c.server ? "is-server" : c.on ? "is-browser" : "is-off"}`}>{c.server ? (c.key === "google" ? "Feed live" : "Server events on") : c.on ? "Browser only" : c.of === 0 ? "Nothing to track yet" : "Not set up"}</span>
             {c.setupHref && <Link href={c.setupHref} className="trk-channel-link">{c.setupLabel} <ArrowRight size={13} aria-hidden="true" /></Link>}
           </footer>
         </article>;
@@ -67,7 +70,7 @@ export default async function TrackingPage() {
               <span className="trk-site-icon" aria-hidden="true">{s.kind === "storefront" ? <LayoutGrid size={16} /> : <Store size={16} />}</span>
               <span><strong>{s.name}</strong><small>{s.kind === "storefront" ? "Storefront" : "Single-product store"}{s.published ? "" : " · draft"}</small></span>
             </div>
-            {KEYS.map((k) => <div key={k} role="cell"><Cell cell={s.channels[k]} channel={k} /></div>)}
+            {KEYS.map((k) => <div key={k} role="cell"><Cell cell={s.channels[k]} channel={k} siteName={s.name} /></div>)}
           </div>)}
         </div>}
     </section>

@@ -58,3 +58,18 @@
   .admin-shell .trk-row { grid-template-columns: 1fr; }
 }
 .admin-shell .trk-channel-count.is-none { display: flex; align-items: center; min-height: 31px; line-height: 1.35; }
+
+/* The storefront pixel editor (rendered in a portal, outside .admin-shell) */
+.admin-shell button.trk-cell { width: 100%; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.trk-dialog { max-width: 460px; padding: 22px; border-radius: 16px; font-family: var(--font-mona), system-ui, sans-serif; }
+.trk-dialog [data-slot="dialog-title"] { font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
+.trk-dialog [data-slot="dialog-description"] { font-size: 13px; line-height: 1.55; color: #6b707b; }
+.trk-dialog-form { display: grid; gap: 10px; }
+.trk-dialog-field { display: grid; gap: 6px; margin: 0; font-size: 12.5px; font-weight: 600; color: #20232b; }
+.trk-dialog-field input { height: 40px; margin: 0; padding: 0 12px; border: 1px solid #e3e6ec; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 500; letter-spacing: .02em; color: #20232b; outline: 0; transition: border-color .2s ease, box-shadow .2s ease; }
+.trk-dialog-field input:focus { border-color: #2b59ff; box-shadow: 0 0 0 3px #2b59ff1f; }
+.trk-dialog-field input[aria-invalid] { border-color: #d92d20; }
+.trk-dialog-help { margin: 0; padding: 10px 12px; border-radius: 10px; background: #f6f7fa; font-size: 12px; line-height: 1.5; color: #6b707b; }
+.trk-dialog-error { margin: 0; font-size: 12.5px; color: #b42318; }
+.trk-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+.trk-dialog-actions .trk-remove { margin-right: auto; color: #b42318; }

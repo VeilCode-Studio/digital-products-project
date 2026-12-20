@@ -12,16 +12,20 @@ import { feedPath } from "./google-feed";
 export type ChannelKey = "tiktok" | "meta" | "pinterest" | "google";
 /** server: browser and server events; browser: browser only; off: not set up; none: this channel doesn't apply here. */
 export type ChannelState = "server" | "browser" | "off" | "none";
-export type ChannelCell = { state: ChannelState; detail: string; href: string | null; external?: boolean };
+export type ChannelCell = {
+  state: ChannelState; detail: string; href: string | null; external?: boolean;
+  /** A storefront pixel edited right on the page (components/tracking/pixel-cell.tsx). */
+  edit?: { storefrontId: string; channel: "tiktok" | "meta"; pixelId: string | null };
+};
 export type TrackedSite = { id: string; name: string; kind: "storefront" | "store"; published: boolean; channels: Record<ChannelKey, ChannelCell> };
 export type ChannelSummary = { key: ChannelKey; name: string; what: string; on: number; of: number; server: boolean; setupHref: string | null; setupLabel: string | null };
 
 export const CHANNEL_NAMES: Record<ChannelKey, string> = { tiktok: "TikTok pixel", meta: "Meta pixel", pinterest: "Pinterest tag", google: "Google feed" };
 
 /**
- * Every place a workspace sells, with each ad channel's measurement: TikTok and Meta pixels (set per single-product
- * store), the Pinterest tag (per storefront, in the Pinterest app) and the Google Shopping feed (Search & SEO app).
- * Each cell links to where that setting is changed; nothing is edited here.
+ * Every place a workspace sells, with each ad channel's measurement: TikTok and Meta pixels (per storefront, edited
+ * here, and per single-product store, in its Brand tab), the Pinterest tag (per storefront, in the Pinterest app) and
+ * the Google Shopping feed (Search & SEO app). Other cells link to where that setting is changed.
  */
 export async function adsTracking(storeId: string): Promise<{ sites: TrackedSite[]; channels: ChannelSummary[] }> {
   const platform = storeId === STORE_ID;
@@ -36,6 +40,11 @@ export async function adsTracking(storeId: string): Promise<{ sites: TrackedSite
   const metaServer = new Set(platform ? metaPixelsWithServerEvents() : []);
   const none = (detail: string): ChannelCell => ({ state: "none", detail, href: null });
   const sites: TrackedSite[] = [];
+  // Storefront pixels run in the browser; server purchase events exist only for single-product stores' pixels.
+  const sitePixel = (storefrontId: string, channel: "tiktok" | "meta", id: string | null): ChannelCell => ({
+    state: id ? "browser" : "off", href: null, edit: { storefrontId, channel, pixelId: id },
+    detail: id ? `Pixel ${id} · browser only` : `Add your ${channel === "tiktok" ? "TikTok" : "Meta"} pixel ID`,
+  });
 
   for (const row of storefronts) {
     const site = row.site_published ?? row.site_draft;
@@ -45,8 +54,8 @@ export async function adsTracking(storeId: string): Promise<{ sites: TrackedSite
     sites.push({
       id: row.id, name: site.name || "Untitled storefront", kind: "storefront", published,
       channels: {
-        tiktok: none("Pixels are set on single-product stores for now."),
-        meta: none("Pixels are set on single-product stores for now."),
+        tiktok: sitePixel(row.id, "tiktok", row.tiktok_pixel_id ?? null),
+        meta: sitePixel(row.id, "meta", row.meta_pixel_id ?? null),
         pinterest: !pinterestApp ? { state: "off", detail: "Install the Pinterest app to add the tag.", href: "/admin/pinterest" }
           : tag?.tagId ? { state: tag.server ? "server" : "browser", detail: tag.server ? "Tag and server purchase events" : "Tag only: add the conversion token for server events", href: "/admin/pinterest?tab=settings" }
           : { state: "off", detail: "Add your Pinterest tag ID in the Pinterest app.", href: "/admin/pinterest?tab=settings" },

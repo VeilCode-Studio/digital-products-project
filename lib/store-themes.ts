@@ -55,6 +55,20 @@ export type Brand = {
 
 export class BrandError extends Error {}
 
+/** A TikTok pixel ID as TikTok Events Manager shows it, or null when left empty. */
+export function parseTikTokPixelId(value: unknown) {
+  const id = typeof value === "string" && value.trim() ? value.trim().toUpperCase() : null;
+  if (id && !/^[A-Z0-9]{10,32}$/.test(id)) throw new BrandError("The TikTok pixel ID is the code of letters and numbers shown in TikTok Events Manager, like C4ABCD1234EFGH5678IJ.");
+  return id;
+}
+
+/** A Meta pixel (dataset) ID as Meta Events Manager shows it, or null when left empty. */
+export function parseMetaPixelId(value: unknown) {
+  const id = typeof value === "string" && value.trim() ? value.replace(/\s/g, "") : null;
+  if (id && !/^\d{10,20}$/.test(id)) throw new BrandError("The Meta pixel ID is the number shown in Meta Events Manager under Data sources, like 1234567890123456.");
+  return id;
+}
+
 /** Validates brand settings. Logo must be in this product's storefront folder. */
 export function parseBrand(value: unknown, storeId: string, productId: string): Brand {
   const raw = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -72,10 +86,8 @@ export function parseBrand(value: unknown, storeId: string, productId: string): 
   if (accent && !/^#[0-9a-f]{6}$/.test(accent)) throw new BrandError("Accent colour must be a hex colour like #7c5cff.");
   const supportEmail = typeof raw.supportEmail === "string" && raw.supportEmail.trim() ? raw.supportEmail.trim() : null;
   if (supportEmail && (supportEmail.length > 254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(supportEmail))) throw new BrandError("Enter a valid brand support email.");
-  const tiktokPixelId = typeof raw.tiktokPixelId === "string" && raw.tiktokPixelId.trim() ? raw.tiktokPixelId.trim().toUpperCase() : null;
-  if (tiktokPixelId && !/^[A-Z0-9]{10,32}$/.test(tiktokPixelId)) throw new BrandError("The TikTok pixel ID is the code of letters and numbers shown in TikTok Events Manager, like C4ABCD1234EFGH5678IJ.");
-  const metaPixelId = typeof raw.metaPixelId === "string" && raw.metaPixelId.trim() ? raw.metaPixelId.replace(/\s/g, "") : null;
-  if (metaPixelId && !/^\d{10,20}$/.test(metaPixelId)) throw new BrandError("The Meta pixel ID is the number shown in Meta Events Manager under Data sources, like 1234567890123456.");
+  const tiktokPixelId = parseTikTokPixelId(raw.tiktokPixelId);
+  const metaPixelId = parseMetaPixelId(raw.metaPixelId);
   let look: SiteLook | null = null;
   if (raw.look != null) {
     try { look = parseSiteLook(raw.look); }
