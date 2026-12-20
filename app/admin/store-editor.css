@@ -54,7 +54,7 @@
 .se-label { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
 .se-label-text { display: block; font-size: 12px; font-weight: 550; line-height: 1.6; }
 .se-required { color: var(--se-danger); }
-.se-count { color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.se-count { color: var(--muted); font-size: 10px; }
 .se-count.is-over { color: var(--se-danger); font-weight: 600; }
 .se .se-help-top { margin: 2px 0 10px; }
 .se input[aria-invalid="true"] { border-color: var(--se-danger); }

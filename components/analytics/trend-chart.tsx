@@ -42,10 +42,13 @@ export function TrendChart({ points, currency, granularity }: { points: TrendPoi
 
   return <div className="an-chart">
     <div className="an-chart-head">
+      <div className="an-chart-title"><h2>Sales trend</h2><p>By {granularity}, compared with the period just before.</p></div>
+      <div className="an-chart-controls">
       <div className="an-segment" role="radiogroup" aria-label="Chart metric">
         {(["revenue", "orders"] as const).map((key) => <button key={key} type="button" role="radio" aria-checked={metric === key} className={metric === key ? "active" : ""} onClick={() => setMetric(key)}>{key === "revenue" ? "Revenue" : "Orders"}</button>)}
       </div>
       <div className="an-legend" aria-hidden="true"><span><i className="an-key-now" />This period</span><span><i className="an-key-prev" />Previous period</span></div>
+      </div>
     </div>
     <div className="an-chart-wrap" ref={wrap} onPointerLeave={() => setHover(null)}>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${metric === "revenue" ? "Revenue" : "Orders"} per ${granularity}`}
@@ -55,7 +58,7 @@ export function TrendChart({ points, currency, granularity }: { points: TrendPoi
           const index = Math.round(((position - PAD.left) / innerW) * (points.length - 1));
           setHover(Math.min(points.length - 1, Math.max(0, index)));
         }}>
-        <defs><linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#2b59ff" stopOpacity=".28" /><stop offset="100%" stopColor="#2b59ff" stopOpacity="0" /></linearGradient></defs>
+        <defs><linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#2b59ff" stopOpacity=".16" /><stop offset="100%" stopColor="#2b59ff" stopOpacity="0" /></linearGradient></defs>
         {Array.from({ length: Math.round(top / step) + 1 }, (_, index) => index * step).map((tick) => <g key={tick}>
           <line x1={PAD.left} x2={W - PAD.right} y1={y(tick)} y2={y(tick)} className="an-grid" />
           <text x={PAD.left - 10} y={y(tick)} dy="0.32em" textAnchor="end" className="an-axis">{short(tick)}</text>

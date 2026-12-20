@@ -61,7 +61,7 @@
 /* Fulfilment */
 .fulfil-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: -10px 0 22px; }
 .fulfil-tabs a { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 999px; background: white; color: var(--muted); font-size: 12px; text-decoration: none; }
-.fulfil-tabs a span { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--surface); font-size: 10px; text-align: center; font-variant-numeric: tabular-nums; }
+.fulfil-tabs a span { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--surface); font-size: 10px; text-align: center; }
 .fulfil-tabs a.active { border-color: var(--accent); background: var(--blue-wash); color: var(--foreground); }
 .fulfil-tabs a.active span { background: white; color: var(--accent); }
 .fulfil-card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 20px 24px; border-bottom: 1px solid var(--line); }
@@ -103,7 +103,7 @@
 .cj-plan { display: grid; gap: 10px; }
 .cj-lines { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
 .cj-lines li { display: flex; justify-content: space-between; gap: 10px; }
-.cj-lines li > span:last-child { text-align: right; font-variant-numeric: tabular-nums; }
+.cj-lines li > span:last-child { text-align: right; }
 .cj-lines small, .cj-methods small { display: block; color: var(--muted); font-size: 11px; }
 .cj-methods { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .cj-methods legend { margin-bottom: 6px; padding: 0; color: var(--muted); font-size: 11px; }
@@ -211,7 +211,7 @@
 .golive-group > header { padding: 20px 24px 6px; }
 .golive-group > header h2 { margin: 0 0 4px; font-size: 15px; font-weight: 600; letter-spacing: -.02em; }
 .golive-group > header p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }
-.golive-count { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--surface); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.golive-count { margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: var(--surface); font-size: 11px; white-space: nowrap; }
 .golive-list { margin: 0; padding: 8px 24px 16px; list-style: none; }
 .golive-item { display: grid; grid-template-columns: 22px minmax(0, 1fr); gap: 12px; padding: 14px 0; border-top: 1px solid var(--line); }
 .golive-item:first-child { border-top: 0; }

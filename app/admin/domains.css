@@ -94,12 +94,12 @@
 .domain-purchase-prices > div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
 .domain-purchase-prices dt { color: var(--muted); }
 .domain-purchase-prices dt span { white-space: nowrap; }
-.domain-purchase-prices dd { margin: 0; font-weight: 550; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.domain-purchase-prices dd { margin: 0; font-weight: 550; white-space: nowrap; }
 .domain-purchase-total { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
 .domain-purchase-total > div { display: grid; gap: 3px; }
 .domain-purchase-total span { font-size: 13px; font-weight: 600; }
 .domain-purchase-total small { color: var(--muted); font-size: 11px; }
-.domain-purchase-total > strong { font-size: 27px; font-weight: 600; line-height: 1.2; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+.domain-purchase-total > strong { font-size: 27px; font-weight: 600; line-height: 1.2; letter-spacing: -.035em; }
 .domain-purchase-renew { display: flex; align-items: flex-start; gap: 10px; margin: 0; cursor: pointer; }
 .domain-purchase-renew [data-slot="checkbox"] { flex: none; margin-top: 2px; }
 .domain-purchase-renew > span { display: grid; gap: 4px; }

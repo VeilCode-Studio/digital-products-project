@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Clock, Globe, Handshake, Link2, Mail, Megaphone, MousePointerClick, PanelTop, Pin, Search, Tag, Music2, type LucideIcon } from "lucide-react";
+import { ArrowRight, Clock, Info, Globe, Handshake, Link2, Mail, Megaphone, MousePointerClick, PanelTop, Pin, Search, Tag, Music2, type LucideIcon } from "lucide-react";
 import type { SourceRow } from "@/lib/analytics";
 import type { SaleSource } from "@/lib/arrival";
 
@@ -41,9 +41,9 @@ export function SaleSources({ rows, money }: { rows: SourceRow[]; money: (amount
         </div>
       </li>;
     })}</ol> : <p className="an-empty">No sales in this period yet.</p>}
-    <p className="an-sources-note">
+    <p className="an-sources-note"><Info size={14} aria-hidden /><span>
       {onlyUntracked ? "These orders came in before PodStore started recording sources on 20 December 2026. New sales will show where they came from. " : "Recorded since 20 December 2026. "}
       Order of credit: affiliate, pop-up code, short link, email campaign, then the site or ad the shopper arrived from, then a discount code.
-    </p>
+    </span></p>
   </section>;
 }

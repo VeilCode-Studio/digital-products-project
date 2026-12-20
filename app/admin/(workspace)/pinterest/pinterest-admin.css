@@ -76,12 +76,12 @@ textarea.pn-input { resize: vertical; line-height: 1.5; }
 .pn-cats button { grid-template-columns: minmax(0, 1.5fr) minmax(90px, 1fr) 62px 18px; }
 .pn-trend-row:hover, .pn-cats button:hover { background: #f8f9fc; }
 .pn-trend-row:focus-visible, .pn-cats button:focus-visible { outline: 2px solid #3458ee; outline-offset: -2px; border-radius: 8px; }
-.pn-rank { color: #8a92a3; font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+.pn-rank { color: #8a92a3; font-size: 12px; text-align: right; }
 .pn-kw { display: grid; gap: 2px; min-width: 0; }
 .pn-kw strong { overflow: hidden; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
 .pn-kw small { color: #3458ee; font-size: 12px; }
 .pn-kw small.pn-pod { color: #6b7385; }
-.pn-growth { display: grid; gap: 1px; color: #334155; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.pn-growth { display: grid; gap: 1px; color: #334155; font-size: 13px; font-weight: 600; }
 .pn-growth small { color: #8a92a3; font-size: 10.5px; font-weight: 550; text-transform: uppercase; letter-spacing: 0.04em; }
 .pn-growth.is-up { color: #15803d; }
 .pn-growth.is-down { color: #b42318; }
@@ -98,7 +98,7 @@ textarea.pn-input { resize: vertical; line-height: 1.5; }
 .pn-demo { display: grid; gap: 5px; margin: 0; }
 .pn-demo div { display: grid; grid-template-columns: 90px 1fr; gap: 8px; align-items: center; font-size: 12.5px; }
 .pn-demo dt { overflow: hidden; color: #4b5466; text-overflow: ellipsis; white-space: nowrap; }
-.pn-demo dd { display: flex; gap: 6px; align-items: center; margin: 0; color: #334155; font-variant-numeric: tabular-nums; }
+.pn-demo dd { display: flex; gap: 6px; align-items: center; margin: 0; color: #334155; }
 .pn-demo dd i { display: block; flex: 0 1 auto; max-width: 70%; height: 6px; border-radius: 99px; background: #e60023; opacity: 0.75; }
 .pn-demo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin-top: 16px; }
 .pn-fits { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -151,7 +151,7 @@ textarea.pn-input { resize: vertical; line-height: 1.5; }
 .pn-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
 .pn-metrics div { padding: 12px 14px; border-radius: 12px; background: #f8f9fc; }
 .pn-metrics dt { color: #6b7385; font-size: 12px; }
-.pn-metrics dd { margin: 4px 0 0; font-size: 20px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.pn-metrics dd { margin: 4px 0 0; font-size: 20px; font-weight: 650; letter-spacing: -0.02em; }
 .pn-checklist { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .pn-checklist > li { padding: 14px 16px; border: 1px solid #eceff5; border-radius: 12px; }
 .pn-check-head { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; justify-content: space-between; margin-bottom: 8px; }
