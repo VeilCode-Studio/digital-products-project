@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Ads tracking: search, filters, paging and a side drawer", area: "Grow", added: "2026-12-20", href: "/admin/tracking",
+    summary: "Ads tracking is now one compact table that stays the same height at 10 stores or 10,000: tabs for storefronts and single-product stores, search by name, product or ID, platform, setup and publication filters, 5 to 50 rows per page held in the address, a sticky header, and a short ID on every row so stores with the same name can be told apart. Open a row to set its pixels in a side drawer without leaving the list." },
   { name: "Margins: one searchable product list", area: "Sell", added: "2026-12-20", href: "/admin/margins",
     summary: "Margins is now one compact list with a row per product, however many you have: tabs for low margin, loss making, healthy, needs a cost and needs a check, search by name or SKU, supplier filter, sorting, paging, a target margin you choose, and CSV export. Open a row to edit each variant’s cost and supplier shipping." },
   { name: "Suppliers on Connections", area: "Sell", added: "2026-12-20", href: "/admin/connections",
