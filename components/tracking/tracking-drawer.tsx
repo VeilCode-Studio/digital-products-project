@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { ArrowUpRight, LayoutGrid, Store, X } from "lucide-react";
-import { CHANNEL_NAMES, type ChannelCell, type ChannelKey, type TrackedSite } from "@/lib/ads-tracking";
-import { TRACKING_KEYS } from "@/lib/ads-tracking-query";
+import type { ChannelCell, ChannelKey, TrackedSite } from "@/lib/ads-tracking";
+import { CHANNEL_NAMES, TRACKING_KEYS } from "@/lib/ads-tracking-query";
 import { ChannelLogo } from "./brand-logos";
 import { PixelEditor } from "./pixel-editor";
 
