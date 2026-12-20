@@ -88,11 +88,18 @@ export function GlobalSearch({ featureFlags, apps, platformWorkspace = false }: 
 
   const answered = remote.q === q;
   const hits = useMemo<SearchHit[]>(() => {
-    if (!searching) return recent.length ? recent : pages.filter((page) => !page.subtitle?.startsWith("Create")).slice(0, 8);
+    if (!searching) return [...recent, ...pages.filter((page) => page.group === "pages" && page.subtitle === "Page" && !recent.some((r) => r.href === page.href)).slice(0, 8)];
     const local = rankPages(pages.map((page) => ({ ...page, hint: page.subtitle ?? "", keywords: EXTRA_PAGES.find((extra) => extra.title === page.title)?.keywords ?? "" })), q, 7);
     return [...local, ...(answered ? remote.hits : [])];
   }, [searching, recent, pages, q, answered, remote.hits]);
-  const sections = useMemo(() => (searching ? groupHits(hits) : [{ group: "pages" as const, label: recent.length ? "Recent" : "Jump to", hits }]), [searching, hits, recent.length]);
+  const sections = useMemo(() => {
+    if (searching) return groupHits(hits);
+    const jump = hits.slice(recent.length);
+    return [
+      ...(recent.length ? [{ group: "pages" as const, label: "Recent", hits: hits.slice(0, recent.length) }] : []),
+      { group: "pages" as const, label: "Jump to", hits: jump },
+    ];
+  }, [searching, hits, recent.length]);
   const flat = sections.flatMap((section) => section.hits);
   const current = Math.min(active, Math.max(flat.length - 1, 0));
 
