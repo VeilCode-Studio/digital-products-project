@@ -10,7 +10,7 @@ function productName(order: Order) {
   if (item) return item.variantLabel ? `${item.name} · ${item.variantLabel} × ${item.quantity}` : `${item.name} × ${item.quantity}`;
   return order.product_snapshot?.name ?? order.product_id;
 }
-function status(order: Order) {
+export function status(order: Pick<Order,"kind"|"fulfillment_status"|"email_status">) {
   if (order.kind === "physical") {
     const label = FULFILLMENT_LABELS[order.fulfillment_status ?? "needs_ordering"];
     return <span className={`badge ${order.fulfillment_status === "shipped" || order.fulfillment_status === "delivered" ? "published" : "pending"}`}>{label}</span>;

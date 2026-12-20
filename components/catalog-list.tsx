@@ -11,7 +11,7 @@ import { storefrontMediaBase } from "@/lib/storefront";
 import { Button } from "@/components/ui/button";
 import { DeleteStoreButton } from "@/components/delete-store-button";
 
-function artwork(product: CatalogProduct): string | null {
+export function artwork(product: CatalogProduct): string | null {
   if (product.kind !== "physical") return product.cover_path ? `/api/products/${encodeURIComponent(product.id)}/cover/${product.revision}` : null;
   try {
     const page = parseStorePage(product.page, product.store_id, product.id);

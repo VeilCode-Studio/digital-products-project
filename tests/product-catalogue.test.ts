@@ -15,6 +15,11 @@ describe("the products list filters", () => {
     expect(parseCatalogueFilters({ type: "pod", in: "sf-1", status: "draft", q: "  mug " })).toEqual({ type: "pod", place: "sf-1", status: "draft", q: "mug" });
     expect(parseCatalogueFilters({ type: "boats", status: "x" })).toEqual({ type: "all", place: "all", status: "all", q: "" });
   });
+  it("matches variant SKU fragments without ignoring store filters", () => {
+    const rows = [{ ...items[1], skus: ["LIGHT-XL-112"] }];
+    expect(filterCatalogue(rows, parseCatalogueFilters({q:"xl-11"}))).toHaveLength(1);
+    expect(filterCatalogue(rows, parseCatalogueFilters({q:"xl-11",in:"sf-1"}))).toHaveLength(0);
+  });
   it("combines type, place, status and search", () => {
     const all = parseCatalogueFilters({});
     expect(filterCatalogue(items, all)).toHaveLength(3);

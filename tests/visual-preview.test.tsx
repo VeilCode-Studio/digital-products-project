@@ -4,7 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { resetFakes, seedProduct, seedPhysicalStore, seedPhysicalOrder, state, storageExists } from "./fakes";
+import { resetFakes, seedOrder, seedProduct, seedPhysicalStore, seedPhysicalOrder, state, storageExists } from "./fakes";
 import { startPhysicalCheckout } from "../lib/physical-checkout";
 import PhysicalThankYou from "../app/s/[slug]/thank-you/page";
 
@@ -90,17 +90,33 @@ it("loads related-product covers from the platform when the product page is on a
   expect(markup).toContain(`src="https://delivery.example.com/api/products/${suggestion.id}/cover/${suggestion.revision}"`);
 });
 
+it("keeps older orders visible and counts a full sales window beyond 100 orders", async () => {
+  resetFakes();
+  seedProduct();
+  const created_at = new Date(Date.now() - 40 * 86400000).toISOString();
+  for (let i = 0; i < 105; i++) seedOrder({created_at, amount_total: 250, email_status: "sent"});
+  const render = async (days: string) => renderToStaticMarkup(await Dashboard({searchParams: Promise.resolve({days})}));
+  const short = await render("14");
+  expect(short).toContain("No orders from");
+  expect(short).toContain("Latest 5 orders");
+  expect(short).toContain("$12.50");
+  const long = await render("90");
+  expect(long).toContain("$262.50");
+  expect(long).toContain("$2.50");
+});
+
 it("renders real store and owner pages with an isolated catalog for browser review", async () => {
   resetFakes();
   const product = seedProduct({ id: "lead-to-kickoff", slug: "lead-to-kickoff", name: "Lead to Kickoff: The Client Onboarding System", tagline: "Turn a new inquiry into a confident project kickoff.", description: "A practical guide and editable templates for the work between a new lead and a great kickoff.\n\nBuild a clear, repeatable process that makes every new client feel in good hands." });
   const { product: physical } = seedPhysicalStore({ name: "Mira Shell Crossbody Bag", status: "published" });
+  seedPhysicalOrder({product_id:physical.id});
   const views = {
     "settings.html": <AdminShell active="/admin/settings"><div className="settings-page"><div className="admin-page-heading settings-heading"><div><span className="eyebrow">MAKE YOURSELF AT HOME</span><h1>Store settings</h1><p>A few details that make this space yours.</p></div></div><SettingsForm store={state.stores[0]} /><PaymentSettings enabled configured livemode={false} connection={{ accountId: "acct_exampleStore", status: "connected", country: "GB", requirementsCount: 0 }} /></div></AdminShell>,
     "connections.html": <AdminShell active="/admin/connections"><div className="admin-page-heading conn-heading"><div className="conn-heading-copy"><span className="eyebrow">YOUR ASSISTANTS</span><h1>Connections</h1><p>Let Claude, ChatGPT, Gemini and their command-line tools read the store, research products and build drafts.</p></div><AssistantCluster /></div><ConnectionsView endpoint="https://delivery.example.com/api/mcp" initialConnections={[]} activity={[]} /></AdminShell>,
     "domains.html": <AdminShell active="/admin/domains"><div className="admin-page-heading"><div><span className="eyebrow">AN ADDRESS OF YOUR OWN</span><h1>Store domains</h1><p>Connect a memorable address to each product or physical store.</p></div></div><DomainsView domains={[]} products={[{ id: physical.id, name: physical.name, kind: "physical", status: "published" }]} ready purchasePreview purchaseMode="live" /></AdminShell>,
     "store-editor.html": <AdminShell active="/admin/products">{await EditProduct({ params: Promise.resolve({ id: physical.id }), searchParams: Promise.resolve({}) })}</AdminShell>,
     "index.html": await Home({ searchParams: Promise.resolve({ "landing-theme": "classic" }) }),
-    "dashboard.html": <AdminShell>{await Dashboard()}</AdminShell>,
+    "dashboard.html": <AdminShell>{await Dashboard({ searchParams: Promise.resolve({}) })}</AdminShell>,
     "products.html": <AdminShell active="/admin/products">{await ProductsPage({ searchParams: Promise.resolve({}) })}</AdminShell>,
     "stores.html": <AdminShell active="/admin/products">{await ProductsPage({ searchParams: Promise.resolve({ type: "physical" }) })}</AdminShell>,
     "product.html": await ProductPage({ params: Promise.resolve({ slug: product.slug }), searchParams: Promise.resolve({}) }),
@@ -118,7 +134,7 @@ it("renders real store and owner pages with an isolated catalog for browser revi
   for (const [filename, view] of Object.entries(views)) {
     const markup = renderToStaticMarkup(view);
     expect(markup).not.toContain("owner-token");
-    await writeFile(join(output, filename), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Local visual fixture</title><style>${css}${filename === "settings.html" ? settingsCss : filename === "connections.html" ? connectionCss : filename === "domains.html" ? domainCss : filename === "store-editor.html" ? editorCss : ["dashboard.html", "products.html", "stores.html", "payments.html", "payments-setup.html"].includes(filename) ? await readFile(join(process.cwd(), "app/admin-theme.css"), "utf8") : ""}</style></head><body>${markup}</body></html>`, "utf8");
+    await writeFile(join(output, filename), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Local visual fixture</title><style>${css}${filename === "settings.html" ? settingsCss : filename === "connections.html" ? connectionCss : filename === "domains.html" ? domainCss : filename === "store-editor.html" ? editorCss : ["dashboard.html", "products.html", "stores.html", "payments.html", "payments-setup.html"].includes(filename) ? (await Promise.all(["admin-theme.css","admin/products.css","admin/workspace-summary.css"].map(file=>readFile(join(process.cwd(),"app",file),"utf8")))).join("\n") : ""}</style></head><body>${markup}</body></html>`, "utf8");
   }
 }, 20_000); // Renders many full pages, so it needs longer than the default under a parallel run.
 

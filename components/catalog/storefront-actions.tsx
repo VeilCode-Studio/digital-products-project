@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, ArrowUpRight, Eye } from "lucide-react";
+import { Plus, ArrowUpRight, Eye, Store, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,10 +18,12 @@ export function CreateStorefrontButton({
   template,
   label = "New storefront",
   variant = "primary",
+  quick = false,
 }: {
   template?: { id: string; name: string };
   label?: string;
   variant?: "primary" | "secondary";
+  quick?: boolean;
 } = {}) {
   const [open, setOpen] = useState(false),
     [mode, setMode] = useState<StoreMode | null>(null),
@@ -32,10 +34,10 @@ export function CreateStorefrontButton({
   const router = useRouter();
   return (
     <>
-      <Button className={`button ${variant}`} onClick={() => setOpen(true)}>
+      {quick ? <Button variant="ghost" onClick={()=>setOpen(true)}><Store/>{label}<ArrowRight/></Button> : <Button className={`button ${variant}`} onClick={() => setOpen(true)}>
         <Plus size={17} />
         {label}
-      </Button>
+      </Button>}
       <Dialog open={open} onOpenChange={(v) => !pending && setOpen(v)}>
         <DialogContent className="storefront-create-dialog">
           <DialogTitle>A home for your next brand.</DialogTitle>
