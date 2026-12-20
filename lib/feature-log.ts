@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Suppliers on Connections", area: "Sell", added: "2026-12-20", href: "/admin/connections",
+    summary: "Connections → Accounts now has a Suppliers section on PodStore’s own workspace: the CJ wallet balance, orders waiting and what they need, what one order costs, any failing CJ alert, and links to top up, the wallet details and the fulfilment queue." },
   { name: "TikTok and Meta pixels on storefronts", area: "Grow", added: "2026-12-20", href: "/admin/tracking",
     summary: "Each storefront can now have its own TikTok and Meta pixel, added from Ads tracking. They load on every page of the storefront and report product views, items added to the bag, checkouts and purchases (counted once per order), with the storefront’s privacy policy and opt-out updated to match." },
   { name: "Products: one list for everything you sell", area: "Build", added: "2026-12-20", href: "/admin/products",
