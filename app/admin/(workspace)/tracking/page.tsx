@@ -40,11 +40,12 @@ export default async function TrackingPage() {
         const share = c.of ? c.on / c.of : 0;
         return <article key={c.key} className={`trk-channel is-${c.key}`}>
           <header><span className="trk-channel-icon"><Icon size={18} aria-hidden="true" /></span><h2>{c.name}</h2></header>
-          <p className="trk-channel-count"><strong>{c.on}</strong> of {c.of} {c.of === 1 ? "place" : "places"}</p>
+          {c.of === 0 ? <p className="trk-channel-count"><strong>—</strong> Set on single-product stores; you have none yet</p>
+            : <p className="trk-channel-count"><strong>{c.on}</strong> of {c.of} {c.of === 1 ? "place" : "places"}</p>}
           <div className="trk-meter" role="img" aria-label={`${c.on} of ${c.of} set up`}><span style={{ width: `${Math.round(share * 100)}%` }} /></div>
           <p className="trk-channel-what">{c.what}</p>
           <footer>
-            <span className={`trk-tag ${c.server ? "is-server" : c.on ? "is-browser" : "is-off"}`}>{c.server ? "Server events on" : c.on ? "Browser only" : "Not set up"}</span>
+            <span className={`trk-tag ${c.server ? "is-server" : c.on ? "is-browser" : "is-off"}`}>{c.server ? "Server events on" : c.on ? "Browser only" : c.of === 0 ? "Not available here" : "Not set up"}</span>
             {c.setupHref && <Link href={c.setupHref} className="trk-channel-link">{c.setupLabel} <ArrowRight size={13} aria-hidden="true" /></Link>}
           </footer>
         </article>;
