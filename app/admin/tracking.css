@@ -107,10 +107,10 @@
 @media (max-width: 560px) { .admin-shell .trk-channels { grid-template-columns: 1fr; } }
 
 /* The drawer renders in a portal, outside .admin-shell, so these are not scoped to it */
-.trk-drawer-backdrop { position: fixed; inset: 0; z-index: 70; background: rgba(15, 18, 28, .32); transition: opacity .25s ease; }
+.trk-drawer-backdrop { position: fixed; inset: 0; z-index: 1010; background: rgba(15, 18, 28, .32); transition: opacity .25s ease; }
 .trk-drawer-backdrop[data-starting-style], .trk-drawer-backdrop[data-ending-style] { opacity: 0; }
 .trk-drawer {
-  position: fixed; top: 0; right: 0; bottom: 0; z-index: 71; display: flex; flex-direction: column; box-sizing: border-box; width: min(440px, 100vw); background: #fff;
+  position: fixed; top: 0; right: 0; bottom: 0; z-index: 1011; display: flex; flex-direction: column; box-sizing: border-box; width: min(440px, 100vw); background: #fff;
   box-shadow: -18px 0 48px -12px rgba(15, 18, 28, .22); font-family: var(--font-mona), system-ui, sans-serif; color: #20232b; outline: 0;
   transition: transform .32s cubic-bezier(.2, .8, .2, 1);
 }
