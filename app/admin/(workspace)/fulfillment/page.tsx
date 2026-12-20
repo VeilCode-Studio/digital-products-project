@@ -1,10 +1,12 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Clock, ExternalLink, PackageOpen, RotateCcw, Truck, Landmark } from "lucide-react";
+import { Clock, ExternalLink, PackageOpen, Printer, RotateCcw, Truck, Landmark, TriangleAlert } from "lucide-react";
 import { ownerPage } from "@/lib/auth";
 import { workspaceForUser } from "@/lib/workspace";
 import { STORE_ID } from "@/lib/store-config";
-import { fulfillmentCounts, FULFILLMENT_STATUSES, listPhysicalOrders, trackingLink } from "@/lib/fulfillment";
+import { fulfillmentCounts, FULFILLMENT_STATUSES, listPhysicalOrders, printfulAttention, trackingLink } from "@/lib/fulfillment";
+import { printfulVariantId } from "@/lib/printful-shared";
+import { PrintfulOrderPanel } from "@/components/printful-order-panel";
 import { storefrontMediaBase } from "@/lib/storefront";
 import { isOverdue, originalShipBy, promisedShipBy } from "@/lib/order-dates";
 import { formatMoney } from "@/lib/store-config";
@@ -70,7 +72,9 @@ function OrderCard({ order, mediaBase, cj }: { order: Order; mediaBase: string; 
           <div>
             <strong>{item.quantity} × {item.name}</strong>
             <span>{[item.variantLabel, item.sku && `SKU ${item.sku}`, formatMoney(item.unitAmount, currency) + " each"].filter(Boolean).join(" · ")}</span>
-            {item.supplierUrl?.startsWith("https://")
+            {printfulVariantId(item.supplierSku)
+              ? <span className="fulfil-printed"><Printer size={13} aria-hidden="true" />Printed and shipped by Printful</span>
+              : item.supplierUrl?.startsWith("https://")
               ? <a className="fulfil-supplier" href={item.supplierUrl} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"><ExternalLink size={13} />Open supplier page{item.supplierSku ? ` · ${item.supplierSku}` : ""}</a>
               : <span className="fulfil-missing">No supplier link saved for this variant</span>}
           </div>
@@ -90,6 +94,7 @@ function OrderCard({ order, mediaBase, cj }: { order: Order; mediaBase: string; 
           <span>Cancelled{order.cancelled_by === "customer" ? " by the customer" : ""}{order.cancelled_at ? ` on ${day(order.cancelled_at)}` : ""}. {order.refunded_amount != null
             ? `Refunded ${formatMoney(order.refunded_amount, currency)}.`
             : "Not refunded: refund the payment in your Stripe dashboard if you haven't already."}</span></p>}
+        {order.printful_status && <PrintfulOrderPanel orderId={order.id} status={order.printful_status} error={order.printful_error ?? null} printfulId={order.printful_order_id ?? null} />}
         {cj && status === "needs_ordering" && snapshot?.items.some((item) => cjPidFromUrl(item.supplierUrl)) && <CjOrderPanel orderId={order.id} orderRef={order.stripe_session_id.slice(-8).toUpperCase()} />}
         <FulfillmentActions orderId={order.id} orderRef={order.stripe_session_id.slice(-8).toUpperCase()} customer={(order.customer_name ?? address?.name ?? "").trim()} status={status} supplierRef={order.supplier_order_ref ?? null}
           tracking={{ number: order.tracking_number ?? null, carrier: order.tracking_carrier ?? null, url: order.tracking_url ?? null, emailed: !!order.tracking_email_sent_at }}
@@ -104,11 +109,18 @@ export default async function FulfillmentPage({ searchParams }: { searchParams: 
   const { storeId } = await workspaceForUser(owner.id);
   const requested = (await searchParams).status;
   const status = FULFILLMENT_STATUSES.includes(requested as FulfillmentStatus) ? requested as FulfillmentStatus : "needs_ordering";
-  const [counts, orders] = await Promise.all([fulfillmentCounts(storeId), listPhysicalOrders(status, storeId)]);
+  const [counts, orders, attention] = await Promise.all([fulfillmentCounts(storeId), listPhysicalOrders(status, storeId), printfulAttention(storeId)]);
   const mediaBase = storefrontMediaBase();
   const cj = storeId === STORE_ID && cjConfigured();
   return <><NavSection href="/admin/fulfillment" />
-    <div className="admin-page-heading"><div><span className="eyebrow">FROM SUPPLIER TO DOORSTEP</span><h1>Fulfilment</h1><p>Order each item from its supplier, add tracking, and we&apos;ll keep the customer updated.</p></div>{cj && (status === "ordered" || status === "shipped") && <CjSyncButton />}</div>
+    <div className="admin-page-heading"><div><span className="eyebrow">FROM SUPPLIER TO DOORSTEP</span><h1>Fulfilment</h1><p>Every physical order in one queue: order from CJ or your supplier, follow Printful, add tracking, and we&apos;ll keep the customer updated.</p></div>{cj && (status === "ordered" || status === "shipped") && <CjSyncButton />}</div>
+    {attention.length > 0 && <div className="fulfil-attention" role="status">
+      <TriangleAlert size={17} aria-hidden="true" />
+      <strong>{attention.length === 1 ? "A Printful order needs you" : `${attention.length} Printful orders need you`}</strong>
+      {attention.map((o) => <Link key={o.id} href={`/admin/fulfillment?status=${o.fulfillment_status ?? "needs_ordering"}#order-${o.id}`}>
+        Order {o.stripe_session_id.slice(-8).toUpperCase()} · {o.printful_status === "draft" ? "waiting for your approval" : "couldn't be sent"}
+      </Link>)}
+    </div>}
     <nav className="fulfil-tabs" aria-label="Order status">
       {FULFILLMENT_STATUSES.map((key) => <Link key={key} href={`/admin/fulfillment?status=${key}`} className={key === status ? "active" : ""} aria-current={key === status ? "page" : undefined}>{TABS[key].label}<span>{counts[key]}</span></Link>)}
     </nav>
