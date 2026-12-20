@@ -17,7 +17,7 @@ import { artwork } from "./catalog-list";
 import { CatalogArtwork } from "./catalog-artwork";
 import { Progress } from "./ui/progress";
 import { Table, TableHeader, TableHead, TableRow, TableBody, TableCell } from "./ui/table";
-import { status } from "./orders-table";
+import { status } from "./order-status";
 
 type Rows = Awaited<ReturnType<typeof overviewOrders>>;
 const date = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });

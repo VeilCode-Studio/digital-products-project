@@ -67,9 +67,8 @@ export function SkDashboard() {
 
 export function SkOrders() {
   return <Busy label="Loading orders">
-    <SkHeading eyebrow="FROM YOUR STUDIO TO THEIR INBOX" title="Orders" text="Your latest 100 purchases and their delivery status." actions={1} />
-    <section className="workspace-panel"><PanelHead title="Purchase history" /><SkOrderRows rows={8} actions /></section>
-    <section className="workspace-panel"><PanelHead title="Abandoned checkouts" /><div className="abandoned-list">{Array.from({ length: 2 }, (_, index) => <div className="sk-line-row" key={index}><Bone w="38%" h={13} /><Bone w={70} h={13} /><Bone w={110} h={32} r={10} /></div>)}</div></section>
+    <SkHeading title="Orders" text="" actions={2} />
+    <section className="workspace-panel"><PanelHead title="Purchases" /><SkOrderRows rows={5} actions /></section>
   </Busy>;
 }
 
