@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AlertTriangle, Check, ChevronDown, Download, ExternalLink, Percent, Search } from "lucide-react";
-import { formatMoney } from "@/lib/store-config";
 import type { MarginRow } from "@/lib/margins";
 import {
   csvOf, filterProducts, groupProducts, MARGIN_SORTS, MARGIN_TABS, overall, statusOf, tabCounts, TARGET_CHOICES,
@@ -78,13 +77,13 @@ function VariantRow({ row, target }: { row: MarginRow; target: number }) {
   return <tr className={row.alert || (live !== null && live < target) ? "mg-flag" : ""}>
     <td>
       <strong>{row.label}</strong>
-      <small>Sells for {formatMoney(row.price, row.currency)}{row.unitCost !== null && row.costSource ? ` · cost ${SOURCES[row.costSource]}` : ""}</small>
+      <small>Sells for {cents(row.price, row.currency)}{row.unitCost !== null && row.costSource ? ` · cost ${SOURCES[row.costSource]}` : ""}</small>
       {row.alert && <small className="mg-alert"><AlertTriangle size={13} aria-hidden="true" /> {row.alert}</small>}
     </td>
-    <td><label className="mg-money"><span>{row.currency.toUpperCase()}</span><input type="number" inputMode="decimal" min={0} step="0.01" value={cost} onChange={(event) => setCost(event.target.value)} placeholder="0.00" aria-label={`Unit cost for ${row.productName} ${row.label}`} /></label></td>
-    <td><label className="mg-money"><span>{row.currency.toUpperCase()}</span><input type="number" inputMode="decimal" min={0} step="0.01" value={shipping} onChange={(event) => setShipping(event.target.value)} placeholder="0.00" aria-label={`Supplier shipping for ${row.productName} ${row.label}`} /></label></td>
-    <td><Badge margin={live} target={target} />{live !== null && <small>{formatMoney(Math.round(live * row.price), row.currency)} a sale</small>}</td>
-    <td>
+    <td data-label="Unit cost"><label className="mg-money"><span>{row.currency.toUpperCase()}</span><input type="number" inputMode="decimal" min={0} step="0.01" value={cost} onChange={(event) => setCost(event.target.value)} placeholder="0.00" aria-label={`Unit cost for ${row.productName} ${row.label}`} /></label></td>
+    <td data-label="Supplier shipping"><label className="mg-money"><span>{row.currency.toUpperCase()}</span><input type="number" inputMode="decimal" min={0} step="0.01" value={shipping} onChange={(event) => setShipping(event.target.value)} placeholder="0.00" aria-label={`Supplier shipping for ${row.productName} ${row.label}`} /></label></td>
+    <td data-label="Margin"><Badge margin={live} target={target} />{live !== null && <small>{cents(Math.round(live * row.price), row.currency)} a sale</small>}</td>
+    <td data-label="Supplier">
       {row.supplierUrl ? <a className="mg-supplier" href={row.supplierUrl} target="_blank" rel="noreferrer">{SUPPLIERS[row.supplier ?? "other"]} <ExternalLink size={12} aria-hidden="true" /></a> : <small>No supplier link</small>}
       <small className={row.checkDue ? "mg-due" : ""}>{row.supplier === "cj" ? `Checked daily · ${ago(row.checkedAt)}` : row.supplierUrl ? `Checked ${ago(row.checkedAt)}` : "Add it in the store editor"}</small>
     </td>
@@ -156,7 +155,7 @@ export function MarginsView({ rows, target: defaultTarget }: { rows: MarginRow[]
   return <>
     <div className="an-kpis mg-kpis">
       <div className="an-kpi"><span>Catalog margin</span><strong>{pct(totals.margin)}</strong><small>Profit as a share of price, costed variants</small></div>
-      <div className="an-kpi"><span>Average profit per unit</span><strong>{totals.avgProfit === null ? "—" : formatMoney(Math.round(totals.avgProfit), rows[0].currency)}</strong><small>After supplier cost, shipping and fees</small></div>
+      <div className="an-kpi"><span>Average profit per unit</span><strong>{totals.avgProfit === null ? "—" : cents(Math.round(totals.avgProfit), rows[0].currency)}</strong><small>After supplier cost, shipping and fees</small></div>
       <div className="an-kpi"><span>Low margin</span><strong>{counts.low}</strong><small>Products below your {Math.round(target * 100)}% target</small></div>
       <div className="an-kpi"><span>Loss making</span><strong>{counts.loss}</strong><small>Products that lose money on a sale</small></div>
     </div>
