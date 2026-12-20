@@ -1,0 +1,107 @@
+/* Margins: one product list with tabs, search and paging; variants and their costs open inside each row. */
+.admin-shell .mg-panel { padding: 0; overflow: hidden; }
+.admin-shell .mg-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 22px 26px 4px; }
+.admin-shell .mg-head h2 { margin: 0; font-size: 19px; font-weight: 640; letter-spacing: -.025em; }
+.admin-shell .mg-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.admin-shell .mg-target { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 13px; font-weight: 500; color: var(--ad-soft); }
+.admin-shell .mg-export { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; font-size: 13px; }
+
+/* One control height and border for every filter */
+.admin-shell .mg-filters { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(150px, 200px) minmax(170px, 210px); gap: 12px; padding: 16px 26px 4px; }
+.admin-shell .mg-search { display: flex; align-items: center; gap: 8px; height: 38px; margin: 0; padding: 0 12px; border: 1px solid var(--ad-edge); border-radius: 10px; background: #fff; color: var(--ad-soft); transition: border-color .2s ease, box-shadow .2s ease; }
+.admin-shell .mg-search:focus-within { border-color: var(--ad-cobalt); box-shadow: 0 0 0 3px #2b59ff1f; }
+.admin-shell .mg-search input { flex: 1; min-width: 0; height: auto; margin: 0; padding: 0; border: 0; border-radius: 0; outline: 0; box-shadow: none; appearance: none; background: transparent; font: inherit; font-size: 13.5px; color: var(--ad-text); }
+.admin-shell .mg-filters select, .admin-shell .mg-target select {
+  height: 38px; margin: 0; padding: 0 34px 0 12px; border: 1px solid var(--ad-edge); border-radius: 10px; background: #fff no-repeat right 11px center / 14px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='%236b7385' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  appearance: none; font: inherit; font-size: 13px; color: var(--ad-ink); cursor: pointer; min-width: 0; width: 100%;
+}
+.admin-shell .mg-target select { width: auto; min-width: 84px; font-weight: 600; }
+.admin-shell .mg-filters select:focus-visible, .admin-shell .mg-target select:focus-visible { outline: 0; border-color: var(--ad-cobalt); box-shadow: 0 0 0 3px #2b59ff1f; }
+
+.admin-shell .mg-tabs { display: flex; gap: 4px; margin: 10px 26px 0; border-bottom: 1px solid var(--ad-edge); overflow-x: auto; scrollbar-width: thin; }
+.admin-shell .mg-tabs button { display: inline-flex; align-items: center; gap: 8px; margin-bottom: -1px; padding: 12px 12px 11px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--ad-soft); font: inherit; font-size: 13.5px; font-weight: 560; white-space: nowrap; cursor: pointer; transition: color .2s ease, border-color .2s ease; }
+.admin-shell .mg-tabs button span { min-width: 22px; padding: 1px 7px; border-radius: 99px; background: #f1f3f7; color: var(--ad-soft); font-size: 11.5px; font-weight: 650; text-align: center; }
+.admin-shell .mg-tabs button:hover { color: var(--ad-text); }
+.admin-shell .mg-tabs button.is-active { color: var(--ad-cobalt); border-bottom-color: var(--ad-cobalt); }
+.admin-shell .mg-tabs button.is-active span { background: #e9effe; color: var(--ad-cobalt); }
+
+.admin-shell .mg-panel .table-scroll { margin: 0; }
+.admin-shell .mg-list, .admin-shell .mg-variants { width: 100%; border-collapse: collapse; }
+.admin-shell .mg-list th { padding: 12px 14px; border-bottom: 1px solid var(--ad-edge); font-size: 12px; font-weight: 600; text-align: left; color: var(--ad-soft); white-space: nowrap; }
+.admin-shell .mg-list th:first-child, .admin-shell .mg-list td:first-child { padding-left: 26px; }
+.admin-shell .mg-list th:last-child, .admin-shell .mg-list td:last-child { padding-right: 26px; }
+.admin-shell .mg-list > tbody > tr.mg-product > td { padding: 9px 14px; border-bottom: 1px solid #eef0f5; vertical-align: middle; font-size: 13.5px; }
+.admin-shell .mg-list > tbody > tr.mg-product:hover > td { background: #fafbfd; }
+.admin-shell .mg-list > tbody > tr.mg-product.is-open > td { background: #f5f8ff; border-bottom-color: transparent; }
+.admin-shell .mg-num { text-align: right; white-space: nowrap; }
+.admin-shell .mg-num.is-neg { color: #b42318; font-weight: 600; }
+.admin-shell th.mg-num { text-align: right; }
+
+.admin-shell .mg-name-cell { display: flex; align-items: center; gap: 12px; min-width: 260px; }
+.admin-shell .mg-expand { display: grid; place-items: center; flex: none; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--ad-soft); cursor: pointer; transition: background .2s ease, transform .25s var(--ad-ease, ease); }
+.admin-shell .mg-expand:hover { background: #eef1f7; color: var(--ad-text); }
+.admin-shell .mg-expand:focus-visible { outline: 2px solid var(--ad-cobalt); outline-offset: 1px; }
+.admin-shell .mg-expand svg { transform: rotate(-90deg); transition: transform .25s var(--ad-ease, ease); }
+.admin-shell .mg-expand[aria-expanded="true"] svg { transform: none; }
+.admin-shell .mg-thumb { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 9px; overflow: hidden; background: #f1f3f7; color: #a3aabb; border: 1px solid var(--ad-edge); }
+.admin-shell .mg-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.admin-shell .mg-name { display: grid; gap: 2px; min-width: 0; }
+.admin-shell .mg-name strong { font-size: 14px; font-weight: 620; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.admin-shell .mg-name small { font-size: 12px; color: var(--ad-soft); }
+.admin-shell .mg-draft { margin-left: 8px; padding: 1px 7px; border-radius: 99px; background: #f1f3f7; color: var(--ad-soft); font-size: 11px; font-style: normal; font-weight: 600; }
+.admin-shell .mg-miss { color: #93610a; font-weight: 560; }
+
+.admin-shell .mg-status { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 620; white-space: nowrap; }
+.admin-shell .mg-status.is-healthy { background: #e3f6ea; color: #067647; }
+.admin-shell .mg-status.is-low { background: #fff3d6; color: #93610a; }
+.admin-shell .mg-status.is-loss { background: #fde7e5; color: #b42318; }
+.admin-shell .mg-status.is-nocost { background: #f1f3f7; color: var(--ad-soft); }
+.admin-shell .mg-flagdot { display: inline-grid; place-items: center; margin-left: 8px; vertical-align: middle; color: #b54708; }
+.admin-shell .mg-edit { text-align: right; white-space: nowrap; }
+.admin-shell .mg-link { font-size: 13px; font-weight: 600; color: var(--ad-cobalt); text-decoration: none; }
+.admin-shell .mg-link:hover { text-decoration: underline; }
+
+/* The open product: its variants with the editable costs */
+.admin-shell .mg-detail > td { padding: 0 26px 18px 26px !important; background: #f5f8ff; border-bottom: 1px solid #eef0f5; }
+.admin-shell .mg-variants { background: #fff; border: 1px solid var(--ad-edge); border-radius: 12px; overflow: hidden; border-collapse: separate; border-spacing: 0; }
+.admin-shell .mg-variants th { padding: 10px 14px; background: #fafbfd; border-bottom: 1px solid var(--ad-edge); font-size: 11.5px; font-weight: 600; text-align: left; color: var(--ad-soft); white-space: nowrap; }
+.admin-shell .mg-variants td { padding: 12px 14px; border-top: 1px solid #eef0f5; vertical-align: top; font-size: 13.5px; }
+.admin-shell .mg-variants tbody tr:first-child td { border-top: 0; }
+.admin-shell .mg-variants small { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; color: var(--ad-soft); }
+.admin-shell .mg-variants small.mg-alert { color: #b42318; font-weight: 560; }
+.admin-shell .mg-variants small.mg-due { color: #93610a; font-weight: 600; }
+.admin-shell .mg-variants tr.mg-flag td:first-child { box-shadow: inset 3px 0 0 #f04438; }
+.admin-shell .mg-act { text-align: right; white-space: nowrap; }
+.admin-shell .mg-money { display: flex; align-items: center; gap: 6px; height: 38px; width: 120px; padding: 0 10px; border: 1px solid var(--ad-edge); border-radius: 10px; background: #fff; }
+.admin-shell .mg-money span { font-size: 11px; font-weight: 600; color: var(--ad-soft); }
+.admin-shell .mg-money input { width: 100%; min-width: 0; height: 100%; border: 0; padding: 0; background: transparent; font: inherit; font-size: 13.5px; color: var(--ad-text); }
+.admin-shell .mg-money input:focus { outline: none; }
+.admin-shell .mg-money:focus-within { border-color: var(--ad-cobalt); box-shadow: 0 0 0 3px rgba(43, 89, 255, .14); }
+.admin-shell .mg-badge { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; font-weight: 650; }
+.admin-shell .mg-badge.is-good { background: #e3f6ea; color: #067647; }
+.admin-shell .mg-badge.is-warn { background: #fff3d6; color: #93610a; }
+.admin-shell .mg-badge.is-bad { background: #fde7e5; color: #b42318; }
+.admin-shell .mg-badge.is-none { background: var(--ad-canvas); color: var(--ad-soft); font-weight: 560; }
+.admin-shell .mg-supplier { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ad-cobalt); }
+
+.admin-shell .mg-empty { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 0; padding: 44px 20px; color: var(--ad-soft); font-size: 14px; }
+.admin-shell .mg-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 26px; border-top: 1px solid var(--ad-edge); font-size: 13px; color: var(--ad-soft); }
+.admin-shell .mg-pager > div { display: flex; gap: 8px; }
+
+@media (max-width: 900px) {
+  .admin-shell .mg-filters { grid-template-columns: 1fr 1fr; }
+  .admin-shell .mg-search { grid-column: 1 / -1; }
+  .admin-shell .mg-hide-sm { display: none; }
+}
+@media (max-width: 620px) {
+  .admin-shell .mg-head, .admin-shell .mg-filters { padding-inline: 18px; }
+  .admin-shell .mg-tabs { margin-inline: 18px; }
+  .admin-shell .mg-filters { grid-template-columns: 1fr; }
+  .admin-shell .mg-list th:first-child, .admin-shell .mg-list td:first-child { padding-left: 14px; }
+  .admin-shell .mg-list th:last-child, .admin-shell .mg-list td:last-child { padding-right: 14px; }
+  .admin-shell .mg-name-cell { min-width: 0; gap: 6px; }
+  .admin-shell .mg-edit, .admin-shell .mg-list th:last-child, .admin-shell .mg-hide-xs, .admin-shell .mg-thumb, .admin-shell .mg-flagdot { display: none; }
+  .admin-shell .mg-detail > td { padding: 0 14px 14px !important; }
+  .admin-shell .mg-pager { padding-inline: 18px; }
+}
