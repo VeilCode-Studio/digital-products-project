@@ -7,11 +7,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 
 const COPY = {
   tiktok: {
-    title: "TikTok pixel", placeholder: "C4ABCD1234EFGH5678IJ",
+    title: "TikTok pixel", placeholder: "e.g. C4ABCD1234EFGH5678IJ",
     where: "In TikTok Ads Manager, open Tools → Events → Web events, choose your pixel and copy its ID (letters and numbers).",
   },
   meta: {
-    title: "Meta pixel", placeholder: "1234567890123456",
+    title: "Meta pixel", placeholder: "e.g. 1234567890123456",
     where: "In Meta Events Manager, open Data sources, choose your pixel (dataset) and copy the number under its name.",
   },
 } as const;

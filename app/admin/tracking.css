@@ -60,7 +60,11 @@
 .admin-shell .trk-channel-count.is-none { display: flex; align-items: center; min-height: 31px; line-height: 1.35; }
 
 /* The storefront pixel editor (rendered in a portal, outside .admin-shell) */
-.admin-shell button.trk-cell { width: 100%; border: 0; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.admin-shell button.trk-cell { width: 100%; border: 1px solid transparent; background: transparent; font: inherit; text-align: left; cursor: pointer; }
+.admin-shell button.trk-cell:hover { background: #f6f8ff; border-color: #dfe5f5; }
+.admin-shell button.trk-cell:focus-visible { outline: 2px solid #3458ee; outline-offset: 1px; }
+/* An empty pixel you can add reads as an action, not a status. */
+.admin-shell button.trk-cell.is-off .trk-cell-label { color: #3458ee; font-weight: 600; }
 .trk-dialog { max-width: 460px; padding: 22px; border-radius: 16px; font-family: var(--font-mona), system-ui, sans-serif; }
 .trk-dialog [data-slot="dialog-title"] { font-size: 17px; font-weight: 650; letter-spacing: -.01em; }
 .trk-dialog [data-slot="dialog-description"] { font-size: 13px; line-height: 1.55; color: #6b707b; }
@@ -73,3 +77,4 @@
 .trk-dialog-error { margin: 0; font-size: 12.5px; color: #b42318; }
 .trk-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 .trk-dialog-actions .trk-remove { margin-right: auto; color: #b42318; }
+@media (max-width: 1180px) { .admin-shell button.trk-cell { border-color: var(--ad-edge); } }
