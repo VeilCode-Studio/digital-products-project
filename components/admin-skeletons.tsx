@@ -73,12 +73,11 @@ export function SkOrders() {
   </Busy>;
 }
 
-export function SkCatalog({ kind }: { kind: "digital" | "physical" }) {
-  const digital = kind === "digital";
-  return <Busy label={digital ? "Loading digital products" : "Loading physical stores"}>
-    <SkHeading eyebrow={digital ? "YOUR SHELF" : "ONE PRODUCT, ONE STORE"} title={digital ? "Digital products" : "Physical stores"}
-      text={digital ? "Guides, templates and downloads, delivered by email the moment someone pays." : "Single-product stores for items shipped from your supplier."} actions={1} />
-    <section className="workspace-panel"><PanelHead title={digital ? "Your downloads" : "Your stores"} /><SkCatalogRows rows={4} /></section>
+export function SkCatalog() {
+  return <Busy label="Loading products">
+    <SkHeading eyebrow="YOUR CATALOGUE" title="Products"
+      text="Every product you sell: downloads, physical products and print on demand, on their own pages or inside your storefronts." actions={1} />
+    <section className="workspace-panel"><PanelHead title="All products" /><SkCatalogRows rows={4} /></section>
   </Busy>;
 }
 

@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Products: one list for everything you sell", area: "Build", added: "2026-12-20", href: "/admin/products",
+    summary: "Digital products, single-product stores, print-on-demand products and storefront products now share one Products list, filtered by type, by where they sell (standalone or each storefront) and by status, with search by name. Each card shows its type and place, and New product starts any kind of product from one menu. The old Single-product stores address opens the list filtered to them." },
   { name: "Analytics: where sales came from", area: "Grow", added: "2026-12-20", href: "/admin/analytics",
     summary: "Analytics shows the revenue each source brings in: affiliates, pop-ups, short links, email campaigns, Pinterest, TikTok, Facebook and Instagram, Google, other websites and discount codes, with the campaigns, codes and links behind each. Each sale counts once, for the most specific source. Shoppers’ arrivals (link tags, ad clicks and referring sites) are recorded from 20 December 2026, email campaign links to your store are tagged automatically, and pop-up sign-ups are now labelled apart from newsletter ones." },
   { name: "Ads tracking", area: "Grow", added: "2026-12-20", href: "/admin/tracking",

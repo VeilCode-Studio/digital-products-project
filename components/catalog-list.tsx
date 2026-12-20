@@ -25,23 +25,32 @@ function artwork(product: CatalogProduct): string | null {
  * The catalog cards of /admin/products (digital) and /admin/stores (physical). `prices` holds each physical
  * store's lowest active variant price; digital products carry their own.
  */
-export function CatalogList({ products, prices }: { products: CatalogProduct[]; prices?: Map<string, number> }) {
+export function CatalogList({ products, prices, details }: {
+  products: CatalogProduct[]; prices?: Map<string, number>;
+  /** On the all-products list: each product’s type and where it sells. */
+  details?: Map<string, { type: "digital" | "physical" | "pod"; typeLabel: string; placeName: string }>;
+}) {
   return <div className="catalog-list">{products.map((product) => {
     const physical = product.kind === "physical";
     const lowest = prices?.get(product.id);
     const price = physical ? (lowest === undefined ? "No price yet" : `from ${formatMoney(lowest, product.currency)}`)
       : product.price_amount === null ? "Price not set" : formatMoney(product.price_amount, product.currency);
+    const detail = details?.get(product.id);
+    const standalone = !product.storefront_id;
     const theme = product.brand?.look ? " · Custom look" : product.theme && product.theme in THEME_TOKENS ? ` · ${THEME_TOKENS[product.theme as ThemeId].label}` : "";
     return <article className="catalog-row catalog-card" key={product.id}>
       <CatalogArtwork src={artwork(product)} physical={physical} />
       <div className="catalog-card-body">
         <div className="catalog-card-meta">
-          <span className={`badge ${product.status}`}>{product.status === "published" ? (physical ? "Live" : "Published") : "Draft"}</span>
+          <span className="catalog-tags">
+            <span className={`badge ${product.status}`}>{product.status === "published" ? (physical ? "Live" : "Published") : "Draft"}</span>
+            {detail && <span className={`catalog-type is-${detail.type}`}>{detail.typeLabel}</span>}
+          </span>
           <strong className="catalog-price">{price}</strong>
         </div>
         <div className="catalog-name">
           <Link href={`/admin/products/${product.id}`}>{product.name}</Link>
-          <span>{physical ? `/s/${product.slug}${theme}` : `/p/${product.slug}`}</span>
+          <span>{detail ? `${detail.placeName}${standalone ? ` · ${physical ? "/s/" : "/p/"}${product.slug}` : ""}` : physical ? `/s/${product.slug}${theme}` : `/p/${product.slug}`}</span>
         </div>
         <div className="catalog-actions">
           <Button nativeButton={false} render={<Link href={`/admin/products/${product.id}`}/>} className="catalog-action catalog-edit"><PencilLine size={15} aria-hidden="true" /> Edit</Button>
@@ -49,8 +58,8 @@ export function CatalogList({ products, prices }: { products: CatalogProduct[]; 
             aria-label={`${product.status === "published" ? "View" : "Preview"} the page for ${product.name} in a new tab`}>
             {product.status === "published" ? <>View <ArrowUpRight size={14} aria-hidden="true" /></> : <>Preview <Eye size={14} aria-hidden="true" /></>}
           </Button>
-          {physical && <DuplicateStoreButton id={product.id} name={product.name} />}
-          {physical && <DeleteStoreButton id={product.id} name={product.name} revision={product.revision}/>}
+          {physical && standalone && <DuplicateStoreButton id={product.id} name={product.name} />}
+          {physical && standalone && <DeleteStoreButton id={product.id} name={product.name} revision={product.revision}/>}
         </div>
       </div>
     </article>;

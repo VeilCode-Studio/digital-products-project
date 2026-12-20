@@ -14,7 +14,7 @@ async function sourceLookups(orders: AnalyticsOrder[], storeId: string): Promise
     for (const row of (data ?? []) as { stripe_session_id: string; affiliate_code: string | null; link_slug: string | null; arrival: unknown }[])
       checkouts.set(row.stripe_session_id, { affiliate_code: row.affiliate_code, link_slug: row.link_slug, arrival: parseArrival(row.arrival) });
   }
-  const { data: popups } = await db.from("popups").select("discount_code").eq("store_id", storeId).not("discount_code", "is", null);
+  const { data: popups } = await db.from("popup_campaigns").select("discount_code").eq("store_id", storeId).not("discount_code", "is", null);
   const popupCodes = new Set(((popups ?? []) as { discount_code: string }[]).map((p) => p.discount_code.toUpperCase()));
   return { checkouts, popupCodes };
 }

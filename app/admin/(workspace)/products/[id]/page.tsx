@@ -43,7 +43,7 @@ export default async function EditProduct({
     return (
       <>
         <NavSection
-          href={product.storefront_id ? "/admin/site" : "/admin/stores"}
+          href={product.storefront_id ? "/admin/site" : "/admin/products"}
         />
         <StoreEditor
           key={`${product.id}-${data.product.revision}`}
@@ -81,7 +81,7 @@ export default async function EditProduct({
         <ArrowLeft size={15} />
         {product.storefront_id
           ? "Back to storefront catalog"
-          : "All digital products"}
+          : "All products"}
       </Link>
       <div className="admin-page-heading">
         <div>
