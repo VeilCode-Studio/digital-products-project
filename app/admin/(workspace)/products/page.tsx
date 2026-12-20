@@ -89,7 +89,7 @@ export default async function ProductsPage({ searchParams }: { searchParams: Pro
           <Search size={27} />
           <h3>Nothing matches these filters.</h3>
           <p>Try another type or place, or clear the filters to see every product.</p>
-          <Link href="/admin/products" className="button">Clear filters</Link>
+          <Link href="/admin/products" className="button secondary">Clear filters</Link>
         </div>
         : <div className="empty-state">
           <Package size={29} />
