@@ -2894,3 +2894,10 @@ a.template-place-row:hover {
     flex-direction: column;
   }
 }
+
+@media (max-width: 700px) {
+  .admin-shell .storefront-manager-heading { align-items: stretch; gap: 18px; }
+  .admin-shell .storefront-manager-heading > button { width: 100%; min-height: 44px; }
+}
+.builder-edit-card .builder-check.builder-gift-toggle { justify-content: flex-start; font-size: 13px !important; }
+.builder-gift-toggle [data-slot="checkbox"] { flex: none; margin: 0; }

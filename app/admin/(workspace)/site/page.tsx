@@ -17,7 +17,7 @@ export default async function Storefronts() {
   return (
     <>
       <NavSection href="/admin/site" />
-      <header className="admin-page-heading">
+      <header className="admin-page-heading storefront-manager-heading">
         <div>
           <span className="eyebrow">YOUR BRANDS, YOUR WAY</span>
           <h1>Your storefronts</h1>

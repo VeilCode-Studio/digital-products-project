@@ -2671,16 +2671,21 @@ body:has(.environment-banner) .catalog-header {
   display: grid;
   align-content: space-between;
   gap: 12px;
+  min-height: 190px;
   aspect-ratio: 1.586;
   padding: clamp(20px, 3vw, 32px);
   border-radius: calc(min(var(--site-radius), 24px) + 8px);
   background:
-    radial-gradient(circle at 85% 15%, rgb(255 255 255 / 0.22), transparent 45%),
+    radial-gradient(ellipse at 100% 0%, rgb(255 255 255 / 0.23), transparent 55%),
     var(--site-accent);
   color: var(--site-on-accent);
   box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.45);
 }
+.catalog-giftcard-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.catalog-giftcard-card-heading svg { flex: none; }
+.catalog-giftcard-card-value { display: grid; gap: 8px; }
 .catalog-giftcard-card span {
+  overflow-wrap: anywhere;
   font-family: var(--site-font), system-ui, sans-serif;
   font-size: 18px;
   font-weight: 600;

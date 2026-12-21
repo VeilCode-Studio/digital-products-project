@@ -772,21 +772,20 @@ export function SiteBuilder({
                 <h3>Sell gift cards</h3>
                 {hasApp("gift_cards") ? (
                   <>
-                <label className="builder-check">
-                  <input
-                    type="checkbox"
+                <label className="builder-check builder-gift-toggle">
+                  <Checkbox
                     checked={!!site.giftCards?.enabled}
-                    onChange={(e) =>
+                    onCheckedChange={(enabled) =>
                       change({
                         giftCards: {
-                          enabled: e.target.checked,
+                          enabled,
                           amounts: site.giftCards?.amounts?.length ? site.giftCards.amounts : [2500, 5000, 10000],
                           currency: site.giftCards?.currency ?? (members[0]?.currency === "gbp" ? "gbp" : "usd"),
                         },
                       })
                     }
                   />
-                  Add a Gift cards page to this storefront
+                  <span>Add a Gift cards page to this storefront</span>
                 </label>
                 {site.giftCards?.enabled && (
                   <>

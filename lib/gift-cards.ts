@@ -74,8 +74,12 @@ async function sendGiftEmail(card: GiftCard, storeName: string, shopUrl: string,
 <p>Hi${card.recipient_name ? ` ${escape(card.recipient_name)}` : ""},</p>
 <p><strong>${escape(from)}</strong> sent you a <strong>${escape(value)}</strong> gift card for ${escape(storeName)}.</p>
 ${card.message ? `<blockquote style="margin:16px 0;padding:12px 16px;border-left:3px solid #171717;background:#f6f6f6">${escape(card.message)}</blockquote>` : ""}
-<p style="margin:24px 0;padding:18px;border:1px dashed #a3a3a3;border-radius:12px;text-align:center"><span style="display:block;font-size:12px;color:#737373">Your gift card code</span><strong style="font-size:24px;letter-spacing:2px">${escape(card.code)}</strong></p>
-<p>Type the code in the promotion code box at checkout. Whatever you don't spend stays on the same code for next time.</p>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:24px 0;background:#172541;color:#fff;border-radius:16px">
+<tr><td style="padding:24px 24px 12px"><strong style="font-size:16px">${escape(storeName)}</strong><br><span style="color:#d4def6;font-size:13px">Digital gift card</span></td></tr>
+<tr><td style="padding:0 24px 20px;font-size:38px;line-height:1.2;font-weight:bold">${escape(value)}</td></tr>
+<tr><td style="padding:16px 24px 22px;border-top:1px solid #506383"><span style="color:#d4def6;font-size:13px">Redemption code</span><br><strong style="font: bold 20px monospace;color:#fff;overflow-wrap:anywhere">${escape(card.code)}</strong></td></tr>
+</table>
+<p>Type the code in the promotion code box at checkout. Any remaining balance stays on this gift card.</p>
 ${emailButton("Start shopping", shopUrl)}
 </div>`;
   const text = `Hi${card.recipient_name ? ` ${card.recipient_name}` : ""},

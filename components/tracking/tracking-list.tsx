@@ -82,21 +82,21 @@ export function TrackingList({ data, query }: { data: TrackingListData; query: T
     </div>
 
     <div className="trk-scroll" aria-busy={pending} data-pending={pending || undefined}>
-      <table className="trk-table">
+      <table className="trk-table" role="table" aria-label="Tracking by store">
         <thead><tr>
           <th scope="col" className="trk-th-site">Store</th>
           {TRACKING_KEYS.map((key) => <th key={key} scope="col">{CHANNEL_NAMES[key]}</th>)}
           <th scope="col" className="trk-th-go"><span className="sl-sr">Open</span></th>
         </tr></thead>
-        <tbody>
-          {data.rows.map((row) => <tr key={row.id} onClick={() => open(row, null)}>
-            <td className="trk-td-site">
+        <tbody role="rowgroup">
+          {data.rows.map((row) => <tr key={row.id} role="row" onClick={() => open(row, null)}>
+            <td className="trk-td-site" role="cell">
               <button type="button" className="trk-site" onClick={(event) => { event.stopPropagation(); open(row, null); }} aria-label={`Open tracking for ${row.name}, ${row.code}`}>
                 <span className="trk-site-icon" aria-hidden="true">{row.kind === "storefront" ? <LayoutGrid size={18} /> : <Store size={18} />}</span>
                 <span><strong>{row.name}</strong><small>{row.kind === "storefront" ? "Storefront" : "Single product"} · {row.published ? "Live" : "Draft"} · {row.code}</small></span>
               </button>
             </td>
-            {TRACKING_KEYS.map((key) => <td key={key}><Status cell={row.channels[key]} onOpen={() => open(row, key)} /></td>)}
+            {TRACKING_KEYS.map((key) => <td key={key} role="cell" aria-label={CHANNEL_NAMES[key]}><span className="trk-mobile-channel" aria-hidden="true">{CHANNEL_NAMES[key]}</span><Status cell={row.channels[key]} onOpen={() => open(row, key)} /></td>)}
             <td className="trk-td-go" aria-hidden="true"><ChevronRight size={18} /></td>
           </tr>)}
         </tbody>
