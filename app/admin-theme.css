@@ -713,3 +713,5 @@
   .admin-shell .an-source-bar { grid-column: 2 / -1; grid-row: 2; }
   .admin-shell .an-sources-note { margin-inline: 16px; }
 }
+/* The platform owner's own links line up with the rest of the menu. */
+.admin-shell .sidebar-bottom a[href^="/admin/"], .mobile-admin-menu .sidebar-bottom a[href^="/admin/"] { justify-content: flex-start; gap: 10px; }

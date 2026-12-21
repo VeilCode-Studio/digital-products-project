@@ -3,7 +3,13 @@ import { billingConfig, workspaceBilling } from "./billing-access";
 import { getSupabase } from "./supabase";
 import { hasSellingAccess } from "./billing-plans";
 import { HttpError } from "./http";
+/** Suspended from the Customers page: closed to shoppers, checkout and assistants, whatever the plan says. */
+export async function isSuspended(storeId: string) {
+  const { data } = await getSupabase().from("stores").select("suspended_at").eq("id", storeId).maybeSingle();
+  return !!data?.suspended_at;
+}
 export async function workspaceAccess(storeId: string) {
+  if (await isSuspended(storeId)) return { allowed: false, trialEnd: null };
   const config = await billingConfig();
   if (!config.enabled) return { allowed: true, trialEnd: null };
   const [{ data, error }, billing] = await Promise.all([

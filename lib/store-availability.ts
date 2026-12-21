@@ -19,10 +19,9 @@ export async function storeOnline(storeId: string) {
   if (hit && Date.now() - hit.at < TTL) return hit.online;
   let online = true;
   try {
-    if ((await billingConfig()).enabled) {
-      const { data } = await getSupabase().from("stores").select("owner_user_id").eq("id", storeId).maybeSingle();
-      if (data && data.owner_user_id !== getOwnerId()) online = (await workspaceAccess(storeId)).allowed;
-    }
+    const { data } = await getSupabase().from("stores").select("owner_user_id,suspended_at").eq("id", storeId).maybeSingle();
+    if (data?.suspended_at) online = false;
+    else if (data && data.owner_user_id !== getOwnerId() && (await billingConfig()).enabled) online = (await workspaceAccess(storeId)).allowed;
   } catch { online = true; }
   if (cache.size > 500) cache.clear();
   cache.set(storeId, { online, at: Date.now() });

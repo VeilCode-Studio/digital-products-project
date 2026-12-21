@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Customers", area: "Setup", added: "2026-12-21", href: "/admin/customers",
+    summary: "A page of its own for the people who run stores on PodStore: status, plan, setup, products, orders and sales for each. Suspend an account (sign-in blocked, stores offline, subscription charges paused) and restore it, extend a trial, send reset or verification emails, grant the partner price, keep notes, download their data, or delete them entirely after a three-step confirmation. The signup funnel moved here from Platform controls." },
   { name: "Plan choice carries into signup", area: "Setup", added: "2026-12-21", href: "/pricing",
     summary: "Choosing Launch or Grow, monthly or yearly, on the pricing page now follows the person through signup by email or Google, and Billing opens with that plan picked out. Nothing is charged until they confirm it. PodStore's privacy policy now also covers what signup collects and measures." },
   { name: "Easier signup", area: "Setup", added: "2026-12-21", href: "/auth/signup",

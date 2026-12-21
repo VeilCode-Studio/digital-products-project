@@ -15,6 +15,8 @@ export function getOwnerId() {
   return id;
 }
 export function allowedWorkspaceUser(user: User | null | undefined) {
+  // A suspended account is banned in Supabase; a session issued before that stops working at once.
+  if (Date.parse((user as { banned_until?: string } | null | undefined)?.banned_until ?? "") > Date.now()) return false;
   return !!user && (user.id === getOwnerId() || (onboardingEnabled() && !!user.email_confirmed_at && !!user.email && !user.is_anonymous));
 }
 // Auth clients are request-scoped: signing in must never mutate a shared session.
