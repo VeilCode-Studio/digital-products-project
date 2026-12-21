@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Plan choice carries into signup", area: "Setup", added: "2026-12-21", href: "/pricing",
+    summary: "Choosing Launch or Grow, monthly or yearly, on the pricing page now follows the person through signup by email or Google, and Billing opens with that plan picked out. Nothing is charged until they confirm it. PodStore's privacy policy now also covers what signup collects and measures." },
   { name: "Easier signup", area: "Setup", added: "2026-12-21", href: "/auth/signup",
     summary: "Signup asks for three things: store name, email and password. The check-your-email screen shows the address, can resend the link and lets you correct it; expired links and unverified sign-ins offer the same. Continue with Google appears once Google is switched on in Supabase. Terms and privacy are linked under the form, and Platform controls shows how many people get from the form to their dashboard." },
   { name: "Sales tax page", area: "Setup", added: "2026-12-20", href: "/admin/tax",

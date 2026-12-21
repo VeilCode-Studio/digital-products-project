@@ -7,6 +7,7 @@ import { workspaceForUser } from "@/lib/workspace";
 import { ensureWorkspace } from "@/lib/signup-session";
 import { recordSignupEvent, visitorId } from "@/lib/signup-events";
 import { ownerSessionCookies } from "@/lib/owner-session";
+import { parsePlanChoice } from "@/lib/plan-choice";
 
 export const runtime = "nodejs";
 export async function POST(
@@ -39,12 +40,13 @@ export async function POST(
           400,
           "Add a store name, valid email, and a password of 12 to 128 characters.",
         );
+      const choice = parsePlanChoice(body.plan, body.interval);
       const { error } = await client.auth.signUp({
         email,
         password,
         options: {
           emailRedirectTo: `${getEnv().APP_URL}/auth/confirm`,
-          data: { store_name: name },
+          data: { store_name: name, ...(choice && { chosen_plan: choice.plan, chosen_interval: choice.interval }) },
         },
       });
       if (error && error.code !== "user_already_exists")

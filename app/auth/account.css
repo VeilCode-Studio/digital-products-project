@@ -65,3 +65,6 @@ body:has(.environment-banner) .account-page { min-height: calc(100dvh - 35px); }
 .account-resend .button { width: 100%; min-height: 44px; border-radius: 10px; font-size: 14px; }
 .account-resend .button:disabled { cursor: default; opacity: .6; }
 .account-resend p { margin: 8px 0 0; color: #334873; font-size: 12.5px; line-height: 1.5; text-align: center; }
+.account-plan { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: baseline; margin: 0 0 18px; padding: 12px 14px; border: 1px solid #d9e0ff; border-radius: 12px; background: #f5f7ff; font-size: 14px; }
+.account-plan a { font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.account-plan small { grid-column: 1 / -1; color: #5d6574; font-size: 12px; }

@@ -13,7 +13,7 @@ vi.mock("../lib/onboarding-mode", () => ({ onboardingEnabled: () => true }));
 import { MerchantNav } from "../components/site/merchant-nav";
 import AccountPage from "../app/auth/[screen]/page";
 
-const signup = () => AccountPage({ params: Promise.resolve({ screen: "signup" }) });
+const signup = () => AccountPage({ params: Promise.resolve({ screen: "signup" }), searchParams: Promise.resolve({}) });
 
 describe("signed-in owners", () => {
   it("get a dashboard link instead of sign-in and signup", () => {
