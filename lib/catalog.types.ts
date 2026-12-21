@@ -13,6 +13,8 @@ export type DeliveryProduct = {
 };
 export type Store = {
   workspace_trial_started_at?: string;
+  suspended_at?: string | null;
+  suspended_reason?: string | null;
   id: string;
   owner_user_id: string | null;
   name: string;

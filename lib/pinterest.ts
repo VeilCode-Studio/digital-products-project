@@ -874,7 +874,9 @@ export async function publishDuePins(limit = 40, storeId?: string) {
   if (storeId) query = query.eq("store_id", storeId);
   const { data } = await query;
   const tally = { published: 0, deferred: 0, failed: 0 };
+  const { isSuspended } = await import("./workspace-access");
   for (const row of (data ?? []) as PinterestPinRow[]) {
+    if (await isSuspended(row.store_id)) continue;
     const outcome = await publishPin(row);
     if (outcome !== "skipped") tally[outcome]++;
   }

@@ -29,7 +29,12 @@ export async function workspaceBilling(storeId: string) {
     throw new HttpError(503, "Subscription status could not be verified.");
   return data;
 }
+async function refuseSuspended(storeId: string) {
+  if (await (await import('./workspace-access')).isSuspended(storeId))
+    throw new HttpError(403, "This store is unavailable.");
+}
 export async function requireSellingAccess(storeId: string) {
+  await refuseSuspended(storeId);
   if (!(await billingConfig()).enabled) return;
   if (!(await (await import('./workspace-access')).workspaceAccess(storeId)).allowed)
     throw new HttpError(
@@ -38,6 +43,7 @@ export async function requireSellingAccess(storeId: string) {
     );
 }
 export async function requireGrowAccess(storeId: string) {
+  await refuseSuspended(storeId);
   if (!(await billingConfig()).enabled) return;
   const row = await workspaceBilling(storeId);
   const trial=await (await import('./workspace-access')).workspaceAccess(storeId);

@@ -226,6 +226,7 @@ export type CartDownload = {
 export type Database = {
   public: {
     Tables: {
+      platform_customer_audit: { Row: {id:number;customer_id:string;action:string;detail:string;actor:string;created_at:string}; Insert: {customer_id:string;action:string;actor:string;detail?:string}; Update: never; Relationships: [] };
       signup_events: { Row: {id:number;event:string;visitor:string|null;user_id:string|null;method:string|null;created_at:string}; Insert: {event:string;visitor?:string|null;user_id?:string|null;method?:string|null}; Update: never; Relationships: [] };
       billing_config: { Row: import('./billing-plans').BillingConfig; Insert: import('./billing-plans').BillingConfig; Update: Partial<import('./billing-plans').BillingConfig>; Relationships: [] };
       workspace_billing: { Row: import('./billing-plans').WorkspaceBilling; Insert: Partial<import('./billing-plans').WorkspaceBilling> & {store_id:string;livemode:boolean}; Update: Partial<import('./billing-plans').WorkspaceBilling>; Relationships: [] };
@@ -561,6 +562,8 @@ export type Database = {
     };
     Views: Record<string, never>;
     Functions: {
+      platform_customer_stats: { Args: Record<PropertyKey, never>; Returns: { store_id: string; products: number; published: number; orders: number; revenue: Record<string, number>; last_order: string | null; storefronts: number; domains: number; subscribers: number }[] };
+      delete_workspace: { Args: { p_user_id: string; p_protected_user: string }; Returns: undefined };
       popup_campaign_count: { Args: { p_id: string; p_store: string; p_kind: string }; Returns: undefined };
       record_affiliate_click: { Args: { p_affiliate_id: string }; Returns: undefined };
       hit_rate_limit: { Args: { p_key: string; p_limit: number; p_window_seconds: number }; Returns: boolean };

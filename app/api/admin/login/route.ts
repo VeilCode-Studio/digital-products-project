@@ -16,6 +16,7 @@ export async function POST(req: Request) {
     const client = authClient();
     const { data, error } = await client.auth.signInWithPassword({ email: body.email.trim(), password: body.password });
     // Only reported once the password is right, so it tells a stranger nothing.
+    if (error?.code === "user_banned") throw new HttpError(403, "This account is suspended. Email support if you think this is a mistake.");
     if (error?.code === "email_not_confirmed") throw new HttpError(403, "Verify your email first. Open the link we sent, or ask for a new one.", { code: "unverified" });
     if (error || !data.session || !allowedWorkspaceUser(data.user)) {
       if (data.session) await client.auth.signOut();
