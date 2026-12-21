@@ -13,6 +13,7 @@ import { monaSans } from "@/app/studio-fonts";
 import { SidebarToggle } from "./sidebar-toggle";
 import { MobileAdminMenu } from "./mobile-admin-menu";
 import { GlobalSearch } from "./global-search";
+import { TopbarTitle } from "./topbar-title";
 
 /**
  * The workspace frame: sidebar, top bar and content area. It is rendered once by the workspace layout
@@ -73,7 +74,7 @@ export function AdminShell({
             <div className="admin-topbar-title">
               <SidebarToggle initialCollapsed={sidebarCollapsed} />
               <MobileAdminMenu font={monaSans.variable}>{navigation}</MobileAdminMenu>
-              <span>Studio workspace</span>
+              <TopbarTitle />
               <span className="mobile-store-name">{storeName}</span>
             </div>
             <div className="admin-topbar-actions">

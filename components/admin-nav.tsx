@@ -34,7 +34,6 @@ import {
   Printer,
   Crosshair,
   Landmark,
-  ShieldCheck,
   Users,
 } from "lucide-react";
 
@@ -111,7 +110,7 @@ export const ADMIN_LINKS: readonly (typeof ADMIN_GROUPS)[number]["links"][number
 /** The platform owner's own pages. Kept out of ADMIN_LINKS so search never offers them to merchants. */
 const OWNER_LINKS = [
   { href: "/admin/customers", label: "Customers", Icon: Users },
-  { href: "/admin/platform", label: "Platform controls", Icon: ShieldCheck },
+  { href: "/admin/platform", label: "Platform controls", Icon: Settings },
 ] as const;
 
 /** The section a URL belongs to, by its longest matching link. New stores live under /admin/products. */

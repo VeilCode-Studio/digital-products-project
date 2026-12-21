@@ -1,14 +1,16 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Ban, Download, KeyRound, MailCheck, RotateCcw, ShieldAlert, Trash2 } from "lucide-react";
+import {
+  ArrowLeft, ArrowRight, Ban, Calendar, CalendarPlus, Check, Coins, Download, Globe, Info, KeyRound, Mail, MailCheck,
+  Package, RotateCcw, ShieldAlert, ShoppingCart, Store, Trash2, TriangleAlert, Users, X,
+} from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { revenueText, type CustomerDetail } from "@/lib/platform-customers-shared";
+import { revenueText, shortDate, type CustomerDetail } from "@/lib/platform-customers-shared";
 
 async function send(body: Record<string, unknown>) {
   const response = await fetch("/api/platform/customers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -17,60 +19,129 @@ async function send(body: Record<string, unknown>) {
   return result as { message: string; leftovers?: string[] };
 }
 const message = (error: unknown) => (error instanceof Error ? error.message : "Please try again.");
+const exportHref = (id: string) => `/api/platform/customers/export?id=${id}`;
 
-function ExportButton({ id }: { id: string }) {
+/** One action at a time, reported in a toast, with the page reloaded from the server afterwards. */
+function useAction(id: string) {
+  const router = useRouter();
+  const [busy, setBusy] = useState(false);
+  async function run(action: string, extra: object = {}) {
+    setBusy(true);
+    try {
+      const result = await send({ action, id, ...extra });
+      toast.success(result.message);
+      router.refresh();
+      return true;
+    } catch (error) {
+      toast.error(message(error));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { busy, run };
+}
+
+/** Every pop-up shares this frame: icon, title and email, a close button, then the body and its buttons. */
+function Frame({ open, onClose, title, subtitle, icon, tone = "danger", children }: {
+  open: boolean; onClose: () => void; title: string; subtitle: string; icon: React.ReactNode; tone?: "danger" | "info"; children: React.ReactNode;
+}) {
   return (
-    <Button variant="outline" nativeButton={false} render={<a href={`/api/platform/customers/export?id=${id}`} download />}>
-      <Download size={15} />Download their data
-    </Button>
+    <AlertDialog open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+      <AlertDialogContent positioning="viewport" className="customer-dialog">
+        <header className="cx-head">
+          <span className={`cx-icon is-${tone}`} aria-hidden="true">{icon}</span>
+          <div>
+            <AlertDialogTitle>{title}</AlertDialogTitle>
+            <AlertDialogDescription>{subtitle}</AlertDialogDescription>
+          </div>
+          <AlertDialogCancel className="cx-close" aria-label="Close"><X size={22} /></AlertDialogCancel>
+        </header>
+        {children}
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
+function ExtendDialog({ customer, open, onClose }: { customer: CustomerDetail; open: boolean; onClose: () => void }) {
+  const { busy, run } = useAction(customer.id);
+  const [days, setDays] = useState("7");
+  return (
+    <Frame open={open} onClose={() => { if (!busy) onClose(); }} title="Extend their trial" subtitle={customer.email} icon={<CalendarPlus size={28} />} tone="info">
+      <form onSubmit={async (e) => { e.preventDefault(); if (await run("extend", { days: Number(days) })) onClose(); }}>
+        <div className="cx-body">
+          <label className="cx-field">Days to add<Input type="number" min={1} max={90} required value={days} onChange={(e) => setDays(e.target.value)} /></label>
+          <p className="cx-lead">Days are added to the trial&apos;s end, or counted from today if it has already ended.</p>
+        </div>
+        <footer className="cx-foot">
+          <AlertDialogCancel className="cx-btn" disabled={busy}>Cancel</AlertDialogCancel>
+          <button type="submit" className="cx-btn is-primary" disabled={busy}>{busy ? "Working…" : "Extend trial"}</button>
+        </footer>
+      </form>
+    </Frame>
+  );
+}
+
+/** The one thing about this account that needs attention, if any, with the action that deals with it. */
+export function CustomerNotice({ customer: c }: { customer: CustomerDetail }) {
+  const { busy, run } = useAction(c.id);
+  const [dialog, setDialog] = useState<"" | "extend" | "restore">("");
+  const trialOnly = !c.subscription && !c.plan;
+  const notice =
+    c.state === "suspended" ? { text: `Suspended${c.suspendedReason ? `: ${c.suspendedReason}` : ""}`, label: "Restore account", act: () => setDialog("restore") }
+    : c.state === "expired" ? (trialOnly && c.trialEnd
+      ? { text: `Trial expired on ${shortDate(c.trialEnd)}`, label: "Extend trial", act: () => setDialog("extend") }
+      : { text: "Their subscription has ended", label: "", act: null })
+    : c.state === "past-due" ? { text: "Their payment is overdue", label: "", act: null }
+    : c.state === "unverified" ? { text: "They have not verified their email", label: "Resend verification", act: () => void run("verify") }
+    : c.state === "no-store" ? { text: "They signed up but have no store yet", label: "", act: null }
+    : null;
+  if (!notice) return null;
+  return (
+    <div className="cd-notice">
+      <TriangleAlert size={24} aria-hidden="true" />
+      <strong>{notice.text}</strong>
+      {notice.act && <button type="button" className="cd-btn is-outline" disabled={busy} onClick={notice.act}>{notice.label}</button>}
+      <ExtendDialog customer={c} open={dialog === "extend"} onClose={() => setDialog("")} />
+      <SuspendDialog customer={c} open={dialog === "restore"} onClose={() => setDialog("")} />
+    </div>
   );
 }
 
 export function CustomerSupport({ customer }: { customer: CustomerDetail }) {
-  const router = useRouter();
-  const [busy, setBusy] = useState("");
+  const { busy, run } = useAction(customer.id);
   const [days, setDays] = useState("7");
-  const [note, setNote] = useState("");
-  async function run(action: string, extra: object = {}) {
-    setBusy(action);
-    try {
-      const result = await send({ action, id: customer.id, ...extra });
-      toast.success(result.message);
-      if (action === "note") setNote("");
-      router.refresh();
-    } catch (error) {
-      toast.error(message(error));
-    } finally {
-      setBusy("");
-    }
-  }
+  const paying = customer.state === "paying";
   return (
-    <section className="customers-card">
-      <h2>Help them</h2>
-      <div className="customer-buttons">
-        {customer.verified ? (
-          <Button variant="outline" disabled={!!busy} onClick={() => run("reset")}><KeyRound size={15} />Send password reset</Button>
-        ) : (
-          <Button variant="outline" disabled={!!busy} onClick={() => run("verify")}><MailCheck size={15} />Resend verification</Button>
-        )}
-        <Button variant="outline" nativeButton={false} render={<a href={`mailto:${customer.email}`} />}>Email them</Button>
-        <ExportButton id={customer.id} />
-        <Button variant="outline" disabled={!!busy} onClick={() => run("partner", { on: !customer.partner })}>
-          {customer.partner ? "Remove partner price" : "Grant partner price"}
-        </Button>
-      </div>
+    <section className="cd-card cd-support">
+      <h2>Support actions</h2>
+      <a className="cd-action" href={`mailto:${customer.email}`}><Mail size={18} aria-hidden="true" />Email customer</a>
+      {customer.verified
+        ? <button type="button" className="cd-action" disabled={busy} onClick={() => run("reset")}><KeyRound size={18} aria-hidden="true" />Send password reset</button>
+        : <button type="button" className="cd-action" disabled={busy} onClick={() => run("verify")}><MailCheck size={18} aria-hidden="true" />Resend verification</button>}
+      <a className="cd-action" href={exportHref(customer.id)} download><Download size={18} aria-hidden="true" />Download customer data</a>
+      <button type="button" className="cd-action" disabled={busy} onClick={() => run("partner", { on: !customer.partner })}>
+        <Users size={18} aria-hidden="true" />{customer.partner ? "Remove partner price" : "Grant partner price"}
+      </button>
       {customer.storeId && (
-        <form className="customer-inline" onSubmit={(e) => { e.preventDefault(); void run("extend", { days: Number(days) }); }}>
-          <label>Extend their trial by<Input type="number" min={1} max={90} required value={days} onChange={(e) => setDays(e.target.value)} />days</label>
-          <Button type="submit" variant="outline" disabled={!!busy || customer.state === "paying"}>Extend</Button>
-          {customer.state === "paying" && <small>Not needed while they pay.</small>}
+        <form className="cd-action cd-extend" onSubmit={(e) => { e.preventDefault(); void run("extend", { days: Number(days) }); }}>
+          <button type="submit" disabled={busy || paying} title={paying ? "Not needed while they pay." : undefined}><Calendar size={18} aria-hidden="true" />Extend trial</button>
+          <Input type="number" min={1} max={90} required aria-label="Days to add to the trial" disabled={paying} value={days} onChange={(e) => setDays(e.target.value)} />
+          <span>days</span>
         </form>
       )}
-      <form className="customer-note" onSubmit={(e) => { e.preventDefault(); void run("note", { note }); }}>
-        <Textarea aria-label="Private note" placeholder="A private note: what they asked, what you promised" maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
-        <Button type="submit" variant="outline" disabled={!!busy || note.trim().length < 2}>Save note</Button>
-      </form>
     </section>
+  );
+}
+
+export function CustomerNoteForm({ id }: { id: string }) {
+  const { busy, run } = useAction(id);
+  const [note, setNote] = useState("");
+  return (
+    <form className="cd-note" onSubmit={async (e) => { e.preventDefault(); if (await run("note", { note })) setNote(""); }}>
+      <Textarea aria-label="Private note" placeholder="A private note: what they asked, what you promised" required minLength={2} maxLength={1000} value={note} onChange={(e) => setNote(e.target.value)} />
+      <button type="submit" className="cd-btn is-primary" disabled={busy}>Save note</button>
+    </form>
   );
 }
 
@@ -80,6 +151,11 @@ function SuspendDialog({ customer, open, onClose }: { customer: CustomerDetail; 
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  function close() {
+    if (busy) return;
+    setReason(""); setError("");
+    onClose();
+  }
   async function apply() {
     setBusy(true);
     setError("");
@@ -94,31 +170,31 @@ function SuspendDialog({ customer, open, onClose }: { customer: CustomerDetail; 
       setBusy(false);
     }
   }
+  const name = customer.storeName || customer.email;
   return (
-    <AlertDialog open={open} onOpenChange={(next) => { if (!next && !busy) onClose(); }}>
-      <AlertDialogContent positioning="viewport" className="customer-dialog">
-        <AlertDialogTitle>{suspended ? "Restore this account?" : "Suspend this account?"}</AlertDialogTitle>
-        <AlertDialogDescription>
+    <Frame open={open} onClose={close} title={`${suspended ? "Restore" : "Suspend"} ${name}`} subtitle={customer.email} icon={suspended ? <RotateCcw size={28} /> : <Ban size={28} />} tone={suspended ? "info" : "danger"}>
+      <div className="cx-body">
+        <p className="cx-lead">
           {suspended
             ? "They can sign in again, their stores come back online and subscription charges resume."
-            : "They are signed out and cannot sign in, their stores and checkout go offline, assistants stop working and subscription charges pause. Nothing is deleted, and buyers can still download what they already paid for."}
-        </AlertDialogDescription>
+            : "They are signed out and cannot sign in, their stores and checkout go offline and subscription charges pause. Nothing is deleted, and buyers can still download what they paid for."}
+        </p>
         {!suspended && (
-          <label className="customer-field">Why<Textarea maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Kept in their history. They do not see it." /></label>
+          <label className="cx-field">Reason for suspension<Textarea maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Kept in their history. They do not see it." /></label>
         )}
         {error && <p className="form-error" role="alert">{error}</p>}
-        <div className="customer-dialog-actions">
-          <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
-          <Button variant={suspended ? "default" : "destructive"} disabled={busy || (!suspended && reason.trim().length < 3)} onClick={apply}>
-            {busy ? "Working…" : suspended ? "Restore account" : "Suspend account"}
-          </Button>
-        </div>
-      </AlertDialogContent>
-    </AlertDialog>
+      </div>
+      <footer className="cx-foot">
+        <AlertDialogCancel className="cx-btn" disabled={busy}>Cancel</AlertDialogCancel>
+        <button type="button" className={`cx-btn ${suspended ? "is-primary" : "is-danger"}`} disabled={busy || (!suspended && reason.trim().length < 3)} onClick={apply}>
+          {busy ? "Working…" : suspended ? "Restore account" : "Suspend account"}
+        </button>
+      </footer>
+    </Frame>
   );
 }
 
-const STEPS = ["What goes", "Acknowledge", "Confirm"] as const;
+const STEPS = ["Review impact", "Acknowledge", "Confirm"] as const;
 
 /** Three steps: see what will be lost, accept each consequence, then name the account and prove it is you. */
 function DeleteDialog({ customer, open, onClose }: { customer: CustomerDetail; open: boolean; onClose: () => void }) {
@@ -133,17 +209,22 @@ function DeleteDialog({ customer, open, onClose }: { customer: CustomerDetail; o
   const [leftovers, setLeftovers] = useState<string[] | null>(null);
 
   const counts = [
-    ["Products", customer.products], ["Orders", customer.orders], ["Sales", revenueText(customer.revenue)],
-    ["Storefronts", customer.storefronts], ["Subscribers", customer.subscribers], ["Domains", customer.domains],
-  ] as const;
+    { label: "Products", value: customer.products, Icon: Package },
+    { label: "Orders", value: customer.orders, Icon: ShoppingCart },
+    { label: "Sales", value: revenueText(customer.revenue), Icon: Coins },
+    { label: "Storefronts", value: customer.storefronts, Icon: Store },
+    { label: "Subscribers", value: customer.subscribers, Icon: Users },
+    { label: "Domains", value: customer.domains, Icon: Globe },
+  ];
   const terms = [
-    { key: "forever", text: "Their account, store, files and settings are removed for good. There is no undo." },
+    { key: "forever", text: "Their account, store, files and settings are permanently removed. There is no undo." },
     customer.orders > 0 && { key: "orders", text: `${customer.orders} order records go too. Buyers lose their download links. I have kept what I need for refunds and tax.` },
     customer.subscription && { key: "billing", text: "Their subscription is cancelled immediately. No refund is issued from here." },
-    customer.domains > 0 && { key: "domains", text: "Their domains are disconnected. Domains bought in their name stay registered with the registrar." },
+    customer.domains > 0 && { key: "domains", text: "Their domains are disconnected. Domains bought in their name stay registered." },
   ].filter(Boolean) as { key: string; text: string }[];
 
   const leave = () => { router.push("/admin/customers"); router.refresh(); };
+  const back = () => { setStep(step - 1); setError(""); };
   function close() {
     if (busy) return;
     if (leftovers) return leave();
@@ -166,61 +247,68 @@ function DeleteDialog({ customer, open, onClose }: { customer: CustomerDetail; o
   }
 
   const matches = email.trim().toLowerCase() === customer.email.toLowerCase();
+  const title = leftovers ? "Deleted, with things left to tidy" : `Delete ${customer.storeName || customer.email}`;
   return (
-    <AlertDialog open={open} onOpenChange={(next) => { if (!next) close(); }}>
-      <AlertDialogContent positioning="viewport" className="customer-dialog">
-        <span className="customer-dialog-icon" aria-hidden="true"><ShieldAlert size={24} /></span>
-        <AlertDialogTitle>{leftovers ? "Deleted, with things left to tidy" : `Delete ${customer.storeName || customer.email}`}</AlertDialogTitle>
-        {leftovers ? (
-          <>
-            <AlertDialogDescription>The customer is gone. Finish these by hand:</AlertDialogDescription>
-            <ul className="customer-leftovers">{leftovers.map((item) => <li key={item}>{item}</li>)}</ul>
-            <div className="customer-dialog-actions"><Button onClick={close}>Done</Button></div>
-          </>
-        ) : (
-          <>
-            <AlertDialogDescription>{customer.email}</AlertDialogDescription>
-            <ol className="customer-steps">
-              {STEPS.map((label, index) => <li key={label} aria-current={index === step ? "step" : undefined} data-done={index < step || undefined}>{label}</li>)}
-            </ol>
-            {step === 0 && (
-              <>
-                <dl className="customer-impact">
-                  {counts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
-                </dl>
-                <p className="customer-hint">If they may come back, or you only need them to stop, suspend instead. Otherwise take a copy first.</p>
-                <ExportButton id={customer.id} />
-              </>
-            )}
-            {step === 1 && (
-              <>
-                {terms.map((term) => (
-                  <label key={term.key} className="customer-check">
-                    <Checkbox checked={ticked.includes(term.key)} onCheckedChange={(on) => setTicked((list) => (on ? [...list, term.key] : list.filter((k) => k !== term.key)))} />
-                    <span>{term.text}</span>
-                  </label>
-                ))}
-                <label className="customer-field">Why are you deleting them?<Textarea maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Kept in the record of this deletion" /></label>
-              </>
-            )}
-            {step === 2 && (
-              <form id="customer-delete" onSubmit={(e) => { e.preventDefault(); if (matches && password && !busy) void remove(); }}>
-                <label className="customer-field"><span>Type <strong>{customer.email}</strong></span><Input autoComplete="off" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Customer email to confirm" /></label>
-                <label className="customer-field">Your password<Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
-              </form>
-            )}
-            {error && <p className="form-error" role="alert">{error}</p>}
-            <div className="customer-dialog-actions">
-              <AlertDialogCancel disabled={busy}>Keep customer</AlertDialogCancel>
-              {step > 0 && <Button variant="ghost" disabled={busy} onClick={() => { setStep(step - 1); setError(""); }}>Back</Button>}
-              {step === 0 && <Button variant="destructive" onClick={() => setStep(1)}>Continue</Button>}
-              {step === 1 && <Button variant="destructive" disabled={ticked.length < terms.length || reason.trim().length < 3} onClick={() => setStep(2)}>Continue</Button>}
-              {step === 2 && <Button type="submit" form="customer-delete" variant="destructive" disabled={busy || !matches || !password}><Trash2 size={15} />{busy ? "Deleting…" : "Delete for good"}</Button>}
+    <Frame open={open} onClose={close} title={title} subtitle={customer.email} icon={<ShieldAlert size={30} />}>
+      {leftovers ? (
+        <>
+          <div className="cx-body">
+            <p className="cx-lead">The customer is gone. Finish these by hand:</p>
+            <ul className="cx-leftovers">{leftovers.map((item) => <li key={item}>{item}</li>)}</ul>
+          </div>
+          <footer className="cx-foot"><button type="button" className="cx-btn is-primary" onClick={close}>Done</button></footer>
+        </>
+      ) : (
+        <>
+          <ol className="cx-steps">
+            {STEPS.map((label, index) => (
+              <li key={label} aria-current={index === step ? "step" : undefined} data-done={index < step || undefined} data-line={index < Math.max(step, 1) || undefined}>
+                <i aria-hidden="true">{index < step ? <Check size={16} strokeWidth={3} /> : index + 1}</i>
+                <span>{label}</span>
+              </li>
+            ))}
+          </ol>
+          {step === 0 && (
+            <div className="cx-body cx-step">
+              <p className="cx-lead">This is a permanent action.</p>
+              <dl className="cx-impact">
+                {counts.map(({ label, value, Icon }) => <div key={label}><Icon size={21} strokeWidth={1.7} aria-hidden="true" /><dt>{label}</dt><dd>{value}</dd></div>)}
+              </dl>
+              <p className="cx-info"><Info size={20} aria-hidden="true" />If the customer may return, suspend their account instead.</p>
+              <a className="cx-download" href={exportHref(customer.id)} download><Download size={19} aria-hidden="true" />Download customer data</a>
             </div>
-          </>
-        )}
-      </AlertDialogContent>
-    </AlertDialog>
+          )}
+          {step === 1 && (
+            <div className="cx-body cx-step">
+              <h3>Acknowledge the consequences</h3>
+              {terms.map((term) => (
+                <label key={term.key} className="cx-check">
+                  <Checkbox checked={ticked.includes(term.key)} onCheckedChange={(on) => setTicked((list) => (on ? [...list, term.key] : list.filter((k) => k !== term.key)))} />
+                  <span>{term.text}</span>
+                </label>
+              ))}
+              <label className="cx-field">Reason for deletion<Textarea maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Kept in the record of this deletion" /></label>
+              {error && <p className="form-error" role="alert">{error}</p>}
+            </div>
+          )}
+          {step === 2 && (
+            <form id="customer-delete" className="cx-body cx-step" onSubmit={(e) => { e.preventDefault(); if (matches && password && !busy) void remove(); }}>
+              <h3>Confirm it is you</h3>
+              <label className="cx-field"><span>Type <strong>{customer.email}</strong></span><Input autoComplete="off" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Customer email to confirm" /></label>
+              <label className="cx-field">Your password<Input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+              {error && <p className="form-error" role="alert">{error}</p>}
+            </form>
+          )}
+          <footer className={`cx-foot ${step > 0 ? "is-three" : ""}`}>
+            <AlertDialogCancel className="cx-btn" disabled={busy}>Keep customer</AlertDialogCancel>
+            {step > 0 && <button type="button" className="cx-btn" disabled={busy} onClick={back}><ArrowLeft size={19} aria-hidden="true" />Back</button>}
+            {step === 0 && <button key="one" type="button" className="cx-btn is-danger" onClick={() => setStep(1)}>Continue<ArrowRight size={19} aria-hidden="true" /></button>}
+            {step === 1 && <button key="two" type="button" className="cx-btn is-danger" disabled={ticked.length < terms.length || reason.trim().length < 3} onClick={() => setStep(2)}>Continue<ArrowRight size={19} aria-hidden="true" /></button>}
+            {step === 2 && <button key="three" type="submit" form="customer-delete" className="cx-btn is-danger" disabled={busy || !matches || !password}><Trash2 size={17} aria-hidden="true" />{busy ? "Deleting…" : "Delete for good"}</button>}
+          </footer>
+        </>
+      )}
+    </Frame>
   );
 }
 
@@ -228,15 +316,15 @@ export function CustomerDanger({ customer }: { customer: CustomerDetail }) {
   const [dialog, setDialog] = useState<"" | "suspend" | "delete">("");
   const suspended = customer.state === "suspended";
   return (
-    <section className="customers-card customer-danger">
+    <section className="cd-card cd-access">
       <div>
-        <h2>{suspended ? "This account is suspended" : "Access"}</h2>
-        <p>{suspended ? customer.suspendedReason || "Sign-in is blocked and their stores are offline." : "Suspend to stop them without losing anything. Delete to remove them entirely."}</p>
+        <h2>Access management</h2>
+        <p>Suspend to stop them without losing anything. Delete to remove them entirely.</p>
       </div>
-      <div className="customer-buttons">
-        <Button variant="outline" onClick={() => setDialog("suspend")}>{suspended ? <><RotateCcw size={15} />Restore</> : <><Ban size={15} />Suspend</>}</Button>
-        <Button variant="destructive" onClick={() => setDialog("delete")}><Trash2 size={15} />Delete customer</Button>
-      </div>
+      <button type="button" className="cd-btn is-danger" onClick={() => setDialog("suspend")}>
+        {suspended ? <><RotateCcw size={18} aria-hidden="true" />Restore</> : <><Ban size={18} aria-hidden="true" />Suspend</>}
+      </button>
+      <button type="button" className="cd-btn is-danger" onClick={() => setDialog("delete")}><Trash2 size={18} aria-hidden="true" />Delete customer</button>
       <SuspendDialog customer={customer} open={dialog === "suspend"} onClose={() => setDialog("")} />
       <DeleteDialog customer={customer} open={dialog === "delete"} onClose={() => setDialog("")} />
     </section>
