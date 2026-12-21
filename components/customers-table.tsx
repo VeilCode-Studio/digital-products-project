@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ChevronRight, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { StatePill } from "./customer-pill";
@@ -18,6 +19,13 @@ const FILTERS: { key: string; label: string; states: CustomerState[] | null }[] 
 export function CustomersTable({ customers }: { customers: Customer[] }) {
   const [filter, setFilter] = useState("all");
   const [query, setQuery] = useState("");
+  const router = useRouter();
+  // The whole row opens the customer. Links keep their own behaviour, and selecting an email doesn't navigate.
+  const open = (event: React.MouseEvent, href: string) => {
+    if ((event.target as HTMLElement).closest("a") || window.getSelection()?.toString()) return;
+    if (event.ctrlKey || event.metaKey) window.open(href, "_blank", "noopener");
+    else router.push(href);
+  };
   const count = (states: CustomerState[] | null) => (states ? customers.filter((c) => states.includes(c.state)).length : customers.length);
   const active = FILTERS.find((f) => f.key === filter)!;
   const wanted = query.trim().toLowerCase();
@@ -47,7 +55,7 @@ export function CustomersTable({ customers }: { customers: Customer[] }) {
             </thead>
             <tbody>
               {rows.map((c) => (
-                <tr key={c.id}>
+                <tr key={c.id} onClick={(event) => open(event, `/admin/customers/${c.id}`)}>
                   <td>
                     <Link href={`/admin/customers/${c.id}`} className="customer-name">
                       <span aria-hidden="true">{(c.storeName || c.email).slice(0, 1).toUpperCase()}</span>
@@ -60,7 +68,7 @@ export function CustomersTable({ customers }: { customers: Customer[] }) {
                   <td>{revenueText(c.revenue)}</td>
                   <td>{shortDate(c.createdAt)}</td>
                   <td>{shortDate(c.lastSignInAt)}</td>
-                  <td><ChevronRight size={16} aria-hidden="true" /></td>
+                  <td><Link href={`/admin/customers/${c.id}`} className="customer-open" tabIndex={-1} aria-label={`Open ${c.storeName || c.email}`}><ChevronRight size={16} aria-hidden="true" /></Link></td>
                 </tr>
               ))}
             </tbody>

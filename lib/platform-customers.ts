@@ -1,5 +1,6 @@
 import "server-only";
 import type { User } from "@supabase/supabase-js";
+import { APPS } from "./apps";
 import { authClient, getOwnerId } from "./auth";
 import { billingMode, workspaceBilling } from "./billing-access";
 import type { WorkspaceBilling } from "./billing-plans";
@@ -134,7 +135,7 @@ export async function customerDetail(id: string): Promise<CustomerDetail> {
         db.from("orders").select("id,amount_total,refunded_amount,currency,kind,fulfillment_status,created_at").eq("store_id", storeId).order("created_at", { ascending: false }).limit(8),
         db.from("store_domains").select("hostname,status").eq("store_id", storeId),
         db.from("payment_connections").select("status,livemode").eq("store_id", storeId),
-        db.from("workspace_apps").select("app").eq("store_id", storeId),
+        db.from("workspace_apps").select("app_key").eq("store_id", storeId),
       ])
     : [empty, empty, empty, empty, empty];
   if (history.error || partner.error || products.error || orders.error || domains.error || payments.error || apps.error) throw failed("This customer");
@@ -146,12 +147,12 @@ export async function customerDetail(id: string): Promise<CustomerDetail> {
     subscription: billing?.subscription_id
       ? { status: billing.status, cancelling: billing.cancel_at_period_end, url: `https://dashboard.stripe.com/${billingMode() ? "" : "test/"}subscriptions/${billing.subscription_id}` }
       : null,
-    payments: (payments.data ?? []) as CustomerDetail["payments"],
-    apps: ((apps.data ?? []) as { app: string }[]).map((row) => row.app),
-    recentProducts: (products.data ?? []) as CustomerDetail["recentProducts"],
-    recentOrders: (orders.data ?? []) as CustomerDetail["recentOrders"],
-    domainList: (domains.data ?? []) as CustomerDetail["domainList"],
-    history: (history.data ?? []) as CustomerDetail["history"],
+    payments: payments.data ?? [],
+    apps: (apps.data ?? []).map((row) => APPS[row.app_key as keyof typeof APPS]?.name ?? row.app_key),
+    recentProducts: products.data ?? [],
+    recentOrders: (orders.data ?? []).map((o) => ({ ...o, amount_total: o.amount_total ?? 0, currency: o.currency ?? "usd", refunded_amount: o.refunded_amount ?? null, kind: o.kind ?? null, fulfillment_status: o.fulfillment_status ?? null })),
+    domainList: domains.data ?? [],
+    history: history.data ?? [],
   };
 }
 
