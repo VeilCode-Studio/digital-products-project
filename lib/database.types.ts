@@ -226,6 +226,7 @@ export type CartDownload = {
 export type Database = {
   public: {
     Tables: {
+      signup_events: { Row: {id:number;event:string;visitor:string|null;user_id:string|null;method:string|null;created_at:string}; Insert: {event:string;visitor?:string|null;user_id?:string|null;method?:string|null}; Update: never; Relationships: [] };
       billing_config: { Row: import('./billing-plans').BillingConfig; Insert: import('./billing-plans').BillingConfig; Update: Partial<import('./billing-plans').BillingConfig>; Relationships: [] };
       workspace_billing: { Row: import('./billing-plans').WorkspaceBilling; Insert: Partial<import('./billing-plans').WorkspaceBilling> & {store_id:string;livemode:boolean}; Update: Partial<import('./billing-plans').WorkspaceBilling>; Relationships: [] };
       billing_checkouts: { Row: import('./billing-plans').BillingAttempt; Insert: import('./billing-plans').BillingAttempt; Update: Partial<import('./billing-plans').BillingAttempt>; Relationships: [] };

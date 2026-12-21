@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { authClient, getOwnerId, allowedWorkspaceUser } from "@/lib/auth";
-import { workspaceForUser, provisionWorkspace } from "@/lib/workspace";
+import { ensureWorkspace } from "@/lib/signup-session";
 import { ownerSessionCookies } from "@/lib/owner-session";
 import { sameOrigin, apiError, HttpError, jsonObject } from "@/lib/http";
 import { getSupabase } from "@/lib/supabase";
@@ -15,6 +15,8 @@ export async function POST(req: Request) {
     const ownerId = getOwnerId();
     const client = authClient();
     const { data, error } = await client.auth.signInWithPassword({ email: body.email.trim(), password: body.password });
+    // Only reported once the password is right, so it tells a stranger nothing.
+    if (error?.code === "email_not_confirmed") throw new HttpError(403, "Verify your email first. Open the link we sent, or ask for a new one.", { code: "unverified" });
     if (error || !data.session || !allowedWorkspaceUser(data.user)) {
       if (data.session) await client.auth.signOut();
       throw new HttpError(401, "Email or password is incorrect, or this account cannot manage the store.");
@@ -24,11 +26,7 @@ export async function POST(req: Request) {
       const { error: storeError } = await getSupabase().from("stores").update({ owner_user_id: ownerId }).eq("id", STORE_ID).is("owner_user_id", null);
       if (storeError) throw new HttpError(503, "The store is not ready. Apply the storefront migration first.");
     }
-    try { await workspaceForUser(data.user.id); }
-    catch (error) {
-      if (!(error instanceof HttpError) || error.status !== 403) throw error;
-      await provisionWorkspace(data.user, data.user.user_metadata?.store_name ?? "My store");
-    }
+    await ensureWorkspace(data.user, "email");
     let next = "/admin";
     if (data.user.id !== ownerId) {
       const { data: store, error: setupError } = await getSupabase().from("stores").select("onboarding_completed_at").eq("owner_user_id", data.user.id).single();

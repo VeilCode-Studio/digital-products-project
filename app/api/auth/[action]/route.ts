@@ -1,10 +1,11 @@
-import { featureEnabled } from "@/lib/platform-features";
 import { cookies } from "next/headers";
 import { authClient, allowedWorkspaceUser, getOwnerId } from "@/lib/auth";
 import { onboardingEnabled } from "@/lib/onboarding-mode";
 import { getEnv } from "@/lib/env";
 import { sameOrigin, jsonObject, apiError, HttpError } from "@/lib/http";
-import { provisionWorkspace, workspaceForUser } from "@/lib/workspace";
+import { workspaceForUser } from "@/lib/workspace";
+import { ensureWorkspace } from "@/lib/signup-session";
+import { recordSignupEvent, visitorId } from "@/lib/signup-events";
 import { ownerSessionCookies } from "@/lib/owner-session";
 
 export const runtime = "nodejs";
@@ -38,23 +39,12 @@ export async function POST(
           400,
           "Add a store name, valid email, and a password of 12 to 128 characters.",
         );
-      if (
-        body.store_mode !== undefined &&
-        body.store_mode !== "spotlight" &&
-        body.store_mode !== "catalog"
-      )
-        throw new HttpError(400, "Choose a single-product or multi-product store.");
       const { error } = await client.auth.signUp({
         email,
         password,
         options: {
           emailRedirectTo: `${getEnv().APP_URL}/auth/confirm`,
-          data: {
-            store_name: name,
-            ...(body.store_mode && (await featureEnabled("storefronts"))
-              ? { site_mode: body.store_mode }
-              : {}),
-          },
+          data: { store_name: name },
         },
       });
       if (error && error.code !== "user_already_exists")
@@ -62,11 +52,23 @@ export async function POST(
           400,
           "Account creation could not be completed. Check your details or try again shortly.",
         );
+      await recordSignupEvent("submitted", { visitor: visitorId(body.visitor), method: "email" });
       return Response.json(
         {
           ok: true,
-          message: "Check your email to verify your account, then sign in.",
+          message: "Check your email and open the link to go straight into your workspace.",
         },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
+    if (action === "resend") {
+      if (!validEmail) throw new HttpError(400, "Enter a valid email address.");
+      const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: `${getEnv().APP_URL}/auth/confirm` } });
+      if (error?.status === 429) throw new HttpError(429, "A link was just sent. Wait a minute, then try again.");
+      if (error && (error.status ?? 500) >= 500) throw new HttpError(503, "The email could not be sent. Try again shortly.");
+      // The same answer whether or not the address is waiting to be verified.
+      return Response.json(
+        { ok: true, message: "If that address is waiting to be verified, a new link is on its way." },
         { headers: { "Cache-Control": "no-store" } },
       );
     }
@@ -117,12 +119,8 @@ export async function POST(
           "The password could not be updated. Use a different password or request a new link.",
         );
     }
-    if (user.id !== getOwnerId())
-      await provisionWorkspace(
-        user,
-        user.user_metadata?.store_name ?? "My store",
-      );
-    else await workspaceForUser(user.id);
+    if (user.id === getOwnerId()) await workspaceForUser(user.id);
+    else await ensureWorkspace(user, "email");
     const jar = await cookies();
     for (const [name, value, options] of ownerSessionCookies(data.session))
       jar.set(name, value, options);
