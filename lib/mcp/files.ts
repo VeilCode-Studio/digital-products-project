@@ -126,6 +126,10 @@ export async function downloadFile(link: string, maxBytes = MAX_FILE_BYTES) {
       throw new HttpError(
         502,
         `The link returned an error (${response.status}).`,
+        {
+          error_code: "FILE_SOURCE_UNAVAILABLE",
+          retryable: response.status >= 500 || response.status === 429 || response.status === 408,
+        },
       );
     if (Number(response.headers.get("content-length")) > maxBytes)
       throw new HttpError(400, "That file is too large.");

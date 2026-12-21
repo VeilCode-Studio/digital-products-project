@@ -15,6 +15,9 @@ export const LIMITS = {
   "popup-signup": { limit: 10, windowSeconds: 600 },
   "popup-track": { limit: 120, windowSeconds: 600 },
   "printful-mockups": { limit: 10, windowSeconds: 60 },
+  "printful-artwork": { limit: 30, windowSeconds: 60 },
+  "printful-queue": { limit: 30, windowSeconds: 60 },
+  "printful-drafts": { limit: 30, windowSeconds: 60 },
   "pinterest-research": { limit: 40, windowSeconds: 60 },
   "pinterest-publish": { limit: 20, windowSeconds: 60 },
 } as const;
@@ -47,5 +50,7 @@ export async function enforceScopedRateLimit(name: LimitName, key: string) {
     return;
   }
   if (data === false)
-    throw new HttpError(429, "Too many attempts. Please wait a few minutes and try again.");
+    throw new HttpError(429, "Too many attempts. Wait and try again.", {
+      error_code: "PODSTORE_RATE_LIMITED", retryable: true, retry_after_seconds: windowSeconds,
+    });
 }

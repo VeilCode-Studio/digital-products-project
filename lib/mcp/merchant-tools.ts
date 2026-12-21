@@ -10,7 +10,7 @@ import { featureEnabled, requireCatalogFeature, requireFeature } from "../platfo
 import { resolveStorefront } from "../storefronts";
 import { MAX_PRINTFUL_VARIANTS } from "../printful-shared";
 import { TREND_REGIONS, TREND_TYPES } from "../pinterest-shared";
-import { importPrintfulArtwork, assistantMockupResult, startAssistantMockups, mockupInput } from "./printful";
+import { importPrintfulArtwork, assistantMockupResult, mockupInput } from "./printful";
 
 export type MerchantTool = <S extends z.ZodRawShape>(
   scope: McpScope,
@@ -85,7 +85,7 @@ export function registerMerchantTools(tool: MerchantTool, storeId: string) {
     input: { contentType: z.enum(["image/png", "image/jpeg"]) },
   }, async ({ contentType }) => {
     await requireApp(storeId, "printful");
-    await enforceScopedRateLimit("printful-mockups", workspaceKey);
+    await enforceScopedRateLimit("printful-artwork", workspaceKey);
     return (await import("../printful")).artworkUpload(storeId, contentType);
   });
 
@@ -96,24 +96,23 @@ export function registerMerchantTools(tool: MerchantTool, storeId: string) {
   }, async ({ url, file }) => {
     await requireApp(storeId, "printful");
     if ((!url && !file) || (url && file)) throw new HttpError(400, "Provide one artwork URL or attached file.");
-    await enforceScopedRateLimit("printful-mockups", workspaceKey);
+    await enforceScopedRateLimit("printful-artwork", workspaceKey);
     return importPrintfulArtwork(storeId, url ?? file!.download_url);
   });
 
   tool("build", "start_printful_mockups", {
-    title: "Generate Printful mockups", description: "Generate product previews, without placing an order. Use artwork URLs from import_printful_artwork. Position fields are percentages. Choose one representative variant for each colour, up to six.", annotations: vendorDraft,
+    title: "Queue Printful mockups", description: "Queue product previews and return a persistent task ID. Use uploaded artwork and choose one variant per colour, up to six. Width, height, top and left are inches. Use the matching area dimensions from get_printful_catalog_product. The queue handles supplier retries.", annotations: vendorDraft,
     input: mockupInput.shape,
   }, async (input) => {
     await requireApp(storeId, "printful");
-    await enforceScopedRateLimit("printful-mockups", workspaceKey);
-    return startAssistantMockups(storeId, printfulSecret(), input);
+    await enforceScopedRateLimit("printful-queue", workspaceKey);
+    return (await import("./printful-jobs")).enqueuePrintfulMockups(storeId, input);
   });
 
   tool("build", "get_printful_mockups", {
-    title: "Check Printful mockup progress", description: "Pass the task returned by start_printful_mockups. Wait if the mockups are still processing.", annotations: lookup, input: { task },
+    title: "Check Printful mockup progress", description: "Pass the task ID to read queued, processing, completed or failed status. Respect poll_after_seconds. The server retries supplier throttling automatically, so keep using the same task ID.", annotations: lookup, input: { task },
   }, async ({ task }) => {
     await requireApp(storeId, "printful");
-    await enforceScopedRateLimit("printful-mockups", workspaceKey);
     return assistantMockupResult(storeId, printfulSecret(), task);
   });
 
@@ -132,10 +131,17 @@ export function registerMerchantTools(tool: MerchantTool, storeId: string) {
     }
     if (new Set(variants.map(({ id }) => id)).size !== variants.length)
       throw new HttpError(400, "Choose each variant only once.");
-    await enforceScopedRateLimit("printful-mockups", workspaceKey);
-    const { catalogProductId, technique, placements, mockups } = await assistantMockupResult(storeId, printfulSecret(), task);
-    if (!mockups.length) throw new HttpError(409, "Wait for Printful to finish the mockups before creating the draft.");
-    const result = await (await import("../printful")).createPrintfulProduct(storeId, { ...draft, storefrontId, variants, catalogProductId, technique, placements, mockups });
+    await enforceScopedRateLimit("printful-drafts", workspaceKey);
+    const job = await assistantMockupResult(storeId, printfulSecret(), task);
+    if (job.status === "failed") throw new HttpError(400, job.problem ?? "The mockup job failed. Start a new job.", "error" in job ? job.error ?? undefined : undefined);
+    if (!job.mockups.length) throw new HttpError(409, "Wait for Printful to finish the mockups before creating the draft.", {
+      error_code: "PRINTFUL_MOCKUP_PENDING", retryable: true,
+      retry_after_seconds: "poll_after_seconds" in job ? job.poll_after_seconds : 10,
+    });
+    const { catalogProductId, technique, placements, mockups } = job;
+    const result = await (await import("../printful")).createPrintfulProduct(storeId, {
+      ...draft, storefrontId, variants, catalogProductId, technique, placements, mockups,
+    });
     return { ...result, status: "draft", editorPath: `/admin/products/${result.productId}` };
   });
 

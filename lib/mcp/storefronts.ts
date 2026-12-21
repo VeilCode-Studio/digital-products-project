@@ -28,12 +28,14 @@ export const STOREFRONT_GUIDE = `A workspace can have multiple independent brand
 export async function assistantStorefront(
   storeId: string,
   storefrontId?: string,
+  includeWorkspaceCatalog = false,
 ) {
-  const data = await loadSiteEditor(storeId, storefrontId);
+  const data = await loadSiteEditor(storeId, storefrontId, includeWorkspaceCatalog);
+  const members = new Set(data.site.productIds);
   return {
     document: { revision: data.revision, site: data.site },
     storefrontId: data.storefrontId,
-    products: data.products,
+    products: includeWorkspaceCatalog ? data.products : data.products.filter((product) => members.has(product.id)),
     published: data.published,
     editorUrl: `${getEnv().APP_URL}/admin/site${data.storefrontId ? "/" + data.storefrontId : ""}`,
     publicUrl: data.storefrontId
@@ -67,6 +69,7 @@ export async function assistantCreateSite(
     name: string;
     mode: StoreMode;
     brief: string;
+    description?: string;
     revision: number;
     seed: number;
   },

@@ -3,9 +3,9 @@ import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { z } from "zod";
 import { HttpError } from "../http";
-import { mockupResult, startMockups } from "../printful";
+import { mockupResult } from "../printful";
 import { MAX_MOCKUP_COLORS } from "../printful-shared";
-import { open, seal } from "../secret-box";
+import { open } from "../secret-box";
 import { storefrontMediaBase } from "../storefront";
 import { getSupabase } from "../supabase";
 import { downloadFile } from "./files";
@@ -29,28 +29,27 @@ export const mockupInput = z.object({
   })).min(1).max(6),
 });
 const taskPayload = mockupInput.extend({ id: positiveId, storeId: z.string(), expires: z.number() });
+export type MockupInput = z.infer<typeof mockupInput>;
 
 export async function importPrintfulArtwork(storeId: string, url: string) {
   const { bytes } = await downloadFile(url);
   const image = await sharp(bytes, { limitInputPixels: 64_000_000 }).metadata().catch(() => null);
   if (!image?.width || !image.height || !["png", "jpeg"].includes(image.format ?? ""))
-    throw new HttpError(400, "Upload a valid PNG or JPEG print file.");
+    throw new HttpError(400, "Upload a valid PNG or JPEG print file.", { error_code: "PRINTFUL_INVALID_ARTWORK" });
   const png = image.format === "png";
   const path = `${storeId}/printful/${randomUUID()}.${png ? "png" : "jpg"}`;
   const { error } = await getSupabase().storage.from("storefront").upload(path, bytes, {
     contentType: png ? "image/png" : "image/jpeg",
     upsert: false,
   });
-  if (error) throw new HttpError(503, "The artwork couldn't be saved.");
+  if (error) throw new HttpError(503, "The artwork couldn't be saved. Retry the import.", { error_code: "ARTWORK_STORAGE_UNAVAILABLE" });
   return { url: storefrontMediaBase() + path, width: image.width, height: image.height };
 }
 
-export async function startAssistantMockups(storeId: string, secret: string, input: z.infer<typeof mockupInput>) {
-  const { taskId } = await startMockups(storeId, input);
-  return { task: seal(JSON.stringify({ ...input, id: taskId, storeId, expires: Date.now() + 7_200_000 }), secret, taskPurpose) };
-}
-
 export async function assistantMockupResult(storeId: string, secret: string, task: string) {
+  if (z.string().uuid().safeParse(task).success) {
+    return (await import("./printful-jobs")).getPrintfulMockupJob(storeId, task);
+  }
   const raw = open(task, secret, taskPurpose);
   if (!raw) throw new HttpError(400, "Invalid Printful mockup task.");
   const data = taskPayload.safeParse(JSON.parse(raw));
@@ -58,5 +57,5 @@ export async function assistantMockupResult(storeId: string, secret: string, tas
     throw new HttpError(400, "Use a current Printful mockup task from this workspace.");
   const { id, catalogProductId, technique, placements } = data.data;
   const result = await mockupResult(storeId, id);
-  return { ...result, catalogProductId, technique, placements };
+  return { ...result, jobId: `legacy:${id}`, catalogProductId, technique, placements };
 }

@@ -954,6 +954,11 @@ export async function importStoreMediaBytes(
   storeId = STORE_ID,
 ): Promise<StoreMediaFile & { url: string }> {
   const product = await loadPhysical(productId, storeId);
+  return saveStoreMediaBytes(product.id, bytes, storeId);
+}
+
+/** Stages media for a server-generated product ID before the product transaction runs. */
+export async function saveStoreMediaBytes(productId: string, bytes: Uint8Array, storeId: string): Promise<StoreMediaFile & { url: string }> {
   const extension = detectStoreMedia(bytes.subarray(0, 64));
   if (!extension)
     throw new HttpError(
@@ -966,7 +971,7 @@ export async function importStoreMediaBytes(
       400,
       `That ${type.kind} is too large. The limit is ${formatBytes(type.maxBytes)}.`,
     );
-  const path = `${mediaFolder(product.id, storeId)}${randomUUID()}.${extension}`;
+  const path = `${mediaFolder(productId, storeId)}${randomUUID()}.${extension}`;
   const { error } = await getSupabase()
     .storage.from(BUCKET)
     .upload(path, bytes, {

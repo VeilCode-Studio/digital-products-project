@@ -9,6 +9,7 @@ import { sendExpiryNotices } from "@/lib/subscription-expiry";
 import { checkCjHealth } from "@/lib/integration-checks";
 import { checkCjWallet } from "@/lib/cj-wallet";
 import { syncPrintfulOrders } from "@/lib/printful";
+import { cleanupPrintfulMockupJobs } from "@/lib/mcp/printful-jobs";
 import { publishDuePins, refreshPinterestTokens, retryPinterestEvents } from "@/lib/pinterest";
 
 export const runtime = "nodejs";
@@ -31,6 +32,7 @@ export async function GET(req: Request) {
   // Domain recovery uses Stripe/Vercel independently of the CJ rate limit and runs alongside its tasks.
   const domainRecovery = recoverDomainPurchases().then((result) => { results.domainPurchases = result; })
     .catch(() => { results.domainPurchases = { error: true }; });
+  const mockupCleanup = cleanupPrintfulMockupJobs().catch(() => { results.printfulMockupCleanup = { error: true }; });
   // CJ allows about a call a second, so its tasks share the minute: a health check (alerts the owner if the
   // key or API access stopped working), tracking, then prices.
   const tasks: [string, () => Promise<unknown>][] = [
@@ -40,6 +42,6 @@ export async function GET(req: Request) {
     try { results[name] = await task(); }
     catch (error) { console.error(`Daily task failed: ${name}`, error instanceof Error ? error.message.slice(0, 200) : ""); results[name] = { error: true }; }
   }
-  await domainRecovery;
+  await Promise.all([domainRecovery, mockupCleanup]);
   return Response.json({ ok: true, results }, { headers: { "Cache-Control": "no-store" } });
 }

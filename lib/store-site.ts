@@ -643,6 +643,32 @@ const PALETTES = [
   ["#f9f6fd", "#eee7f4", "#31213e", "#75657d", "#764d91"],
   ["#fcfaf3", "#eeeadb", "#353020", "#736a51", "#8a641e"],
 ];
+const BRIEF_COLORS = {
+  "warm ivory": "#faf3e5", ivory: "#fffff0", cream: "#fff4dd",
+  "deep plum": "#43243f", plum: "#60365a", terracotta: "#ae523f",
+  charcoal: "#24252a", "navy blue": "#192f52", navy: "#192f52",
+  "sage green": "#829473", sage: "#829473", "forest green": "#26553d",
+  "lime green": "#a4c640", burgundy: "#71243c", lavender: "#c8b7e4",
+  blush: "#e8b2bc", sand: "#dec6a3", white: "#ffffff", black: "#181818",
+};
+
+function briefPalette(brief: string, palette: string[]) {
+  const colorPattern = `(?:#[0-9a-f]{6}\\b|\\b(?:${Object.keys(BRIEF_COLORS).join("|")})\\b)`;
+  const hex = (name: string) => name.startsWith("#") ? name : BRIEF_COLORS[name as keyof typeof BRIEF_COLORS];
+  const specified = [...new Set((brief.match(new RegExp(colorPattern, "g")) ?? []).map(hex))];
+  if (!specified.length) return palette;
+  const role = (label: string) => {
+    const match = brief.match(new RegExp(`\\b(?:${label})(?:\\s+colou?r)?\\s*[:=]\\s*(${colorPattern})|(${colorPattern})\\s+(?:as\\s+the\\s+)?(?:${label})\\b`));
+    return match ? hex(match[1] ?? match[2]) : undefined;
+  };
+  const background = role("background") ?? specified.find((color) => contrastRatio(color, "#181818") >= 9) ?? "#faf8f3";
+  const dark = contrastRatio(background, "#ffffff") > contrastRatio(background, "#181818");
+  const surface = role("surface") ?? (dark ? background : background === "#ffffff" ? "#f6f4ef" : "#ffffff");
+  const text = [role("text|type"), ...specified, "#26202a", "#ffffff", "#000000"].find((color) =>
+    color && contrastRatio(background, color) >= 4.5 && contrastRatio(surface, color) >= 4.5);
+  const accent = role("accent") ?? specified.find((color) => color !== background && color !== text) ?? text ?? specified[0];
+  return text ? [background, surface, text, dark ? "#c9c3cb" : "#6d636c", accent] : palette;
+}
 /** A repeatable starting direction, composed from the merchant's own brief rather than a shared template. */
 export function generateSiteLook(brief: string, seed = 0): SiteLook {
   const hash = [...brief].reduce(
@@ -660,7 +686,7 @@ export function generateSiteLook(brief: string, seed = 0): SiteLook {
           ? [0, 2, 3, 6]
           : PALETTES.map((_, i) => i);
   const [background, surface, text, paletteMuted, accent] =
-    PALETTES[choices[hash % choices.length]];
+    briefPalette(hints, PALETTES[choices[hash % choices.length]]);
   let muted = paletteMuted;
   for (
     let step = 1;
@@ -718,7 +744,7 @@ export function starterSite(
     productIds: [],
     heroProductId: null,
     featuredIds: [],
-    look: generateSiteLook(name + brief, seed),
+    look: generateSiteLook(brief ? `${name} ${brief}` : name, seed),
     collections: [],
     pages: [],
     navigation: [

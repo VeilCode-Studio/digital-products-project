@@ -101,8 +101,18 @@ const ok = (data: object): Result => ({
   content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
   structuredContent: data as Record<string, unknown>,
 });
-const failure = (message: string): Result => ({
+const failure = (message: string, error?: HttpError): Result => ({
   content: [{ type: "text", text: message }],
+  ...(error ? { structuredContent: {
+    error_code: error.details?.error_code ?? (
+      error.status === 429 ? "RATE_LIMITED" : error.status >= 500 ? "UPSTREAM_ERROR" :
+      error.status === 409 ? "CONFLICT" : error.status === 404 ? "NOT_FOUND" :
+      error.status === 403 ? "FORBIDDEN" : "INVALID_INPUT"),
+    message,
+    retryable: error.details?.retryable ?? (error.status === 429 || error.status >= 500),
+    ...(typeof error.details?.retry_after_seconds === "number"
+      ? { retry_after_seconds: error.details.retry_after_seconds } : {}),
+  } } : {}),
   isError: true,
 });
 
@@ -310,7 +320,7 @@ export function buildMcpServer(
             `${summarise(args as Record<string, unknown>)} — ${message}`,
             false,
           );
-          return failure(message);
+          return failure(message, error instanceof HttpError ? error : new HttpError(500, message, { error_code: "INTERNAL_ERROR" }));
         }
       }) as never,
     );
@@ -969,10 +979,10 @@ export function buildMcpServer(
       title: "Read your storefront",
       annotations: read,
       description:
-        "The full Spotlight/Catalog design document, revision, products, publishing state and a guide to custom looks, collections, navigation and pages.",
-      input: siteIdInput,
+        "Read the storefront design, revision, publication state and its own products. Set include_workspace_catalog only to retrieve all products in this workspace.",
+      input: { ...siteIdInput, include_workspace_catalog: z.boolean().default(false) },
     },
-    ({ storefront_id }) => assistantStorefront(storeId, storefront_id),
+    ({ storefront_id, include_workspace_catalog }) => assistantStorefront(storeId, storefront_id, include_workspace_catalog),
   );
   tool(
     "read",
@@ -1018,11 +1028,12 @@ export function buildMcpServer(
       title: "Create a brand storefront draft",
       annotations: write,
       description:
-        "Create a Spotlight or Catalog draft with a custom look from a brand brief. Creates a NEW distinct storefront; never replaces an existing brand. Returns its id and an external draft-preview URL. For edits use save_storefront_draft with storefront_id.",
+        "Create a new Spotlight or Catalog draft. Put design instructions in brief and approved customer-facing copy in description. Returns the storefront ID and an external draft-preview URL. To edit an existing storefront, use save_storefront_draft.",
       input: {
         name: z.string().min(1).max(80),
         mode: z.enum(["spotlight", "catalog"]),
         brief: z.string().max(2000).default(""),
+        description: z.string().max(500).optional(),
         revision: z.number().int().min(0).default(0),
         seed: z.number().int().min(0).max(2147483647).default(0),
       },

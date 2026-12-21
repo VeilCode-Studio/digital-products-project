@@ -91,6 +91,8 @@ export const state = {
   gift_card_redemptions: [] as Row[],
   workspace_apps: [] as Row[],
   printful_connections: [] as Row[],
+  printful_mockup_jobs: [] as Row[],
+  printful_products: [] as Row[],
   pinterest_connections: [] as Row[],
   rate_limits: [] as Row[],
   saved_sections: [] as Row[],
@@ -264,6 +266,8 @@ function rows(table: string): Row[] {
       "gift_card_redemptions",
       "workspace_apps",
       "printful_connections",
+      "printful_mockup_jobs",
+      "printful_products",
       "pinterest_connections",
       "rate_limits",
       "saved_sections",
@@ -506,6 +510,9 @@ class Query implements PromiseLike<Result> {
                 published_at: null,
                 deleted_at: null,
               }
+            : this.table === "printful_mockup_jobs"
+              ? { id: randomUUID(), status: "queued", provider_task_id: null, attempts: 0, mockups: [], problem: null,
+                  lease_until: "-infinity", next_attempt_at: new Date().toISOString(), created_at: new Date().toISOString(), dispatched_at: null }
             : this.table === "saved_sections" || this.table === "stock_alerts"
               ? { id: randomUUID(), ...(this.table === "stock_alerts" ? { notified_at: null } : {}) }
               : this.table === "storefront_preview_links"
@@ -1284,6 +1291,8 @@ export function resetFakes() {
   state.gift_card_redemptions = [];
   state.workspace_apps = [];
   state.printful_connections = [];
+  state.printful_mockup_jobs = [];
+  state.printful_products = [];
   state.pinterest_connections = [];
   state.rate_limits = [];
   state.saved_sections = [];
