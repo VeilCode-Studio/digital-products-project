@@ -65,11 +65,12 @@ function productImage(product: CatalogProduct): string | null {
   } catch { return null; }
 }
 
-export async function listMarginRows(now = Date.now(), storeId = STORE_ID): Promise<MarginRow[]> {
+export async function listMarginRows(now = Date.now(), storeId = STORE_ID, options: { includeStorefronts?: boolean } = {}): Promise<MarginRow[]> {
   const db = getSupabase();
   const { data: products, error } = await db.from("products").select("*").eq("store_id", storeId).eq("kind", "physical").order("sort_order");
   if (error) throw new HttpError(503, "Margins are temporarily unavailable.");
-  const list = (products ?? []) as CatalogProduct[];
+  const list = ((products ?? []) as CatalogProduct[]).filter((product) =>
+    options.includeStorefronts !== false || !product.storefront_id);
   if (!list.length) return [];
   const { data: variants, error: variantError } = await db.from("product_variants").select("*").eq("store_id", storeId).in("product_id", list.map((product) => product.id)).order("position");
   if (variantError) throw new HttpError(503, "Margins are temporarily unavailable.");

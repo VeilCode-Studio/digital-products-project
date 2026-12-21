@@ -35,6 +35,12 @@ Build: `create_store`, `save_store_draft`, `create_digital_product_draft`, `upda
 
 ## How it's built
 
+### Merchant apps and reporting
+
+- Printful uses the workspace's installed app and connected account. Browse the catalogue with Research access. With Build access, import PNG or JPEG artwork, generate mockups, and create a standalone or storefront product draft. Printful mockup tasks are tied to the workspace and expire after two hours. Review supplier orders in the dashboard.
+- Pinterest supports trend search with Research access and Pin drafting with Build access. Merchants approve, schedule and publish from the dashboard.
+- Read access includes app status, ad tracking, variant margins, sales attribution, sales tax reports, gift card balances and abandoned checkouts. Bulk results omit redemption codes, checkout recovery URLs and shopper contact details.
+
 - `lib/mcp/server.ts`: the tools, registered per connection's access, each call logged (`lib/mcp/activity.ts`).
 - `lib/mcp/oauth.ts`: OAuth 2.1 with PKCE (S256), dynamic client registration (RFC 7591), metadata (RFC 8414, RFC 9728), rotating refresh tokens with reuse detection, personal tokens. Every secret is stored as a SHA-256 hash.
 - `app/oauth/authorize`: the owner's consent page. `app/api/oauth/*`: register, token, revoke, approve.

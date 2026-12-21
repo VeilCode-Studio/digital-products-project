@@ -71,6 +71,7 @@ import {
 import { deleteStoreProduct } from "../manage-stores";
 import { getEnv } from "../env";
 import widget from "./storefront-widget.generated.json";
+import { registerMerchantTools, type MerchantTool } from "./merchant-tools";
 
 // The studio's MCP server (/api/mcp). One server for every assistant: Claude, ChatGPT, Codex and
 // Claude Code see the same tools. Each connection only gets the tools its scopes allow, and every call
@@ -79,6 +80,7 @@ import widget from "./storefront-widget.generated.json";
 const INSTRUCTIONS = `This workspace sells digital products (guides and templates) and physical products, each with its own product page. Use the page URLs returned by the tools: independent workspaces have a /shops/<store-id> namespace. Your connection grants access only to this workspace.
 
 Use these tools to report on the store, research products, and build drafts:
+- Use list_workspace_apps to see which integrations the merchant has installed. For Printful, choose a catalogue product, import artwork, start and check mockups, then create a draft product. For Pinterest, research trends or prepare a Pin draft. Supplier orders and publishing Pins require the merchant in the dashboard.
 - Performance and orders: get_store_overview, list_orders, get_order. Lists leave out customer names and addresses; get_order shows them for one order.
 - Research: search_meta_ads (UK/EU only — for US ads use another Meta Ad Library source and save what you find), search_cj_products and get_cj_product_costs for supplier costs, then save_research_idea. Research done anywhere (web, TikTok, Amazon, other tools) belongs on the board too: save it with save_research_idea and keep it current with update_research_idea.
 - Building: create_store (optionally from a research idea), get_store, edit the document, save_store_draft. Add images with import_file (a link, an uploaded file, or pieces via start_file_upload/upload_file_part). Digital products: create_digital_product_draft, update_digital_product_draft, and import_file for the cover and the PDF/ZIP.
@@ -169,7 +171,7 @@ export function buildMcpServer(
 ) {
   const storeId = caller.connection.store_id;
   const server = new McpServer(
-    { name: "podstore", title: "PodStore", version: "1.0.0" },
+    { name: "podstore", title: "PodStore", version: "1.1.0" },
     { instructions: INSTRUCTIONS },
   );
   const allowed = new Set<McpScope>(caller.scopes);
@@ -212,7 +214,7 @@ export function buildMcpServer(
       },
     );
 
-  function tool<S extends z.ZodRawShape>(
+  const tool: MerchantTool = function <S extends z.ZodRawShape>(
     scope: McpScope,
     name: string,
     config: {
@@ -312,7 +314,9 @@ export function buildMcpServer(
         }
       }) as never,
     );
-  }
+  };
+
+  registerMerchantTools(tool, storeId);
 
   // ── Read ──────────────────────────────────────────────────────────────────────────────────
   tool(

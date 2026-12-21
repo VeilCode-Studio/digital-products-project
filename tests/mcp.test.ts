@@ -4,6 +4,9 @@ import { resetFakes, seedOrder, seedProduct, state, storageList, upload } from "
 import { approveAuthorization, createPersonalToken, exchangeToken, readAuthorizeRequest, redirectWith, registerClient, revokeConnection, verifyBearer, verifyPkce } from "../lib/mcp/oauth";
 import { appendUpload, finishUpload, privateAddress, startUpload, downloadFile } from "../lib/mcp/files";
 import type { McpScope } from "../lib/database.types";
+import { STORE_ID } from "../lib/store-config";
+import * as printful from "../lib/printful";
+import { assistantMockupResult } from "../lib/mcp/printful";
 
 const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => jar.has(name) ? { value: jar.get(name) } : undefined, set: vi.fn(), delete: vi.fn() }) }));
@@ -225,6 +228,58 @@ describe("assistant sign-in (OAuth 2.1)", () => {
 });
 
 describe("the MCP endpoint", () => {
+  it("discovers merchant workflows by scope and keeps partner operations in the dashboard", async () => {
+    const readOnly = await connect(["read"]);
+    const readerNames = (await rpc(readOnly, "tools/list")).body.result!.tools!.map((entry) => entry.name);
+    expect(readerNames).toEqual(expect.arrayContaining(["list_workspace_apps", "get_printful_overview", "list_ads_tracking", "get_sales_by_source"]));
+    expect(readerNames).not.toContain("start_printful_mockups");
+    expect(readerNames).not.toContain("search_pinterest_trends");
+    expect(await call(readOnly, "get_printful_overview")).toMatchObject({
+      isError: true, content: [{ text: expect.stringMatching(/Install the Printful .*app/) }],
+    });
+    state.workspace_apps.push({ store_id: STORE_ID, app_key: "printful" });
+    state.workspace_apps.push({ store_id: "another-workspace", app_key: "pinterest" });
+    expect((await call(readOnly, "list_workspace_apps")).structuredContent).toMatchObject({
+      apps: [expect.objectContaining({ key: "printful" })],
+    });
+    const full = await connect(["read", "research", "build", "manage"]);
+    const names = (await rpc(full, "tools/list")).body.result!.tools!.map((entry) => entry.name);
+    expect(names).toEqual(expect.arrayContaining(["list_printful_catalog", "create_printful_product_draft", "search_pinterest_trends", "create_pinterest_pin_draft"]));
+    expect(names).not.toContain("submit_printful_order");
+    expect(names).not.toContain("approve_pinterest_pin");
+  });
+
+  it("binds Printful mockup tasks to the workspace and creates only a product draft", async () => {
+    vi.stubEnv("PRINTFUL_SECRET_KEY", "fixture-printful-secret");
+    const mockedStart = vi.spyOn(printful, "startMockups").mockResolvedValue({ taskId: 123 });
+    const mockedResult = vi.spyOn(printful, "mockupResult").mockResolvedValue({
+      status: "completed", mockups: [{ variantId: 42, placement: "front", url: "https://cdn.printful.com/mockup.jpg" }], problem: null,
+    });
+    const mockedCreate = vi.spyOn(printful, "createPrintfulProduct").mockResolvedValue({ productId: "example-product" });
+    try {
+      state.workspace_apps.push({ store_id: STORE_ID, app_key: "printful" });
+      const token = await connect(["build"]);
+      const started = await call(token, "start_printful_mockups", {
+        catalogProductId: 5, technique: "dtg", variantIds: [42],
+        placements: [{ placement: "front", url: "https://example.com/art.png", position: { top: 0, left: 0, width: 100, height: 100 } }],
+      });
+      const task = String(started.structuredContent?.task);
+      expect(mockedStart).toHaveBeenCalledWith(STORE_ID, expect.objectContaining({ catalogProductId: 5 }));
+      await expect(assistantMockupResult("another-workspace", "fixture-printful-secret", task)).rejects.toThrow(/this workspace/);
+      expect(mockedResult).not.toHaveBeenCalled();
+      const result = await call(token, "create_printful_product_draft", {
+        task, name: "Example shirt", variants: [{ id: 42, price: 2900 }],
+      });
+      expect(result.structuredContent).toMatchObject({ status: "draft", productId: "example-product" });
+      expect(mockedCreate).toHaveBeenCalledWith(STORE_ID, expect.objectContaining({ catalogProductId: 5, mockups: [expect.objectContaining({ variantId: 42 })] }));
+    } finally {
+      mockedStart.mockRestore();
+      mockedResult.mockRestore();
+      mockedCreate.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("turns away callers without a valid token and says where to sign in", async () => {
     const response = await rpc(null, "tools/list");
     expect(response.status).toBe(401);

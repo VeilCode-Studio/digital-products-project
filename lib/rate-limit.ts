@@ -31,9 +31,14 @@ export const limitKey = (name: LimitName, address: string) =>
 
 /** Throws 429 once this caller has used up the limit for this kind of request. */
 export async function enforceRateLimit(req: Request, name: LimitName) {
+  return enforceScopedRateLimit(name, clientAddress(req));
+}
+
+/** Also used by authenticated tools, with a server-derived workspace key. */
+export async function enforceScopedRateLimit(name: LimitName, key: string) {
   const { limit, windowSeconds } = LIMITS[name];
   const { data, error } = await getSupabase().rpc("hit_rate_limit", {
-    p_key: limitKey(name, clientAddress(req)),
+    p_key: limitKey(name, key),
     p_limit: limit,
     p_window_seconds: windowSeconds,
   });
