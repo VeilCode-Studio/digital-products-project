@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { User } from "@supabase/supabase-js";
-import { ArrowUpRight, ShieldCheck, Contact } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import type { PlatformFeatureFlags } from "@/lib/platform-feature-definitions";
 import type { AppKey } from "@/lib/apps";
 import { Brand } from "./store";
@@ -51,20 +51,8 @@ export function AdminShell({
   const navigation = (
     <>
       <Brand name={storeName} />
-      <AdminNav featureFlags={featureFlags} apps={apps} platformWorkspace={platformWorkspace} />
+      <AdminNav featureFlags={featureFlags} apps={apps} platformWorkspace={platformWorkspace} platformAdmin={platformAdmin} />
       <div className="sidebar-bottom">
-        {platformAdmin && (
-          <Link href="/admin/customers">
-            <Contact size={17} />
-            Customers
-          </Link>
-        )}
-        {platformAdmin && (
-          <Link href="/admin/platform">
-            <ShieldCheck size={17} />
-            Platform controls
-          </Link>
-        )}
         <Link href={storefrontHref} target="_blank" rel="noopener noreferrer">
           View your store <ArrowUpRight size={17} />
         </Link>

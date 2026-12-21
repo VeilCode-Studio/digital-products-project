@@ -790,13 +790,3 @@
   .cj-wallet-stats { grid-template-columns: 1fr; }
   .cj-wallet-table > div { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); gap: 6px; padding: 10px; }
 }
-
-.signup-funnel { margin: 0 0 20px; padding: 18px 20px; border: 1px solid #e8eaee; border-radius: 12px; background: #fff; }
-.signup-funnel h2 { margin: 0; font-size: 16px; font-weight: 650; }
-.signup-funnel p { margin: 4px 0 0; color: #6b707b; font-size: 12.5px; }
-.signup-funnel ol { display: grid; gap: 10px; margin: 16px 0 0; padding: 0; list-style: none; }
-.signup-funnel li { display: grid; grid-template-columns: 180px minmax(0, 1fr) 48px; align-items: center; gap: 12px; font-size: 13px; }
-.signup-funnel i { display: block; height: 10px; border-radius: 99px; background: #eef0f5; overflow: hidden; }
-.signup-funnel b { display: block; height: 100%; border-radius: 99px; background: #2b59ff; }
-.signup-funnel strong { text-align: right; }
-@media (max-width: 600px) { .signup-funnel li { grid-template-columns: 120px minmax(0, 1fr) 36px; } }

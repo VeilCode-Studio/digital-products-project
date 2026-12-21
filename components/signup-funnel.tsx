@@ -8,7 +8,7 @@ export function SignupFunnelCard({ funnel }: { funnel: SignupFunnel | null }) {
     ["Verified or used Google", funnel.verified],
     ["Reached dashboard", funnel.dashboard],
   ] as const) : [];
-  const top = Math.max(1, ...steps.map(([, n]) => n));
+  const started = funnel?.started ?? 0;
   return (
     <section className="signup-funnel" aria-labelledby="signup-funnel-title">
       <header>
@@ -17,11 +17,11 @@ export function SignupFunnelCard({ funnel }: { funnel: SignupFunnel | null }) {
       </header>
       {funnel ? (
         <ol>
-          {steps.map(([label, n]) => (
+          {steps.map(([label, n], index) => (
             <li key={label}>
-              <span>{label}</span>
-              <i aria-hidden="true"><b style={{ width: `${(n / top) * 100}%` }} /></i>
+              <span>{index + 1}. {label}</span>
               <strong>{n}</strong>
+              {n > 0 && n <= started && <small>{Math.round((n / started) * 100)}%</small>}
             </li>
           ))}
         </ol>

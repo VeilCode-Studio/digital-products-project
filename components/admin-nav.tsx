@@ -34,6 +34,8 @@ import {
   Printer,
   Crosshair,
   Landmark,
+  ShieldCheck,
+  Users,
 } from "lucide-react";
 
 // The sidebar, grouped in the order the work flows: find and build, sell and ship, grow, then setup.
@@ -106,12 +108,18 @@ export const ADMIN_LINKS: readonly (typeof ADMIN_GROUPS)[number]["links"][number
       group.links,
   );
 
+/** The platform owner's own pages. Kept out of ADMIN_LINKS so search never offers them to merchants. */
+const OWNER_LINKS = [
+  { href: "/admin/customers", label: "Customers", Icon: Users },
+  { href: "/admin/platform", label: "Platform controls", Icon: ShieldCheck },
+] as const;
+
 /** The section a URL belongs to, by its longest matching link. New stores live under /admin/products. */
 function sectionFor(pathname: string | null) {
   if (!pathname) return null;
   if (pathname.startsWith("/admin/products/new-store")) return "/admin/stores";
   return (
-    [...ADMIN_LINKS]
+    [...ADMIN_LINKS, ...OWNER_LINKS]
       .map((link) => link.href)
       .filter(
         (href) =>
@@ -154,7 +162,8 @@ export function AdminNav({
   featureFlags,
   apps,
   platformWorkspace = false,
-}: { featureFlags?: PlatformFeatureFlags; apps?: readonly AppKey[]; platformWorkspace?: boolean } = {}) {
+  platformAdmin = false,
+}: { featureFlags?: PlatformFeatureFlags; apps?: readonly AppKey[]; platformWorkspace?: boolean; platformAdmin?: boolean } = {}) {
   const pathname = usePathname();
   const { override } = useContext(SectionContext);
   const fromUrl = sectionFor(pathname);
@@ -188,7 +197,7 @@ export function AdminNav({
               {group.label}
             </span>
           )}
-          {group.links
+          {(group.label === "Sell" && platformAdmin ? [group.links[0], ...OWNER_LINKS, ...group.links.slice(1)] : [...group.links])
             .filter(
               ({ href }) =>
                 (platformWorkspace || !PLATFORM_WORKSPACE_ONLY.has(href)) &&
