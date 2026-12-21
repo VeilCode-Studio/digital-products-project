@@ -47,6 +47,7 @@ const featureDefaults = () =>
     ),
   );
 export const state = {
+  signup_events: [] as Record<string, unknown>[],
   billing_config: [false,true].map(livemode=>({livemode,enabled:false,prices:{},portal_configuration:null,grow_portal_configuration:null,founder_coupon:null,automatic_tax:false})) as Row[],
   workspace_billing: [] as Row[],
   billing_checkouts: [] as Row[],
@@ -233,6 +234,7 @@ function rows(table: string): Row[] {
       "storefront_preview_links",
       "cart_downloads",
       "stripe_onboarding_accounts",
+      "signup_events",
       "orders",
       "products",
       "checkouts",
@@ -1115,6 +1117,7 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
   throw new Error(`Unexpected RPC: ${name}`);
 });
 export const signUp = vi.fn();
+export const resend = vi.fn();
 export const resetPassword = vi.fn();
 export const setSession = vi.fn();
 export const updateUser = vi.fn();
@@ -1140,6 +1143,7 @@ export const supabase = {
   },
   auth: {
     signUp,
+    resend,
     resetPasswordForEmail: resetPassword,
     setSession,
     updateUser,
@@ -1236,6 +1240,8 @@ export const oauthToken = vi.fn();
 export const oauthDeauthorize = vi.fn();
 export const oauthAuthorizeUrl = vi.fn();
 export function resetFakes() {
+  state.signup_events = [];
+  resend.mockReset().mockResolvedValue({ data: {}, error: null });
   billingCustomersCreate.mockReset().mockResolvedValue({id:'cus_workspace'});
   billingSubscriptionsRetrieve.mockReset();billingPortalCreate.mockReset().mockResolvedValue({url:'https://billing.stripe.com/p/session_qa'});
   billingChargesRetrieve.mockReset();billingSessionsExpire.mockReset().mockResolvedValue({status:'expired'});

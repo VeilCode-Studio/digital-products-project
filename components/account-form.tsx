@@ -4,19 +4,19 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { StoreModeChoice } from "./catalog/store-mode-choice";
-import type { StoreMode } from "@/lib/store-site";
+import { ResendVerification } from "./resend-verification";
+import { signupVisitor } from "@/lib/signup-visitor";
 import { ArrowLeft } from "lucide-react";
 
 export function AccountForm({
   mode,
-  storefrontsEnabled = true,
 }: {
-  storefrontsEnabled?: boolean;
   mode: "signup" | "recover" | "reset" | "confirm";
 }) {
   const router = useRouter();
-  const [storeMode, setStoreMode] = useState<StoreMode | null>(null);
+  const [sentTo, setSentTo] = useState("");
+  const [fields, setFields] = useState({ name: "", email: "" });
+  const [linkEmail, setLinkEmail] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(mode === "confirm");
@@ -50,6 +50,27 @@ export function AccountForm({
         setPending(false);
       });
   }, [mode, router]);
+  useEffect(() => {
+    const visitor = mode === "signup" ? signupVisitor() : undefined;
+    if (!visitor) return;
+    void fetch("/api/auth/event", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ visitor }) }).catch(() => {});
+  }, [mode]);
+  if (sentTo)
+    return (
+      <div className="login-form">
+        <p className="account-sent" role="status">
+          We sent a link to <strong>{sentTo}</strong>. Open it and you&apos;ll go straight into your workspace.
+        </p>
+        <ResendVerification email={sentTo} wait={60} />
+        <p className="account-hint">
+          Nothing yet? Check your spam folder.{" "}
+          <button type="button" onClick={() => setSentTo("")}>Wrong email?</button>
+        </p>
+        <p className="account-hint">
+          Already have an account? <Link href="/admin/login">Sign in</Link> or <Link href="/auth/recover">reset your password</Link>.
+        </p>
+      </div>
+    );
   return (
     <form
       className="login-form"
@@ -58,12 +79,13 @@ export function AccountForm({
         setPending(true);
         setError("");
         try {
-          const fields = Object.fromEntries(new FormData(event.currentTarget));
+          const entered = Object.fromEntries(new FormData(event.currentTarget));
           const response = await fetch(`/api/auth/${mode}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              ...fields,
+              ...entered,
+              ...(mode === "signup" ? { visitor: signupVisitor() } : {}),
               ...(mode === "reset" ? tokens.current : {}),
             }),
           });
@@ -75,7 +97,10 @@ export function AccountForm({
             router.refresh();
             return;
           }
-          setMessage(result.message);
+          if (mode === "signup") {
+            setFields({ name: String(entered.name), email: String(entered.email) });
+            setSentTo(String(entered.email).trim());
+          } else setMessage(result.message);
           setPending(false);
         } catch (failure) {
           setError(
@@ -91,26 +116,12 @@ export function AccountForm({
           <Input
             name="name"
             autoComplete="organization"
+            defaultValue={fields.name}
             maxLength={80}
             required
             disabled={pending || !!message}
           />
         </label>
-      )}
-      {mode === "signup" && storefrontsEnabled && (
-        <div className="signup-store-format" role="group" aria-labelledby="store-kind-label">
-          <span id="store-kind-label" className="signup-store-label">
-            How many products will you sell?
-          </span>
-          <StoreModeChoice
-            value={storeMode}
-            onChange={setStoreMode}
-            disabled={pending || !!message}
-            variant="pill"
-          />
-          <input type="hidden" name="store_mode" value={storeMode ?? ""} />
-          <span className="muted">You can change this later.</span>
-        </div>
       )}
       {(mode === "signup" || mode === "recover") && (
         <label>
@@ -119,6 +130,7 @@ export function AccountForm({
             name="email"
             type="email"
             autoComplete="email"
+            defaultValue={fields.email}
             maxLength={254}
             required
             disabled={pending || !!message}
@@ -154,11 +166,7 @@ export function AccountForm({
         <Button
           type="submit"
           className="button primary"
-          disabled={
-            pending ||
-            !!message ||
-            (mode === "signup" && storefrontsEnabled && !storeMode)
-          }
+          disabled={pending || !!message}
         >
           {pending
             ? "Please wait…"
@@ -171,6 +179,15 @@ export function AccountForm({
       )}
       {mode === "confirm" && pending && (
         <p role="status">Verifying your email…</p>
+      )}
+      {mode === "confirm" && !pending && (
+        <>
+          <label>
+            Email address
+            <Input type="email" autoComplete="email" maxLength={254} value={linkEmail} onChange={(e) => setLinkEmail(e.target.value)} />
+          </label>
+          <ResendVerification email={linkEmail.trim()} />
+        </>
       )}
       <Link href="/admin/login" className="account-back">
         {(mode === "recover" || mode === "reset") && (

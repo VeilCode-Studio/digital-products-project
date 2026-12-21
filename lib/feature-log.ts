@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Easier signup", area: "Setup", added: "2026-12-21", href: "/auth/signup",
+    summary: "Signup asks for three things: store name, email and password. The check-your-email screen shows the address, can resend the link and lets you correct it; expired links and unverified sign-ins offer the same. Continue with Google appears once Google is switched on in Supabase. Terms and privacy are linked under the form, and Platform controls shows how many people get from the form to their dashboard." },
   { name: "Sales tax page", area: "Setup", added: "2026-12-20", href: "/admin/tax",
     summary: "A new Sales tax page under Setup. The merchant stays the seller and files their own returns; PodStore does the rest. Add your business address and the places you're registered (US states, UK VAT, EU One Stop Shop, Canada, Australia and more) without leaving PodStore, and tax is added at checkout only there. Thresholds shows sales by place over the last year against each US state's registration threshold, flagging places that are close or over. Report gives tax collected by month and place, with a CSV for your return or accountant. New orders now record the buyer's country and state." },
   { name: "Workspace search", area: "Setup", added: "2026-12-20", href: "/admin",

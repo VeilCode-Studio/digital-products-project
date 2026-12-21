@@ -1,4 +1,5 @@
-import { featureEnabled } from "@/lib/platform-features";
+import { googleSignInEnabled } from "@/lib/google-signin";
+import { AgreementNote, GoogleButton } from "@/components/google-button";
 import { notFound, redirect } from "next/navigation";
 import { ownerUser } from "@/lib/auth";
 import { AuthShell } from "@/components/auth-shell";
@@ -31,8 +32,7 @@ export default async function AccountPage({
   // A signed-in owner already has a workspace, so account creation is not offered to them.
   if (screen === "signup" && (await ownerUser())) redirect("/admin");
   const mode = screen as keyof typeof titles;
-  const storefrontsEnabled =
-    mode === "signup" ? await featureEnabled("storefronts") : true;
+  const google = mode === "signup" && (await googleSignInEnabled());
   return (
     <AuthShell
       eyebrow={
@@ -45,7 +45,7 @@ export default async function AccountPage({
       title={titles[mode]}
       intro={
         mode === "signup"
-          ? "Create your account, verify your email, then set up your store."
+          ? "Fourteen days to try it. No card needed to start."
           : mode === "confirm"
             ? "We’re confirming your email before opening your workspace."
             : mode === "recover"
@@ -53,11 +53,15 @@ export default async function AccountPage({
               : "Choose a strong password to get back to your studio."
       }
     >
-      <AccountForm mode={mode} storefrontsEnabled={storefrontsEnabled} />
+      {google && <GoogleButton />}
+      <AccountForm mode={mode} />
       {mode === "signup" && (
-        <p className="account-links">
-          <Link href="/pricing">See plans and pricing ↗</Link>
-        </p>
+        <>
+          <AgreementNote />
+          <p className="account-links">
+            <Link href="/pricing">See plans and pricing ↗</Link>
+          </p>
+        </>
       )}
     </AuthShell>
   );

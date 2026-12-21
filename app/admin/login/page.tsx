@@ -4,6 +4,8 @@ import { AuthShell } from "@/components/auth-shell";
 import { LoginForm } from "@/components/login-form";
 import Link from "next/link";
 import { onboardingEnabled } from "@/lib/onboarding-mode";
+import { googleSignInEnabled } from "@/lib/google-signin";
+import { GoogleButton } from "@/components/google-button";
 
 export const dynamic = "force-dynamic";
 /** Only the studio's own pages may follow a sign-in: the admin, an assistant asking to connect, or a store preview. */
@@ -13,7 +15,8 @@ function safeNext(value: string | string[] | undefined) {
 }
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
-  const next = safeNext((await searchParams).next);
+  const params = await searchParams;
+  const next = safeNext(params.next);
   if (await ownerUser()) redirect(next);
   return (
     <AuthShell
@@ -21,7 +24,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       title="Welcome to your studio."
       intro="Your products, your customers, your next good idea."
     >
-      <LoginForm next={next} />
+      {(await googleSignInEnabled()) && <GoogleButton />}
+      <LoginForm next={next} failure={params.google === "failed" ? "Google sign-in did not finish. Please try again." : ""} />
       <p className="account-links">
         <Link href="/auth/recover">Forgot your password?</Link>
         {onboardingEnabled() && <Link href="/auth/signup">Create a workspace</Link>}
