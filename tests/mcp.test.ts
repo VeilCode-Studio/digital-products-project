@@ -7,6 +7,7 @@ import type { McpScope } from "../lib/database.types";
 import { STORE_ID } from "../lib/store-config";
 import * as printful from "../lib/printful";
 import { assistantMockupResult } from "../lib/mcp/printful";
+import { seal } from "../lib/secret-box";
 
 const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => jar.has(name) ? { value: jar.get(name) } : undefined, set: vi.fn(), delete: vi.fn() }) }));
@@ -247,6 +248,44 @@ describe("the MCP endpoint", () => {
     expect(names).toEqual(expect.arrayContaining(["list_printful_catalog", "create_printful_product_draft", "search_pinterest_trends", "create_pinterest_pin_draft"]));
     expect(names).not.toContain("submit_printful_order");
     expect(names).not.toContain("approve_pinterest_pin");
+  });
+
+  it("requests regional Printful variants and returns prices from later pages", async () => {
+    vi.stubEnv("PRINTFUL_CLIENT_ID", "fixture-printful-client");
+    vi.stubEnv("PRINTFUL_SECRET_KEY", "fixture-printful-secret");
+    state.workspace_apps.push({ store_id: STORE_ID, app_key: "printful" });
+    state.printful_connections.push({
+      store_id: STORE_ID, status: "connected", expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      access_token: seal("fixture-token", "fixture-printful-secret", "printful-oauth"),
+    });
+    const priceOffsets: string[] = [];
+    vi.stubGlobal("fetch", async (input: string) => {
+      const url = new URL(input);
+      if (url.searchParams.get("selling_region_name") !== "north_america") {
+        return Response.json({ detail: "Selling region not found" }, { status: 400 });
+      }
+      if (url.pathname.endsWith("/catalog-variants")) {
+        return Response.json({ data: [{ id: 473, name: "Black / M" }, { id: 629, name: "White / XL" }] });
+      }
+      if (url.pathname.endsWith("/prices")) {
+        const offset = url.searchParams.get("offset")!;
+        priceOffsets.push(offset);
+        const variant = offset === "0" ? { id: 473, price: "9.63" } : { id: 629, price: "10.75" };
+        return Response.json({
+          data: { currency: "USD", variants: [{ id: variant.id, techniques: [{ technique_key: "dtg", price: variant.price }] }] },
+          paging: { total: 2 },
+        });
+      }
+      if (url.pathname.endsWith("/mockup-styles")) return Response.json({ data: [] });
+      return Response.json({ data: { id: 12, name: "Gildan 64000" } });
+    });
+    try {
+      const result = await call(await connect(["research"]), "get_printful_catalog_product", { catalogProductId: 12 });
+      expect(result.structuredContent).toMatchObject({ currency: "usd", prices: { 473: { dtg: 963 }, 629: { dtg: 1075 } } });
+      expect(priceOffsets).toEqual(["0", "1"]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it("binds Printful mockup tasks to the workspace and creates only a product draft", async () => {

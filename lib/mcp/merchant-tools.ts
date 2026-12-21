@@ -73,7 +73,7 @@ export function registerMerchantTools(tool: MerchantTool, storeId: string) {
   });
 
   tool("research", "get_printful_catalog_product", {
-    title: "Get a Printful catalogue product", description: "Get variants, techniques, print positions and USD supplier prices in cents for a Printful catalogue product.", annotations: lookup,
+    title: "Get a Printful catalogue product", description: "Get variants, techniques, print positions and North American Printful catalogue prices in USD cents. A missing price is unavailable. Shipping, taxes and payment processing fees are excluded.", annotations: lookup,
     input: { catalogProductId: externalId },
   }, async ({ catalogProductId }) => {
     await requireApp(storeId, "printful");

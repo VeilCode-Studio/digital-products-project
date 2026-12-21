@@ -148,8 +148,10 @@ function problemText(body: Problem, status: number) {
   return (text || `Printful returned an error (${status}).`).toString().slice(0, 280);
 }
 
+type PrintfulResponse<T> = Problem & { data?: T; paging?: { total?: number } };
+
 /** One Printful API call for a workspace; retries once with a fresh token if Printful says it expired. */
-async function pf<T = unknown>(storeId: string, method: string, path: string, body?: unknown, retried = false): Promise<T> {
+async function pfResponse<T>(storeId: string, method: string, path: string, body?: unknown, retried = false): Promise<PrintfulResponse<T> | undefined> {
   const token = await accessToken(storeId, retried);
   const response = await fetch(`${API}${path}`, {
     method,
@@ -158,12 +160,17 @@ async function pf<T = unknown>(storeId: string, method: string, path: string, bo
     signal: AbortSignal.timeout(20_000),
     cache: "no-store",
   }).catch(() => { throw new HttpError(502, "Printful didn't respond. Please try again."); });
-  if (response.status === 401 && !retried) return pf<T>(storeId, method, path, body, true);
-  if (response.status === 204) return undefined as T;
-  const json = (await response.json().catch(() => ({}))) as Problem & { data?: T };
+  if (response.status === 401 && !retried) return pfResponse<T>(storeId, method, path, body, true);
+  if (response.status === 204) return undefined;
+  const json = (await response.json().catch(() => ({}))) as PrintfulResponse<T>;
   if (response.status === 429) throw new HttpError(429, "Printful is busy. Wait a minute and try again.");
   if (!response.ok) throw new HttpError(response.status >= 500 ? 502 : 400, problemText(json, response.status));
-  return ((json as { data?: T }).data ?? (json as { result?: T }).result ?? json) as T;
+  return json;
+}
+
+async function pf<T = unknown>(storeId: string, method: string, path: string, body?: unknown): Promise<T> {
+  const json = await pfResponse<T>(storeId, method, path, body);
+  return (json?.data ?? json?.result ?? json) as T;
 }
 
 // ---------- Connecting ----------
@@ -296,28 +303,45 @@ const cents = (value: unknown) => {
 export async function catalogProduct(storeId: string, rawId: unknown): Promise<CatalogProductDetail> {
   const id = Number(rawId);
   if (!Number.isSafeInteger(id) || id <= 0) throw new HttpError(400, "Choose a Printful product.");
-  return cached(`product:${id}`, async () => {
-    const product = await pf<RawProduct>(storeId, "GET", `/v2/catalog-products/${id}?selling_region_name=north_america`);
+  // Printful includes store-specific discounts in its catalogue prices.
+  return cached(`product:${storeId}:${id}`, async () => {
+    const path = `/v2/catalog-products/${id}`;
+    const region = "selling_region_name=north_america";
+    const product = await pf<RawProduct>(storeId, "GET", `${path}?${region}`);
     const variants: CatalogVariant[] = [];
     for (let offset = 0; offset < 1000; offset += 100) {
-      const page = await pfPaged<{ id: number; name: string; size?: string | null; color?: string | null; color_code?: string | null; image?: string | null }>(storeId, `/v2/catalog-products/${id}/catalog-variants?limit=100&offset=${offset}`);
+      const page = await pfPaged<{ id: number; name: string; size?: string | null; color?: string | null; color_code?: string | null; image?: string | null }>(storeId, `${path}/catalog-variants?${region}&limit=100&offset=${offset}`);
       variants.push(...page.data.map((v) => ({ id: v.id, name: v.name, size: v.size ?? null, color: v.color ?? null, colorCode: v.color_code ?? null, image: v.image ?? null })));
       if (offset + 100 >= page.total) break;
     }
     type RawPrices = { currency?: string; product?: { placements?: { id: string; price?: string | number; technique_key?: string }[] }; variants?: { id: number; techniques?: { technique_key: string; price?: string | number; discounted_price?: string | number }[] }[] };
-    const raw = await pf<RawPrices>(storeId, "GET", `/v2/catalog-products/${id}/prices?selling_region_name=north_america&currency=USD`);
     const prices: CatalogProductDetail["prices"] = {};
-    for (const v of raw.variants ?? []) {
-      prices[v.id] = {};
-      for (const t of v.techniques ?? []) {
-        const amount = cents(t.discounted_price ?? t.price);
-        if (amount !== null) prices[v.id][t.technique_key] = amount;
-      }
-    }
     const placementPrices: Record<string, number> = {};
-    for (const p of raw.product?.placements ?? []) { const amount = cents(p.price); if (amount !== null) placementPrices[p.id] = amount; }
+    let currency = "usd";
+    for (let offset = 0; offset < 1000;) {
+      const page = await pfResponse<RawPrices>(storeId, "GET", `${path}/prices?${region}&currency=USD&limit=100&offset=${offset}`);
+      const raw = page?.data;
+      if (!page || !raw || !Array.isArray(raw.variants)) throw new HttpError(502, "Printful didn't return catalogue prices. Please try again.");
+      if (offset === 0) {
+        currency = (raw.currency ?? "USD").toLowerCase();
+        for (const placement of raw.product?.placements ?? []) {
+          const amount = cents(placement.price);
+          if (amount !== null) placementPrices[placement.id] = amount;
+        }
+      }
+      for (const variant of raw.variants) {
+        prices[variant.id] = {};
+        for (const technique of variant.techniques ?? []) {
+          const amount = cents(technique.discounted_price ?? technique.price);
+          if (amount !== null) prices[variant.id][technique.technique_key] = amount;
+        }
+      }
+      offset += raw.variants.length;
+      if (offset >= (page.paging?.total ?? offset)) break;
+      if (!raw.variants.length) throw new HttpError(502, "Printful returned incomplete catalogue prices. Please try again.");
+    }
     type RawStyle = { placement: string; display_name: string; technique: string; print_area_width?: number; print_area_height?: number; dpi?: number };
-    const styles = await pfPaged<RawStyle>(storeId, `/v2/catalog-products/${id}/mockup-styles?limit=100&selling_region_name=north_america`);
+    const styles = await pfPaged<RawStyle>(storeId, `${path}/mockup-styles?${region}&limit=100`);
     const seen = new Set<string>();
     const areas: PrintArea[] = styles.data.flatMap((s) => {
       const key = `${s.placement}:${s.technique}`;
@@ -325,7 +349,7 @@ export async function catalogProduct(storeId: string, rawId: unknown): Promise<C
       seen.add(key);
       return [{ placement: s.placement, name: s.display_name, technique: s.technique, width: Number(s.print_area_width), height: Number(s.print_area_height), dpi: s.dpi ?? null }];
     });
-    return { product: { ...summary(product), description: (product.description ?? "").slice(0, 4000) }, variants, prices, placementPrices, currency: (raw.currency ?? "USD").toLowerCase(), areas };
+    return { product: { ...summary(product), description: (product.description ?? "").slice(0, 4000) }, variants, prices, placementPrices, currency, areas };
   }, 1800_000);
 }
 
