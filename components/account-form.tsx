@@ -7,11 +7,14 @@ import { Button } from "@/components/ui/button";
 import { ResendVerification } from "./resend-verification";
 import { signupVisitor } from "@/lib/signup-visitor";
 import { ArrowLeft } from "lucide-react";
+import type { PlanChoice } from "@/lib/plan-choice";
 
 export function AccountForm({
   mode,
+  choice = null,
 }: {
   mode: "signup" | "recover" | "reset" | "confirm";
+  choice?: PlanChoice | null;
 }) {
   const router = useRouter();
   const [sentTo, setSentTo] = useState("");
@@ -85,7 +88,7 @@ export function AccountForm({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               ...entered,
-              ...(mode === "signup" ? { visitor: signupVisitor() } : {}),
+              ...(mode === "signup" ? { visitor: signupVisitor(), ...choice } : {}),
               ...(mode === "reset" ? tokens.current : {}),
             }),
           });

@@ -28,6 +28,7 @@ import {
   type BillingInterval,
   type PaidPlan,
 } from "@/lib/billing-plans";
+import { planChoiceQuery, type PlanChoice } from "@/lib/plan-choice";
 import type { billingData } from "@/lib/billing";
 type Data = Awaited<ReturnType<typeof billingData>>;
 const features = {
@@ -58,6 +59,7 @@ export function PlanCards({
   busy = false,
   trialUsed = false,
   onChoose,
+  chosen = null,
 }: {
   growAvailable: boolean;
   publicPage?: boolean;
@@ -66,8 +68,11 @@ export function PlanCards({
   busy?: boolean;
   trialUsed?: boolean;
   onChoose?: (plan: PaidPlan, interval: BillingInterval) => void;
+  /** Picked on the pricing page before signing up. */
+  chosen?: PlanChoice | null;
 }) {
-  const [interval, setInterval] = useState<BillingInterval>("month");
+  const [interval, setInterval] = useState<BillingInterval>(chosen?.interval ?? "month");
+  const picked = chosen && (chosen.plan === "launch" || growAvailable) ? chosen.plan : null;
   return (
     <>
       <div
@@ -96,7 +101,7 @@ export function PlanCards({
         ).map((plan) => (
           <Card
             key={plan}
-            className={`billing-plan ${plan === "launch" ? "is-featured" : ""}`}
+            className={`billing-plan ${plan === (picked ?? "launch") ? "is-featured" : ""}`}
           >
             <span className="billing-plan-icon">
               {plan === "build" ? (
@@ -109,7 +114,7 @@ export function PlanCards({
             </span>
             <div className="billing-plan-heading">
               <h2>{PLANS[plan].name}</h2>
-              {plan === "launch" && <span>Made for your first sale</span>}
+              {plan === picked ? <span>Your pick</span> : plan === "launch" && !picked && <span>Made for your first sale</span>}
             </div>
             <p>{PLANS[plan].description}</p>
             <div className="billing-price">
@@ -131,7 +136,7 @@ export function PlanCards({
             </ul>
             {publicPage && signedIn ? (
               <Button
-                render={<Link href="/admin/billing" />}
+                render={<Link href={plan === "build" ? "/admin/billing" : `/admin/billing${planChoiceQuery({ plan, interval })}`} />}
                 nativeButton={false}
                 variant={plan === "launch" ? "default" : "outline"}
               >
@@ -139,7 +144,7 @@ export function PlanCards({
               </Button>
             ) : publicPage ? (
               <Button
-                render={<Link href="/auth/signup" />}
+                render={<Link href={plan === "build" ? "/auth/signup" : `/auth/signup${planChoiceQuery({ plan, interval })}`} />}
                 nativeButton={false}
                 variant={plan === "launch" ? "default" : "outline"}
               >
@@ -174,7 +179,7 @@ export function PlanCards({
     </>
   );
 }
-export function BillingPanel({ data }: { data: Data }) {
+export function BillingPanel({ data, chosen = null }: { data: Data; chosen?: PlanChoice | null }) {
   const router = useRouter(),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(""),
@@ -325,6 +330,7 @@ export function BillingPanel({ data }: { data: Data }) {
       )}
       {data.canSubscribe && (
         <PlanCards
+          chosen={chosen}
           growAvailable={data.growAvailable}
           enabled={data.enabled}
           busy={busy}

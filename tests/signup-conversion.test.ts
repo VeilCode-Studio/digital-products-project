@@ -49,3 +49,11 @@ it("starts Google sign-in with a proof only this browser holds", () => {
   expect(params.get("code_challenge_method")).toBe("s256");
   expect(params.get("code_challenge")).not.toBe(verifier);
 });
+it("carries the pricing pick onto the new account and ignores anything else", async () => {
+  signUp.mockResolvedValue({ data: {}, error: null });
+  const account = { name: "Shop", email: "new@example.com", password: "a-long-new-password" };
+  await action("signup", { ...account, plan: "grow", interval: "year" });
+  expect(signUp.mock.calls.at(-1)![0].options.data).toEqual({ store_name: "Shop", chosen_plan: "grow", chosen_interval: "year" });
+  await action("signup", { ...account, plan: "free", interval: "year" });
+  expect(signUp.mock.calls.at(-1)![0].options.data).toEqual({ store_name: "Shop" });
+});

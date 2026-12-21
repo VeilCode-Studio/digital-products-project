@@ -6,7 +6,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { getStore, listProducts } from "@/lib/catalog";
 import type { Store } from "@/lib/catalog.types";
-import { LEGAL_KINDS, LEGAL_TITLES, LEGAL_UPDATED, legalDocument, type LegalKind } from "@/lib/site-legal";
+import { LEGAL_KINDS, LEGAL_TITLES, LEGAL_UPDATED, legalDocument, merchantPrivacySection, type LegalKind } from "@/lib/site-legal";
 import { monaSans } from "@/app/studio-fonts";
 import { SiteFooter, SiteHeader, SUPPORT_FALLBACK } from "./chrome";
 import { PageEffects } from "./page-effects";
@@ -35,6 +35,8 @@ export async function LegalPage({ kind, storeId: requested }: { kind: LegalKind;
   const base = storePath(storeId);
   const support = store?.support_email || SUPPORT_FALLBACK;
   const doc = legalDocument(kind, support, store?.name);
+  // The platform's own policy (no store asked for) also covers the people who sign up to run a store.
+  if (kind === "privacy" && !requested) doc.sections.splice(1, 0, merchantPrivacySection());
   // Inside a published storefront the policies wear the store's own look (the storefront layout wraps this page).
   const site = requested && store ? await requestedPublishedSite(storeId).catch(() => null) : null;
   if (site) {

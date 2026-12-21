@@ -6,6 +6,8 @@ import { AuthShell } from "@/components/auth-shell";
 import { AccountForm } from "@/components/account-form";
 import { onboardingEnabled } from "@/lib/onboarding-mode";
 import Link from 'next/link';
+import { PLANS } from "@/lib/billing-plans";
+import { parsePlanChoice } from "@/lib/plan-choice";
 export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Your workspace",
@@ -20,8 +22,10 @@ const titles = {
 };
 export default async function AccountPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ screen: string }>;
+  searchParams: Promise<{ plan?: string; interval?: string }>;
 }) {
   const { screen } = await params;
   if (
@@ -33,6 +37,8 @@ export default async function AccountPage({
   if (screen === "signup" && (await ownerUser())) redirect("/admin");
   const mode = screen as keyof typeof titles;
   const google = mode === "signup" && (await googleSignInEnabled());
+  const query = await searchParams;
+  const choice = mode === "signup" ? parsePlanChoice(query.plan, query.interval) : null;
   return (
     <AuthShell
       eyebrow={
@@ -53,8 +59,17 @@ export default async function AccountPage({
               : "Choose a strong password to get back to your studio."
       }
     >
-      {google && <GoogleButton />}
-      <AccountForm mode={mode} />
+      {choice && (
+        <p className="account-plan">
+          <span>
+            <strong>{PLANS[choice.plan].name}</strong> ${PLANS[choice.plan][choice.interval] / 100}/{choice.interval}
+          </span>
+          <Link href="/pricing">Change</Link>
+          <small>Your 14 free days come first. You confirm the plan later in Billing.</small>
+        </p>
+      )}
+      {google && <GoogleButton choice={choice} />}
+      <AccountForm mode={mode} choice={choice} />
       {mode === "signup" && (
         <>
           <AgreementNote />

@@ -4,6 +4,8 @@ import { getEnv } from "./env";
 import { onboardingEnabled } from "./onboarding-mode";
 
 export const PKCE_COOKIE = "veilcode_pkce";
+/** The pricing-page pick, kept beside the verifier: the return address must match Supabase's allow list exactly. */
+export const PLAN_COOKIE = "veilcode_plan";
 let cached: { on: boolean; until: number } | undefined;
 
 /** The button appears once Google is switched on in Supabase Auth; nothing else to configure here. */
