@@ -10,6 +10,8 @@ import { APP_NAV, type AppKey } from "@/lib/apps";
 import {
   cleanQuery, EXTRA_PAGES, groupHits, MIN_QUERY, rankPages, type SearchHit,
 } from "@/lib/global-search-shared";
+// Loaded here, not by a layout: every page with the admin frame shows this search.
+import "@/app/admin/search.css";
 
 const RECENT_KEY = "podstore.search.recent";
 type Remote = { q: string; hits: SearchHit[]; failed: boolean };

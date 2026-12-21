@@ -24,7 +24,6 @@ import { recheckOpenAlerts } from "@/lib/integration-checks";
 import { IntegrationAlertBanner } from "@/components/integration-alert-banner";
 import { planProgress } from "@/lib/plan-progress";
 import '../billing.css';
-import '../search.css';
 
 /** What the Connect Stripe banner needs, or null when there's nothing to prompt (connected, original store, or Stripe unavailable). */
 async function stripeNotice(storeId: string) {
