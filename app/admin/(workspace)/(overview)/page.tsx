@@ -12,6 +12,7 @@ import "../../setup.css";
 import "../../products.css";
 import "../../site-builder.css";
 import "../../workspace-summary.css";
+import "../../overview.css";
 
 export const dynamic = "force-dynamic";
 export default async function Dashboard({

@@ -16,7 +16,6 @@ import { CreateStorefrontButton } from "./catalog/storefront-actions";
 import { artwork } from "./catalog-list";
 import { CatalogArtwork } from "./catalog-artwork";
 import { Progress } from "./ui/progress";
-import { Table, TableHeader, TableHead, TableRow, TableBody, TableCell } from "./ui/table";
 import { status } from "./order-status";
 
 type Rows = Awaited<ReturnType<typeof overviewOrders>>;
@@ -71,9 +70,10 @@ export function DashboardView({
   const productLink = "/admin/products?in=" + encodeURIComponent(place);
   const range = date.format(since) + " to " + date.format(now);
   return (
-    <div className="ws">
+    <div className="ws overview">
       <header className="ws-title">
         <h1>Overview</h1>
+        <NewProductMenu overview storefronts={enabled} />
         <WorkspaceFilter
           icon="store"
           label="Store"
@@ -84,7 +84,6 @@ export function DashboardView({
             ...storefronts,
           ].map((s) => ({ value: s.id, label: s.name, href: href(s.id, days) }))}
         />
-        <NewProductMenu overview storefronts={enabled} />
       </header>
       <section className="ws-card ws-sales">
         <div className="ws-between">
@@ -131,46 +130,32 @@ export function DashboardView({
       <div className="ws-columns">
         <section className="ws-card ws-recent">
           <div className="ws-between">
-            <h2>Recent orders</h2>
+            <h2 id="overview-recent-orders">Recent orders</h2>
             <Link href="/admin/orders">
               View all orders <ArrowUpRight />
             </Link>
           </div>
           {recent.length ? (
             <>
-              <Table className="ws-table ws-orders">
-                <TableHeader>
-                  <TableRow>
-                    {["Product", "Date", "Delivery", "Amount"].map((label) => (
-                      <TableHead key={label}>{label}</TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {recent.map((o) => {
-                    const p = products.find((p) => p.id === o.product_id);
-                    return (
-                      <TableRow key={o.id}>
-                        <TableCell>
-                          <div className="ws-item">
-                            <CatalogArtwork physical={o.kind === "physical"} src={p ? artwork(p) : null} />
-                            <strong>
-                              {o.cart || o.physical || o.digital || p?.name || "Unavailable product"}
-                            </strong>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <time dateTime={o.created_at}>{date.format(new Date(o.created_at))}</time>
-                        </TableCell>
-                        <TableCell>{status(o)}</TableCell>
-                        <TableCell>
-                          {o.currency && o.amount_total !== null ? money(o.amount_total, o.currency) : "—"}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
+              <ul className="overview-orders" aria-labelledby="overview-recent-orders" role="list">
+                {recent.map((order) => {
+                  const product = products.find((item) => item.id === order.product_id);
+                  const name = order.cart || order.physical || order.digital || product?.name || "Unavailable product";
+                  return (
+                    <li key={order.id}>
+                      <CatalogArtwork physical={order.kind === "physical"} src={product ? artwork(product) : null} />
+                      <div className="overview-order-product">
+                        <strong>{name}</strong>
+                        {status(order)}
+                      </div>
+                      <div className="overview-order-total">
+                        <strong>{order.currency && order.amount_total !== null ? money(order.amount_total, order.currency) : "\u2014"}</strong>
+                        <time dateTime={order.created_at}>{date.format(new Date(order.created_at))}</time>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
               <footer className="ws-between">
                 <span>
                   Latest {recent.length} {recent.length === 1 ? "order" : "orders"}
