@@ -37,9 +37,12 @@ async function cjPart(country: ShipCountry, lines: QuoteLine[]): Promise<Shippin
   const items: { vid: string; quantity: number; usStock: number }[] = [];
   for (const line of lines) {
     const prices = await cjPrices(cjPidFromUrl(line.supplierUrl)!);
-    const match = prices?.length ? matchCjVariant(prices, line.supplierSku) : null;
-    if (!match) throw new Error(`CJ variant not found for ${line.name}`);
-    items.push({ vid: match.vid, quantity: line.quantity, usStock: match.usStock ?? 0 });
+    if (!prices?.length) throw new Error(`CJ no longer lists ${line.name}`);
+    const match = matchCjVariant(prices, line.supplierSku);
+    // A listing imported without a chosen option still has to be priced. Options of one product weigh much
+    // the same, so the dearest stands in, shipped from China. Ordering it still needs the exact option.
+    const priced = match ?? prices.reduce((dearest, price) => (price.cost > dearest.cost ? price : dearest));
+    items.push({ vid: priced.vid, quantity: line.quantity, usStock: match?.usStock ?? 0 });
   }
   const products = items.map(({ vid, quantity }) => ({ vid, quantity }));
   // CJ's US warehouse only when it holds every item, as the order will be placed (lib/cj-orders.ts).
