@@ -22,24 +22,27 @@ import {
   storefrontPreviewPathAvailable,
 } from "@/lib/storefront-previews";
 
-async function storefrontOwnsPath(
-  storeId: string,
+async function productWorkspaceForPath(
   storefrontId: string,
   path: string,
 ) {
   const product = /^\/(s|p)\/([a-z0-9-]+)(?:\/|$)/.exec(path);
-  if (!product) return true;
+  if (!product) return undefined;
   const { data, error } = await getSupabase()
     .from("products")
-    .select("id")
-    .eq("store_id", storeId)
+    .select("store_id")
     .eq("storefront_id", storefrontId)
     .eq("slug", product[2])
     .eq("kind", product[1] === "s" ? "physical" : "digital")
     .is("deleted_at", null)
     .maybeSingle();
   if (error) throw new Error("Could not verify storefront product");
-  return !!data;
+  return data?.store_id ?? null;
+}
+
+async function storefrontOwnsPath(storeId: string, storefrontId: string, path: string) {
+  const productWorkspace = await productWorkspaceForPath(storefrontId, path);
+  return productWorkspace === undefined || productWorkspace === storeId;
 }
 
 /** A custom domain's /favicon.ico, served by the brand icon route (lib/site-icons.ts). */
@@ -142,11 +145,13 @@ export async function proxy(request: NextRequest) {
       )
     )
       return new NextResponse("Storefront not found", { status: 404 });
-    const { data, error } = await getSupabase()
-      .from("storefronts")
-      .select("id,store_id,site_published,deleted_at")
-      .eq("id", siteRoute[1])
-      .maybeSingle();
+    const [{ data, error }, productWorkspace] = await Promise.all([
+      getSupabase().from("storefronts")
+        .select("id,store_id,site_published,deleted_at")
+        .eq("id", siteRoute[1])
+        .maybeSingle(),
+      productWorkspaceForPath(siteRoute[1], siteRoute[2] ?? ""),
+    ]);
     if (error)
       return new NextResponse("Storefront temporarily unavailable", {
         status: 503,
@@ -166,7 +171,7 @@ export async function proxy(request: NextRequest) {
       const googleFile = googleFileAnswer(siteRoute[2], data.site_published);
       if (googleFile) return googleFile;
     }
-    if (!(await storefrontOwnsPath(data.store_id, data.id, siteRoute[2] ?? "")))
+    if (productWorkspace !== undefined && productWorkspace !== data.store_id)
       return new NextResponse("Product not found", { status: 404 });
     requestHeaders.set("x-veilcode-storefront-id", data.id);
     const destination = request.nextUrl.clone();

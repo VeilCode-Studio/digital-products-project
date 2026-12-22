@@ -74,12 +74,9 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
   const storeId = store.product.store_id ?? STORE_ID;
   const storefrontId = store.product.storefront_id;
   const liveBrand = storefrontId && !sharedPreview && !studio && !store.product.draft;
-  const [apps, ratings, sitePixels, canonical, pinterest] = await Promise.all([
+  const [apps, ratings] = await Promise.all([
     shopperApps(storeId),
     store.product.draft ? null : approvedReviews(store.product.id, store.product.store_id).catch(() => null),
-    liveBrand ? storefrontPixels(storeId, storefrontId) : null,
-    publicProductUrl({ ...store.product, kind: "physical" }),
-    liveBrand ? pinterestForStorefront(storeId, storefrontId).catch(() => null) : null,
   ]);
   // A single-product store's free-shipping goal, with the app (storefront products use their storefront's, in the bag).
   const stockAlertsStore = apps.includes("stock_alerts") && store.variants.some((variant) => variant.soldOut) ? storeId : null;
@@ -101,25 +98,27 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
     rating ? { href: "#reviews", label: "Reviews" } : null,
     has("faq") ? { href: `#${sections.find((section) => section.type === "faq")!.id}`, label: "FAQ" } : null,
   ].filter((item): item is { href: string; label: string } => item !== null);
-  const pixels = !sharedPreview && (store.brand.tiktokPixelId || store.brand.metaPixelId || sitePixels?.tiktokPixelId || sitePixels?.metaPixelId);
-  const pinMedia = hero.data.media.find((item) => item.kind === "image");
+  const canonical = !store.product.draft && !sharedPreview
+    ? publicProductUrl({ ...store.product, kind: "physical" })
+    : null;
+  const pinterest = liveBrand ? pinterestForStorefront(storeId, storefrontId).catch(() => null) : null;
 
   return (
     <StoreFrame store={store} nav={nav} sharedPreview={sharedPreview} announcement={announcement?.type === "announcement" ? announcement.data.text : undefined} countdownEndsAt={announcement?.type === "announcement" && apps.includes("countdown") ? announcement.data.endsAt : null} onStorePage>
-      {pixels && <AdEvent event="ViewContent" params={{
-        content_type: "product", content_id: store.product.id, content_name: store.product.name, currency: store.product.currency.toUpperCase(), value: lowest / 100,
-      }} />}
-      {!store.product.draft && !sharedPreview && <JsonLd data={physicalProductLd(store, hero.data.media.filter((item) => item.kind === "image").map((item) => store.mediaBase + item.path).slice(0, 6), ratings, canonical)} />}
-      {!store.product.draft && !sharedPreview && <Suspense fallback={null}><PhysicalBreadcrumb product={store.product} canonical={canonical} /></Suspense>}
+      {!sharedPreview && <Suspense fallback={null}>
+        <PhysicalTracking store={store} storeId={storeId} liveBrand={!!liveBrand} lowest={lowest} />
+      </Suspense>}
+      {canonical && <Suspense fallback={null}>
+        <PhysicalSearchData store={store} canonical={canonical} ratings={ratings} />
+      </Suspense>}
       <main id="top">
         {cancelled && <p className="st-shell st-notice" role="status">Checkout was cancelled and you haven&apos;t been charged.</p>}
-        {pinterest?.tagId && <PinterestEvent event="pagevisit" data={{ currency: store.product.currency.toUpperCase(), line_items: store.variants.slice(0, 1).map((v) => ({ product_id: v.id, product_name: store.product.name, product_price: v.price / 100 })) }} />}
         {sections.map((section) => section.type === "hero"
           ? <Fragment key={section.id}><ProductHero productId={store.product.id} name={store.product.name} tagline={store.product.tagline}
               headline={section.data.headline} subheadline={section.data.subheadline} media={section.data.media}
               highlights={section.data.highlights} badges={section.data.badges} offers={section.data.offers} rating={rating} variants={store.variants} options={store.options}
               shipping={store.shipping} currency={store.product.currency} mediaBase={store.mediaBase} draft={store.product.draft} initialVariant={variant} freeShipping={freeShipping} stockAlertsStore={stockAlertsStore} />
-              {pinterest?.saveButton && pinMedia && <div className="st-shell st-pin-row"><PinterestSave url={canonical} media={store.mediaBase + pinMedia.path} description={store.product.tagline ? `${store.product.name} - ${store.product.tagline}` : store.product.name} /></div>}</Fragment>
+              {pinterest && canonical && <Suspense fallback={null}><PhysicalPinterest store={store} pinterest={pinterest} canonical={canonical} /></Suspense>}</Fragment>
           : section.type === "related"
             ? related instanceof Promise
               ? <Suspense key={section.id} fallback={null}><LivePhysicalRelated productId={store.product.id} section={section} catalog={related} /></Suspense>
@@ -131,8 +130,32 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
   );
 }
 
-async function PhysicalBreadcrumb({ product, canonical }: { product: Storefront["product"]; canonical: string }) {
-  return <JsonLd data={await productBreadcrumb(product, canonical)} />;
+async function PhysicalTracking({ store, storeId, liveBrand, lowest }: { store: Storefront; storeId: string; liveBrand: boolean; lowest: number }) {
+  const sitePixels = liveBrand ? await storefrontPixels(storeId, store.product.storefront_id) : null;
+  if (!store.brand.tiktokPixelId && !store.brand.metaPixelId && !sitePixels?.tiktokPixelId && !sitePixels?.metaPixelId) return null;
+  return <AdEvent event="ViewContent" params={{
+    content_type: "product", content_id: store.product.id, content_name: store.product.name, currency: store.product.currency.toUpperCase(), value: lowest / 100,
+  }} />;
+}
+
+async function PhysicalSearchData({ store, canonical, ratings }: { store: Storefront; canonical: Promise<string>; ratings: Awaited<ReturnType<typeof approvedReviews>> | null }) {
+  const url = await canonical;
+  const images = (heroOf(store)?.data.media ?? []).filter((item) => item.kind === "image").map((item) => store.mediaBase + item.path).slice(0, 6);
+  return <>
+    <JsonLd data={physicalProductLd(store, images, ratings, url)} />
+    <JsonLd data={await productBreadcrumb(store.product, url)} />
+  </>;
+}
+
+async function PhysicalPinterest({ store, pinterest, canonical }: { store: Storefront; pinterest: ReturnType<typeof pinterestForStorefront>; canonical: Promise<string> }) {
+  const settings = await pinterest;
+  if (!settings) return null;
+  const media = heroOf(store)?.data.media.find((item) => item.kind === "image");
+  const { name, tagline, currency } = store.product;
+  return <>
+    {settings.tagId && <PinterestEvent event="pagevisit" data={{ currency: currency.toUpperCase(), line_items: store.variants.slice(0, 1).map((variant) => ({ product_id: variant.id, product_name: name, product_price: variant.price / 100 })) }} />}
+    {settings.saveButton && media && <div className="st-shell st-pin-row"><PinterestSave url={await canonical} media={store.mediaBase + media.path} description={tagline ? `${name} - ${tagline}` : name} /></div>}
+  </>;
 }
 
 type PhysicalRelatedProps = { productId: string; section: Extract<Section, { type: "related" }>; catalog: RelatedCatalog | null };

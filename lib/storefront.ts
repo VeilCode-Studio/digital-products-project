@@ -230,10 +230,6 @@ export async function getStorefront(
     const { requireCatalogFeature } = await import("./platform-features");
     await requireCatalogFeature(saved.storefront_id);
   }
-  if (!owner && !shared && saved.storefront_id) {
-    const { productChannelAvailable } = await import("./catalog");
-    if (!(await productChannelAvailable(saved))) return null;
-  }
   const pending =
     unsaved &&
     owner &&
@@ -272,7 +268,10 @@ export async function getStorefront(
     return null;
   }
 
-  const [variantsResult, ratesResult] = await Promise.all([
+  const [available, variantsResult, ratesResult] = await Promise.all([
+    !owner && !shared && saved.storefront_id
+      ? import("./catalog").then(({ productChannelAvailable }) => productChannelAvailable(saved))
+      : true,
     db
       .from("product_variants")
       .select("*")
@@ -291,6 +290,7 @@ export async function getStorefront(
           .order("position")
       : Promise.resolve({ data: [] as ShippingRate[], error: null }),
   ]);
+  if (!available) return null;
   if (variantsResult.error || ratesResult.error)
     throw new Error("Could not load store");
   const rows = pending
