@@ -5,11 +5,12 @@ import { STORE_ID } from "../lib/store-config";
 
 const printfulRate = vi.hoisted(() => vi.fn());
 const cjQuotes = vi.hoisted(() => vi.fn());
+const cjVariants = vi.hoisted(() => vi.fn());
 vi.mock("../lib/printful", async (load) => ({ ...(await load<typeof import("../lib/printful")>()), printfulShippingRate: printfulRate }));
 vi.mock("../lib/cj", async (load) => ({
   ...(await load<typeof import("../lib/cj")>()),
   cjConfigured: () => true,
-  cjVariantPrices: async () => [{ vid: "VID1", sku: "CJ-SKU", cost: 500, usStock: 100 }],
+  cjVariantPrices: cjVariants,
   cjShippingQuotes: cjQuotes,
 }));
 
@@ -28,6 +29,7 @@ beforeEach(() => {
   resetFakes();
   vi.spyOn(console, "warn").mockImplementation(() => {});
   printfulRate.mockReset().mockResolvedValue({ method: "STANDARD", amount: 1200, minDays: 6, maxDays: 12 });
+  cjVariants.mockReset().mockResolvedValue([{ vid: "VID1", sku: "CJ-SKU", cost: 500, usStock: 100 }]);
   cjQuotes.mockReset().mockResolvedValue([{ name: "CJPacket", cost: 700, minDays: 8, maxDays: 15 }]);
 });
 
@@ -45,6 +47,13 @@ describe("delivery quotes", () => {
     expect(quote).toEqual({ amount: 1900, minDays: 8, maxDays: 15 });
     expect(printfulRate).toHaveBeenCalledWith("s1", "CA", [{ catalogVariantId: 4012, quantity: 2 }]);
     expect(cjQuotes).toHaveBeenCalledWith("CN", null, [{ vid: "VID1", quantity: 2 }], "CA");
+  });
+
+  it("still prices a CJ listing whose option was never chosen, from its dearest option", async () => {
+    cjVariants.mockResolvedValue([{ vid: "SMALL", sku: "A", cost: 500, usStock: 9 }, { vid: "LARGE", sku: "B", cost: 650, usStock: 9 }]);
+    const line = { ...cj(), supplierSku: "1760315959086567424 — confirm supplier options", supplierUrl: "https://cjdropshipping.com/product/bag-p-DEF456.html" };
+    expect((await quoteShipping("s5", "US", [line], settings)).amount).toBe(700);
+    expect(cjQuotes).toHaveBeenCalledWith("CN", null, [{ vid: "LARGE", quantity: 2 }], "US");
   });
 
   it("charges nothing where the store offers free delivery", async () => {
