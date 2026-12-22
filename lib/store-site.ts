@@ -154,6 +154,8 @@ export type SiteSection = {
   enabled: boolean;
   title: string;
   text: string;
+  /** The newsletter block's small print, shown under its form. */
+  note?: string;
   /** A photo for blocks that show one (story, banner, feature). */
   imagePath?: string | null;
   /** A silent looping video (hero, banner, feature); the block's photo is its poster. */
@@ -344,6 +346,7 @@ function parseSection(entry: unknown, { media, target, product }: SectionRules):
     enabled: s.enabled as boolean,
     title: text(s.title, 160, "Section title"),
     text: text(s.text, 1800, "Section text"),
+    ...(type === "newsletter" && typeof s.note === "string" && s.note.trim() ? { note: text(s.note, 160, "Small print") } : {}),
     ...(s.imagePath != null ? { imagePath: media(s.imagePath) } : {}),
     ...(videoPath ? { videoPath } : {}),
     ...(show ? { show } : {}),

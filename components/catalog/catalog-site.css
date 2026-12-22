@@ -2950,6 +2950,67 @@ body:has(.environment-banner) .catalog-header {
 .catalog-block.align-center .catalog-faq-list {
   margin-inline: auto;
 }
+/* A newsletter block set to centred: heading, text, form and small print in one column. */
+.catalog-block.align-center .catalog-newsletter {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 28px;
+  text-align: center;
+}
+.catalog-block.align-center .catalog-newsletter h2 {
+  font-size: clamp(32px, 4.4vw, 56px);
+  text-wrap: balance;
+}
+.catalog-block.align-center .catalog-newsletter p {
+  margin-inline: auto;
+  max-width: 56ch;
+}
+.catalog-block.align-center .catalog-newsletter-form {
+  width: 100%;
+  max-width: 580px;
+}
+.catalog-block.align-center .catalog-newsletter-done {
+  justify-content: center;
+}
+.catalog-newsletter-field {
+  flex: 1 1 240px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 1px solid var(--site-line);
+  border-radius: var(--site-control);
+  background: var(--site-bg);
+  color: var(--site-text);
+  text-align: left;
+}
+.catalog-newsletter-field:focus-within {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+.catalog-newsletter-field svg {
+  flex: none;
+  opacity: 0.65;
+}
+.catalog-newsletter-field input[type="email"],
+.catalog-newsletter-field input[type="email"]:focus-visible {
+  flex: 1;
+  min-height: 50px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+}
+/* On a soft block the page colour, which is the cream one, has moved to the surface variable. */
+.catalog-block.tone-soft .catalog-newsletter-field {
+  background: var(--site-surface);
+}
+@media (max-width: 520px) {
+  .catalog-newsletter-field {
+    flex: none;
+  }
+}
 .catalog-block-empty {
   margin-block: 24px;
   border: 1px dashed var(--site-line);

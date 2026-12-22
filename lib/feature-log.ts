@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Centred newsletter sign-up", area: "Grow", added: "2026-12-22", href: "/admin/site",
+    summary: "Setting the newsletter block to Centred now stacks a large heading, text, an email field with an envelope icon beside the Subscribe button, and the small print. The block also has its own Small print field." },
   { name: "Customers", area: "Setup", added: "2026-12-21", href: "/admin/customers",
     summary: "A page of its own for the people who run stores on PodStore: status, plan, setup, products, orders and sales for each. Suspend an account (sign-in blocked, stores offline, subscription charges paused) and restore it, extend a trial, send reset or verification emails, grant the partner price, keep notes, download their data, or delete them entirely after a three-step confirmation. The signup funnel moved here from Platform controls." },
   { name: "Plan choice carries into signup", area: "Setup", added: "2026-12-21", href: "/pricing",
