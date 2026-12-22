@@ -82,6 +82,9 @@ export default withSentryConfig(nextConfig, {
   project: "podstore",
   authToken: process.env.SENTRY_AUTH_TOKEN,
   sourcemaps: { disable: !uploads },
+  // The browser reports errors only (lib/sentry-browser.ts), so its timing code stays out of the pages.
+  bundleSizeOptimizations: { excludeTracing: { client: true, server: false }, excludeDebugStatements: true },
+  suppressOnRouterTransitionStartWarning: true,
   silent: true,
   telemetry: false,
 });
