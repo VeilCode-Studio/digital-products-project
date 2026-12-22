@@ -1,0 +1,52 @@
+import "server-only";
+import { getPublishedProductById, getStore } from "./catalog";
+import { getSupabase } from "./supabase";
+import { HttpError } from "./http";
+import { shipsFree, type FreeShipping } from "./free-shipping";
+import { publishedSite } from "./store-sites";
+import { parseStorePage, discountedUnit, offerFor } from "./store-page";
+import { shopperApps } from "./workspace-apps";
+import { inCountry, parseShippingSettings, shipsTo, type ShipCountry } from "./shipping-countries";
+import { quoteShipping, type QuoteLine, type ShippingQuote } from "./shipping-quote";
+import type { CartSelection } from "./cart-types";
+
+// The delivery price shown before checkout, worked out the way checkout charges it (lib/cart-checkout.ts
+// and lib/physical-checkout.ts). It only informs: checkout prices the order again on the server.
+
+export async function estimateShipping(storeId: string, storefrontId: string | undefined, items: CartSelection[], wanted: ShipCountry | null, detected: ShipCountry | null) {
+  const settings = parseShippingSettings((await getStore(storeId))?.shipping_settings);
+  const countries = shipsTo(settings);
+  const country = [wanted, detected].find((code): code is ShipCountry => !!code && countries.includes(code)) ?? "US";
+
+  const lines: QuoteLine[] = [];
+  let goods = 0;
+  let goal: FreeShipping | undefined;
+  for (const item of items) {
+    const product = await getPublishedProductById(item.productId);
+    if (!product || product.store_id !== storeId) throw new HttpError(409, "An item is no longer available from this store.");
+    if (product.kind !== "physical" || !item.variantId || !product.shipping_profile_id) continue;
+    const { data: variant, error } = await getSupabase().from("product_variants").select("*")
+      .eq("id", item.variantId).eq("product_id", product.id).eq("store_id", storeId).eq("active", true).maybeSingle();
+    if (error) throw new HttpError(503, "Product options could not be checked.");
+    if (!variant) throw new HttpError(409, "A selected option is no longer available.");
+    let unit = variant.price_amount;
+    try {
+      const page = parseStorePage(product.page, storeId, product.id);
+      const hero = page.sections.find((section) => section.type === "hero");
+      unit = discountedUnit(unit, offerFor(hero?.type === "hero" ? hero.data.offers : [], item.quantity));
+      // A single-product store's own free-shipping goal; a storefront's is read below.
+      if (!storefrontId && !product.storefront_id && page.freeShipping && (await shopperApps(storeId)).includes("free_shipping")) goal = page.freeShipping;
+    } catch { /* An unfinished page has no offers; checkout says why it can't sell it. */ }
+    goods += unit * item.quantity;
+    lines.push({ name: product.name, profileId: product.shipping_profile_id, quantity: item.quantity, supplierSku: variant.supplier_sku, supplierUrl: variant.supplier_url });
+  }
+  if (!lines.length) return { countries, country, quote: null };
+  if (storefrontId) goal = (await publishedSite(storeId, storefrontId))?.freeShipping ?? undefined;
+
+  const quote: ShippingQuote = await quoteShipping(storeId, country, lines, settings)
+    .catch((cause) => {
+      if (cause instanceof HttpError) throw new HttpError(cause.status, cause.message, { country, countries });
+      throw new HttpError(503, `We couldn't price delivery to ${inCountry(country)} just now.`, { country, countries });
+    });
+  return { countries, country, quote: country === "US" && shipsFree(goods, goal) ? { ...quote, amount: 0 } : quote };
+}

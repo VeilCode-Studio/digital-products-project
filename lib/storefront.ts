@@ -9,6 +9,7 @@ import { STORE_UUID } from "./storefront-paths";
 import { parseStorePage, type StorePage } from "./store-page";
 import { parseBrand, THEMES, type ThemeId } from "./store-themes";
 import { parseStorePolicies, type StorePolicies } from "./store-policies";
+import { deliveryOptions, type DeliveryOptions } from "./shipping-countries";
 import type {
   CatalogProduct,
   ProductVariant,
@@ -63,6 +64,8 @@ export type Storefront = {
   variants: PublicVariant[];
   options: PublicOption[];
   shipping: PublicShipping[];
+  /** The countries delivered to (lib/shipping-countries.ts); the United States when left out. */
+  delivery?: DeliveryOptions;
   /** Null until the owner completes them; checkout refuses a store without policies. */
   policies: StorePolicies | null;
   /** Base URL of the public storefront bucket; media paths are validated, so they can be appended. */
@@ -360,6 +363,7 @@ export async function getStorefront(
     })),
     options,
     policies,
+    delivery: deliveryOptions((await import("./catalog").then(({ getStore }) => getStore(storeId)).catch(() => null))?.shipping_settings),
     shipping: ((ratesResult.data ?? []) as ShippingRate[]).map((rate) => ({
       name: rate.name,
       amount: rate.amount,

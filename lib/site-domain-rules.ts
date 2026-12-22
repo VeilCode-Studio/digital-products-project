@@ -19,6 +19,7 @@ export function siteDomainPath(path: string, storeId: string): string | null {
   if (
     [
       "/api/cart/checkout",
+      "/api/cart/shipping",
       "/api/cart/restore",
       "/api/cart/status",
       "/api/newsletter",

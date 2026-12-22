@@ -3,6 +3,8 @@
 // rates, so what the policies say always matches what checkout charges and promises.
 // These are starting templates, not legal advice: the admin says so where the owner edits them.
 
+import { countryList, type ShipCountry } from "./shipping-countries";
+
 export const POLICIES_VERSION = 1;
 export const POLICY_KINDS = ["shipping", "returns", "terms", "privacy", "contact"] as const;
 export type PolicyKind = (typeof POLICY_KINDS)[number];
@@ -83,6 +85,10 @@ export type PolicyContext = {
   brand: string; productName: string; supportEmail: string | null; currency: string;
   rates: { name: string; amount: number; minDays: number; maxDays: number }[];
   policies: StorePolicies;
+  /** Countries delivered to beyond the United States (lib/shipping-countries.ts), and whether that's free. */
+  abroad?: { code: ShipCountry; free: boolean }[];
+  /** US delivery is priced by the supplier for each order, so there's no fixed price list. */
+  quotedUs?: boolean;
   /** The ad platforms whose pixels the store uses (lib/tiktok.ts, lib/meta.ts); the privacy policy names them. */
   adPlatforms?: string[];
 };
@@ -110,22 +116,30 @@ export function buildPolicy(kind: PolicyKind, ctx: PolicyContext): PolicyDocumen
   const fastest = Math.min(...ctx.rates.map((rate) => rate.minDays));
   const slowest = Math.max(...ctx.rates.map((rate) => rate.maxDays));
   let doc: Omit<PolicyDocument, "updatedAt">;
+  const abroad = ctx.abroad ?? [];
+  const paid = abroad.filter((entry) => !entry.free).map((entry) => entry.code);
+  const free = abroad.filter((entry) => entry.free).map((entry) => entry.code);
 
   switch (kind) {
     case "shipping":
       doc = {
         title: POLICY_TITLES.shipping,
-        intro: `We currently ship ${brand} orders to addresses in the United States.`,
+        intro: `We currently ship ${brand} orders to addresses in ${countryList(["US", ...abroad.map((entry) => entry.code)])}.`,
         sections: [
           { heading: "Processing time", paragraphs: [`We prepare each order within ${days(p.processingDays.min, p.processingDays.max)} of payment, before it ships. Orders are not processed on weekends or public holidays.`] },
           {
             heading: "Shipping options and delivery times",
             paragraphs: [
               "You choose a shipping option at checkout. Delivery times are counted in business days from when your order ships, and are estimates rather than guarantees.",
-              ctx.rates.length ? `In total, most orders arrive ${days(p.processingDays.min + fastest, p.processingDays.max + slowest)} after you order.` : "",
+              ctx.rates.length && !ctx.quotedUs ? `In total, most orders${abroad.length ? " to the United States" : ""} arrive ${days(p.processingDays.min + fastest, p.processingDays.max + slowest)} after you order.` : "",
+              ctx.quotedUs ? "The delivery price and estimated time for your order are shown before you pay, from our fulfilment partner's current rates." : "",
+              paid.length ? `For ${countryList(paid)}, the delivery price and estimated time for your order are shown before you pay, from our fulfilment partner's current rates.` : "",
+              free.length ? `Delivery to ${countryList(free)} is free.` : "",
+              abroad.length ? "Some items can only be delivered to the United States; you'll be told before you pay." : "",
             ].filter(Boolean),
-            table: [["Option", "Delivery time", "Cost"], ...ctx.rates.map((rate) => [rate.name, days(rate.minDays, rate.maxDays), rate.amount ? money(rate.amount, ctx.currency) : "Free"])],
+            ...(ctx.quotedUs ? {} : { table: [[abroad.length ? "Option (United States)" : "Option", "Delivery time", "Cost"], ...ctx.rates.map((rate) => [rate.name, days(rate.minDays, rate.maxDays), rate.amount ? money(rate.amount, ctx.currency) : "Free"])] }),
           },
+          ...(abroad.length ? [{ heading: "Import charges", paragraphs: ["Orders delivered outside the United States may be charged import duties or taxes by the destination country. Unless shown at checkout, these aren't included in the price."] }] : []),
           { heading: "Where orders ship from", paragraphs: ["Orders are packed and shipped by our fulfilment partners, whose warehouses may be outside the United States. Shipping costs shown at checkout include everything we charge for delivery."] },
           { heading: "Tracking", paragraphs: ["As soon as your order ships we email you a tracking link. Tracking can take a day or two to show its first update."] },
           { heading: "Delays", paragraphs: ["If we can't ship your order within the time we've told you, we'll email you with a new estimate, and you can choose to cancel for a full refund instead of waiting."] },

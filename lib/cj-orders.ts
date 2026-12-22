@@ -6,6 +6,7 @@ import { getDeployment } from "./env";
 import { reportIntegrationFailure } from "./integration-health";
 import { applyFulfillment, parseFulfillmentAction } from "./fulfillment";
 import { matchCjVariant } from "./margins";
+import { COUNTRY_NAMES, isShipCountry } from "./shipping-countries";
 import { cjBalance, cjConfigured, cjCreateOrder, cjOrderDetail, cjPidFromUrl, cjShippingQuotes, cjVariantPrices, type CjQuote } from "./cj";
 import type { Order } from "./database.types";
 import type { ProductVariant } from "./catalog.types";
@@ -33,6 +34,13 @@ const US_STATES: Record<string, string> = {
   NM: "New Mexico", NY: "New York", NC: "North Carolina", ND: "North Dakota", OH: "Ohio", OK: "Oklahoma", OR: "Oregon",
   PA: "Pennsylvania", RI: "Rhode Island", SC: "South Carolina", SD: "South Dakota", TN: "Tennessee", TX: "Texas", UT: "Utah",
   VT: "Vermont", VA: "Virginia", WA: "Washington", WV: "West Virginia", WI: "Wisconsin", WY: "Wyoming", PR: "Puerto Rico",
+};
+
+/** Stripe gives Canadian and Australian provinces as codes; CJ wants their names, as for US states. */
+const PROVINCES: Record<string, Record<string, string>> = {
+  US: US_STATES,
+  CA: { AB: "Alberta", BC: "British Columbia", MB: "Manitoba", NB: "New Brunswick", NL: "Newfoundland and Labrador", NS: "Nova Scotia", NT: "Northwest Territories", NU: "Nunavut", ON: "Ontario", PE: "Prince Edward Island", QC: "Quebec", SK: "Saskatchewan", YT: "Yukon" },
+  AU: { ACT: "Australian Capital Territory", NSW: "New South Wales", NT: "Northern Territory", QLD: "Queensland", SA: "South Australia", TAS: "Tasmania", VIC: "Victoria", WA: "Western Australia" },
 };
 
 export type CjPlanLine = { variantId: string; name: string; label: string; quantity: number; vid: string | null; unitCost: number | null; stock: number | null; usStock: number | null };
@@ -72,7 +80,8 @@ export async function planCjOrder(orderId: string): Promise<CjPlan> {
   else if (pendingSince !== null) problems.push("An earlier attempt to place this on CJ didn't finish. Check your CJ orders first; if it isn't there, mark this order as ordered by hand or try again.");
   const address = order.shipping_address;
   if (!address?.line1 || !address.city || !address.postal_code || !address.name) problems.push("The shipping address is incomplete.");
-  else if ((address.country ?? "").toUpperCase() !== "US") problems.push("Ordering from CJ here supports US addresses only.");
+  else if (!isShipCountry((address.country ?? "").toUpperCase())) problems.push("Ordering from CJ here supports US, Canadian, UK and Australian addresses only.");
+  const destination = (address?.country ?? "US").toUpperCase();
 
   const items = order.physical_snapshot?.items ?? [];
   const { data: rows } = items.length
@@ -97,10 +106,11 @@ export async function planCjOrder(orderId: string): Promise<CjPlan> {
 
   const matched = lines.filter((line): line is CjPlanLine & { vid: string } => !!line.vid);
   // From the US warehouse only when it holds every item, so the order ships as one parcel.
-  const from: "US" | "CN" = matched.length && matched.every((line) => (line.usStock ?? 0) >= line.quantity) ? "US" : "CN";
+  // Its US warehouse only serves US addresses.
+  const from: "US" | "CN" = destination === "US" && matched.length && matched.every((line) => (line.usStock ?? 0) >= line.quantity) ? "US" : "CN";
   let methods: CjQuote[] = [];
   if (matched.length && matched.length === lines.length) {
-    methods = await cjShippingQuotes(from, address?.postal_code ?? null, matched.map((line) => ({ vid: line.vid, quantity: line.quantity }))).catch(() => []);
+    methods = await cjShippingQuotes(from, address?.postal_code ?? null, matched.map((line) => ({ vid: line.vid, quantity: line.quantity })), destination).catch(() => []);
     if (!methods.length) problems.push("CJ can't quote shipping for this order right now.");
   }
   const sandbox = sandboxMode();
@@ -139,13 +149,16 @@ export async function placeCjOrder(orderId: string, logisticName: unknown) {
 
   const address = order.shipping_address!;
   const state = (address.state ?? "").trim();
+  const code = (address.country ?? "US").toUpperCase();
   let placed: Awaited<ReturnType<typeof cjCreateOrder>>;
   try {
     placed = await cjCreateOrder({
       orderNumber: order.id, logisticName: method.name, from: plan.from, sandbox: plan.sandbox,
       address: {
         name: address.name!, line1: address.line1!, line2: address.line2, city: address.city!, zip: address.postal_code!,
-        state: US_STATES[state.toUpperCase()] ?? state, phone: address.phone,
+        // British addresses often have no county; CJ still needs something here.
+        state: PROVINCES[code]?.[state.toUpperCase()] ?? (state || address.city!), phone: address.phone,
+        ...(isShipCountry(code) && code !== "US" ? { country: { code, name: COUNTRY_NAMES[code] } } : {}),
       },
       products: plan.lines.map((line, index) => ({ vid: line.vid!, quantity: line.quantity, lineId: `${order.id.slice(0, 8)}-${index + 1}` })),
     });

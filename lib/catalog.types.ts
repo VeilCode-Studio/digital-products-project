@@ -28,6 +28,8 @@ export type Store = {
   site_revision?: number;
   site_published_at?: string | null;
   enabled_markets?: Market[];
+  /** Delivery countries and who pays (lib/shipping-countries.ts); read it with parseShippingSettings. */
+  shipping_settings?: unknown;
   onboarding_kind?: ProductKind | null;
   onboarding_completed_at?: string | null;
   /** The digital product given away for an email address (lib/subscribers.ts). */
@@ -165,6 +167,8 @@ export type PhysicalSnapshot = {
     minDays: number;
     maxDays: number;
   }[];
+  /** Where the buyer said it's going, for a store that delivers to more than the United States. */
+  country?: string;
   /** Business days to prepare the order before it ships, as the store's policies promised at checkout. */
   processingDays?: { min: number; max: number };
   /** Set on the order from the option the buyer chose in Stripe Checkout. */

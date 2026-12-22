@@ -237,7 +237,7 @@ export async function fulfillCart(
   await bindCheckoutSession(checkout.id, session.id, storeId);
   const raw = session.collected_information?.shipping_details;
   const a = raw?.address;
-  if (cart.physical && (!a || a.country !== "US" || !a.line1))
+  if (cart.physical && (!a || a.country !== (cart.physical.country ?? "US") || !a.line1))
     throw Error("Paid physical cart has no valid shipping address");
   const address: ShippingAddress = {
     name: raw?.name ?? session.customer_details?.name ?? null,

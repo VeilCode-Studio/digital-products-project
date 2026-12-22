@@ -10,6 +10,7 @@ import { HttpError } from "./http";
 
 export const LIMITS = {
   checkout: { limit: 20, windowSeconds: 600 },
+  shipping: { limit: 90, windowSeconds: 600 },
   "oauth-register": { limit: 10, windowSeconds: 3600 },
   "stock-alert": { limit: 10, windowSeconds: 600 },
   "popup-signup": { limit: 10, windowSeconds: 600 },

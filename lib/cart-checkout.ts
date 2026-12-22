@@ -23,6 +23,8 @@ import {
 } from "./store-page";
 import { variantLabel, storefrontMediaBase } from "./storefront";
 import { shipsFree } from "./free-shipping";
+import { inCountry, isShipCountry, parseShippingSettings, shipsTo } from "./shipping-countries";
+import { quoteShipping, type QuoteLine } from "./shipping-quote";
 import type { CartSelection, CartSnapshot } from "./cart-types";
 import type { Checkout, PhysicalSnapshot } from "./catalog.types";
 
@@ -70,6 +72,8 @@ export async function startCartCheckout(
   storefrontId?: unknown,
   /** Prefills Stripe's email field when the shopper gave one for a bag reminder. */
   customerEmail?: string | null,
+  /** Where the shopper said it's going (lib/shipping-countries.ts); the United States when unsaid. */
+  rawCountry?: unknown,
 ) {
   const { requireFeature } = await import("./platform-features");
   await requireFeature("storefronts");
@@ -89,9 +93,11 @@ export async function startCartCheckout(
   const site = await publishedSite(storeId, storefrontId as string | undefined);
   if (!site) throw new HttpError(404, "This storefront is not available.");
   if (site.checkoutEnabled === false) throw new HttpError(409, "This is a showroom. Checkout is disabled.");
+  const country = isShipCountry(rawCountry) ? rawCountry : "US";
   const items = parseCartItems(rawItems),
     requestHash = createHash("sha256")
-      .update(JSON.stringify({ storefrontId: site.id, items }))
+      // The country is part of the request: it sets the delivery price and the address Stripe accepts.
+      .update(JSON.stringify({ storefrontId: site.id, items, ...(country === "US" ? {} : { country }) }))
       .digest("hex");
   const context = await paymentContext(storeId),
     options = stripeOptions(context),
@@ -140,6 +146,10 @@ export async function startCartCheckout(
       items: [],
       shippingOptions: [],
     };
+    const settings = parseShippingSettings(store.shipping_settings);
+    // Priced live by the supplier abroad, and in the US when the store chose that; otherwise the store's rates.
+    const live = country !== "US" || settings.usLive;
+    const quoteLines: QuoteLine[] = [];
     const shippingProfiles = new Set<string>();
     let minDays = 1,
       maxDays = 1,
@@ -265,7 +275,8 @@ export async function startCartCheckout(
           supplierUrl: v.supplier_url,
           supplierSku: v.supplier_sku,
         });
-        if (!shippingProfiles.has(p.shipping_profile_id)) {
+        quoteLines.push({ name: p.name, profileId: p.shipping_profile_id, quantity: item.quantity, supplierSku: v.supplier_sku, supplierUrl: v.supplier_url });
+        if (!live && !shippingProfiles.has(p.shipping_profile_id)) {
           const { data: rates, error } = await db
             .from("shipping_rates")
             .select("*")
@@ -289,18 +300,32 @@ export async function startCartCheckout(
         }
       }
     }
+    if (physical.items.length) {
+      const offered = shipsTo(settings);
+      if (!offered.includes(country))
+        throw new HttpError(409, `This store doesn't deliver to ${inCountry(country)}.`);
+      // A store that delivers abroad records where each order was meant to go.
+      if (offered.length > 1) physical.country = country;
+      if (live) {
+        const quote = await quoteShipping(storeId, country, quoteLines, settings);
+        snapshot.shippingAmount = quote.amount;
+        minDays = quote.minDays;
+        maxDays = quote.maxDays;
+      }
+    }
     const amount = snapshot.lines.reduce(
       (n, l) => n + l.unitAmount * l.quantity,
       0,
     );
     // The Free-shipping goal app: the bag's goods reached the storefront's amount (lib/free-shipping.ts).
-    const free = snapshot.currency === "usd" && shipsFree(amount, site.freeShipping);
+    // The goal is a US offer; delivery abroad is free only where the store says so (lib/shipping-quote.ts).
+    const free = country === "US" && snapshot.currency === "usd" && shipsFree(amount, site.freeShipping);
     if (free) snapshot.shippingAmount = 0;
     if (physical.items.length) {
       physical.shippingOptions = [
         {
           rateId: free ? "cart-free" : "cart-standard",
-          name: free ? "Free shipping" : "Standard delivery",
+          name: free || (live && !snapshot.shippingAmount) ? "Free shipping" : "Standard delivery",
           amount: snapshot.shippingAmount,
           minDays,
           maxDays,
@@ -383,7 +408,7 @@ export async function startCartCheckout(
       })),
       ...(shipping
         ? {
-            shipping_address_collection: { allowed_countries: ["US"] },
+            shipping_address_collection: { allowed_countries: [isShipCountry(s.physical?.country) ? s.physical.country : "US"] },
             shipping_options: [
               {
                 shipping_rate_data: {

@@ -70,7 +70,6 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
   /** Inside the store editor: clicking the page opens what edits it (components/storefront/studio-bridge.tsx). */
   studio?: boolean;
 }) {
-  const hero = heroOf(store)!;
   const storeId = store.product.store_id ?? STORE_ID;
   const storefrontId = store.product.storefront_id;
   const liveBrand = storefrontId && !sharedPreview && !studio && !store.product.draft;
@@ -117,7 +116,7 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
           ? <Fragment key={section.id}><ProductHero productId={store.product.id} name={store.product.name} tagline={store.product.tagline}
               headline={section.data.headline} subheadline={section.data.subheadline} media={section.data.media}
               highlights={section.data.highlights} badges={section.data.badges} offers={section.data.offers} rating={rating} variants={store.variants} options={store.options}
-              shipping={store.shipping} currency={store.product.currency} mediaBase={store.mediaBase} draft={store.product.draft} initialVariant={variant} freeShipping={freeShipping} stockAlertsStore={stockAlertsStore} />
+              shipping={store.shipping} delivery={store.delivery} storeId={storeId} storefrontId={store.product.storefront_id ?? undefined} currency={store.product.currency} mediaBase={store.mediaBase} draft={store.product.draft} initialVariant={variant} freeShipping={freeShipping} stockAlertsStore={stockAlertsStore} />
               {pinterest && canonical && <Suspense fallback={null}><PhysicalPinterest store={store} pinterest={pinterest} canonical={canonical} /></Suspense>}</Fragment>
           : section.type === "related"
             ? related instanceof Promise

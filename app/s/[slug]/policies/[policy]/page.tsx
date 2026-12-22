@@ -29,6 +29,7 @@ function documentFor(store: Storefront, kind: PolicyKind, brand: string) {
   return buildPolicy(kind, {
     brand, productName: store.product.name, supportEmail: store.brand.supportEmail,
     currency: store.product.currency, rates: store.shipping, policies: store.policies!, adPlatforms: adPlatforms(store.brand),
+    abroad: store.delivery?.abroad, quotedUs: store.delivery?.quotedUs,
   });
 }
 async function load({ params, searchParams }: Params) {

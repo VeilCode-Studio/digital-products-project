@@ -1,5 +1,6 @@
 import "server-only";
-import { listProducts } from "./catalog";
+import { getStore, listProducts } from "./catalog";
+import { deliveryOptions, US_ONLY } from "./shipping-countries";
 import { getSupabase } from "./supabase";
 import { parseStorePolicies } from "./store-policies";
 import type { ShippingRate } from "./catalog.types";
@@ -31,7 +32,8 @@ export async function storefrontGoods(storeId: string, site: StoreSite, publishe
         return [];
       }
     });
-    return { digital: listed.some((product) => product.kind === "digital"), physical: physical.length > 0, terms };
+    const delivery = physical.length ? deliveryOptions((await getStore(storeId))?.shipping_settings) : US_ONLY;
+    return { digital: listed.some((product) => product.kind === "digital"), physical: physical.length > 0, terms, abroad: delivery.abroad, quotedUs: delivery.quotedUs };
   } catch (cause) {
     console.error("Storefront policies unavailable", { storefrontId: site.id, cause: cause instanceof Error ? cause.message : cause });
     return { digital: false, physical: true, terms: [] };

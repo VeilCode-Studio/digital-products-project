@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Shipping to Canada, the UK and Australia", area: "Sell", added: "2026-12-22", href: "/admin/settings",
+    summary: "Store settings › Where you ship switches on Canada, the United Kingdom and Australia. Printful and CJ price delivery for each order's items and country, the buyer pays it unless you make it free, and they choose the country in the bag or on the product page before checkout. CJ one-click ordering works for those countries too." },
   { name: "Centred newsletter sign-up", area: "Grow", added: "2026-12-22", href: "/admin/site",
     summary: "Setting the newsletter block to Centred now stacks a large heading, text, an email field with an envelope icon beside the Subscribe button, and the small print. The block also has its own Small print field." },
   { name: "Customers", area: "Setup", added: "2026-12-21", href: "/admin/customers",

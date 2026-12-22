@@ -6,6 +6,7 @@ import { apiError, HttpError, jsonObject } from "@/lib/http";
 import { shopperOrigin } from "@/lib/domains";
 import { attributionFrom } from "@/lib/tiktok";
 import { linkFromCookie } from "@/lib/short-links";
+import { isShipCountry } from "@/lib/shipping-countries";
 
 export const runtime = "nodejs";
 
@@ -17,14 +18,14 @@ export async function POST(req: Request) {
   try {
     await enforceRateLimit(req, "checkout");
     const body = await jsonObject(req);
-    const { productId, variantId, quantity, checkoutId } = body;
+    const { productId, variantId, quantity, checkoutId, country } = body;
     if (typeof productId !== "string" || productId.length > 100 || typeof variantId !== "string" || !UUID.test(variantId) ||
         typeof checkoutId !== "string" || !UUID_V4.test(checkoutId) ||
         typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
       throw new HttpError(400, "Invalid checkout request.");
     }
     await shopperOrigin(req, productId);
-    const url = await startPhysicalCheckout({ productId, variantId, quantity, checkoutId, attribution: attributionFrom(req), linkSlug: linkFromCookie(req.headers.get("cookie")) });
+    const url = await startPhysicalCheckout({ productId, variantId, quantity, checkoutId, attribution: attributionFrom(req), linkSlug: linkFromCookie(req.headers.get("cookie")), ...(isShipCountry(country) ? { country } : {}) });
     await Promise.all([tagCheckoutAffiliate(checkoutId, req.headers.get("cookie")), tagCheckoutArrival(checkoutId, req.headers.get("cookie"))]);
     return Response.json({ url }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return apiError(error); }

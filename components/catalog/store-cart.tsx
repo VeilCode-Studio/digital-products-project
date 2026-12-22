@@ -16,6 +16,8 @@ import type { CartSelection } from "@/lib/cart-types";
 import { leftForFreeShipping, type FreeShipping } from "@/lib/free-shipping";
 import { pinterestCartData, trackPinterest } from "@/components/storefront/pinterest";
 import { trackAds } from "@/components/storefront/tiktok";
+import { ShipToSelect, useDelivery } from "@/components/storefront/delivery";
+import { US_ONLY, type DeliveryOptions } from "@/lib/shipping-countries";
 
 // The shopper's bag and saved items for one storefront. Both live in this browser only (no account
 // needed), so the storefront's own styles drive everything here: no dashboard UI kit is involved.
@@ -30,6 +32,8 @@ type Cart = {
   demo: boolean;
   /** The storefront's free-shipping goal (lib/free-shipping.ts), with the Free-shipping goal app. */
   freeShipping: FreeShipping | null;
+  /** The countries the store delivers to (lib/shipping-countries.ts). */
+  delivery: DeliveryOptions;
 };
 type Saved = {
   ids: string[];
@@ -128,6 +132,7 @@ export function StoreCartProvider({
   demo = false,
   offer = null,
   freeShipping = null,
+  delivery = US_ONLY,
   children,
 }: {
   storeId: string;
@@ -140,6 +145,8 @@ export function StoreCartProvider({
   offer?: StoreSite["bagOffer"];
   /** StoreSite.freeShipping: the bag shows how close the shopper is. */
   freeShipping?: FreeShipping | null;
+  /** The countries the store delivers to, and whether the price has to be quoted. */
+  delivery?: DeliveryOptions;
   children: React.ReactNode;
 }) {
   const reservation = useRef<{ key: string; id: string } | null>(null);
@@ -274,6 +281,13 @@ export function StoreCartProvider({
   // The order bump: one live product the owner chose, until it's in the bag.
   const bump = offer ? live(offer.productId) : undefined;
   const showBump = !!bump && bump.price != null && !items.some((i) => i.productId === bump.id);
+  const hasPhysical = resolved.some((r) => r.product?.kind === "physical");
+  // A preview's bag can't check out, and its products may be unpublished, so nothing is quoted there.
+  const shipping = useDelivery({
+    storeId, storefrontId, options: delivery,
+    items: !demo && opened && hasPhysical ? resolved.filter((r) => r.price != null).map((r) => r.item) : [],
+  });
+  const abroad = !!shipping.country && shipping.country !== "US";
   async function checkout() {
     if (demo) return;
     setPending(true);
@@ -292,6 +306,7 @@ export function StoreCartProvider({
           checkoutId: reservation.current.id,
           items,
           reminderEmail: reminder.trim() || undefined,
+          ...(shipping.active && shipping.country ? { country: shipping.country } : {}),
         }),
       });
       const result = await response.json();
@@ -321,6 +336,7 @@ export function StoreCartProvider({
         clear,
         demo,
         freeShipping,
+        delivery,
         addById: (id, variantId, quantity) => {
           const product = products.find((p) => p.id === id);
           if (product) add(product, variantId, quantity);
@@ -364,7 +380,7 @@ export function StoreCartProvider({
                     {error}
                   </p>
                 )}
-                {freeShipping && currencies.length === 1 && currencies[0] === "usd" &&
+                {freeShipping && !abroad && currencies.length === 1 && currencies[0] === "usd" &&
                   resolved.some((r) => r.product?.kind === "physical") && (
                     <FreeShippingProgress subtotal={total} goal={freeShipping} />
                   )}
@@ -376,8 +392,19 @@ export function StoreCartProvider({
                       : "Multiple currencies"}
                   </strong>
                 </div>
+                {shipping.active && (
+                  <div className="catalog-delivery">
+                    <ShipToSelect delivery={shipping} />
+                    <p aria-live="polite">
+                      {shipping.loading ? "Checking the delivery price…"
+                        : shipping.error ? <>{shipping.error} <button type="button" className="catalog-text-button" onClick={shipping.retry}>Try again</button></>
+                          : shipping.quote ? <><span>Delivery {shipping.quote.minDays}–{shipping.quote.maxDays} business days</span><strong>{shipping.quote.amount ? money(shipping.quote.amount, "usd") : "Free"}</strong></>
+                            : null}
+                    </p>
+                  </div>
+                )}
                 <small className="catalog-cart-note">
-                  Shipping, taxes and discount codes are calculated at checkout.
+                  {shipping.active ? "Taxes and discount codes are calculated at checkout." : "Shipping, taxes and discount codes are calculated at checkout."}
                 </small>
                 {!demo && (
                   <label className="catalog-cart-reminder">
@@ -407,7 +434,9 @@ export function StoreCartProvider({
                     demo ||
                     pending ||
                     currencies.length !== 1 ||
-                    resolved.some((r) => r.price == null)
+                    resolved.some((r) => r.price == null) ||
+                    // The buyer must see where it's going and what that costs before paying.
+                    (shipping.active && (shipping.loading || !shipping.quote))
                   }
                   onClick={checkout}
                 >

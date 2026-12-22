@@ -58,8 +58,8 @@ export async function recordPhysicalOrder(session: Stripe.Checkout.Session, chec
   const reserved = checkout.physical_snapshot!;
   const shipping = await chosenShipping(session, reserved, connection);
   const address = shippingAddress(session);
-  if (!address.line1 || address.country !== "US") {
-    // Stripe only allows US addresses here; keep the order so the owner can follow up rather than lose it.
+  if (!address.line1 || address.country !== (reserved.country ?? "US")) {
+    // Stripe only allows the chosen country here; keep the order so the owner can follow up rather than lose it.
     console.warn("Physical order has an incomplete or unexpected shipping address", { sessionId: session.id });
   }
   const { order, inserted } = await insertPhysicalOrder({

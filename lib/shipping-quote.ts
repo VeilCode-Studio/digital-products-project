@@ -1,0 +1,120 @@
+import "server-only";
+import { getSupabase } from "./supabase";
+import { HttpError } from "./http";
+import { cjConfigured, cjPidFromUrl, cjShippingQuotes, cjVariantPrices, type CjVariantPrice } from "./cj";
+import { matchCjVariant } from "./margins";
+import { printfulShippingRate } from "./printful";
+import { printfulVariantId } from "./printful-shared";
+import { COUNTRY_NAMES, inCountry, type ShipCountry, type ShippingSettings } from "./shipping-countries";
+
+// The delivery price for a set of items to one country, from whoever ships them: Printful for printed
+// items, CJ for CJ items, and the store's own US rates for everything else. The buyer pays the supplier's
+// charge unless the store offers that country free.
+
+export type QuoteLine = {
+  name: string; profileId: string; quantity: number; supplierSku: string | null; supplierUrl: string | null;
+};
+export type ShippingQuote = { amount: number; minDays: number; maxDays: number };
+
+const CACHE_MS = 10 * 60_000;
+const quotes = new Map<string, { at: number; quote: ShippingQuote }>();
+const variants = new Map<string, { at: number; prices: CjVariantPrice[] | null }>();
+
+/** Used when a supplier quotes a price without a delivery estimate. */
+const usualDays = (country: ShipCountry) => (country === "US" ? { minDays: 5, maxDays: 12 } : { minDays: 7, maxDays: 20 });
+
+async function cjPrices(pid: string) {
+  const saved = variants.get(pid);
+  if (saved && Date.now() - saved.at < CACHE_MS * 6) return saved.prices;
+  const prices = await cjVariantPrices(pid);
+  if (variants.size > 500) variants.clear();
+  variants.set(pid, { at: Date.now(), prices });
+  return prices;
+}
+
+async function cjPart(country: ShipCountry, lines: QuoteLine[]): Promise<ShippingQuote> {
+  if (!cjConfigured()) throw new Error("CJ is not set up");
+  const items: { vid: string; quantity: number; usStock: number }[] = [];
+  for (const line of lines) {
+    const prices = await cjPrices(cjPidFromUrl(line.supplierUrl)!);
+    const match = prices?.length ? matchCjVariant(prices, line.supplierSku) : null;
+    if (!match) throw new Error(`CJ variant not found for ${line.name}`);
+    items.push({ vid: match.vid, quantity: line.quantity, usStock: match.usStock ?? 0 });
+  }
+  const products = items.map(({ vid, quantity }) => ({ vid, quantity }));
+  // CJ's US warehouse only when it holds every item, as the order will be placed (lib/cj-orders.ts).
+  const fromUs = country === "US" && items.every((item) => item.usStock >= item.quantity);
+  let found = await cjShippingQuotes(fromUs ? "US" : "CN", null, products, country);
+  if (!found.length && fromUs) found = await cjShippingQuotes("CN", null, products, country);
+  const cheapest = found[0];
+  if (!cheapest) throw new Error("CJ has no delivery method");
+  const usual = usualDays(country);
+  return { amount: cheapest.cost, minDays: cheapest.minDays ?? usual.minDays, maxDays: cheapest.maxDays ?? usual.maxDays };
+}
+
+async function printfulPart(storeId: string, country: ShipCountry, lines: QuoteLine[]): Promise<ShippingQuote> {
+  const rate = await printfulShippingRate(storeId, country, lines.map((line) => ({ catalogVariantId: printfulVariantId(line.supplierSku)!, quantity: line.quantity })));
+  const usual = usualDays(country);
+  return { amount: rate.amount, minDays: rate.minDays ?? usual.minDays, maxDays: rate.maxDays ?? usual.maxDays };
+}
+
+/** The store's own cheapest US rate for each shipping profile, added together, as the bag has always charged. */
+async function ownUsPart(storeId: string, lines: QuoteLine[]): Promise<ShippingQuote> {
+  const total: ShippingQuote = { amount: 0, minDays: 1, maxDays: 1 };
+  for (const profileId of new Set(lines.map((line) => line.profileId))) {
+    const { data, error } = await getSupabase().from("shipping_rates").select("*")
+      .eq("store_id", storeId).eq("profile_id", profileId).eq("market", "US").eq("currency", "usd").eq("active", true).order("amount");
+    if (error) throw new HttpError(503, "Shipping could not be checked.");
+    const rate = data?.[0];
+    if (!rate) throw new HttpError(409, "Delivery is not available for an item in your bag.");
+    total.amount += rate.amount;
+    total.minDays = Math.max(total.minDays, rate.min_days);
+    total.maxDays = Math.max(total.maxDays, rate.max_days);
+  }
+  return total;
+}
+
+export async function quoteShipping(storeId: string, country: ShipCountry, lines: QuoteLine[], settings: ShippingSettings): Promise<ShippingQuote> {
+  const key = JSON.stringify([storeId, country, settings, lines.map((line) => [line.profileId, line.supplierSku, line.supplierUrl, line.quantity])]);
+  const saved = quotes.get(key);
+  if (saved && Date.now() - saved.at < CACHE_MS) return saved.quote;
+
+  const printed: QuoteLine[] = [], cj: QuoteLine[] = [], own: QuoteLine[] = [];
+  for (const line of lines) {
+    if (printfulVariantId(line.supplierSku)) printed.push(line);
+    else if (cjPidFromUrl(line.supplierUrl)) cj.push(line);
+    else own.push(line);
+  }
+  if (own.length && country !== "US")
+    throw new HttpError(409, `${own[0].name} can't be delivered to ${inCountry(country)} yet. Remove it or choose another country.`);
+
+  let fellBack = false;
+  const fromSupplier = async (group: QuoteLine[], ask: () => Promise<ShippingQuote>) => {
+    try {
+      return await ask();
+    } catch (cause) {
+      console.warn("Supplier delivery quote failed", { storeId, country, cause: cause instanceof Error ? cause.message : cause });
+      // The store's US rates still stand in if the supplier can't answer; abroad there is nothing to stand in.
+      if (country !== "US") throw new HttpError(503, `We couldn't price delivery to ${COUNTRY_NAMES[country]} just now. Please try again in a moment.`);
+      fellBack = true;
+      return ownUsPart(storeId, group);
+    }
+  };
+  const parts: ShippingQuote[] = [];
+  if (printed.length) parts.push(await fromSupplier(printed, () => printfulPart(storeId, country, printed)));
+  if (cj.length) parts.push(await fromSupplier(cj, () => cjPart(country, cj)));
+  if (own.length) parts.push(await ownUsPart(storeId, own));
+
+  const free = country !== "US" && settings.countries[country]?.free === true;
+  const quote = {
+    amount: free ? 0 : parts.reduce((sum, part) => sum + part.amount, 0),
+    minDays: Math.max(1, ...parts.map((part) => part.minDays)),
+    maxDays: Math.max(1, ...parts.map((part) => part.maxDays)),
+  };
+  // A stand-in price is not kept, so the supplier is asked again next time.
+  if (!fellBack) {
+    if (quotes.size > 500) quotes.clear();
+    quotes.set(key, { at: Date.now(), quote });
+  }
+  return quote;
+}
