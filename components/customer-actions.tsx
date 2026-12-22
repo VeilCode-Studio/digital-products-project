@@ -3,10 +3,11 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft, ArrowRight, Ban, Calendar, CalendarPlus, Check, Coins, Download, Globe, Info, KeyRound, Mail, MailCheck,
-  Package, RotateCcw, ShieldAlert, ShoppingCart, Store, Trash2, TriangleAlert, Users, X,
+  Package, RotateCcw, ShieldAlert, ShieldCheck, ShoppingCart, Store, Trash2, TriangleAlert, Users, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -126,8 +127,10 @@ export function CustomerSupport({ customer }: { customer: CustomerDetail }) {
       {customer.storeId && (
         <form className="cd-action cd-extend" onSubmit={(e) => { e.preventDefault(); void run("extend", { days: Number(days) }); }}>
           <button type="submit" disabled={busy || paying} title={paying ? "Not needed while they pay." : undefined}><Calendar size={18} aria-hidden="true" />Extend trial</button>
-          <Input type="number" min={1} max={90} required aria-label="Days to add to the trial" disabled={paying} value={days} onChange={(e) => setDays(e.target.value)} />
-          <span>days</span>
+          <div className="cd-trial-duration">
+            <Input type="number" min={1} max={90} required aria-label="Days to add to the trial" disabled={paying} value={days} onChange={(e) => setDays(e.target.value)} />
+            <span>days</span>
+          </div>
         </form>
       )}
     </section>
@@ -316,15 +319,26 @@ export function CustomerDanger({ customer }: { customer: CustomerDetail }) {
   const [dialog, setDialog] = useState<"" | "suspend" | "delete">("");
   const suspended = customer.state === "suspended";
   return (
-    <section className="cd-card cd-access">
-      <div>
-        <h2>Access management</h2>
-        <p>Suspend to stop them without losing anything. Delete to remove them entirely.</p>
+    <section className="cd-card cd-access" aria-labelledby="customer-access-title">
+      <div className="cd-access-copy">
+        <span className="cd-access-icon" aria-hidden="true">
+          {suspended ? <ShieldAlert size={24} /> : <ShieldCheck size={24} />}
+        </span>
+        <div>
+          <h2 id="customer-access-title">Access management</h2>
+          <p>{suspended
+            ? "Restore access to reopen the workspace, subject to its plan."
+            : "Suspend the workspace while keeping its data. Deletion permanently removes the account and workspace data."}</p>
+        </div>
       </div>
-      <button type="button" className="cd-btn is-danger" onClick={() => setDialog("suspend")}>
-        {suspended ? <><RotateCcw size={18} aria-hidden="true" />Restore</> : <><Ban size={18} aria-hidden="true" />Suspend</>}
-      </button>
-      <button type="button" className="cd-btn is-danger" onClick={() => setDialog("delete")}><Trash2 size={18} aria-hidden="true" />Delete customer</button>
+      <div className="cd-access-actions">
+        <Button type="button" variant="outline" className="cd-access-toggle" onClick={() => setDialog("suspend")}>
+          {suspended ? <><RotateCcw size={18} aria-hidden="true" />Restore access</> : <><Ban size={18} aria-hidden="true" />Suspend access</>}
+        </Button>
+        <Button type="button" variant="outline" className="cd-access-delete" onClick={() => setDialog("delete")}>
+          <Trash2 size={18} aria-hidden="true" />Delete customer
+        </Button>
+      </div>
       <SuspendDialog customer={customer} open={dialog === "suspend"} onClose={() => setDialog("")} />
       <DeleteDialog customer={customer} open={dialog === "delete"} onClose={() => setDialog("")} />
     </section>

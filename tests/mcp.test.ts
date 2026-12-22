@@ -1,14 +1,23 @@
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetFakes, seedOrder, seedProduct, state, storageList, upload } from "./fakes";
+import { resetFakes, rpc as databaseRpc, seedOrder, seedProduct, state, storageList, upload } from "./fakes";
 import { approveAuthorization, createPersonalToken, exchangeToken, readAuthorizeRequest, redirectWith, registerClient, revokeConnection, verifyBearer, verifyPkce } from "../lib/mcp/oauth";
 import { appendUpload, finishUpload, privateAddress, startUpload, downloadFile } from "../lib/mcp/files";
 import type { McpScope } from "../lib/database.types";
+import { STORE_ID } from "../lib/store-config";
+import * as printful from "../lib/printful";
+import { assistantMockupResult } from "../lib/mcp/printful";
+import { processPrintfulMockup } from "../lib/mcp/printful-jobs";
+import { HttpError } from "../lib/http";
+import { storefrontMediaBase } from "../lib/storefront";
+import { send } from "@vercel/queue";
+import { seal } from "../lib/secret-box";
 
 const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => jar.has(name) ? { value: jar.get(name) } : undefined, set: vi.fn(), delete: vi.fn() }) }));
 // Every hostname resolves to a public address in Anthropic's published range; literal IPs are unaffected.
 vi.mock("node:dns/promises", () => ({ lookup: async () => [{ address: "160.79.104.10", family: 4 }] }));
+vi.mock("@vercel/queue", () => ({ send: vi.fn().mockResolvedValue({ messageId: "mockup-message" }) }));
 
 import { POST as mcpPost } from "../app/api/mcp/route";
 import { POST as tokenPost } from "../app/api/oauth/token/route";
@@ -225,6 +234,179 @@ describe("assistant sign-in (OAuth 2.1)", () => {
 });
 
 describe("the MCP endpoint", () => {
+  it("discovers merchant workflows by scope and keeps partner operations in the dashboard", async () => {
+    const readOnly = await connect(["read"]);
+    const readerNames = (await rpc(readOnly, "tools/list")).body.result!.tools!.map((entry) => entry.name);
+    expect(readerNames).toEqual(expect.arrayContaining(["list_workspace_apps", "get_printful_overview", "list_ads_tracking", "get_sales_by_source"]));
+    expect(readerNames).not.toContain("start_printful_mockups");
+    expect(readerNames).not.toContain("search_pinterest_trends");
+    expect(await call(readOnly, "get_printful_overview")).toMatchObject({
+      isError: true, content: [{ text: expect.stringMatching(/Install the Printful .*app/) }],
+    });
+    state.workspace_apps.push({ store_id: STORE_ID, app_key: "printful" });
+    state.workspace_apps.push({ store_id: "another-workspace", app_key: "pinterest" });
+    expect((await call(readOnly, "list_workspace_apps")).structuredContent).toMatchObject({
+      apps: [expect.objectContaining({ key: "printful" })],
+    });
+    const full = await connect(["read", "research", "build", "manage"]);
+    const tools = (await rpc(full, "tools/list")).body.result!.tools!;
+    const names = tools.map((entry) => entry.name);
+    expect(names).toEqual(expect.arrayContaining(["list_printful_catalog", "create_printful_product_draft", "search_pinterest_trends", "create_pinterest_pin_draft"]));
+    expect(tools.find((entry) => entry.name === "start_printful_mockups")).toMatchObject({
+      inputSchema: { properties: { placements: { items: { properties: { position: { properties: {
+        width: { description: expect.stringContaining("inches") }, height: { description: expect.stringContaining("inches") },
+        top: { description: expect.stringContaining("inches") }, left: { description: expect.stringContaining("inches") },
+      } } } } } } },
+    });
+    expect(names).not.toContain("submit_printful_order");
+    expect(names).not.toContain("approve_pinterest_pin");
+  });
+
+  it("requests regional Printful variants and returns prices from later pages", async () => {
+    vi.stubEnv("PRINTFUL_CLIENT_ID", "fixture-printful-client");
+    vi.stubEnv("PRINTFUL_SECRET_KEY", "fixture-printful-secret");
+    state.workspace_apps.push({ store_id: STORE_ID, app_key: "printful" });
+    state.printful_connections.push({
+      store_id: STORE_ID, status: "connected", expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      access_token: seal("fixture-token", "fixture-printful-secret", "printful-oauth"),
+    });
+    const priceOffsets: string[] = [];
+    vi.stubGlobal("fetch", async (input: string) => {
+      const url = new URL(input);
+      if (url.searchParams.get("selling_region_name") !== "north_america") {
+        return Response.json({ detail: "Selling region not found" }, { status: 400 });
+      }
+      if (url.pathname.endsWith("/catalog-variants")) {
+        return Response.json({ data: [{ id: 473, name: "Black / M" }, { id: 629, name: "White / XL" }] });
+      }
+      if (url.pathname.endsWith("/prices")) {
+        const offset = url.searchParams.get("offset")!;
+        priceOffsets.push(offset);
+        const variant = offset === "0" ? { id: 473, price: "9.63" } : { id: 629, price: "10.75" };
+        return Response.json({
+          data: { currency: "USD", variants: [{ id: variant.id, techniques: [{ technique_key: "dtg", price: variant.price }] }] },
+          paging: { total: 2 },
+        });
+      }
+      if (url.pathname.endsWith("/mockup-styles")) return Response.json({ data: [] });
+      return Response.json({ data: { id: 12, name: "Gildan 64000" } });
+    });
+    try {
+      const result = await call(await connect(["research"]), "get_printful_catalog_product", { catalogProductId: 12 });
+      expect(result.structuredContent).toMatchObject({ currency: "usd", prices: { 473: { dtg: 963 }, 629: { dtg: 1075 } } });
+      expect(priceOffsets).toEqual(["0", "1"]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("binds Printful mockup tasks to the workspace and creates only a product draft", async () => {
+    vi.stubEnv("PRINTFUL_SECRET_KEY", "fixture-printful-secret");
+    const mockedStart = vi.spyOn(printful, "startMockups").mockResolvedValue({ taskId: 123 });
+    const mockedResult = vi.spyOn(printful, "mockupResult").mockResolvedValue({
+      status: "completed", mockups: [{ variantId: 42, placement: "front", url: "https://cdn.printful.com/mockup.jpg" }], problem: null,
+    });
+    const mockedCreate = vi.spyOn(printful, "createPrintfulProduct").mockResolvedValue({ productId: "example-product" });
+    try {
+      state.workspace_apps.push({ store_id: STORE_ID, app_key: "printful" });
+      state.printful_connections.push({ store_id: STORE_ID, mockup_available_at: null });
+      const token = await connect(["build"]);
+      const started = await call(token, "start_printful_mockups", {
+        catalogProductId: 5, technique: "dtg", variantIds: [42],
+        placements: [{ placement: "front", url: "https://example.com/art.png", position: { top: 0, left: 0, width: 12, height: 16 } }],
+      });
+      const task = String(started.structuredContent?.task);
+      expect(started.structuredContent).toMatchObject({ status: "queued", jobId: task });
+      expect(send).toHaveBeenCalledWith("printful-mockups", { jobId: task }, { idempotencyKey: task });
+      expect(mockedStart).not.toHaveBeenCalled();
+      await expect(assistantMockupResult("another-workspace", "fixture-printful-secret", task)).rejects.toThrow(/this workspace/);
+      expect(mockedResult).not.toHaveBeenCalled();
+      expect((await call(token, "create_printful_product_draft", { task, name: "Example shirt", variants: [{ id: 42, price: 2900 }] })).structuredContent)
+        .toMatchObject({ error_code: "PRINTFUL_MOCKUP_PENDING", retryable: true });
+      mockedStart.mockRejectedValueOnce(new HttpError(429, "Printful is busy.", {
+        error_code: "PRINTFUL_RATE_LIMITED", retry_after_seconds: 75, retryable: true,
+      }));
+      await expect(processPrintfulMockup({ jobId: task })).rejects.toMatchObject({ afterSeconds: 75 });
+      expect((await call(token, "get_printful_mockups", { task })).structuredContent)
+        .toMatchObject({ status: "queued", error: { error_code: "PRINTFUL_RATE_LIMITED", retry_after_seconds: 75 } });
+      state.printful_mockup_jobs[0].next_attempt_at = new Date(0).toISOString();
+      state.printful_connections[0].mockup_available_at = null;
+      await expect(processPrintfulMockup({ jobId: task })).rejects.toMatchObject({ afterSeconds: 8 });
+      expect(mockedStart).toHaveBeenCalledWith(STORE_ID, expect.objectContaining({ catalogProductId: 5 }));
+      state.printful_mockup_jobs[0].next_attempt_at = new Date(0).toISOString();
+      await processPrintfulMockup({ jobId: task });
+      await processPrintfulMockup({ jobId: task });
+      expect(mockedResult).toHaveBeenCalledTimes(1);
+      const result = await call(token, "create_printful_product_draft", {
+        task, name: "Example shirt", variants: [{ id: 42, price: 2900 }],
+      });
+      expect(result.structuredContent).toMatchObject({ status: "draft", productId: "example-product" });
+      expect(mockedCreate).toHaveBeenCalledWith(STORE_ID, expect.objectContaining({ catalogProductId: 5, mockups: [expect.objectContaining({ variantId: 42 })] }));
+    } finally {
+      mockedStart.mockRestore();
+      mockedResult.mockRestore();
+      mockedCreate.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("saves a new Printful draft without a shipping promotion", async () => {
+    vi.stubEnv("PRINTFUL_CLIENT_ID", "fixture-printful-client");
+    vi.stubEnv("PRINTFUL_SECRET_KEY", "fixture-printful-secret");
+    state.printful_connections.push({
+      store_id: STORE_ID, status: "connected", expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      access_token: seal("fixture-token", "fixture-printful-secret", "printful-oauth"),
+    });
+    vi.stubGlobal("fetch", async (input: string) => {
+      const path = new URL(input).pathname;
+      if (path.endsWith(".jpg")) return new Response(new Uint8Array([255, 216, 255, 224]));
+      if (path.endsWith("/catalog-variants")) return Response.json({ data: [{ id: 42, name: "Black / M", color: "Black", size: "M" }] });
+      if (path.endsWith("/prices")) return Response.json({ data: { currency: "USD", variants: [{ id: 42, techniques: [{ technique_key: "dtg", price: "9.63" }] }] } });
+      if (path.endsWith("/mockup-styles")) return Response.json({ data: [] });
+      return Response.json({ data: { id: 998, name: "Example shirt" } });
+    });
+    try {
+      await databaseRpc.withImplementation(async (_name, args) => ({ data: String(args.p_product_id), error: null }), async () => {
+        await printful.createPrintfulProduct(STORE_ID, {
+          name: "Example shirt", catalogProductId: 998, technique: "dtg", variants: [{ id: 42, price: 2900 }],
+          placements: [{ placement: "front", url: `${storefrontMediaBase()}${STORE_ID}/printful/00000000-0000-4000-8000-000000000000.png`, position: { width: 12, height: 16, top: 0, left: 0 } }],
+          mockups: [{ variantId: 42, url: "https://cdn.printful.com/mockup.jpg" }],
+        });
+      });
+      expect(databaseRpc).toHaveBeenCalledWith("create_printful_draft", expect.objectContaining({
+        p_product: expect.objectContaining({ page: expect.objectContaining({ sections: expect.not.arrayContaining([
+          expect.objectContaining({ type: "announcement" }),
+        ]) }) }),
+      }));
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("rejects print dimensions outside the selected area before requesting a mockup", async () => {
+    vi.stubEnv("PRINTFUL_CLIENT_ID", "fixture-printful-client");
+    vi.stubEnv("PRINTFUL_SECRET_KEY", "fixture-printful-secret");
+    state.printful_connections.push({
+      store_id: STORE_ID, status: "connected", expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      access_token: seal("fixture-token", "fixture-printful-secret", "printful-oauth"),
+    });
+    const provider = vi.fn().mockResolvedValue(Response.json({
+      data: [{ placement: "front", display_name: "Front", technique: "dtg", print_area_width: 12, print_area_height: 16 }],
+    }));
+    vi.stubGlobal("fetch", provider);
+    try {
+      await expect(printful.startMockups(STORE_ID, {
+        catalogProductId: 999, technique: "dtg", variantIds: [42],
+        placements: [{ placement: "front", url: `${storefrontMediaBase()}${STORE_ID}/printful/00000000-0000-4000-8000-000000000000.png`,
+          position: { top: 1, left: 0, width: 12, height: 16 } }],
+      })).rejects.toMatchObject({ status: 400, details: { error_code: "PRINTFUL_INVALID_PLACEMENT" } });
+      expect(provider).toHaveBeenCalledTimes(1);
+      expect(provider.mock.calls[0][0]).toContain("/mockup-styles");
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("turns away callers without a valid token and says where to sign in", async () => {
     const response = await rpc(null, "tools/list");
     expect(response.status).toBe(401);

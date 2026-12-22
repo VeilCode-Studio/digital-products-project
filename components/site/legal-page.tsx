@@ -7,6 +7,8 @@ import { ArrowLeft } from "lucide-react";
 import { getStore, listProducts } from "@/lib/catalog";
 import type { Store } from "@/lib/catalog.types";
 import { LEGAL_KINDS, LEGAL_TITLES, LEGAL_UPDATED, legalDocument, merchantPrivacySection, type LegalKind } from "@/lib/site-legal";
+import { storefrontLegalDocument, storefrontLegalTitles } from "@/lib/storefront-legal";
+import { storefrontGoods } from "@/lib/storefront-legal-data";
 import { monaSans } from "@/app/studio-fonts";
 import { SiteFooter, SiteHeader, SUPPORT_FALLBACK } from "./chrome";
 import { PageEffects } from "./page-effects";
@@ -27,6 +29,16 @@ export function legalMetadata(kind: LegalKind): Metadata {
   return { title: LEGAL_TITLES[kind], description: legalDocument(kind, SUPPORT_FALLBACK).intro };
 }
 
+/** Tab title and description for a shop's page, matching what that storefront sells. */
+export async function shopLegalMetadata(kind: LegalKind, storeId: string): Promise<Metadata> {
+  const site = await requestedPublishedSite(storeId).catch(() => null);
+  if (!site) return legalMetadata(kind);
+  const goods = await storefrontGoods(storeId, site);
+  const store = await getStore(storeId).catch(() => null);
+  const doc = storefrontLegalDocument(kind, { store: site.name, support: store?.support_email || SUPPORT_FALLBACK, goods });
+  return { title: doc.title, description: doc.intro };
+}
+
 export async function LegalPage({ kind, storeId: requested }: { kind: LegalKind; storeId?: string }) {
   const storeId = requested ?? STORE_ID;
   // These pages must load even if the database doesn't (Meta and Stripe check them), so both reads fall back.
@@ -40,21 +52,22 @@ export async function LegalPage({ kind, storeId: requested }: { kind: LegalKind;
   // Inside a published storefront the policies wear the store's own look (the storefront layout wraps this page).
   const site = requested && store ? await requestedPublishedSite(storeId).catch(() => null) : null;
   if (site) {
-    const siteDoc = legalDocument(kind, support, site.name);
     // A storefront using the Pinterest tag says so in its privacy policy and offers the opt-out there.
     const pinterest = kind === "privacy" && site.id ? await pinterestForStorefront(storeId, site.id).catch(() => null) : null;
     const pinterestTag = !!pinterest?.tagId && site.checkoutEnabled !== false;
     const pixels = kind === "privacy" && site.id && site.checkoutEnabled !== false ? await storefrontPixels(storeId, site.id).catch(() => null) : null;
     const pixelNames = [pixels?.tiktokPixelId ? "TikTok" : null, pixels?.metaPixelId ? "Meta" : null].filter((name): name is string => !!name);
-    if (pixelNames.length) siteDoc.sections.push({
+    const goods = await storefrontGoods(storeId, site);
+    const adPlatforms = [...pixelNames, ...(pinterestTag ? ["Pinterest"] : [])];
+    const siteDoc = storefrontLegalDocument(kind, { store: site.name, support, goods, adPlatforms });
+    if (pixelNames.length && kind === "privacy") siteDoc.sections.push({
       heading: `${pixelNames.join(" and ")} advertising`,
       paragraphs: [
         `${site.name} uses the ${pixelNames.join(" and the ")} pixel to measure its ads. When you visit, view a product, add something to your bag, check out or buy, your browser tells ${pixelNames.join(" and ")} which page or product it was and the order value, and they may connect that to an account you have with them.`,
         "We don't load these pixels if your browser sends Global Privacy Control, or after you opt out below.",
       ],
     });
-    const adPlatforms = [...pixelNames, ...(pinterestTag ? ["Pinterest"] : [])];
-    if (pinterestTag) siteDoc.sections.push({
+    if (pinterestTag && kind === "privacy") siteDoc.sections.push({
       heading: "Pinterest advertising",
       paragraphs: [
         `${site.name} uses the Pinterest tag to measure its ads on Pinterest. When you visit, add something to your bag or check out, your browser tells Pinterest which page or product it was, and Pinterest may connect that to your Pinterest account if you have one. Pinterest's privacy policy explains how it uses this.`,
@@ -62,8 +75,8 @@ export async function LegalPage({ kind, storeId: requested }: { kind: LegalKind;
         "We don't load the Pinterest tag if your browser sends Global Privacy Control, or after you opt out below.",
       ].filter(Boolean),
     });
-    return <SiteLegalPage site={site} kind={kind} doc={siteDoc} base={await siteBaseForRequest(storeId)} support={support} updated={dateFormat.format(new Date(LEGAL_UPDATED))}
-      extra={adPlatforms.length ? <section id="choices"><h2>Your privacy choices</h2><p>You can opt out of us sharing your information with {adPlatforms.join(", ").replace(/, ([^,]*)$/, " and $1")} for advertising. Your choice applies to this browser.</p><AdChoices platforms={adPlatforms.join(", ").replace(/, ([^,]*)$/, " and $1")} /></section> : null} />;
+    return <SiteLegalPage site={site} kind={kind} doc={siteDoc} base={await siteBaseForRequest(storeId)} support={support} updated={dateFormat.format(new Date(siteDoc.updatedAt))} titles={storefrontLegalTitles(goods)}
+      extra={kind === "privacy" && adPlatforms.length ? <section id="choices"><h2>Your privacy choices</h2><p>You can opt out of us sharing your information with {adPlatforms.join(", ").replace(/, ([^,]*)$/, " and $1")} for advertising. Your choice applies to this browser.</p><AdChoices platforms={adPlatforms.join(", ").replace(/, ([^,]*)$/, " and $1")} /></section> : null} />;
   }
   return (
     <div id={ROOT_ID} className={`vc ${monaSans.variable}`}>

@@ -43,15 +43,8 @@ export async function listProducts(
   }
   if (published && storefrontId) {
     if (!(await featureEnabled("storefronts"))) return [];
-    const { data: parent, error: parentError } = await getSupabase()
-      .from("storefronts")
-      .select("site_published")
-      .eq("id", storefrontId)
-      .eq("store_id", storeId)
-      .is("deleted_at", null)
-      .maybeSingle();
-    if (parentError) throw new Error("Could not load storefront catalog");
-    const site = parent?.site_published;
+    const { getStorefrontRecord } = await import("./storefronts");
+    const site = (await getStorefrontRecord(storeId, storefrontId))?.site_published;
     if (!site) return [];
     const ids =
       site.mode === "spotlight"
@@ -67,7 +60,7 @@ export async function listProducts(
   if (error) throw new Error("Could not load products");
   return data ?? [];
 }
-export async function getCatalogProduct(id: string, storeId = STORE_ID) {
+export const getCatalogProduct = cache(async function getCatalogProduct(id: string, storeId = STORE_ID) {
   const { data, error } = await getSupabase()
     .from("products")
     .select("*")
@@ -77,7 +70,7 @@ export async function getCatalogProduct(id: string, storeId = STORE_ID) {
     .maybeSingle();
   if (error) throw new Error("Could not load product");
   return data;
-}
+});
 /** Product IDs are globally unique; only published rows are eligible for public assets. */
 export async function getPublishedProductById(id: string) {
   const { data, error } = await getSupabase()
@@ -93,15 +86,8 @@ export async function productChannelAvailable(product: CatalogProduct) {
   if (product.deleted_at) return false;
   if (!product.storefront_id) return true;
   if (!(await featureEnabled("storefronts"))) return false;
-  const { data, error } = await getSupabase()
-    .from("storefronts")
-    .select("site_published")
-    .eq("store_id", product.store_id)
-    .eq("id", product.storefront_id)
-    .is("deleted_at", null)
-    .maybeSingle();
-  if (error) throw new Error("Could not verify product storefront");
-  const site = data?.site_published;
+  const { getStorefrontRecord } = await import("./storefronts");
+  const site = (await getStorefrontRecord(product.store_id, product.storefront_id))?.site_published;
   return (
     !!site?.productIds?.includes(product.id) &&
     (site.mode !== "spotlight" || site.heroProductId === product.id)

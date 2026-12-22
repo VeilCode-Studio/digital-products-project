@@ -71,6 +71,7 @@ import {
 import { deleteStoreProduct } from "../manage-stores";
 import { getEnv } from "../env";
 import widget from "./storefront-widget.generated.json";
+import { registerMerchantTools, type MerchantTool } from "./merchant-tools";
 
 // The studio's MCP server (/api/mcp). One server for every assistant: Claude, ChatGPT, Codex and
 // Claude Code see the same tools. Each connection only gets the tools its scopes allow, and every call
@@ -79,6 +80,8 @@ import widget from "./storefront-widget.generated.json";
 const INSTRUCTIONS = `This workspace sells digital products (guides and templates) and physical products, each with its own product page. Use the page URLs returned by the tools: independent workspaces have a /shops/<store-id> namespace. Your connection grants access only to this workspace.
 
 Use these tools to report on the store, research products, and build drafts:
+- Use list_workspace_apps to see which integrations the merchant has installed. For Printful, choose a catalogue product, import artwork, start and check mockups, then create a draft product. For Pinterest, research trends or prepare a Pin draft. Supplier orders and publishing Pins require the merchant in the dashboard.
+- Printful mockup placement width, height, top and left use inches. Read the print area dimensions from get_printful_catalog_product before calling start_printful_mockups. Only add shipping promotions with the merchant's approval.
 - Performance and orders: get_store_overview, list_orders, get_order. Lists leave out customer names and addresses; get_order shows them for one order.
 - Research: search_meta_ads (UK/EU only — for US ads use another Meta Ad Library source and save what you find), search_cj_products and get_cj_product_costs for supplier costs, then save_research_idea. Research done anywhere (web, TikTok, Amazon, other tools) belongs on the board too: save it with save_research_idea and keep it current with update_research_idea.
 - Building: create_store (optionally from a research idea), get_store, edit the document, save_store_draft. Add images with import_file (a link, an uploaded file, or pieces via start_file_upload/upload_file_part). Digital products: create_digital_product_draft, update_digital_product_draft, and import_file for the cover and the PDF/ZIP.
@@ -99,8 +102,18 @@ const ok = (data: object): Result => ({
   content: [{ type: "text", text: JSON.stringify(data, null, 2) }],
   structuredContent: data as Record<string, unknown>,
 });
-const failure = (message: string): Result => ({
+const failure = (message: string, error?: HttpError): Result => ({
   content: [{ type: "text", text: message }],
+  ...(error ? { structuredContent: {
+    error_code: error.details?.error_code ?? (
+      error.status === 429 ? "RATE_LIMITED" : error.status >= 500 ? "UPSTREAM_ERROR" :
+      error.status === 409 ? "CONFLICT" : error.status === 404 ? "NOT_FOUND" :
+      error.status === 403 ? "FORBIDDEN" : "INVALID_INPUT"),
+    message,
+    retryable: error.details?.retryable ?? (error.status === 429 || error.status >= 500),
+    ...(typeof error.details?.retry_after_seconds === "number"
+      ? { retry_after_seconds: error.details.retry_after_seconds } : {}),
+  } } : {}),
   isError: true,
 });
 
@@ -169,7 +182,7 @@ export function buildMcpServer(
 ) {
   const storeId = caller.connection.store_id;
   const server = new McpServer(
-    { name: "podstore", title: "PodStore", version: "1.0.0" },
+    { name: "podstore", title: "PodStore", version: "1.1.0" },
     { instructions: INSTRUCTIONS },
   );
   const allowed = new Set<McpScope>(caller.scopes);
@@ -212,7 +225,7 @@ export function buildMcpServer(
       },
     );
 
-  function tool<S extends z.ZodRawShape>(
+  const tool: MerchantTool = function <S extends z.ZodRawShape>(
     scope: McpScope,
     name: string,
     config: {
@@ -308,11 +321,13 @@ export function buildMcpServer(
             `${summarise(args as Record<string, unknown>)} — ${message}`,
             false,
           );
-          return failure(message);
+          return failure(message, error instanceof HttpError ? error : new HttpError(500, message, { error_code: "INTERNAL_ERROR" }));
         }
       }) as never,
     );
-  }
+  };
+
+  registerMerchantTools(tool, storeId);
 
   // ── Read ──────────────────────────────────────────────────────────────────────────────────
   tool(
@@ -965,10 +980,10 @@ export function buildMcpServer(
       title: "Read your storefront",
       annotations: read,
       description:
-        "The full Spotlight/Catalog design document, revision, products, publishing state and a guide to custom looks, collections, navigation and pages.",
-      input: siteIdInput,
+        "Read the storefront design, revision, publication state and its own products. Set include_workspace_catalog only to retrieve all products in this workspace.",
+      input: { ...siteIdInput, include_workspace_catalog: z.boolean().default(false) },
     },
-    ({ storefront_id }) => assistantStorefront(storeId, storefront_id),
+    ({ storefront_id, include_workspace_catalog }) => assistantStorefront(storeId, storefront_id, include_workspace_catalog),
   );
   tool(
     "read",
@@ -1014,11 +1029,12 @@ export function buildMcpServer(
       title: "Create a brand storefront draft",
       annotations: write,
       description:
-        "Create a Spotlight or Catalog draft with a custom look from a brand brief. Creates a NEW distinct storefront; never replaces an existing brand. Returns its id and an external draft-preview URL. For edits use save_storefront_draft with storefront_id.",
+        "Create a new Spotlight or Catalog draft. Put design instructions in brief and approved customer-facing copy in description. Returns the storefront ID and an external draft-preview URL. To edit an existing storefront, use save_storefront_draft.",
       input: {
         name: z.string().min(1).max(80),
         mode: z.enum(["spotlight", "catalog"]),
         brief: z.string().max(2000).default(""),
+        description: z.string().max(500).optional(),
         revision: z.number().int().min(0).default(0),
         seed: z.number().int().min(0).max(2147483647).default(0),
       },

@@ -94,7 +94,7 @@ export function featureForTool(name: string): PlatformFeatureKey | null {
   if (/storefront/.test(name)) return "storefronts";
   if (
     /research/.test(name) ||
-    ["search_meta_ads", "search_cj_products", "get_cj_product_costs"].includes(
+    ["search_meta_ads", "search_cj_products", "get_cj_product_costs", "search_pinterest_trends", "list_printful_catalog", "get_printful_catalog_product"].includes(
       name,
     )
   )

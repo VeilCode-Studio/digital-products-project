@@ -49,10 +49,14 @@ export function GiftCardShop({ site, storeId, sent = false, preview = false }: {
   return (
     <main className="catalog-giftcard">
       <section className="catalog-giftcard-card" aria-hidden="true">
-        <Gift size={28} />
-        <span>{site.name}</span>
-        <strong>{money(amount, settings.currency)}</strong>
-        <small>Gift card</small>
+        <div className="catalog-giftcard-card-heading">
+          <span>{site.name}</span>
+          <Gift size={26} />
+        </div>
+        <div className="catalog-giftcard-card-value">
+          <small>Digital gift card</small>
+          <strong>{money(amount, settings.currency)}</strong>
+        </div>
       </section>
       <section className="catalog-giftcard-form">
         <span className="catalog-eyebrow">{site.name}</span>

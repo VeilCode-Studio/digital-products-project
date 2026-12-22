@@ -67,7 +67,7 @@ export async function resolveStorefront(
 export async function createStorefront(
   storeId: string,
   ownerId: string,
-  input: { name: string; mode: StoreMode; brief?: string; seed?: number },
+  input: { name: string; mode: StoreMode; brief?: string; description?: string; seed?: number },
 ) {
   await requireFeature("storefronts");
   const store = await getStore(storeId);
@@ -76,13 +76,18 @@ export async function createStorefront(
   const id = randomUUID();
   let site: StoreSite;
   try {
-    site = parseStoreSite({
-      ...starterSite(
+    const starter = starterSite(
         input.name,
         input.mode,
         input.brief ?? "",
         input.seed ?? 0,
-      ),
+    );
+    const description = input.description ?? "";
+    site = parseStoreSite({
+      ...starter,
+      description,
+      sections: starter.sections.map((section) =>
+        section.type === "hero" ? { ...section, text: description } : section),
       id,
     });
   } catch (e) {
@@ -113,7 +118,7 @@ export async function createStorefront(
     publicPath: `/sites/${id}`,
   };
 }
-export async function loadSiteEditor(storeId: string, storefrontId?: string) {
+export async function loadSiteEditor(storeId: string, storefrontId?: string, includeWorkspaceCatalog = false) {
   await requireFeature("storefronts");
   const [store, row, all, apps] = await Promise.all([
     getStore(storeId),
@@ -141,7 +146,7 @@ export async function loadSiteEditor(storeId: string, storefrontId?: string) {
   return {
     site,
     storefrontId: row?.id ?? null,
-    products: all.filter((p) => !p.storefrontId || p.storefrontId === row?.id),
+    products: includeWorkspaceCatalog ? all : all.filter((p) => !p.storefrontId || p.storefrontId === row?.id),
     revision: row?.revision ?? 0,
     /** Installed apps (lib/apps.ts): the studio shows their settings and previews them. */
     apps,
@@ -149,7 +154,7 @@ export async function loadSiteEditor(storeId: string, storefrontId?: string) {
     publishedAt: row?.published_at ?? null,
   };
 }
-export async function publishedSite(
+export const publishedSite = cache(async function publishedSite(
   storeId: string,
   storefrontId?: string,
 ): Promise<StoreSite | null> {
@@ -166,7 +171,7 @@ export async function publishedSite(
     return null;
   }
   return withApps(site, await shopperApps(storeId));
-}
+});
 /** Every photo shoppers may load from this workspace's published storefronts: logos, heroes, blocks and collections. */
 export function siteImagePaths(site: StoreSite) {
   return [

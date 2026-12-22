@@ -1,5 +1,6 @@
 import "server-only";
 import { featureEnabled } from "./platform-features";
+import { cache } from "react";
 import { siteDomain } from "./site-domains";
 import { getSupabase } from "./supabase";
 import { getEnv, getDeployment } from "./env";
@@ -67,7 +68,7 @@ export async function domainTarget(id: unknown, storeId = STORE_ID) {
   return data;
 }
 
-export async function primaryDomain(
+export const primaryDomain = cache(async function primaryDomain(
   productId: string,
   storeId = STORE_ID,
 ): Promise<StoreDomain | null> {
@@ -81,7 +82,7 @@ export async function primaryDomain(
     .maybeSingle();
   // Public platform pages remain usable during domain service outages.
   return error ? null : data;
-}
+});
 
 export async function publicProductUrl(
   product: Pick<CatalogProduct, "id" | "slug" | "kind"> & {

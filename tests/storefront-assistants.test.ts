@@ -1,6 +1,6 @@
 import { beforeEach, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
-import { resetFakes, seedProduct, state, OWNER_ID } from "./fakes";
+import { resetFakes, seedProduct, seedStorefront, state, OWNER_ID } from "./fakes";
 import {
   createPersonalToken,
   updateConnectionScopes,
@@ -46,6 +46,38 @@ const call = async (
   args: Record<string, unknown> = {},
 ) => (await rpc(t, "tools/call", { name, arguments: args })).body.result;
 beforeEach(() => resetFakes());
+it("preserves requested brand colors and keeps instructions out of storefront copy", async () => {
+  const t = await token(["read", "build"]);
+  const result = await call(t, "create_storefront_draft", {
+    name: "Boundaries With Care", mode: "catalog", brief: "Use warm ivory, deep plum and terracotta with serif headings.",
+    description: "Practical resources for setting boundaries.",
+  });
+  expect(result.structuredContent.site).toMatchObject({
+    description: "Practical resources for setting boundaries.",
+    look: { background: "#faf3e5", text: "#43243f", accent: "#ae523f", font: "playfair" },
+    sections: expect.arrayContaining([expect.objectContaining({ type: "hero", text: "Practical resources for setting boundaries." })]),
+  });
+});
+
+it("honors separate heading and body typography instructions", () => {
+  expect(generateSiteLook("Serif headings with Inter body")).toMatchObject({ font: "playfair", bodyFont: "inter" });
+  expect(generateSiteLook("Headings: Cormorant Garamond. Body: Lora.")).toMatchObject({ font: "cormorant", bodyFont: "lora" });
+});
+
+it("reads a storefront's own membership unless the caller requests the workspace catalogue", async () => {
+  const t = await token(["read"]);
+  const branded = seedStorefront(starterSite("Brand", "catalog"));
+  const second = seedStorefront(starterSite("Other brand", "catalog"), STORE_ID, false);
+  const member = seedProduct({ storefront_id: branded.id });
+  const unrelated = seedProduct({ storefront_id: second.id });
+  const standalone = seedProduct({ storefront_id: null });
+  branded.site_draft!.productIds = [member.id];
+  const selected = await call(t, "get_storefront", { storefront_id: branded.id });
+  expect(selected.structuredContent.products.map((product: { id: string }) => product.id)).toEqual([member.id]);
+  const all = await call(t, "get_storefront", { storefront_id: branded.id, include_workspace_catalog: true });
+  expect(all.structuredContent.products.map((product: { id: string }) => product.id)).toEqual(expect.arrayContaining([member.id, unrelated.id, standalone.id]));
+});
+
 it("exposes draft tools without silently granting publish/delete, and supports explicit grant/revocation", async () => {
   const t = await token(["read", "build"]);
   const names = (await rpc(t, "tools/list")).body.result.tools.map(
@@ -218,7 +250,7 @@ it("keeps storefront drafts and previews isolated to the granted workspace", asy
   seedProduct({ store_id: other, name: "Other product" });
   seedProduct({ name: "Original product" });
   const t = await token(["read", "build"], other);
-  const read = await call(t, "get_storefront");
+  const read = await call(t, "get_storefront", { include_workspace_catalog: true });
   expect(
     read.structuredContent.products.map((p: { name: string }) => p.name),
   ).toEqual(["Other product"]);

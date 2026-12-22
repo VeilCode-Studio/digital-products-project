@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { STORE_ID } from "@/lib/store-config";
 import { productPath } from "@/lib/storefront-paths";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 import { getStorefront, type Storefront } from "@/lib/storefront";
 import { buildPolicy, POLICY_KINDS, POLICY_TITLES, type PolicyKind } from "@/lib/store-policies";
@@ -9,6 +9,9 @@ import { adPlatforms } from "@/lib/store-themes";
 import { StoreFrame } from "@/components/storefront/store-frame";
 import { AdChoices } from "@/components/storefront/tiktok";
 import { checkoutDestination } from "@/lib/domains";
+import { storefrontName } from "@/lib/storefront-seo";
+import { requestedPublishedSite } from "@/lib/storefront-request";
+import { siteBaseForRequest } from "@/lib/site-domains";
 import { previewPath, signInForPreview } from "@/lib/preview-access";
 import "../../storefront.css";
 
@@ -19,9 +22,12 @@ type Params = { params: Promise<{ slug: string; storeId?: string; policy: string
 // The owner can read a draft store's policies with ?preview=1, like the store page itself.
 const loadStore = cache((slug: string, preview: boolean, storeId: string) => getStorefront(slug, { preview }, storeId));
 
-function documentFor(store: Storefront, kind: PolicyKind) {
+/** Where each product policy lives among the storefront's own pages. */
+const STOREFRONT_PAGE: Record<PolicyKind, string> = { shipping: "refunds", returns: "refunds", terms: "terms", privacy: "privacy", contact: "support" };
+
+function documentFor(store: Storefront, kind: PolicyKind, brand: string) {
   return buildPolicy(kind, {
-    brand: store.brand.name, productName: store.product.name, supportEmail: store.brand.supportEmail,
+    brand, productName: store.product.name, supportEmail: store.brand.supportEmail,
     currency: store.product.currency, rates: store.shipping, policies: store.policies!, adPlatforms: adPlatforms(store.brand),
   });
 }
@@ -30,16 +36,18 @@ async function load({ params, searchParams }: Params) {
   if (!(POLICY_KINDS as readonly string[]).includes(policy)) return null;
   const store = await loadStore(slug, query.preview === "1", storeId);
   if (!store?.policies) return null;
-  return { store, kind: policy as PolicyKind };
+  // A storefront product's brand is named after the product, so the policies use the storefront's name.
+  const brand = (await storefrontName(store.product.store_id, store.product.storefront_id)) ?? store.brand.name;
+  return { store, kind: policy as PolicyKind, brand, preview: query.preview === "1" };
 }
 
 export async function generateMetadata(props: Params): Promise<Metadata> {
   const found = await load(props);
   if (!found) return { title: "Page not found" };
-  const doc = documentFor(found.store, found.kind);
+  const doc = documentFor(found.store, found.kind, found.brand);
   const destination = await checkoutDestination({ ...found.store.product, kind: "physical" });
   return {
-    title: { absolute: `${doc.title} | ${found.store.brand.name}` }, description: doc.intro,
+    title: { absolute: `${doc.title} | ${found.brand}` }, description: doc.intro,
     alternates: { canonical: new URL(`${destination.base}/policies/${found.kind}`, destination.origin).toString() },
     ...(found.store.product.draft ? { robots: { index: false, follow: false } } : {}),
   };
@@ -54,13 +62,19 @@ export default async function PolicyPage(props: Params) {
     if (query.preview === "1") await signInForPreview(previewPath(`${productPath({ store_id: storeId, kind: "physical", slug })}/policies/${policy}`, query));
     notFound();
   }
-  const { store, kind } = found;
-  const doc = documentFor(store, kind);
+  const { store, kind, brand, preview } = found;
+  const storeId = store.product.store_id ?? STORE_ID;
+  if (!preview && store.product.storefront_id) {
+    const site = await requestedPublishedSite(storeId).catch(() => null);
+    if (site?.id === store.product.storefront_id && site.productIds.includes(store.product.id))
+      redirect(`${await siteBaseForRequest(storeId)}/${STOREFRONT_PAGE[kind]}`);
+  }
+  const doc = documentFor(store, kind, brand);
   return (
     <StoreFrame store={store}>
       <main className="st-section st-policy">
         <article className="st-shell narrow">
-          <p className="st-eyebrow">{store.brand.name}</p>
+          <p className="st-eyebrow">{brand}</p>
           <h1>{doc.title}</h1>
           <p className="st-lede">{doc.intro}</p>
           <p className="st-policy-updated">Last updated {dateFormat.format(new Date(doc.updatedAt))}</p>

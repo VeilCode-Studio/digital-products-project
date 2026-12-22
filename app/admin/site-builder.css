@@ -1220,9 +1220,29 @@
   gap: 22px;
 }
 .storefront-create-dialog [data-slot="dialog-title"] {
+  min-height: 32px;
+  padding-inline-end: 44px;
   font-size: 28px;
   letter-spacing: -0.04em;
   margin: 0;
+}
+.storefront-create-dialog > .dialog-close {
+  inset: 14px 14px auto auto;
+  width: 44px;
+  height: 44px;
+  border: 1px solid #dce3ef;
+  border-radius: 50%;
+  background: #f0f4fb;
+  color: #334563;
+  cursor: pointer;
+}
+.storefront-create-dialog > .dialog-close:hover {
+  background: #e4ecfa;
+  color: #192d50;
+}
+.storefront-create-dialog > .dialog-close:focus-visible {
+  outline: 2px solid #2457dd;
+  outline-offset: 2px;
 }
 .storefront-create-dialog [data-slot="dialog-description"] {
   font-size: 14px;
@@ -1244,6 +1264,9 @@
 @media (max-width: 520px) {
   .storefront-create-dialog {
     padding: 22px !important;
+  }
+  .storefront-create-dialog [data-slot="dialog-title"] {
+    font-size: clamp(21px, 5.7vw, 26px);
   }
   .storefront-create-dialog .site-mode-choices {
     grid-template-columns: 1fr;
@@ -2894,3 +2917,10 @@ a.template-place-row:hover {
     flex-direction: column;
   }
 }
+
+@media (max-width: 700px) {
+  .admin-shell .storefront-manager-heading { align-items: stretch; gap: 18px; }
+  .admin-shell .storefront-manager-heading > button { width: 100%; min-height: 44px; }
+}
+.builder-edit-card .builder-check.builder-gift-toggle { justify-content: flex-start; font-size: 13px !important; }
+.builder-gift-toggle [data-slot="checkbox"] { flex: none; margin: 0; }

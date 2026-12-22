@@ -643,6 +643,32 @@ const PALETTES = [
   ["#f9f6fd", "#eee7f4", "#31213e", "#75657d", "#764d91"],
   ["#fcfaf3", "#eeeadb", "#353020", "#736a51", "#8a641e"],
 ];
+const BRIEF_COLORS = {
+  "warm ivory": "#faf3e5", ivory: "#fffff0", cream: "#fff4dd",
+  "deep plum": "#43243f", plum: "#60365a", terracotta: "#ae523f",
+  charcoal: "#24252a", "navy blue": "#192f52", navy: "#192f52",
+  "sage green": "#829473", sage: "#829473", "forest green": "#26553d",
+  "lime green": "#a4c640", burgundy: "#71243c", lavender: "#c8b7e4",
+  blush: "#e8b2bc", sand: "#dec6a3", white: "#ffffff", black: "#181818",
+};
+
+function briefPalette(brief: string, palette: string[]) {
+  const colorPattern = `(?:#[0-9a-f]{6}\\b|\\b(?:${Object.keys(BRIEF_COLORS).join("|")})\\b)`;
+  const hex = (name: string) => name.startsWith("#") ? name : BRIEF_COLORS[name as keyof typeof BRIEF_COLORS];
+  const specified = [...new Set((brief.match(new RegExp(colorPattern, "g")) ?? []).map(hex))];
+  if (!specified.length) return palette;
+  const role = (label: string) => {
+    const match = brief.match(new RegExp(`\\b(?:${label})(?:\\s+colou?r)?\\s*[:=]\\s*(${colorPattern})|(${colorPattern})\\s+(?:as\\s+the\\s+)?(?:${label})\\b`));
+    return match ? hex(match[1] ?? match[2]) : undefined;
+  };
+  const background = role("background") ?? specified.find((color) => contrastRatio(color, "#181818") >= 9) ?? "#faf8f3";
+  const dark = contrastRatio(background, "#ffffff") > contrastRatio(background, "#181818");
+  const surface = role("surface") ?? (dark ? background : background === "#ffffff" ? "#f6f4ef" : "#ffffff");
+  const text = [role("text|type"), ...specified, "#26202a", "#ffffff", "#000000"].find((color) =>
+    color && contrastRatio(background, color) >= 4.5 && contrastRatio(surface, color) >= 4.5);
+  const accent = role("accent") ?? specified.find((color) => color !== background && color !== text) ?? text ?? specified[0];
+  return text ? [background, surface, text, dark ? "#c9c3cb" : "#6d636c", accent] : palette;
+}
 /** A repeatable starting direction, composed from the merchant's own brief rather than a shared template. */
 export function generateSiteLook(brief: string, seed = 0): SiteLook {
   const hash = [...brief].reduce(
@@ -650,6 +676,20 @@ export function generateSiteLook(brief: string, seed = 0): SiteLook {
     seed,
   );
   const hints = brief.toLowerCase();
+  const fontHints = hints.replace(/\bsans[ -]serif\b/g, "sans");
+  const fontForRole = <T extends keyof typeof FONT_NAMES>(fonts: readonly T[], role: string) =>
+    fonts.find((font) => {
+      const name = FONT_NAMES[font].toLowerCase();
+      return new RegExp(`\\b${name}\\s+(?:for\\s+(?:the\\s+)?)?(?:${role})\\b|\\b(?:${role})(?:\\s+font)?[\\s:=]+(?:in\\s+)?${name}\\b`).test(hints);
+    });
+  const serifBody = /\bserif\s+(?:body|paragraphs?|throughout)\b|\b(?:body|paragraphs?)[\s:=]+(?:in\s+)?serif\b/.test(fontHints);
+  const serifHeadings = /\bserif\b/.test(fontHints) &&
+    (!serifBody || /\bserif\s+(?:headings?|titles?|throughout)\b|\b(?:headings?|titles?)[\s:=]+(?:in\s+)?serif\b/.test(fontHints));
+  const headingFont = fontForRole(SITE_FONTS, "headings?|titles?")
+    ?? SITE_FONTS.find((font) => new RegExp(`\\b${FONT_NAMES[font].toLowerCase()}\\b`).test(hints)
+      && (!serifHeadings || ["fraunces", "playfair", "cormorant", "dmserif"].includes(font)));
+  const bodyFont = fontForRole(SITE_BODY_FONTS, "body|paragraphs?")
+    ?? (/\blora\b/.test(hints) || serifBody ? "lora" : undefined);
   const choices = /skin|beauty|wellness|jewel|fashion/.test(hints)
     ? [1, 4, 6]
     : /pottery|ceramic|linen|home|garden|nature/.test(hints)
@@ -660,7 +700,7 @@ export function generateSiteLook(brief: string, seed = 0): SiteLook {
           ? [0, 2, 3, 6]
           : PALETTES.map((_, i) => i);
   const [background, surface, text, paletteMuted, accent] =
-    PALETTES[choices[hash % choices.length]];
+    briefPalette(hints, PALETTES[choices[hash % choices.length]]);
   let muted = paletteMuted;
   for (
     let step = 1;
@@ -689,10 +729,8 @@ export function generateSiteLook(brief: string, seed = 0): SiteLook {
     text,
     muted,
     accent,
-    font: GENERATED_FONTS[(hash >>> 4) % GENERATED_FONTS.length],
-    bodyFont: ["inter", "manrope", "jakarta"][
-      (hash >>> 6) % 3
-    ] as SiteLook["bodyFont"],
+    font: headingFont ?? (serifHeadings ? "playfair" : GENERATED_FONTS[(hash >>> 4) % GENERATED_FONTS.length]),
+    bodyFont: bodyFont ?? (["inter", "manrope", "jakarta"] as const)[(hash >>> 6) % 3],
     radius: [0, 8, 18, 28][(hash >>> 8) % 4],
     layout: SITE_LAYOUTS[(hash >>> 10) % 4],
     columns: ([2, 3, 4] as const)[(hash >>> 12) % 3],
@@ -718,7 +756,7 @@ export function starterSite(
     productIds: [],
     heroProductId: null,
     featuredIds: [],
-    look: generateSiteLook(name + brief, seed),
+    look: generateSiteLook(brief ? `${name} ${brief}` : name, seed),
     collections: [],
     pages: [],
     navigation: [

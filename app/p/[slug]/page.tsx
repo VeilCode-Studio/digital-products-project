@@ -41,8 +41,8 @@ async function load({ params, searchParams }: Params) {
 export async function generateMetadata(props: Params): Promise<Metadata> {
   const { product } = await load(props);
   if (!product) return { title: "Product not found" };
-  const canonical = await publicProductUrl(product);
-  const [store, apps] = await Promise.all([
+  const [canonical, store, apps] = await Promise.all([
+    publicProductUrl(product),
     getStore(product.store_id),
     shopperApps(product.store_id).catch((): AppKey[] => []),
   ]);
@@ -77,11 +77,10 @@ export default async function ProductPage(props: Params) {
   const { product, query } = await load(props);
   const draft = product?.status !== "published";
   if (!product || (!draft && product.price_amount === null)) notFound();
-  // Called directly so the page arrives fully rendered (a nested async component would stream instead).
   return await DigitalProductView({
     product,
     cancelled: query.checkout === "cancelled",
-    related: await liveRelated(product),
+    related: liveRelated(product).catch(() => []),
   });
 }
 

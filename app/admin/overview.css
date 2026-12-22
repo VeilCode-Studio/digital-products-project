@@ -1,0 +1,83 @@
+.admin-shell:has(.overview) .admin-main {
+  font-family: var(--font-overview, Inter), system-ui, sans-serif;
+}
+
+.admin-shell .admin-content:has(.overview) {
+  padding-inline: 16px;
+}
+
+.overview.ws {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.overview.ws h1 { font-size: 26px; font-weight: 600; letter-spacing: -.035em; }
+.overview.ws h2 { font-size: 16px; font-weight: 600; letter-spacing: -.025em; }
+.overview.ws .ws-card {
+  padding: 16px;
+  border: 1px solid #dfe5ef;
+  border-radius: 12px;
+  box-shadow: 0 2px 7px #172c5810;
+}
+.overview.ws .ws-title { gap: 12px; margin-bottom: 16px; }
+.overview.ws .ws-title h1 { margin-right: auto; }
+.overview.ws .ws-title .prod-new,
+.overview.ws .ws-filter,
+.overview.ws .ws-between a,
+.overview.ws .ws-note a,
+.overview.ws .ws-quick > :is(a, button) {
+  min-height: 44px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+}
+.overview.ws .ws-title .prod-new { padding-inline: 14px; gap: 8px; border-radius: 10px; }
+.overview.ws .ws-filter { height: 44px; }
+.overview.ws .ws-columns { gap: 16px; margin-top: 16px; }
+.overview.ws .ws-between { gap: 8px; }
+.overview.ws .ws-sales dl { margin: 16px 0; gap: 12px; }
+.overview.ws .ws-sales dt { font-size: 12px; font-weight: 400; }
+.overview.ws .ws-sales dd { font-size: 28px; font-weight: 500; line-height: 1.2; }
+.overview.ws .ws-sales .ws-long { font-size: 23px; }
+.overview.ws .ws-note { padding: 8px 12px; font-size: 12px; }
+.overview.ws .ws-note > svg { flex: none; }
+.overview.ws .ws-recent > .ws-between:first-child { margin-bottom: 0; }
+.overview-orders { margin: 0; padding: 0; list-style: none; }
+.overview-orders > li {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: start;
+  padding: 12px 0;
+}
+.overview-orders > li + li { border-top: 1px solid var(--rule); }
+.overview-orders .catalog-artwork { width: 42px; height: 46px; border-radius: 7px; }
+.overview-orders .catalog-artwork-fallback { padding: 0; }
+.overview-orders .catalog-artwork-fallback svg { width: 22px; height: 22px; padding: 0; border: 0; background: none; box-shadow: none; }
+.overview-orders .catalog-artwork-fallback span { display: none; }
+.overview-order-product, .overview-order-total { display: grid; gap: 3px; min-width: 0; }
+.overview-order-product strong, .overview-order-total strong { color: var(--ink); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
+.overview-order-product .badge { justify-self: start; font-size: 12px; margin-top: 3px; letter-spacing: 0; text-transform: none; }
+.overview-order-total { text-align: right; }
+.overview-order-total time, .overview.ws .ws-recent footer, .overview.ws .ws-status footer { font-size: 12px; font-weight: 400; }
+.overview.ws .ws-recent footer { padding-top: 12px; }
+.overview.ws .ws-status > div:nth-child(2) { margin: 4px 0; }
+.overview.ws .ws-status footer { padding-top: 0; }
+.overview.ws .ws-quick > :is(a, button) { gap: 12px; }
+.overview.ws .ws-quick > :is(a, button) svg:first-child { flex: none; }
+
+@container (max-width: 600px) {
+  .overview.ws .ws-title > .ws-filter { flex: 1 1 100%; width: 100%; }
+  .overview.ws .ws-sales dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .overview.ws .ws-note { display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 10px; row-gap: 0; padding-top: 12px; }
+  .overview.ws .ws-note a { grid-column: 2; margin-left: 0; }
+}
+
+@media (max-width: 600px) {
+  .admin-shell .admin-content:has(.overview) { padding-top: 16px; }
+  .admin-shell:has(.overview) .admin-topbar :is(.gs-trigger, .plan-chip, .admin-profile-trigger) {
+    min-width: 44px;
+    min-height: 44px;
+    justify-content: center;
+  }
+}

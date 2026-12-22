@@ -9,7 +9,7 @@ import { AdminNav, AdminNavProvider } from "./admin-nav";
 import { ownerProfile } from "@/lib/owner-profile";
 import { PlanProgressChip } from "./plan-progress-chip";
 import type { PlanProgress } from "@/lib/plan-progress";
-import { monaSans } from "@/app/studio-fonts";
+import { monaSans, overviewInter } from "@/app/studio-fonts";
 import { SidebarToggle } from "./sidebar-toggle";
 import { MobileAdminMenu } from "./mobile-admin-menu";
 import { GlobalSearch } from "./global-search";
@@ -65,7 +65,7 @@ export function AdminShell({
   return (
     <AdminNavProvider>
       <div
-        className={`admin-shell ${monaSans.variable}`}
+        className={`admin-shell ${monaSans.variable} ${overviewInter.variable}`}
         data-sidebar={sidebarCollapsed ? "collapsed" : "open"}
       >
         <aside className="admin-sidebar">{navigation}</aside>

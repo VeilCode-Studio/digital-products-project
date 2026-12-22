@@ -5,7 +5,9 @@ import { pickRelated } from "@/lib/related-picks";
 import { formatMoney } from "@/lib/store-config";
 import { heroOf, PhysicalProductView, wantsRelated } from "@/components/storefront/physical-product-view";
 import { DigitalProductView, type RelatedTileData } from "@/components/site/digital-product-view";
-import { legalDocument, LEGAL_KINDS, LEGAL_UPDATED, type LegalKind } from "@/lib/site-legal";
+import { LEGAL_KINDS, type LegalKind } from "@/lib/site-legal";
+import { storefrontLegalDocument, storefrontLegalTitles } from "@/lib/storefront-legal";
+import { storefrontGoods } from "@/lib/storefront-legal-data";
 import { notFound } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -47,7 +49,8 @@ export default async function SharedStorefrontPreview({
       ? (path[0] as LegalKind)
       : null;
   const support = legalKind ? (await getStore(grant.store_id)).support_email : "";
-  const legal = legalKind ? legalDocument(legalKind, support, data.site.name) : null;
+  const goods = legalKind ? await storefrontGoods(grant.store_id, { ...data.site, id: grant.storefront_id ?? data.site.id }, false) : null;
+  const legal = legalKind && goods ? storefrontLegalDocument(legalKind, { store: data.site.name, support, goods }) : null;
   const site = data.site,
     collection =
       path[0] === "collections"
@@ -126,14 +129,15 @@ export default async function SharedStorefrontPreview({
         browsePreview
         mediaUrls={data.imageUrls}
       >
-        {legal && legalKind ? (
+        {legal && legalKind && goods ? (
           <SiteLegalPage
             site={site}
             kind={legalKind}
             doc={legal}
             base={base}
             support={support}
-            updated={new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(LEGAL_UPDATED))}
+            updated={new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" }).format(new Date(legal.updatedAt))}
+            titles={storefrontLegalTitles(goods)}
           />
         ) : page ? (
           <SiteContentPage

@@ -1,4 +1,5 @@
 import { publicSiteUrl } from "@/lib/site-domains";
+import { Suspense } from "react";
 import { storePath } from "@/lib/storefront-paths";
 import { ownerPage } from "@/lib/auth";
 import { getStore } from "@/lib/catalog";
@@ -49,15 +50,15 @@ export default async function WorkspaceLayout({
 }) {
   const owner = await ownerPage();
   const { storeId } = await workspaceForUser(owner.id);
-  const store = await getStore(storeId);
-  const { flags } = await platformFeatures();
-  const billing = (await billingConfig()).enabled ? await workspaceBilling(storeId) : undefined;
-  const apps = await installedApps(storeId).catch(() => undefined);
-  const stripe = await stripeNotice(storeId);
+  const [store, { flags }, billing, apps, stripe] = await Promise.all([
+    getStore(storeId),
+    platformFeatures(),
+    billingConfig().then((config) => config.enabled ? workspaceBilling(storeId) : undefined),
+    installedApps(storeId).catch(() => undefined),
+    stripeNotice(storeId),
+  ]);
   const access = billing !== undefined ? await workspaceAccess(storeId) : null;
   const platformAdmin = isPlatformAdmin(owner.id);
-  // Platform-wide keys (CJ) that stopped working: only the platform owner can fix them, so only they see it.
-  const failing = platformAdmin ? (await integrationAlerts().then(recheckOpenAlerts).catch(() => [])).filter((a) => a.status === "failing") : [];
   const expired = access && !access.allowed && !isPlatformAdmin(owner.id) ? (billing?.risk_hold ? ("hold" as const) : billing && billing.status !== "none" ? ("subscription" as const) : ("trial" as const)) : null;
   return (
     <AdminShell
@@ -75,11 +76,17 @@ export default async function WorkspaceLayout({
           : storePath(storeId) || "/"
       }
     >
-      {failing.map((a) => <IntegrationAlertBanner key={a.provider} alert={a} />)}
+      {platformAdmin && <Suspense fallback={null}><WorkspaceIntegrationAlerts /></Suspense>}
       {stripe && <ConnectStripeBanner status={stripe.status} country={stripe.country} oauthAvailable={oauthAvailable()} />}
       {billing!==undefined&&!hasSellingAccess(billing)&&<div className="workspace-billing-notice"><span>Your workspace has a 14-day trial. Choose a subscription to continue afterwards. Your login and saved work stay available.</span><Link href="/admin/billing">Plans & billing ↗</Link></div>}
       {expired && <SubscriptionExpiredDialog kind={expired} storeId={storeId} />}
       <WorkspaceAccessBoundary allowed={access ? access.allowed : true}>{children}</WorkspaceAccessBoundary>
     </AdminShell>
   );
+}
+
+async function WorkspaceIntegrationAlerts() {
+  const alerts = await integrationAlerts().then(recheckOpenAlerts).catch(() => []);
+  return alerts.filter((alert) => alert.status === "failing").map((alert) =>
+    <IntegrationAlertBanner key={alert.provider} alert={alert} />);
 }

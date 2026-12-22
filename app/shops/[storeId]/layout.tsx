@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { headers } from "next/headers";
 import { getEnv } from "@/lib/env";
 import { domainProduct } from "@/lib/domains";
@@ -15,7 +16,7 @@ import {
   requestSiteProducts as siteProducts,
 } from "@/lib/storefront-request";
 import { SiteFrame } from "@/components/catalog/site-view";
-import { siteVariables } from "@/lib/store-site";
+import { siteVariables, type StoreSite, type SiteProduct } from "@/lib/store-site";
 import { publicSiteMediaUrls } from "@/lib/site-media";
 import { StoreCartProvider } from "@/components/catalog/store-cart";
 import { storeFontVariables } from "@/app/s/[slug]/fonts";
@@ -35,9 +36,9 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { storeId } = await params;
   if (!STORE_UUID.test(storeId)) notFound();
-  const store = await getStore(storeId).catch(() => null);
+  const [store, online] = await Promise.all([getStore(storeId).catch(() => null), storeOnline(storeId)]);
   if (!store) notFound();
-  if (!(await storeOnline(storeId)))
+  if (!online)
     return { title: { absolute: `${store.name} is unavailable` }, robots: { index: false, follow: false } };
   const site = await requestedPublishedSite(storeId);
   const storefrontId = site?.id ?? (await requestedStorefrontId());
@@ -76,12 +77,14 @@ export default async function ShopLayout({
     (await domainProduct(host))
   )
     return children;
-  const base = await siteBaseForRequest(storeId),
-    products = await siteProducts(storeId, true, base);
-  const popups = (await shopperApps(storeId)).includes("popups") ? await livePopupsFor(storeId, site, base, products) : [];
-  const pinterest = site.id ? await pinterestForStorefront(storeId, site.id).catch(() => null) : null;
+  const baseForShop = siteBaseForRequest(storeId);
+  const [base, products, pinterest, pixels] = await Promise.all([
+    baseForShop,
+    baseForShop.then((base) => siteProducts(storeId, true, base)),
+    site.id ? pinterestForStorefront(storeId, site.id).catch(() => null) : null,
+    site.id && site.checkoutEnabled !== false ? storefrontPixels(storeId, site.id) : null,
+  ]);
   const pinTag = pinterest?.tagId && site.checkoutEnabled !== false ? pinterestTagLoader(pinterest.tagId) : "";
-  const pixels = site.id && site.checkoutEnabled !== false ? await storefrontPixels(storeId, site.id) : null;
   return (
     // The look's variables sit above the bag and saved-items drawers too, which render outside the frame.
     <div className={`catalog-root ${storeFontVariables}`} style={siteVariables(site.look) as React.CSSProperties}>
@@ -101,8 +104,16 @@ export default async function ShopLayout({
         {pinTag && <Script id="pinterest-tag" strategy="afterInteractive">{pinTag}</Script>}
         {pixels?.tiktokPixelId && <Script id="tiktok-pixel" strategy="afterInteractive">{pixelLoader(pixels.tiktokPixelId)}</Script>}
         {pixels?.metaPixelId && <Script id="meta-pixel" strategy="afterInteractive">{metaPixelLoader(pixels.metaPixelId)}</Script>}
-        {popups.length > 0 && <StorefrontPopups popups={popups} storeId={storeId} storefrontId={site.id ?? null} base={base} />}
+        <Suspense fallback={null}><ShopPopups storeId={storeId} site={site} base={base} products={products} /></Suspense>
       </StoreCartProvider>
     </div>
   );
+}
+
+async function ShopPopups({ storeId, site, base, products }: { storeId: string; site: StoreSite; base: string; products: SiteProduct[] }) {
+  if (!(await shopperApps(storeId)).includes("popups")) return null;
+  const popups = await livePopupsFor(storeId, site, base, products);
+  return popups.length > 0
+    ? <StorefrontPopups popups={popups} storeId={storeId} storefrontId={site.id ?? null} base={base} />
+    : null;
 }

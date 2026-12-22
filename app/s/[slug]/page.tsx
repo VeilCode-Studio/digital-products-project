@@ -36,16 +36,20 @@ async function load({ params, searchParams }: Params) {
 export async function generateMetadata(props: Params): Promise<Metadata> {
   const { store } = await load(props);
   if (!store) return { title: "Store not found" };
-  const canonical = await publicProductUrl({ ...store.product, kind: "physical" });
+  const [canonical, apps, storefrontBrand] = await Promise.all([
+    publicProductUrl({ ...store.product, kind: "physical" }),
+    store.product.store_id ? shopperApps(store.product.store_id) : null,
+    storefrontName(store.product.store_id, store.product.storefront_id),
+  ]);
   // The owner's own search settings apply while the workspace has the Search & SEO app.
-  const seoApp = !!store.product.store_id && (await shopperApps(store.product.store_id)).includes("seo");
+  const seoApp = apps?.includes("seo");
   const seo = seoApp ? store.page.seo : undefined;
   // A standalone store's Google Search Console tag; storefront products carry their storefront's.
   const google = seoApp && !store.product.storefront_id && store.page.googleVerification && !GOOGLE_FILE.test(store.page.googleVerification) ? store.page.googleVerification : undefined;
   const photo = heroOf(store)?.data.media.find((item) => item.kind === "image");
   const image = seo?.image ? { url: store.mediaBase + seo.image, alt: store.product.name } : photo ? { url: store.mediaBase + photo.path, alt: photo.alt || store.product.name } : null;
   // A storefront product carries its storefront's name; a standalone store its own brand's.
-  const brand = (await storefrontName(store.product.store_id, store.product.storefront_id)) ?? store.brand.name;
+  const brand = storefrontBrand ?? store.brand.name;
   const title = seo?.title || (!brand || brand === store.product.name ? store.product.name : `${store.product.name} | ${brand}`);
   const description = seo?.description || snippet(store.product.tagline || heroOf(store)?.data.subheadline || store.product.description) || undefined;
   return {
@@ -83,8 +87,7 @@ export default async function StorePage(props: Params) {
     );
   }
 
-  // Called directly so the page arrives fully rendered (a nested async component would stream instead).
-  return await PhysicalProductView({ store, cancelled: query.checkout === "cancelled", variant: typeof query.variant === "string" ? query.variant : undefined, studio: query.preview === "1" && query.studio === "1", related: wantsRelated(store) ? await liveRelatedCatalog(store, query.preview === "1") : null });
+  return await PhysicalProductView({ store, cancelled: query.checkout === "cancelled", variant: typeof query.variant === "string" ? query.variant : undefined, studio: query.preview === "1" && query.studio === "1", related: wantsRelated(store) ? liveRelatedCatalog(store, query.preview === "1") : null });
 }
 
 /**

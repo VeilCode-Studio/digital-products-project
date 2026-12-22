@@ -236,6 +236,12 @@ export type Database = {
       integration_alerts: { Row: import("./integration-health").IntegrationAlert & {updated_at:string}; Insert: Partial<import("./integration-health").IntegrationAlert> & {provider:string;status:"ok"|"failing";updated_at?:string}; Update: Partial<import("./integration-health").IntegrationAlert> & {updated_at?:string}; Relationships: [] };
       printful_connections: { Row: import("./printful").PrintfulConnection; Insert: Partial<import("./printful").PrintfulConnection> & Pick<import("./printful").PrintfulConnection, "store_id" | "printful_store_id" | "access_token" | "refresh_token" | "expires_at">; Update: Partial<import("./printful").PrintfulConnection>; Relationships: [] };
       printful_products: { Row: import("./printful").PrintfulDesign; Insert: Omit<import("./printful").PrintfulDesign, "created_at"> & { created_at?: string }; Update: Partial<import("./printful").PrintfulDesign>; Relationships: [] };
+      printful_mockup_jobs: {
+        Row: import("./mcp/printful-jobs").MockupJob;
+        Insert: Pick<import("./mcp/printful-jobs").MockupJob, "store_id" | "input">;
+        Update: Partial<import("./mcp/printful-jobs").MockupJob>;
+        Relationships: [];
+      };
       pinterest_connections: { Row: import("./pinterest").PinterestConnection; Insert: Partial<import("./pinterest").PinterestConnection> & Pick<import("./pinterest").PinterestConnection, "store_id" | "pinterest_user_id" | "access_token" | "refresh_token" | "access_expires_at">; Update: Partial<import("./pinterest").PinterestConnection>; Relationships: [] };
       pinterest_storefronts: { Row: import("./pinterest").PinterestStorefrontRow; Insert: Partial<import("./pinterest").PinterestStorefrontRow> & Pick<import("./pinterest").PinterestStorefrontRow, "storefront_id" | "store_id">; Update: Partial<import("./pinterest").PinterestStorefrontRow>; Relationships: [] };
       pinterest_pins: { Row: import("./pinterest").PinterestPinRow; Insert: Partial<import("./pinterest").PinterestPinRow> & Pick<import("./pinterest").PinterestPinRow, "store_id" | "image_url" | "link" | "content_key">; Update: Partial<import("./pinterest").PinterestPinRow>; Relationships: [] };
@@ -724,6 +730,18 @@ export type Database = {
           p_variants: VariantInput[];
         };
         Returns: number;
+      };
+      create_printful_draft: {
+        Args: {
+          p_store_id: string;
+          p_product_id: string;
+          p_request_key: string;
+          p_storefront_id: string | null;
+          p_product: Record<string, unknown>;
+          p_variants: VariantInput[];
+          p_design: Record<string, unknown>;
+        };
+        Returns: string;
       };
     };
     Enums: Record<string, never>;

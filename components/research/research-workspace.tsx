@@ -7,6 +7,7 @@ import {
   cjNotes, ideaSource, IDEA_SOURCE_LABELS, longestRunning, META_MEDIA, META_MIN_DAYS, STAGE_HINTS, STAGE_LABELS, STAGES, unitEconomics,
   type CjDetail, type CjProduct, type MetaAd, type MetaFilters, type MetaSearch, type ResearchCard, type ResearchProduct,
 } from "@/lib/research.types";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { dollars, metaLibraryUrl, researchApi } from "./api";
@@ -93,6 +94,7 @@ export function ResearchWorkspace({ initialItems, meta, cj, pinterest, printful,
   const tabs = ([["pinterest", "Pinterest Trends"], ["meta", "Meta ads · UK & EU"], ["cj", "CJ suppliers"], ["manual", "Add your own"]] as const)
     .filter(([id]) => id !== "pinterest" || pinterest);
   const [items, setItems] = useState(initialItems);
+  const [activeStage, setActiveStage] = useState<ResearchProduct["stage"]>(() => STAGES.find((stage) => initialItems.some((item) => item.stage === stage)) ?? "saved");
   const [openId, setOpenId] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>(() => tabs.find(([id]) => id === initialSource)?.[0] ?? (meta ? "meta" : cj ? "cj" : "manual"));
   const [query, setQuery] = useState("");
@@ -115,6 +117,7 @@ export function ResearchWorkspace({ initialItems, meta, cj, pinterest, printful,
 
   /** Merges a saved idea back into the board, keeping the store link the server listed. */
   function upsert(item: ResearchProduct, store?: ResearchCard["store"]) {
+    setActiveStage(item.stage);
     setItems((current) => {
       const existing = current.find((entry) => entry.id === item.id);
       const card: ResearchCard = { ...item, store: store !== undefined ? store : existing?.store ?? null };
@@ -309,12 +312,20 @@ export function ResearchWorkspace({ initialItems, meta, cj, pinterest, printful,
     </section>
 
     <section className="research-board" aria-label="Research board">
-      {STAGES.map((stage) => (
-        <div key={stage} className={`research-column stage-${stage}`}>
-          <header><h2>{STAGE_LABELS[stage]}</h2><span>{byStage[stage].length}</span><p>{STAGE_HINTS[stage]}</p></header>
+      <h2>Saved ideas</h2>
+      <div className="research-stages" role="group" aria-label="Idea stage">
+        {STAGES.map((stage) => (
+          <Button key={stage} type="button" variant="outline" aria-pressed={activeStage === stage} onClick={() => setActiveStage(stage)}>
+            {STAGE_LABELS[stage]} <span>{byStage[stage].length}</span>
+          </Button>
+        ))}
+      </div>
+      <div className="research-stage-content">
+          <h3>{STAGE_LABELS[activeStage]}</h3>
+          <p>{STAGE_HINTS[activeStage]}</p>
           <div className="research-cards">
-            {byStage[stage].length === 0 && <p className="research-empty">{stage === "saved" ? "Save a product from the search above." : "Nothing here yet."}</p>}
-            {byStage[stage].map((item) => {
+            {byStage[activeStage].length === 0 && <p className="research-empty">{activeStage === "saved" ? "Save a product from the search above." : "Nothing here yet."}</p>}
+            {byStage[activeStage].map((item) => {
               const economics = unitEconomics(item);
               const days = longestRunning(item.ads);
               const source = ideaSource(item);
@@ -335,8 +346,7 @@ export function ResearchWorkspace({ initialItems, meta, cj, pinterest, printful,
               </button>;
             })}
           </div>
-        </div>
-      ))}
+      </div>
     </section>
 
     {open && <ResearchDrawer key={open.id} item={open} onClose={() => setOpenId(null)} onSaved={upsert}

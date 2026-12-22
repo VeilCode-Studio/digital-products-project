@@ -2,7 +2,7 @@
 // These files are written under .preview and never served by the production app.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { resetFakes, seedOrder, seedProduct, seedPhysicalStore, seedPhysicalOrder, state, storageExists } from "./fakes";
 import { startPhysicalCheckout } from "../lib/physical-checkout";
@@ -86,7 +86,8 @@ it("loads related-product covers from the platform when the product page is on a
   resetFakes();
   const suggestion = seedProduct({ slug: "suggestion", cover_path: "public-cover.png", cover_type: "image/png" });
   const product = seedProduct({ slug: "main", related_ids: [suggestion.id] });
-  const markup = renderToStaticMarkup(await ProductPage({ params: Promise.resolve({ slug: product.slug }), searchParams: Promise.resolve({}) }));
+  const stream = await renderToReadableStream(await ProductPage({ params: Promise.resolve({ slug: product.slug }), searchParams: Promise.resolve({}) }));
+  const markup = await new Response(stream).text();
   expect(markup).toContain(`src="https://delivery.example.com/api/products/${suggestion.id}/cover/${suggestion.revision}"`);
 });
 
@@ -134,7 +135,7 @@ it("renders real store and owner pages with an isolated catalog for browser revi
   for (const [filename, view] of Object.entries(views)) {
     const markup = renderToStaticMarkup(view);
     expect(markup).not.toContain("owner-token");
-    await writeFile(join(output, filename), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Local visual fixture</title><style>${css}${filename === "settings.html" ? settingsCss : filename === "connections.html" ? connectionCss : filename === "domains.html" ? domainCss : filename === "store-editor.html" ? editorCss : ["dashboard.html", "products.html", "stores.html", "payments.html", "payments-setup.html"].includes(filename) ? (await Promise.all(["admin-theme.css","admin/products.css","admin/workspace-summary.css"].map(file=>readFile(join(process.cwd(),"app",file),"utf8")))).join("\n") : ""}</style></head><body>${markup}</body></html>`, "utf8");
+    await writeFile(join(output, filename), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Local visual fixture</title><style>${css}${filename === "settings.html" ? settingsCss : filename === "connections.html" ? connectionCss : filename === "domains.html" ? domainCss : filename === "store-editor.html" ? editorCss : ["dashboard.html", "products.html", "stores.html", "payments.html", "payments-setup.html"].includes(filename) ? (await Promise.all(["admin-theme.css","admin/products.css","admin/workspace-summary.css","admin/overview.css"].map(file=>readFile(join(process.cwd(),"app",file),"utf8")))).join("\n") : ""}</style></head><body>${markup}</body></html>`, "utf8");
   }
 }, 20_000); // Renders many full pages, so it needs longer than the default under a parallel run.
 

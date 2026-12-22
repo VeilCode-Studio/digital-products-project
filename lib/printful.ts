@@ -1,5 +1,5 @@
 import "server-only";
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { Resend } from "resend";
 import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
@@ -9,6 +9,10 @@ import { seal, open } from "./secret-box";
 import { storefrontMediaBase } from "./storefront";
 import { applyFulfillment } from "./fulfillment";
 import type { Order } from "./database.types";
+import { parseStorePage, starterStorePage, StorePageError } from "./store-page";
+import { parseVariants, StoreInputError } from "./store-input";
+import { parseBrand } from "./store-themes";
+import { assertStorefrontProductTarget } from "./storefronts";
 import {
   MAX_MOCKUP_COLORS, MAX_PRINTFUL_VARIANTS, PRINTFUL_STATUS_LABELS, printfulSku, printfulVariantId,
   type CatalogCategory, type CatalogProductDetail, type CatalogProductSummary, type CatalogVariant,
@@ -41,9 +45,10 @@ export type PrintfulConnection = {
   store_id: string; printful_store_id: number; printful_store_name: string; access_token: string; refresh_token: string;
   expires_at: string; webhook_secret: string | null; status: "connected" | "reconnect"; hold_orders: boolean;
   last_error: string | null; connected_by: string | null; connected_at: string; updated_at: string;
+  mockup_available_at?: string | null;
 };
 type Connection = PrintfulConnection;
-export type PrintfulDesign = { product_id: string; store_id: string; catalog_product_id: number; technique: string; placements: DesignPlacement[]; created_at: string };
+export type PrintfulDesign = { product_id: string; store_id: string; catalog_product_id: number; technique: string; placements: DesignPlacement[]; created_at: string; draft_request_key?: string | null };
 const connections = () => getSupabase().from("printful_connections");
 const designs = () => getSupabase().from("printful_products");
 
@@ -148,8 +153,32 @@ function problemText(body: Problem, status: number) {
   return (text || `Printful returned an error (${status}).`).toString().slice(0, 280);
 }
 
+function printfulError(response: Response, problem: Problem) {
+  if (response.status === 429) {
+    const header = response.headers.get("retry-after");
+    const delay = header && /^\d+$/.test(header) ? Number(header) : Math.ceil((Date.parse(header ?? "") - Date.now()) / 1000);
+    return new HttpError(429, "Printful is busy. The request can be retried.", {
+      error_code: "PRINTFUL_RATE_LIMITED", retryable: true,
+      retry_after_seconds: Number.isSafeInteger(delay) && delay > 0 ? delay : 60,
+    });
+  }
+  const retryable = response.status >= 500 || response.status === 408;
+  const code = retryable ? "PRINTFUL_UNAVAILABLE"
+    : response.status === 401 || response.status === 403 ? "PRINTFUL_ACCESS_DENIED"
+    : response.status === 404 ? "PRINTFUL_NOT_FOUND" : "PRINTFUL_REQUEST_REJECTED";
+  return new HttpError(retryable ? 502 : response.status, problemText(problem, response.status), {
+    error_code: code, retryable,
+  });
+}
+
+const printfulUnavailable = () => new HttpError(502, "Printful didn't respond. Please try again.", {
+  error_code: "PRINTFUL_UNAVAILABLE", retryable: true,
+});
+
+type PrintfulResponse<T> = Problem & { data?: T; paging?: { total?: number } };
+
 /** One Printful API call for a workspace; retries once with a fresh token if Printful says it expired. */
-async function pf<T = unknown>(storeId: string, method: string, path: string, body?: unknown, retried = false): Promise<T> {
+async function pfResponse<T>(storeId: string, method: string, path: string, body?: unknown, retried = false): Promise<PrintfulResponse<T> | undefined> {
   const token = await accessToken(storeId, retried);
   const response = await fetch(`${API}${path}`, {
     method,
@@ -157,13 +186,17 @@ async function pf<T = unknown>(storeId: string, method: string, path: string, bo
     body: body ? JSON.stringify(body) : undefined,
     signal: AbortSignal.timeout(20_000),
     cache: "no-store",
-  }).catch(() => { throw new HttpError(502, "Printful didn't respond. Please try again."); });
-  if (response.status === 401 && !retried) return pf<T>(storeId, method, path, body, true);
-  if (response.status === 204) return undefined as T;
-  const json = (await response.json().catch(() => ({}))) as Problem & { data?: T };
-  if (response.status === 429) throw new HttpError(429, "Printful is busy. Wait a minute and try again.");
-  if (!response.ok) throw new HttpError(response.status >= 500 ? 502 : 400, problemText(json, response.status));
-  return ((json as { data?: T }).data ?? (json as { result?: T }).result ?? json) as T;
+  }).catch(() => { throw printfulUnavailable(); });
+  if (response.status === 401 && !retried) return pfResponse<T>(storeId, method, path, body, true);
+  if (response.status === 204) return undefined;
+  const json = (await response.json().catch(() => ({}))) as PrintfulResponse<T>;
+  if (!response.ok) throw printfulError(response, json);
+  return json;
+}
+
+async function pf<T = unknown>(storeId: string, method: string, path: string, body?: unknown): Promise<T> {
+  const json = await pfResponse<T>(storeId, method, path, body);
+  return (json?.data ?? json?.result ?? json) as T;
 }
 
 // ---------- Connecting ----------
@@ -273,12 +306,8 @@ export async function catalogPage(storeId: string, offset: unknown, category: un
 }
 
 async function pfPaged<T>(storeId: string, path: string) {
-  const token = await accessToken(storeId);
-  const response = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(20_000), cache: "no-store" })
-    .catch(() => { throw new HttpError(502, "Printful didn't respond. Please try again."); });
-  const json = (await response.json().catch(() => ({}))) as Problem & { data?: T[]; paging?: { total?: number } };
-  if (!response.ok) throw new HttpError(response.status === 429 ? 429 : 502, problemText(json, response.status));
-  return { data: json.data ?? [], total: json.paging?.total ?? (json.data?.length ?? 0) };
+  const json = await pfResponse<T[]>(storeId, "GET", path);
+  return { data: json?.data ?? [], total: json?.paging?.total ?? (json?.data?.length ?? 0) };
 }
 
 export async function catalogCategories(storeId: string): Promise<CatalogCategory[]> {
@@ -293,39 +322,62 @@ const cents = (value: unknown) => {
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : null;
 };
 
-export async function catalogProduct(storeId: string, rawId: unknown): Promise<CatalogProductDetail> {
-  const id = Number(rawId);
-  if (!Number.isSafeInteger(id) || id <= 0) throw new HttpError(400, "Choose a Printful product.");
-  return cached(`product:${id}`, async () => {
-    const product = await pf<RawProduct>(storeId, "GET", `/v2/catalog-products/${id}?selling_region_name=north_america`);
-    const variants: CatalogVariant[] = [];
-    for (let offset = 0; offset < 1000; offset += 100) {
-      const page = await pfPaged<{ id: number; name: string; size?: string | null; color?: string | null; color_code?: string | null; image?: string | null }>(storeId, `/v2/catalog-products/${id}/catalog-variants?limit=100&offset=${offset}`);
-      variants.push(...page.data.map((v) => ({ id: v.id, name: v.name, size: v.size ?? null, color: v.color ?? null, colorCode: v.color_code ?? null, image: v.image ?? null })));
-      if (offset + 100 >= page.total) break;
-    }
-    type RawPrices = { currency?: string; product?: { placements?: { id: string; price?: string | number; technique_key?: string }[] }; variants?: { id: number; techniques?: { technique_key: string; price?: string | number; discounted_price?: string | number }[] }[] };
-    const raw = await pf<RawPrices>(storeId, "GET", `/v2/catalog-products/${id}/prices?selling_region_name=north_america&currency=USD`);
-    const prices: CatalogProductDetail["prices"] = {};
-    for (const v of raw.variants ?? []) {
-      prices[v.id] = {};
-      for (const t of v.techniques ?? []) {
-        const amount = cents(t.discounted_price ?? t.price);
-        if (amount !== null) prices[v.id][t.technique_key] = amount;
-      }
-    }
-    const placementPrices: Record<string, number> = {};
-    for (const p of raw.product?.placements ?? []) { const amount = cents(p.price); if (amount !== null) placementPrices[p.id] = amount; }
+async function catalogPrintAreas(storeId: string, id: number): Promise<PrintArea[]> {
+  return cached(`areas:${storeId}:${id}`, async () => {
     type RawStyle = { placement: string; display_name: string; technique: string; print_area_width?: number; print_area_height?: number; dpi?: number };
-    const styles = await pfPaged<RawStyle>(storeId, `/v2/catalog-products/${id}/mockup-styles?limit=100&selling_region_name=north_america`);
+    const styles = await pfPaged<RawStyle>(storeId, `/v2/catalog-products/${id}/mockup-styles?selling_region_name=north_america&limit=100`);
     const seen = new Set<string>();
-    const areas: PrintArea[] = styles.data.flatMap((s) => {
+    return styles.data.flatMap((s) => {
       const key = `${s.placement}:${s.technique}`;
       if (seen.has(key) || !(Number(s.print_area_width) > 0) || !(Number(s.print_area_height) > 0)) return [];
       seen.add(key);
       return [{ placement: s.placement, name: s.display_name, technique: s.technique, width: Number(s.print_area_width), height: Number(s.print_area_height), dpi: s.dpi ?? null }];
     });
-    return { product: { ...summary(product), description: (product.description ?? "").slice(0, 4000) }, variants, prices, placementPrices, currency: (raw.currency ?? "USD").toLowerCase(), areas };
+  }, 1800_000);
+}
+
+export async function catalogProduct(storeId: string, rawId: unknown): Promise<CatalogProductDetail> {
+  const id = Number(rawId);
+  if (!Number.isSafeInteger(id) || id <= 0) throw new HttpError(400, "Choose a Printful product.");
+  // Printful includes store-specific discounts in its catalogue prices.
+  return cached(`product:${storeId}:${id}`, async () => {
+    const path = `/v2/catalog-products/${id}`;
+    const region = "selling_region_name=north_america";
+    const product = await pf<RawProduct>(storeId, "GET", `${path}?${region}`);
+    const variants: CatalogVariant[] = [];
+    for (let offset = 0; offset < 1000; offset += 100) {
+      const page = await pfPaged<{ id: number; name: string; size?: string | null; color?: string | null; color_code?: string | null; image?: string | null }>(storeId, `${path}/catalog-variants?${region}&limit=100&offset=${offset}`);
+      variants.push(...page.data.map((v) => ({ id: v.id, name: v.name, size: v.size ?? null, color: v.color ?? null, colorCode: v.color_code ?? null, image: v.image ?? null })));
+      if (offset + 100 >= page.total) break;
+    }
+    type RawPrices = { currency?: string; product?: { placements?: { id: string; price?: string | number; technique_key?: string }[] }; variants?: { id: number; techniques?: { technique_key: string; price?: string | number; discounted_price?: string | number }[] }[] };
+    const prices: CatalogProductDetail["prices"] = {};
+    const placementPrices: Record<string, number> = {};
+    let currency = "usd";
+    for (let offset = 0; offset < 1000;) {
+      const page = await pfResponse<RawPrices>(storeId, "GET", `${path}/prices?${region}&currency=USD&limit=100&offset=${offset}`);
+      const raw = page?.data;
+      if (!page || !raw || !Array.isArray(raw.variants)) throw new HttpError(502, "Printful didn't return catalogue prices. Please try again.");
+      if (offset === 0) {
+        currency = (raw.currency ?? "USD").toLowerCase();
+        for (const placement of raw.product?.placements ?? []) {
+          const amount = cents(placement.price);
+          if (amount !== null) placementPrices[placement.id] = amount;
+        }
+      }
+      for (const variant of raw.variants) {
+        prices[variant.id] = {};
+        for (const technique of variant.techniques ?? []) {
+          const amount = cents(technique.discounted_price ?? technique.price);
+          if (amount !== null) prices[variant.id][technique.technique_key] = amount;
+        }
+      }
+      offset += raw.variants.length;
+      if (offset >= (page.paging?.total ?? offset)) break;
+      if (!raw.variants.length) throw new HttpError(502, "Printful returned incomplete catalogue prices. Please try again.");
+    }
+    const areas = await catalogPrintAreas(storeId, id);
+    return { product: { ...summary(product), description: (product.description ?? "").slice(0, 4000) }, variants, prices, placementPrices, currency, areas };
   }, 1800_000);
 }
 
@@ -383,6 +435,18 @@ export async function startMockups(storeId: string, body: Record<string, unknown
   if (!variantIds.length) throw new HttpError(400, "Choose at least one colour.");
   const tech = technique(body.technique);
   const placements = checkPlacements(storeId, body.placements);
+  const areas = await catalogPrintAreas(storeId, productId);
+  for (const { placement, position } of placements) {
+    const area = areas.find((candidate) => candidate.placement === placement && candidate.technique === tech);
+    if (!area) throw new HttpError(400, `Printful does not list a ${placement} print area for ${tech}. Choose a placement from the catalogue product.`, {
+      error_code: "PRINTFUL_INVALID_PLACEMENT",
+    });
+    if (position.left + position.width > area.width + 0.001 || position.top + position.height > area.height + 0.001) {
+      throw new HttpError(400, `Artwork for ${placement} must fit within ${area.width} × ${area.height} inches, including left and top offsets.`, {
+        error_code: "PRINTFUL_INVALID_PLACEMENT",
+      });
+    }
+  }
   const tasks = await pf<{ id: number }[]>(storeId, "POST", "/v2/mockup-tasks", {
     format: "jpg", mockup_width_px: 1000,
     products: [{ source: "catalog", catalog_product_id: productId, catalog_variant_ids: variantIds, placements: layerPlacements(tech, placements) }],
@@ -420,22 +484,39 @@ async function fetchImage(url: string) {
  * the gallery (each colour's photo shows when that colour is picked), and the print design kept for orders.
  */
 export async function createPrintfulProduct(storeId: string, body: Record<string, unknown>) {
-  const { createStore, loadStoreEditor, saveStore, importStoreMediaBytes } = await import("./manage-stores");
-  const detail = await catalogProduct(storeId, body.catalogProductId);
+  const db = getSupabase();
+  const clean = (value: string) => value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
+  const name = typeof body.name === "string" ? clean(body.name).slice(0, 120).trim() : "";
+  if (!name) throw new HttpError(400, "Give the product a name.");
+  const tagline = typeof body.tagline === "string" ? clean(body.tagline).slice(0, 200) : "";
+  const slug = (typeof body.slug === "string" && body.slug ? body.slug : name).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").slice(0, 50).replace(/^-+|-+$/g, "") || "product";
   const tech = technique(body.technique);
   const placements = checkPlacements(storeId, body.placements);
-  const known = new Map(detail.variants.map((v) => [v.id, v]));
   const priced = Array.isArray(body.variants) ? body.variants : [];
   if (!priced.length) throw new HttpError(400, "Choose at least one colour and size.");
   if (priced.length > MAX_PRINTFUL_VARIANTS) throw new HttpError(400, `A product can have at most ${MAX_PRINTFUL_VARIANTS} colour and size combinations.`);
-  const chosen = priced.map((entry) => {
-    const e = (entry ?? {}) as Record<string, unknown>;
-    const variant = known.get(Number(e.id));
-    const price = Math.round(Number(e.price));
+  const variantPrices = priced.map((entry) => {
+    const value = (entry ?? {}) as Record<string, unknown>;
+    return { id: Number(value.id), price: Math.round(Number(value.price)) };
+  });
+  const requestKey = createHash("sha256").update(JSON.stringify([
+    name, tagline, slug, body.storefrontId ?? null, Number(body.catalogProductId), tech, placements,
+    [...variantPrices].sort((a, b) => a.id - b.id),
+  ])).digest("hex");
+  const request = () => designs().select("product_id").eq("store_id", storeId).eq("draft_request_key", requestKey).maybeSingle();
+  const existing = await request();
+  if (existing.error) throw new HttpError(503, "Could not check for an existing Printful draft. Try again.");
+  if (existing.data) return { productId: existing.data.product_id };
+  const storefrontId = await assertStorefrontProductTarget(storeId, body.storefrontId);
+  const detail = await catalogProduct(storeId, body.catalogProductId);
+  const known = new Map(detail.variants.map((v) => [v.id, v]));
+  const chosen = variantPrices.map(({ id, price }) => {
+    const variant = known.get(id);
     if (!variant) throw new HttpError(400, "One of the chosen sizes is no longer available. Reload and try again.");
     if (!Number.isInteger(price) || price < 50 || price > 99_999_999) throw new HttpError(400, `Set a price of at least 0.50 for ${variant.name}.`);
     const extra = placements.slice(1).reduce((sum, p) => sum + (detail.placementPrices[p.placement] ?? 0), 0);
-    const cost = (detail.prices[variant.id]?.[tech] ?? Object.values(detail.prices[variant.id] ?? {})[0] ?? 0) + extra;
+    const base = detail.prices[variant.id]?.[tech];
+    const cost = base === undefined ? null : base + extra;
     return { variant, price, cost };
   });
   const mockups = (Array.isArray(body.mockups) ? body.mockups : []).slice(0, 12).flatMap((m) => {
@@ -443,27 +524,24 @@ export async function createPrintfulProduct(storeId: string, body: Record<string
     return typeof x.url === "string" && x.url.startsWith("https://") && Number.isSafeInteger(Number(x.variantId)) ? [{ url: x.url, variantId: Number(x.variantId) }] : [];
   });
   if (!mockups.length) throw new HttpError(400, "Make the mockups first, so the product has photos.");
-  const name = typeof body.name === "string" ? body.name.trim().slice(0, 120) : "";
-  if (!name) throw new HttpError(400, "Give the product a name.");
-  const slug = (typeof body.slug === "string" && body.slug ? body.slug : name).toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 50) || "product";
-
-  let created: { id: string };
-  try { created = await createStore({ name, slug, storefrontId: body.storefrontId ?? null }, storeId); }
-  catch (error) {
-    if (error instanceof HttpError && error.status === 409) created = await createStore({ name, slug: `${slug.slice(0, 43)}-${randomUUID().slice(0, 6)}`, storefrontId: body.storefrontId ?? null }, storeId);
-    else throw error;
-  }
-  const productId = created.id;
+  const productId = randomUUID();
+  const { data: profiles, error: profileError } = await db.from("shipping_profiles").select("id")
+    .eq("store_id", storeId).order("created_at").limit(1);
+  if (profileError) throw new HttpError(503, "Could not load shipping profiles. Try again.");
+  const { saveStoreMediaBytes } = await import("./manage-stores");
+  const gallery: { path: string; color: string | null }[] = [];
+  const discardMedia = async () => {
+    if (gallery.length) await db.storage.from("storefront").remove(gallery.map(({ path }) => path));
+  };
+  let committing = false;
   try {
     const colorOf = (id: number) => known.get(id)?.color ?? null;
-    const gallery: { path: string; color: string | null }[] = [];
     for (const m of mockups) {
-      const saved = await importStoreMediaBytes(productId, await fetchImage(m.url), storeId);
+      const saved = await saveStoreMediaBytes(productId, await fetchImage(m.url), storeId);
       gallery.push({ path: saved.path, color: colorOf(m.variantId) });
     }
     const photoFor = (color: string | null) => gallery.find((g) => g.color === color)?.path ?? gallery[0].path;
     const hasColor = chosen.some((c) => c.variant.color), hasSize = chosen.some((c) => c.variant.size);
-    const editor = await loadStoreEditor(productId, storeId);
     const variants = chosen.map((c, index) => {
       const options: Record<string, string> = {};
       if (hasColor) options.Color = c.variant.color ?? "Default";
@@ -475,40 +553,56 @@ export async function createPrintfulProduct(storeId: string, body: Record<string
         stock: null, stock_seen: null, position: index,
       };
     });
-    const page = structuredClone(editor.product.page);
+    const page = starterStorePage();
+    page.sections = page.sections.filter((section) => section.type !== "announcement");
+    const description = clean(detail.product.description).replace(/<[^>]*>/g, "").trim();
     for (const section of page.sections) {
+      if (section.type === "features" && description) {
+        section.data.items = (description.match(/.{1,600}(?:\s|$)|.{1,600}/g) ?? []).slice(0, 8)
+          .map((part, index) => ({ eyebrow: "", title: index === 0 ? "Product details" : "More details", text: part.trim(), media: null }))
+          .filter((item) => item.text);
+      }
       if (section.type !== "hero") continue;
       section.data.headline = name;
-      section.data.subheadline = typeof body.tagline === "string" ? body.tagline.slice(0, 200) : section.data.subheadline;
-      section.data.media = gallery.map((g) => ({ path: g.path, kind: "image" as const, alt: `${name}${g.color ? `, ${g.color}` : ""}`, poster: null, ...(g.color && hasColor ? { forOption: { name: "Color", value: g.color } } : {}) }));
+      section.data.subheadline = tagline;
+      section.data.media = gallery.map((g) => ({ path: g.path, kind: "image" as const, alt: `${name}${g.color ? `, ${g.color}` : ""}`.slice(0, 160), poster: null, ...(g.color && hasColor ? { forOption: { name: "Color", value: g.color } } : {}) }));
       section.data.badges = ["Printed to order", "Secure checkout"];
     }
-    const description = detail.product.description.replace(/\s+/g, " ").trim();
     const specs = page.sections.find((s) => s.type === "specs");
-    if (specs && specs.type === "specs" && description) {
+    const model = clean([detail.product.brand, detail.product.model].filter(Boolean).join(" ") || detail.product.name);
+    if (specs?.type === "specs" && model) {
       specs.enabled = true;
-      specs.data.rows = [{ label: "Product", value: [detail.product.brand, detail.product.model].filter(Boolean).join(" ") || detail.product.name }, { label: "Details", value: description.slice(0, 500) }];
+      specs.data.rows = [{ label: "Product", value: model.slice(0, 300) }];
     }
-    await saveStore({
-      id: productId, revision: editor.product.revision, status: "draft", name, slug: editor.product.slug,
-      tagline: typeof body.tagline === "string" ? body.tagline : "", theme: editor.product.theme, brand: editor.product.brand,
-      page, variants, profiles: [], policies: editor.product.policies,
-      shippingProfileId: editor.product.shippingProfileId ?? editor.profiles[0]?.id ?? null,
-    }, storeId);
-    const db = getSupabase();
-    await designs().insert({ product_id: productId, store_id: storeId, catalog_product_id: detail.product.id, technique: tech, placements });
-    const now = new Date().toISOString();
-    for (const c of chosen) {
-      if (!c.cost) continue;
-      await db.from("product_variants").update({ unit_cost: c.cost, cost_source: "printful", cost_updated_at: now })
-        .eq("store_id", storeId).eq("product_id", productId).eq("supplier_sku", printfulSku(c.variant.id));
+    const product = {
+      status: "draft", name, slug, tagline, description, theme: "clean-minimal",
+      brand: parseBrand({ name: name.slice(0, 40).trim() }, storeId, productId),
+      page: parseStorePage(page, storeId, productId), policies: {}, shipping_profile_id: profiles?.[0]?.id ?? null,
+    };
+    const validated = parseVariants(variants, storeId, productId).map((variant, i) => ({ ...variant, unit_cost: chosen[i].cost }));
+    committing = true;
+    const saved = await db.rpc("create_printful_draft", {
+      p_store_id: storeId, p_product_id: productId, p_storefront_id: storefrontId, p_request_key: requestKey,
+      p_product: product, p_variants: validated, p_design: { catalog_product_id: detail.product.id, technique: tech, placements },
+    });
+    if (saved.error || !saved.data) {
+      if (saved.error?.code === "PT409") throw new HttpError(409, "Save an active storefront draft before adding products.");
+      throw new HttpError(503, "Could not save the Printful draft. Retry the same request.");
     }
+    if (saved.data !== productId) await discardMedia().catch(() => {});
+    return { productId: saved.data };
   } catch (error) {
-    // Don't leave a half-made product behind.
-    await getSupabase().from("products").delete().eq("id", productId).eq("store_id", storeId);
+    // A lost RPC response may follow a successful commit. Check before removing its media.
+    if (committing) {
+      const saved = await request();
+      if (!saved.error && saved.data?.product_id !== productId) await discardMedia().catch(() => {});
+      if (saved.data) return { productId: saved.data.product_id };
+    } else {
+      await discardMedia().catch(() => {});
+    }
+    if (error instanceof StoreInputError || error instanceof StorePageError) throw new HttpError(400, error.message);
     throw error;
   }
-  return { productId };
 }
 
 // ---------- Orders ----------
@@ -547,7 +641,7 @@ async function printfulItems(order: Order) {
 
 async function findPrintfulOrder(storeId: string, order: Order) {
   try { return await pf<PfOrder>(storeId, "GET", `/v2/orders/@${externalId(order.id)}`); }
-  catch (error) { if (error instanceof HttpError && error.status === 400) return null; throw error; }
+  catch (error) { if (error instanceof HttpError && (error.status === 400 || error.status === 404)) return null; throw error; }
 }
 
 /**

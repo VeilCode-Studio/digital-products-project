@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
 
 const request = vi.hoisted(() => ({ storefrontId: "" }));
 vi.mock("next/headers", () => ({
@@ -136,7 +136,8 @@ describe("product pages with related products", () => {
   it("suggests only published products on the live page", async () => {
     const { storefront } = catalog(true);
     request.storefrontId = storefront.id;
-    const html = renderToStaticMarkup(await StorePage({ params: Promise.resolve({ slug: "glow", storeId: STORE_ID }), searchParams: Promise.resolve({}) }));
+    const stream = await renderToReadableStream(await StorePage({ params: Promise.resolve({ slug: "glow", storeId: STORE_ID }), searchParams: Promise.resolve({}) }));
+    const html = await new Response(stream).text();
     const start = html.indexOf("st-related"), related = html.slice(start, html.indexOf("</section>", start));
     expect(related).toContain("Pairs well");
     expect(related).toContain("Field Notes");

@@ -790,3 +790,9 @@
   .cj-wallet-stats { grid-template-columns: 1fr; }
   .cj-wallet-table > div { grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr)); gap: 6px; padding: 10px; }
 }
+
+.platform-history-list .action-btn.partner-remove { min-width: 40px; width: 40px; height: 40px; padding: 0; justify-content: center; }
+.platform-history-list article:has(.partner-remove) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; }
+.platform-history-list article:has(.partner-remove) strong { overflow-wrap: anywhere; }
+.partner-confirm[data-slot="alert-dialog-content"] { width: min(100%, 390px); background: white; }
+.partner-confirm-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
