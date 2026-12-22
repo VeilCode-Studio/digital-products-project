@@ -596,7 +596,7 @@ body:has(.environment-banner) .catalog-header {
   min-height: 40px;
   min-width: 180px;
   padding: 0 10px;
-  border: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+  border: 1px solid var(--site-line, #ddd);
   border-radius: 10px;
   background: var(--site-bg, #fff);
   color: inherit;
@@ -649,6 +649,135 @@ body:has(.environment-banner) .catalog-header {
 .catalog-cart-reminder input:focus-visible {
   outline: 2px solid var(--site-accent, #1b1b1b);
   outline-offset: 1px;
+}
+/* The bag's own spacing: room around each zone, with inset hairlines between them. */
+.catalog-bag-drawer .catalog-drawer-panel {
+  overflow-y: auto;
+}
+.catalog-bag-drawer .catalog-drawer-panel > header {
+  flex: none;
+  padding: 22px 16px 22px 28px;
+}
+.catalog-bag-drawer .catalog-drawer-body {
+  /* On a screen too short for both, the whole panel scrolls rather than squeezing the items away. */
+  min-height: 170px;
+  padding: 0 28px 4px;
+}
+.catalog-bag-drawer .catalog-cart-lines > li {
+  grid-template-columns: 80px minmax(0, 1fr);
+  padding: 28px 0;
+}
+.catalog-bag-drawer .catalog-cart-lines > li:last-child {
+  border-bottom: 0;
+}
+.catalog-bag-drawer .catalog-cart-lines > li > .catalog-cart-thumb {
+  width: 80px;
+  height: 88px;
+}
+.catalog-bag-drawer .catalog-cart-line-top {
+  align-items: baseline;
+  font-size: 14.5px;
+}
+.catalog-bag-drawer .catalog-cart-lines small {
+  margin-top: 6px;
+}
+.catalog-bag-drawer .catalog-cart-line-actions {
+  margin-top: 18px;
+}
+.catalog-bag-drawer .catalog-quantity button {
+  height: 32px;
+}
+.catalog-bag-drawer .catalog-drawer-panel > footer {
+  position: relative;
+  flex: none;
+  gap: 14px;
+  padding: 28px 28px max(24px, env(safe-area-inset-bottom));
+  border-top: 0;
+}
+.catalog-bag-drawer .catalog-drawer-panel > footer::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 28px;
+  right: 28px;
+  border-top: 1px solid var(--site-line, #ececec);
+}
+.catalog-bag-drawer .catalog-free-shipping {
+  margin-bottom: 2px;
+}
+.catalog-bag-drawer .catalog-delivery {
+  gap: 14px;
+}
+.catalog-bag-drawer .catalog-delivery .ship-to {
+  position: relative;
+}
+.catalog-bag-drawer .catalog-delivery .ship-to > span {
+  color: var(--site-muted, #777);
+}
+.catalog-bag-drawer .catalog-delivery .ship-to select {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 40px;
+  padding: 0 40px 0 16px;
+  cursor: pointer;
+}
+/* The select's chevron, drawn because the native one can't be spaced. */
+.catalog-bag-drawer .catalog-delivery .ship-to::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  right: 17px;
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+.catalog-bag-drawer .catalog-delivery p {
+  color: var(--site-muted, #777);
+}
+.catalog-bag-drawer .catalog-delivery p strong {
+  color: var(--site-text, #1b1b1b);
+  font-weight: 500;
+}
+.catalog-bag-drawer .catalog-cart-note {
+  margin: 0;
+}
+.catalog-bag-drawer .catalog-cart-reminder {
+  margin-top: 10px;
+  padding-top: 22px;
+  border-top: 1px solid var(--site-line, #ececec);
+}
+.catalog-bag-drawer .catalog-cart-reminder input {
+  height: 40px;
+}
+.catalog-bag-drawer .catalog-button-block {
+  min-height: 48px;
+  margin-top: 6px;
+  font-size: 15px;
+}
+.catalog-bag-drawer .catalog-cart-secure {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: -4px;
+}
+@media (max-width: 480px) {
+  .catalog-bag-drawer .catalog-drawer-panel > header {
+    padding: 18px 12px 18px 24px;
+  }
+  .catalog-bag-drawer .catalog-drawer-body {
+    padding-inline: 24px;
+  }
+  .catalog-bag-drawer .catalog-drawer-panel > footer {
+    padding: 22px 24px max(16px, env(safe-area-inset-bottom));
+  }
+  .catalog-bag-drawer .catalog-drawer-panel > footer::before {
+    left: 24px;
+    right: 24px;
+  }
 }
 /* the order bump (StoreSite.bagOffer) */
 .catalog-bump {
@@ -990,6 +1119,7 @@ body:has(.environment-banner) .catalog-header {
   line-height: 1.5;
   display: -webkit-box;
   -webkit-line-clamp: 1;
+  line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -2995,7 +3125,11 @@ body:has(.environment-banner) .catalog-header {
 }
 .catalog-block.align-center .catalog-newsletter h2 {
   font-size: clamp(32px, 4.4vw, 56px);
-  text-wrap: balance;
+}
+@supports (text-wrap: balance) {
+  .catalog-block.align-center .catalog-newsletter h2 {
+    text-wrap: balance;
+  }
 }
 .catalog-block.align-center .catalog-newsletter p {
   margin-inline: auto;

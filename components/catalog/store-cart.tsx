@@ -83,6 +83,7 @@ export function Drawer({
   children,
   footer,
   side = "right",
+  className = "",
 }: {
   open: boolean;
   onClose: () => void;
@@ -90,6 +91,7 @@ export function Drawer({
   children: React.ReactNode;
   footer?: React.ReactNode;
   side?: "right" | "left";
+  className?: string;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -101,7 +103,7 @@ export function Drawer({
   return (
     <dialog
       ref={ref}
-      className="catalog-drawer"
+      className={`catalog-drawer ${className}`.trim()}
       data-live=""
       data-side={side}
       aria-label={title}
@@ -288,6 +290,12 @@ export function StoreCartProvider({
     items: !demo && opened && hasPhysical ? resolved.filter((r) => r.price != null).map((r) => r.item) : [],
   });
   const abroad = !!shipping.country && shipping.country !== "US";
+  // The button names the amount only when the bag knows all of it: physical items need a delivery quote.
+  const payable =
+    currencies.length === 1 && resolved.every((r) => r.price != null) &&
+    (shipping.active ? !!shipping.quote && currencies[0] === "usd" : !hasPhysical)
+      ? total + (shipping.quote?.amount ?? 0)
+      : null;
   async function checkout() {
     if (demo) return;
     setPending(true);
@@ -367,6 +375,7 @@ export function StoreCartProvider({
           open={opened}
           onClose={() => setOpened(false)}
           title={count ? `Your bag (${count})` : "Your bag"}
+          className="catalog-bag-drawer"
           footer={
             items.length > 0 && (
               <>
@@ -442,8 +451,16 @@ export function StoreCartProvider({
                 >
                   <Lock size={16} />
                   {pending ? "Opening secure checkout…" : "Check out"}
+                  {!pending && payable !== null && (
+                    <>
+                      <span aria-hidden="true">•</span>
+                      <span>{money(payable, currencies[0])}</span>
+                    </>
+                  )}
                 </button>
-                <small className="catalog-cart-note">Secure payment by Stripe.</small>
+                <small className="catalog-cart-note catalog-cart-secure">
+                  <Lock size={12} aria-hidden="true" /> Secure payment by Stripe.
+                </small>
               </>
             )
           }
