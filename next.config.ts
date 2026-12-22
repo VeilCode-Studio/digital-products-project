@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { withSentryConfig } from "@sentry/nextjs/config";
 
 // Store images come only from this environment's own public storefront bucket.
 function storefrontImages(): NonNullable<NextConfig["images"]>["remotePatterns"] {
@@ -40,7 +41,12 @@ const SECURITY_HEADERS = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), usb=(), browsing-topics=()" },
 ];
 
+// Sentry runs on the deployed sites only (lib/monitoring.ts).
+const deployment = process.env.DEPLOYMENT_ENV?.trim() ?? "";
+const monitored = ["production", "preview"].includes(deployment) ? deployment : "";
+
 const nextConfig: NextConfig = {
+  env: { MONITORED_ENV: monitored },
   // Resized images are kept for a month: store media and product covers get a new address when replaced.
   images: { remotePatterns: storefrontImages(), formats: ["image/avif", "image/webp"], minimumCacheTTL: 2678400 },
   // Files in public/ are otherwise re-checked on every visit.
@@ -68,4 +74,14 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// With SENTRY_AUTH_TOKEN set, a build uploads its source maps, so reports show our code instead of the minified files.
+const uploads = !!monitored && !!process.env.SENTRY_AUTH_TOKEN;
+
+export default withSentryConfig(nextConfig, {
+  org: "veilcode",
+  project: "podstore",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  sourcemaps: { disable: !uploads },
+  silent: true,
+  telemetry: false,
+});

@@ -1,4 +1,5 @@
 import "server-only";
+import * as Sentry from "@sentry/nextjs";
 import { getEnv, ConfigurationError } from "./env";
 
 export class HttpError extends Error {
@@ -25,6 +26,9 @@ export function apiError(error: unknown) {
   // Our own errors carry no shopper data; Stripe's say which parameter it refused, which is what a failed checkout needs.
   if (!(error instanceof HttpError)) console.error(error instanceof ConfigurationError ? error.message : "Store request failed",
     error instanceof Error && !(error instanceof ConfigurationError) ? `${error.name}: ${error.message.slice(0, 300)}` : "");
+  // Answered here, so Sentry would never see it. A refusal (4xx) is normal; a 5xx of ours means a service let us down.
+  if (!(error instanceof HttpError)) Sentry.captureException(error);
+  else if (error.status >= 500) Sentry.captureException(error, { level: "warning" });
   return Response.json({ ...(error instanceof HttpError ? error.details : undefined), error: error instanceof HttpError ? error.message : "Something went wrong. Please try again." }, {
     status: error instanceof HttpError ? error.status : 500,
     headers: { "Cache-Control": "no-store" },

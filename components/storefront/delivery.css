@@ -1,0 +1,68 @@
+/* The "Deliver to" picker (delivery.tsx), on the product page, in its cart and in the storefront bag.
+   Storefronts don't load the admin's utility classes, so the shadcn Select gets its whole look here.
+   Colours come from the page it's on: a product page sets --st-*, a storefront sets --site-*. */
+.ship-to { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 8px 0 0; font-size: 14px; }
+.ship-to .ship-to-label { color: var(--st-muted, var(--site-muted, #6b7280)); }
+.ship-to .ship-to-trigger {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 160px;
+  height: 40px;
+  min-height: 0;
+  margin: 0;
+  padding: 0 12px 0 14px;
+  border: 1px solid var(--st-border, var(--site-line, #ddd));
+  border-radius: 10px;
+  background: var(--st-bg, var(--site-bg, #fff));
+  color: var(--st-text, var(--site-text, #1b1b1b));
+  font: inherit;
+  line-height: 1.2;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ship-to .ship-to-trigger:hover, .ship-to .ship-to-trigger[data-popup-open] { border-color: var(--st-muted, var(--site-muted, #888)); }
+.ship-to .ship-to-trigger [data-slot="select-value"] { flex: 1; overflow: hidden; color: inherit; text-overflow: ellipsis; }
+.ship-to .ship-to-trigger svg { flex: none; width: 16px; height: 16px; color: var(--st-muted, var(--site-muted, #6b7280)); }
+/* Above the product page's sticky bar and its cart. */
+.st [data-slot="select-positioner"], .catalog-drawer [data-slot="select-positioner"] { z-index: 1200; }
+.ship-to-list {
+  box-sizing: border-box;
+  width: var(--anchor-width);
+  min-width: 180px;
+  max-height: var(--available-height);
+  overflow-y: auto;
+  padding: 5px;
+  border: 1px solid var(--st-border, var(--site-line, #ddd));
+  border-radius: 12px;
+  background: var(--st-bg, var(--site-bg, #fff));
+  color: var(--st-text, var(--site-text, #1b1b1b));
+  font-size: 14px;
+  box-shadow: 0 12px 32px #00000024;
+}
+.ship-to-list .ship-to-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 0 34px 0 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ship-to-list .ship-to-item[data-highlighted] {
+  background: var(--st-surface, var(--site-soft, #f3f3f3));
+  color: var(--st-text, var(--site-text, #1b1b1b));
+}
+.ship-to-list .ship-to-item:focus-visible { outline-offset: -2px; }
+.ship-to-list .ship-to-item:focus:not(:focus-visible) { outline: none; }
+.ship-to-list .ship-to-item[data-selected] { font-weight: 600; }
+.ship-to-list .ship-to-item > span { position: absolute; right: 10px; display: flex; }
+.ship-to-list svg { width: 16px; height: 16px; color: var(--st-text, var(--site-text, #1b1b1b)); }
+/* The bag: a fixed-width picker at the end of its row, like the amounts below it. */
+.catalog-delivery .ship-to { flex-wrap: nowrap; justify-content: space-between; margin: 0; }
+.catalog-delivery .ship-to .ship-to-trigger { flex: none; width: 180px; }

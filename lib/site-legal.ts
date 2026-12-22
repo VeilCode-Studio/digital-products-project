@@ -5,7 +5,7 @@
 import { MAX_DOWNLOADS, TOKEN_LIFETIME_DAYS } from "./tokens";
 
 /** Change this when the wording changes, so the pages show the right date. */
-export const LEGAL_UPDATED = "2026-12-21";
+export const LEGAL_UPDATED = "2026-12-23";
 /** The person or business that sells. */
 export const SELLER = "PodStore";
 /** Where disputes are decided. */
@@ -73,7 +73,7 @@ export function legalDocument(kind: LegalKind, support: string, seller = SELLER)
             "We don't sell your personal information, and we don't send marketing emails unless you've asked for them. Every marketing email has an unsubscribe link, and unsubscribing takes effect straight away.",
           ] },
           { heading: "Who we share it with", paragraphs: [
-            "We share only what each service needs to do its job: Stripe processes payments, Resend sends our emails, Supabase stores orders and product files, and Vercel hosts the site. Each one handles your data under its own privacy terms and only on our instructions.",
+            "We share only what each service needs to do its job: Stripe processes payments, Resend sends our emails, Supabase stores orders and product files, Vercel hosts the site, and Sentry tells us when something on it breaks. Error reports to Sentry say what failed and on which page; we strip out email addresses, cookies, form contents and the private part of links before they are sent. Each one handles your data under its own privacy terms and only on our instructions.",
             "We use Meta's Ad Library to research products. That tool reads public advertising data only. It doesn't receive anything about you, and this site has no Facebook login for visitors.",
           ] },
           { heading: "Cookies", paragraphs: [

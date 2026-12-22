@@ -174,9 +174,6 @@
 .st-delivery div { display: grid; gap: 2px; font-size: 14px; }
 .st-delivery span { color: var(--st-muted); }
 .st-delivery > div { flex: 1; min-width: 0; }
-/* Where the order is going, for a store that delivers to several countries (components/storefront/delivery.tsx). */
-.ship-to { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 8px 0 0; font-size: 14px; }
-.ship-to select { flex: 1; min-width: 160px; min-height: 40px; margin: 0; padding: 0 10px; border: 1px solid var(--st-border); border-radius: 10px; background: var(--st-bg, #fff); color: var(--st-text); font: inherit; }
 .st-badges { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 0; padding: 0; list-style: none; color: var(--st-muted); font-size: 14px; }
 .st-badges li { display: inline-flex; gap: 8px; align-items: center; }
 .st-badges svg { color: var(--st-text); }
