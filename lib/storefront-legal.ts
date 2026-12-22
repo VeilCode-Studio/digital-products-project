@@ -7,7 +7,7 @@ import { LEGAL_TITLES, LEGAL_UPDATED, legalDocument, type LegalDocument, type Le
 import { buildPolicy, type PolicyContext, type PolicyKind, type StorePolicies } from "./store-policies";
 
 export type PhysicalTerms = { name: string; currency: string; rates: PolicyContext["rates"]; policies: StorePolicies };
-export type StorefrontGoods = { digital: boolean; physical: boolean; terms: PhysicalTerms[] };
+export type StorefrontGoods = { digital: boolean; physical: boolean; terms: PhysicalTerms[] } & Pick<PolicyContext, "abroad" | "quotedUs">;
 export type StorefrontLegal = LegalDocument & { updatedAt: string };
 
 export const SHIPPING_TITLE = "Shipping & returns";
@@ -41,7 +41,7 @@ export function storefrontLegalDocument(kind: LegalKind, input: {
   const updatedAt = goods.terms.map((item) => item.policies.updatedAt).sort().at(-1) ?? LEGAL_UPDATED;
   const build = (policy: PolicyKind, group: PhysicalTerms[]) => buildPolicy(policy, {
     brand: store, productName: group[0].name, supportEmail: support, currency: group[0].currency,
-    rates: group[0].rates, policies: group[0].policies, adPlatforms,
+    rates: group[0].rates, policies: group[0].policies, adPlatforms, abroad: goods.abroad, quotedUs: goods.quotedUs,
   });
   /** One policy across every group; when products differ, each heading says which products it covers. */
   const combined = (policy: PolicyKind) => groups.flatMap((group) => build(policy, group).sections.map((section) => groups.length > 1

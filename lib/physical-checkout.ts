@@ -14,6 +14,8 @@ import { discountedUnit, offerFor, parseStorePage, storePageReadiness, type Quan
 import { parseStorePolicies, storeReadinessProblems } from "./store-policies";
 import { publicOptions, storefrontMediaBase, variantLabel } from "./storefront";
 import { shipsFree, type FreeShipping } from "./free-shipping";
+import { inCountry, isShipCountry, parseShippingSettings, shipsTo, type ShipCountry } from "./shipping-countries";
+import { quoteShipping } from "./shipping-quote";
 import { shopperApps } from "./workspace-apps";
 import type { AdAttribution, Checkout, PhysicalSnapshot, ProductVariant, ShippingRate } from "./catalog.types";
 
@@ -31,6 +33,8 @@ export type PhysicalCheckoutRequest = {
   attribution?: AdAttribution | null;
   /** The short link the shopper arrived through (lib/short-links.ts), when there was one. */
   linkSlug?: string | null;
+  /** Where the shopper said it's going (lib/shipping-countries.ts); the United States when unsaid. */
+  country?: ShipCountry;
 };
 
 export { statementSuffix };
@@ -51,7 +55,8 @@ async function loadRates(profileId: string, storeId: string) {
 
 function sameRequest(checkout: Checkout, input: PhysicalCheckoutRequest, connectionId: string | null) {
   return checkout.kind === "physical" && checkout.product_id === input.productId && checkout.variant_id === input.variantId &&
-    checkout.quantity === input.quantity && !!checkout.physical_snapshot && (checkout.payment_connection_id ?? null) === connectionId;
+    checkout.quantity === input.quantity && !!checkout.physical_snapshot && (checkout.payment_connection_id ?? null) === connectionId &&
+    (checkout.physical_snapshot.country ?? "US") === (input.country ?? "US");
 }
 
 export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
@@ -113,11 +118,20 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
     if (siblingError) throw new Error("Could not load variants");
     const order = publicOptions((siblings ?? []) as Pick<ProductVariant, "options">[]).map((option) => option.name);
 
+    const country = input.country ?? "US";
+    const settings = parseShippingSettings((await getStore(storeId))?.shipping_settings);
+    const offered = shipsTo(settings);
+    if (!offered.includes(country)) throw new HttpError(409, `This store doesn't deliver to ${inCountry(country)}.`);
+    // Priced live by the supplier abroad, and in the US when the store chose that: one delivery option.
+    const quote = country !== "US" || settings.usLive
+      ? await quoteShipping(storeId, country, [{ name: product.name, profileId: product.shipping_profile_id, quantity: input.quantity, supplierSku: variant.supplier_sku, supplierUrl: variant.supplier_url }], settings)
+      : null;
+
     // A bundle tier the quantity reaches discounts every unit; the browser's own maths is never trusted.
     const offer = offerFor(offers, input.quantity);
     const unitAmount = discountedUnit(variant.price_amount, offer);
     // The Free-shipping goal app: an order whose goods reach the store's amount gets its cheapest rate free.
-    const free = !!goal && !product.storefront_id && shipsFree(unitAmount * input.quantity, goal) && (await shopperApps(storeId)).includes("free_shipping");
+    const free = country === "US" && !!goal && !product.storefront_id && shipsFree(unitAmount * input.quantity, goal) && (await shopperApps(storeId)).includes("free_shipping");
     const cheapest = rates.reduce((low, rate) => (rate.amount < low.amount ? rate : low), rates[0]);
     const snapshot: PhysicalSnapshot = {
       brand: { name: brand.name || product.name, supportEmail: brand.supportEmail },
@@ -128,9 +142,12 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
         ...(offer ? { listUnitAmount: variant.price_amount, percentOff: offer.percentOff } : {}),
         supplierUrl: variant.supplier_url, supplierSku: variant.supplier_sku,
       }],
-      shippingOptions: rates.map((rate) => free && rate.id === cheapest.id
-        ? { rateId: rate.id, name: rate.amount === 0 ? rate.name : "Free shipping", amount: 0, minDays: rate.min_days, maxDays: rate.max_days }
-        : { rateId: rate.id, name: rate.name, amount: rate.amount, minDays: rate.min_days, maxDays: rate.max_days }),
+      shippingOptions: quote
+        ? [{ rateId: "supplier", name: free || !quote.amount ? "Free shipping" : "Standard delivery", amount: free ? 0 : quote.amount, minDays: quote.minDays, maxDays: quote.maxDays }]
+        : rates.map((rate) => free && rate.id === cheapest.id
+          ? { rateId: rate.id, name: rate.amount === 0 ? rate.name : "Free shipping", amount: 0, minDays: rate.min_days, maxDays: rate.max_days }
+          : { rateId: rate.id, name: rate.name, amount: rate.amount, minDays: rate.min_days, maxDays: rate.max_days }),
+      ...(offered.length > 1 ? { country } : {}),
       // The ship-by promise for this order; the readiness check above has validated the policies.
       processingDays: parseStorePolicies(product.policies).processingDays,
     };
@@ -177,7 +194,7 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
         },
       },
     }],
-    shipping_address_collection: { allowed_countries: ["US"] },
+    shipping_address_collection: { allowed_countries: [isShipCountry(snapshot.country) ? snapshot.country : "US"] },
     shipping_options: snapshot.shippingOptions.map((option) => ({
       shipping_rate_data: {
         type: "fixed_amount", display_name: option.name,
@@ -191,7 +208,7 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
     ...(tax ? { automatic_tax: { enabled: true } } : {}),
     phone_number_collection: { enabled: true },
     custom_text: {
-      shipping_address: { message: "We currently ship to addresses in the United States." },
+      shipping_address: { message: isShipCountry(snapshot.country) ? `Delivering to ${inCountry(snapshot.country)}. To send it somewhere else, go back and choose another country.` : "We currently ship to addresses in the United States." },
       submit: { message: "You'll get an order confirmation by email, and a tracking link once your order ships." },
     },
     ...(suffix ? { payment_intent_data: { statement_descriptor_suffix: suffix } } : {}),

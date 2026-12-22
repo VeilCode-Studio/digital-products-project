@@ -15,12 +15,16 @@ import { StoreIcon, badgeIcon } from "./icons";
 import { StoreVideo } from "./store-video";
 import { ProductGoodToKnow, ProductSave } from "../catalog/product-extras";
 import { shipsFree, type FreeShipping } from "@/lib/free-shipping";
+import { inCountry, US_ONLY, type DeliveryOptions } from "@/lib/shipping-countries";
+import { ShipToSelect, useDelivery } from "./delivery";
 
 type Props = {
   productId: string; name: string; headline: string; subheadline: string; tagline: string;
   currency: string; media: Media[]; highlights: string[]; badges: string[];
   variants: PublicVariant[]; options: PublicOption[]; shipping: PublicShipping[];
   mediaBase: string; draft: boolean;
+  /** Where the store delivers, for a single-product store; a storefront's comes from the bag. */
+  delivery?: DeliveryOptions; storeId?: string; storefrontId?: string;
   /** Bundle tiers from the hero section; checkout applies the same discount on the server. */
   offers: QuantityOffer[];
   /** The reviews section's average, shown under the title and linking to it. */
@@ -77,7 +81,7 @@ export function ProductHero(props: Props) {
   const [quantity, setQuantity] = useState(1);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const [delivery, setDelivery] = useState("");
+  const [arrival, setArrival] = useState("");
   const [barVisible, setBarVisible] = useState(false);
   const [cartOpen, setCartOpen] = useState(false);
   const buyRef = useRef<HTMLDivElement>(null);
@@ -142,15 +146,25 @@ export function ProductHero(props: Props) {
     return variants.some((item) => !item.soldOut && item.options[name] === value && options.every((option) => option.name === name || item.options[option.name] === selected[option.name]));
   }
 
+  const variantId = variant && !variant.soldOut ? variant.id : null;
+  // Where the store delivers beyond its own US rates, this product is priced for the chosen country.
+  const delivery = useDelivery({
+    storeId: props.storeId ?? "", storefrontId: props.storefrontId,
+    options: siteCart?.delivery ?? props.delivery ?? US_ONLY,
+    items: !props.draft && variantId ? [{ productId: props.productId, variantId, quantity }] : [],
+  });
+  const own = [...shipping].sort((a, b) => a.amount - b.amount)[0];
+  const window_ = delivery.active ? delivery.quote : own;
+  const minDays = window_?.minDays, maxDays = window_?.maxDays;
+
   useEffect(() => {
-    const cheapest = [...shipping].sort((a, b) => a.amount - b.amount)[0];
-    if (!cheapest) return;
+    if (minDays === undefined || maxDays === undefined) return;
     const format = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
     const now = new Date();
     // Computed on the device so the dates use the shopper's own calendar and time zone.
-    const id = requestAnimationFrame(() => setDelivery(`${format.format(addBusinessDays(now, cheapest.minDays))} – ${format.format(addBusinessDays(now, cheapest.maxDays))}`));
+    const id = requestAnimationFrame(() => setArrival(`${format.format(addBusinessDays(now, minDays))} – ${format.format(addBusinessDays(now, maxDays))}`));
     return () => cancelAnimationFrame(id);
-  }, [shipping]);
+  }, [minDays, maxDays]);
 
   useEffect(() => {
     const node = buyRef.current;
@@ -171,9 +185,11 @@ export function ProductHero(props: Props) {
   async function buy() {
     if (!variant || variant.soldOut || pending) return;
     if (inBag) { siteCart.addById(props.productId,variant.id,quantity); return; }
+    if (awaitingPrice) return;
     setPending(true);
     setError("");
-    const key = `${variant.id}:${quantity}`;
+    const country = delivery.active ? delivery.country : null;
+    const key = `${variant.id}:${quantity}:${country ?? ""}`;
     if (reservation.current?.key !== key) reservation.current = { key, id: crypto.randomUUID() };
     const charged = discountedUnit(variant.price, offerFor(props.offers, quantity));
     trackAds("InitiateCheckout", {
@@ -183,7 +199,7 @@ export function ProductHero(props: Props) {
     try {
       const response = await fetch("/api/checkout/physical", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ productId: props.productId, variantId: variant.id, quantity, checkoutId: reservation.current.id }),
+        body: JSON.stringify({ productId: props.productId, variantId: variant.id, quantity, checkoutId: reservation.current.id, ...(country ? { country } : {}) }),
       });
       const body = await response.json().catch(() => ({}));
       if (response.status === 409) reservation.current = null;
@@ -208,6 +224,10 @@ export function ProductHero(props: Props) {
   const thumb = variant?.image ?? slides.find((entry) => entry.kind === "image")?.path;
   const total = unit * quantity;
   const reachesGoal = !!goal && !inBag && !!variant && shipsFree(total, goal);
+  // Delivery as this buyer will pay it: the quote for their country, or the store's cheapest US rate.
+  const shipTo = inCountry(delivery.country ?? "US");
+  const awaitingPrice = delivery.active && !delivery.quote;
+  const shipAmount = delivery.active ? delivery.quote?.amount ?? null : freeShipping ? 0 : cheapestShipping?.amount ?? null;
   // The next bundle tier the shopper could reach, for the cart's nudge.
   const nextOffer = [...props.offers].sort((a, b) => a.quantity - b.quantity).find((tier) => tier.quantity > quantity && tier.percentOff > (offer?.percentOff ?? 0)) ?? null;
   const label = inBag ? "Add to bag" : props.draft ? "Buy now (test)" : "Buy now";
@@ -316,7 +336,7 @@ export function ProductHero(props: Props) {
               <output aria-live="polite">{quantity}</output>
               <button type="button" onClick={() => setQuantity((value) => Math.min(most, value + 1))} disabled={quantity >= most} aria-label="Increase quantity"><Plus size={16} /></button>
             </div>
-            <button type="button" className="st-button st-buy" onClick={buy} disabled={!variant || out || pending}>{cta}</button>
+            <button type="button" className="st-button st-buy" onClick={buy} disabled={!variant || out || pending || (!inBag && awaitingPrice)}>{cta}</button>
             {!props.draft && <ProductSave id={props.productId} name={props.name} />}
           </div>
           {variant && (out || variant.left) ? <p className="st-stock" data-out={out || undefined} aria-live="polite">{out ? (props.stockAlertsStore && !props.draft ? "Sold out." : "Sold out. Choose another option, or check back soon.") : `Only ${variant.left} left`}</p> : null}
@@ -328,8 +348,16 @@ export function ProductHero(props: Props) {
             <div className="st-delivery" data-edit="shipping">
               <Truck size={20} strokeWidth={1.75} aria-hidden />
               <div>
-                <strong>{freeShipping || reachesGoal ? `Free shipping to the US${reachesGoal ? " on this order" : ""}` : goal ? `Free US shipping over ${money(goal.threshold, currency)}` : `Shipping from ${money(cheapestShipping.amount, currency)} to the US`}</strong>
-                <span>{delivery ? `Estimated delivery ${delivery}` : `Usually arrives in ${cheapestShipping.minDays}–${cheapestShipping.maxDays} business days`}</span>
+                <strong>{delivery.active
+                  ? delivery.loading ? "Checking the delivery price…"
+                    : delivery.error ? delivery.error
+                      : shipAmount === 0 ? `Free shipping to ${shipTo}`
+                        : goal && shipTo === "the United States" ? `Free US shipping over ${money(goal.threshold, currency)}`
+                          : shipAmount !== null ? `Shipping ${money(shipAmount, currency)} to ${shipTo}` : "Delivery is priced at checkout"
+                  : freeShipping || reachesGoal ? `Free shipping to the US${reachesGoal ? " on this order" : ""}` : goal ? `Free US shipping over ${money(goal.threshold, currency)}` : `Shipping from ${money(cheapestShipping.amount, currency)} to the US`}</strong>
+                {window_ && <span>{arrival ? `Estimated delivery ${arrival}` : `Usually arrives in ${window_.minDays}–${window_.maxDays} business days`}</span>}
+                {delivery.active && <ShipToSelect delivery={delivery} />}
+                {delivery.error && <button type="button" className="catalog-text-button" onClick={delivery.retry}>Try again</button>}
               </div>
             </div>
           )}
@@ -353,7 +381,7 @@ export function ProductHero(props: Props) {
         <DialogContent container={rootRef} className="st-cart">
           <DialogHeader className="st-cart-head">
             <DialogTitle>Your cart</DialogTitle>
-            <DialogDescription>{quantity} item{quantity === 1 ? "" : "s"} · ships to the US</DialogDescription>
+            <DialogDescription>{quantity} item{quantity === 1 ? "" : "s"} · ships to {shipTo === "the United States" ? "the US" : shipTo}</DialogDescription>
           </DialogHeader>
           {variant ? <>
             <div className="st-cart-item">
@@ -375,11 +403,12 @@ export function ProductHero(props: Props) {
             <dl className="st-cart-sums">
               <div><dt>Subtotal</dt><dd>{money(price * quantity, currency)}</dd></div>
               {offer && <div className="is-saving"><dt>Bundle discount ({offer.percentOff}%)</dt><dd>−{money((price - unit) * quantity, currency)}</dd></div>}
-              {cheapestShipping && <div><dt>Shipping</dt><dd>{freeShipping ? "Free" : `From ${money(cheapestShipping.amount, currency)}`}</dd></div>}
-              <div className="st-cart-total"><dt>Total</dt><dd>{money(total, currency)}{cheapestShipping && !freeShipping && <span> + shipping</span>}</dd></div>
+              {cheapestShipping && <div><dt>Shipping</dt><dd>{shipAmount === null ? "Checking…" : shipAmount === 0 ? "Free" : delivery.active ? money(shipAmount, currency) : `From ${money(shipAmount, currency)}`}</dd></div>}
+              <div className="st-cart-total"><dt>Total</dt><dd>{money(total, currency)}{cheapestShipping && shipAmount !== 0 && <span> + shipping</span>}</dd></div>
             </dl>
             {error && <p className="st-error" role="alert">{error}</p>}
-            <button type="button" className="st-button st-cart-checkout" onClick={buy} disabled={out || pending}>
+            {delivery.active && <ShipToSelect delivery={delivery} />}
+            <button type="button" className="st-button st-cart-checkout" onClick={buy} disabled={out || pending || (!inBag && awaitingPrice)}>
               {pending ? "Opening secure checkout…" : <>{props.draft ? "Checkout (test)" : "Checkout"}<span className="st-cta-total" key={total}>{money(total, currency)}</span></>}
             </button>
             <p className="st-cart-secure"><Lock size={14} aria-hidden /> Secure checkout with Stripe</p>

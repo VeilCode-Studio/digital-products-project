@@ -28,6 +28,7 @@ import { pinterestForStorefront } from "@/lib/pinterest";
 import { pinterestTagLoader } from "@/lib/pinterest-tag";
 import { metaPixelLoader, pixelLoader } from "@/lib/tiktok-pixel";
 import { storefrontPixels } from "@/lib/storefront-pixels";
+import { deliveryOptions } from "@/lib/shipping-countries";
 import "@/components/catalog/catalog-site.css";
 export async function generateMetadata({
   params,
@@ -78,6 +79,7 @@ export default async function ShopLayout({
   )
     return children;
   const baseForShop = siteBaseForRequest(storeId);
+  const delivery = deliveryOptions((await getStore(storeId).catch(() => null))?.shipping_settings);
   const [base, products, pinterest, pixels] = await Promise.all([
     baseForShop,
     baseForShop.then((base) => siteProducts(storeId, true, base)),
@@ -97,6 +99,7 @@ export default async function ShopLayout({
         demo={site.checkoutEnabled === false}
         offer={site.bagOffer}
         freeShipping={site.freeShipping}
+        delivery={delivery}
       >
         <SiteFrame site={site} base={base} mediaUrls={publicSiteMediaUrls(site)}>
           {children}

@@ -477,17 +477,18 @@ export type CjQuote = {
   maxDays: number | null;
 };
 
-/** Every way CJ can ship these variants from `from` to a US address, cheapest first. */
+/** Every way CJ can ship these variants from `from` to an address in `to`, cheapest first. */
 export async function cjShippingQuotes(
   from: "US" | "CN",
   zip: string | null,
   products: { vid: string; quantity: number }[],
+  to = "US",
 ): Promise<CjQuote[]> {
   const quotes = await cj<Freight>("/logistic/freightCalculate", {
     method: "POST",
     body: JSON.stringify({
       startCountryCode: from,
-      endCountryCode: "US",
+      endCountryCode: to,
       ...(zip ? { zip } : {}),
       products,
     }),
@@ -525,6 +526,8 @@ export type CjOrderInput = {
   from: "US" | "CN";
   sandbox: boolean;
   address: {
+    /** Two-letter country code and its name; the United States when left out. */
+    country?: { code: string; name: string };
     name: string;
     line1: string;
     line2: string | null;
@@ -550,8 +553,8 @@ export async function cjCreateOrder(input: CjOrderInput) {
     method: "POST",
     body: JSON.stringify({
       orderNumber: input.orderNumber,
-      shippingCountryCode: "US",
-      shippingCountry: "United States",
+      shippingCountryCode: input.address.country?.code ?? "US",
+      shippingCountry: input.address.country?.name ?? "United States",
       shippingProvince: input.address.state,
       shippingCity: input.address.city,
       shippingZip: input.address.zip,

@@ -18,6 +18,7 @@ import {
   type CatalogCategory, type CatalogProductDetail, type CatalogProductSummary, type CatalogVariant,
   type DesignPlacement, type Mockup, type PrintArea,
 } from "./printful-shared";
+import { QUOTE_STATE, type ShipCountry } from "./shipping-countries";
 
 // Printful print-on-demand (developers.printful.com, API v2). Each workspace connects its own Printful store
 // over OAuth (PRINTFUL_CLIENT_ID / PRINTFUL_SECRET_KEY); access tokens last an hour and are refreshed with
@@ -197,6 +198,25 @@ async function pfResponse<T>(storeId: string, method: string, path: string, body
 async function pf<T = unknown>(storeId: string, method: string, path: string, body?: unknown): Promise<T> {
   const json = await pfResponse<T>(storeId, method, path, body);
   return (json?.data ?? json?.result ?? json) as T;
+}
+
+/** What Printful charges to deliver these catalogue variants to a country: the standard method orders use. */
+export async function printfulShippingRate(storeId: string, country: ShipCountry, items: { catalogVariantId: number; quantity: number }[]) {
+  type Rate = { shipping?: string; rate?: string; currency?: string; min_delivery_days?: number; max_delivery_days?: number };
+  const state = QUOTE_STATE[country];
+  const rates = await pf<Rate[]>(storeId, "POST", "/v2/shipping-rates", {
+    recipient: { country_code: country, ...(state ? { state_code: state } : {}) },
+    order_items: items.map((item) => ({ source: "catalog", catalog_variant_id: item.catalogVariantId, quantity: item.quantity })),
+    currency: "USD",
+  });
+  const priced = (Array.isArray(rates) ? rates : []).flatMap((rate) => {
+    const amount = Math.round(Number(rate.rate) * 100);
+    return rate.rate && Number.isSafeInteger(amount) && amount >= 0 && (rate.currency ?? "USD") === "USD"
+      ? [{ method: rate.shipping, amount, minDays: rate.min_delivery_days ?? null, maxDays: rate.max_delivery_days ?? rate.min_delivery_days ?? null }] : [];
+  });
+  const chosen = priced.find((rate) => rate.method === "STANDARD") ?? priced.sort((a, b) => a.amount - b.amount)[0];
+  if (!chosen) throw new HttpError(502, "Printful has no delivery method for this order.");
+  return chosen;
 }
 
 // ---------- Connecting ----------
