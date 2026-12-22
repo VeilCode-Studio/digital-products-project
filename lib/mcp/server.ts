@@ -81,6 +81,7 @@ const INSTRUCTIONS = `This workspace sells digital products (guides and template
 
 Use these tools to report on the store, research products, and build drafts:
 - Use list_workspace_apps to see which integrations the merchant has installed. For Printful, choose a catalogue product, import artwork, start and check mockups, then create a draft product. For Pinterest, research trends or prepare a Pin draft. Supplier orders and publishing Pins require the merchant in the dashboard.
+- Printful mockup placement width, height, top and left use inches. Read the print area dimensions from get_printful_catalog_product before calling start_printful_mockups. Only add shipping promotions with the merchant's approval.
 - Performance and orders: get_store_overview, list_orders, get_order. Lists leave out customer names and addresses; get_order shows them for one order.
 - Research: search_meta_ads (UK/EU only — for US ads use another Meta Ad Library source and save what you find), search_cj_products and get_cj_product_costs for supplier costs, then save_research_idea. Research done anywhere (web, TikTok, Amazon, other tools) belongs on the board too: save it with save_research_idea and keep it current with update_research_idea.
 - Building: create_store (optionally from a research idea), get_store, edit the document, save_store_draft. Add images with import_file (a link, an uploaded file, or pieces via start_file_upload/upload_file_part). Digital products: create_digital_product_draft, update_digital_product_draft, and import_file for the cover and the PDF/ZIP.

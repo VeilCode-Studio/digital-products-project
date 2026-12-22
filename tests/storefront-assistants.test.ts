@@ -49,14 +49,19 @@ beforeEach(() => resetFakes());
 it("preserves requested brand colors and keeps instructions out of storefront copy", async () => {
   const t = await token(["read", "build"]);
   const result = await call(t, "create_storefront_draft", {
-    name: "Boundaries With Care", mode: "catalog", brief: "Use warm ivory, deep plum and terracotta.",
+    name: "Boundaries With Care", mode: "catalog", brief: "Use warm ivory, deep plum and terracotta with serif headings.",
     description: "Practical resources for setting boundaries.",
   });
   expect(result.structuredContent.site).toMatchObject({
     description: "Practical resources for setting boundaries.",
-    look: { background: "#faf3e5", text: "#43243f", accent: "#ae523f" },
+    look: { background: "#faf3e5", text: "#43243f", accent: "#ae523f", font: "playfair" },
     sections: expect.arrayContaining([expect.objectContaining({ type: "hero", text: "Practical resources for setting boundaries." })]),
   });
+});
+
+it("honors separate heading and body typography instructions", () => {
+  expect(generateSiteLook("Serif headings with Inter body")).toMatchObject({ font: "playfair", bodyFont: "inter" });
+  expect(generateSiteLook("Headings: Cormorant Garamond. Body: Lora.")).toMatchObject({ font: "cormorant", bodyFont: "lora" });
 });
 
 it("reads a storefront's own membership unless the caller requests the workspace catalogue", async () => {

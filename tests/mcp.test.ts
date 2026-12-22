@@ -1,6 +1,6 @@
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetFakes, seedOrder, seedProduct, state, storageList, upload } from "./fakes";
+import { resetFakes, rpc as databaseRpc, seedOrder, seedProduct, state, storageList, upload } from "./fakes";
 import { approveAuthorization, createPersonalToken, exchangeToken, readAuthorizeRequest, redirectWith, registerClient, revokeConnection, verifyBearer, verifyPkce } from "../lib/mcp/oauth";
 import { appendUpload, finishUpload, privateAddress, startUpload, downloadFile } from "../lib/mcp/files";
 import type { McpScope } from "../lib/database.types";
@@ -249,8 +249,15 @@ describe("the MCP endpoint", () => {
       apps: [expect.objectContaining({ key: "printful" })],
     });
     const full = await connect(["read", "research", "build", "manage"]);
-    const names = (await rpc(full, "tools/list")).body.result!.tools!.map((entry) => entry.name);
+    const tools = (await rpc(full, "tools/list")).body.result!.tools!;
+    const names = tools.map((entry) => entry.name);
     expect(names).toEqual(expect.arrayContaining(["list_printful_catalog", "create_printful_product_draft", "search_pinterest_trends", "create_pinterest_pin_draft"]));
+    expect(tools.find((entry) => entry.name === "start_printful_mockups")).toMatchObject({
+      inputSchema: { properties: { placements: { items: { properties: { position: { properties: {
+        width: { description: expect.stringContaining("inches") }, height: { description: expect.stringContaining("inches") },
+        top: { description: expect.stringContaining("inches") }, left: { description: expect.stringContaining("inches") },
+      } } } } } } },
+    });
     expect(names).not.toContain("submit_printful_order");
     expect(names).not.toContain("approve_pinterest_pin");
   });
@@ -339,6 +346,39 @@ describe("the MCP endpoint", () => {
       mockedStart.mockRestore();
       mockedResult.mockRestore();
       mockedCreate.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("saves a new Printful draft without a shipping promotion", async () => {
+    vi.stubEnv("PRINTFUL_CLIENT_ID", "fixture-printful-client");
+    vi.stubEnv("PRINTFUL_SECRET_KEY", "fixture-printful-secret");
+    state.printful_connections.push({
+      store_id: STORE_ID, status: "connected", expires_at: new Date(Date.now() + 3600_000).toISOString(),
+      access_token: seal("fixture-token", "fixture-printful-secret", "printful-oauth"),
+    });
+    vi.stubGlobal("fetch", async (input: string) => {
+      const path = new URL(input).pathname;
+      if (path.endsWith(".jpg")) return new Response(new Uint8Array([255, 216, 255, 224]));
+      if (path.endsWith("/catalog-variants")) return Response.json({ data: [{ id: 42, name: "Black / M", color: "Black", size: "M" }] });
+      if (path.endsWith("/prices")) return Response.json({ data: { currency: "USD", variants: [{ id: 42, techniques: [{ technique_key: "dtg", price: "9.63" }] }] } });
+      if (path.endsWith("/mockup-styles")) return Response.json({ data: [] });
+      return Response.json({ data: { id: 998, name: "Example shirt" } });
+    });
+    try {
+      await databaseRpc.withImplementation(async (_name, args) => ({ data: String(args.p_product_id), error: null }), async () => {
+        await printful.createPrintfulProduct(STORE_ID, {
+          name: "Example shirt", catalogProductId: 998, technique: "dtg", variants: [{ id: 42, price: 2900 }],
+          placements: [{ placement: "front", url: `${storefrontMediaBase()}${STORE_ID}/printful/00000000-0000-4000-8000-000000000000.png`, position: { width: 12, height: 16, top: 0, left: 0 } }],
+          mockups: [{ variantId: 42, url: "https://cdn.printful.com/mockup.jpg" }],
+        });
+      });
+      expect(databaseRpc).toHaveBeenCalledWith("create_printful_draft", expect.objectContaining({
+        p_product: expect.objectContaining({ page: expect.objectContaining({ sections: expect.not.arrayContaining([
+          expect.objectContaining({ type: "announcement" }),
+        ]) }) }),
+      }));
+    } finally {
       vi.unstubAllEnvs();
     }
   });

@@ -676,6 +676,20 @@ export function generateSiteLook(brief: string, seed = 0): SiteLook {
     seed,
   );
   const hints = brief.toLowerCase();
+  const fontHints = hints.replace(/\bsans[ -]serif\b/g, "sans");
+  const fontForRole = <T extends keyof typeof FONT_NAMES>(fonts: readonly T[], role: string) =>
+    fonts.find((font) => {
+      const name = FONT_NAMES[font].toLowerCase();
+      return new RegExp(`\\b${name}\\s+(?:for\\s+(?:the\\s+)?)?(?:${role})\\b|\\b(?:${role})(?:\\s+font)?[\\s:=]+(?:in\\s+)?${name}\\b`).test(hints);
+    });
+  const serifBody = /\bserif\s+(?:body|paragraphs?|throughout)\b|\b(?:body|paragraphs?)[\s:=]+(?:in\s+)?serif\b/.test(fontHints);
+  const serifHeadings = /\bserif\b/.test(fontHints) &&
+    (!serifBody || /\bserif\s+(?:headings?|titles?|throughout)\b|\b(?:headings?|titles?)[\s:=]+(?:in\s+)?serif\b/.test(fontHints));
+  const headingFont = fontForRole(SITE_FONTS, "headings?|titles?")
+    ?? SITE_FONTS.find((font) => new RegExp(`\\b${FONT_NAMES[font].toLowerCase()}\\b`).test(hints)
+      && (!serifHeadings || ["fraunces", "playfair", "cormorant", "dmserif"].includes(font)));
+  const bodyFont = fontForRole(SITE_BODY_FONTS, "body|paragraphs?")
+    ?? (/\blora\b/.test(hints) || serifBody ? "lora" : undefined);
   const choices = /skin|beauty|wellness|jewel|fashion/.test(hints)
     ? [1, 4, 6]
     : /pottery|ceramic|linen|home|garden|nature/.test(hints)
@@ -715,10 +729,8 @@ export function generateSiteLook(brief: string, seed = 0): SiteLook {
     text,
     muted,
     accent,
-    font: GENERATED_FONTS[(hash >>> 4) % GENERATED_FONTS.length],
-    bodyFont: ["inter", "manrope", "jakarta"][
-      (hash >>> 6) % 3
-    ] as SiteLook["bodyFont"],
+    font: headingFont ?? (serifHeadings ? "playfair" : GENERATED_FONTS[(hash >>> 4) % GENERATED_FONTS.length]),
+    bodyFont: bodyFont ?? (["inter", "manrope", "jakarta"] as const)[(hash >>> 6) % 3],
     radius: [0, 8, 18, 28][(hash >>> 8) % 4],
     layout: SITE_LAYOUTS[(hash >>> 10) % 4],
     columns: ([2, 3, 4] as const)[(hash >>> 12) % 3],

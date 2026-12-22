@@ -554,6 +554,7 @@ export async function createPrintfulProduct(storeId: string, body: Record<string
       };
     });
     const page = starterStorePage();
+    page.sections = page.sections.filter((section) => section.type !== "announcement");
     const description = clean(detail.product.description).replace(/<[^>]*>/g, "").trim();
     for (const section of page.sections) {
       if (section.type === "features" && description) {

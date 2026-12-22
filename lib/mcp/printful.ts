@@ -12,11 +12,11 @@ import { downloadFile } from "./files";
 
 const taskPurpose = "mcp-printful-mockup";
 const position = z.object({
-  width: z.number().positive().max(200),
-  height: z.number().positive().max(200),
-  top: z.number().min(0).max(200),
-  left: z.number().min(0).max(200),
-});
+  width: z.number().positive().max(200).describe("Artwork width in inches."),
+  height: z.number().positive().max(200).describe("Artwork height in inches."),
+  top: z.number().min(0).max(200).describe("Offset from the top of the print area in inches."),
+  left: z.number().min(0).max(200).describe("Offset from the left of the print area in inches."),
+}).describe("Physical dimensions and offsets in inches. For a full 12 by 16 inch print area, use width 12, height 16, top 0, left 0.");
 const positiveId = z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 export const mockupInput = z.object({
   catalogProductId: positiveId,
