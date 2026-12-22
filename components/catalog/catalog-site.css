@@ -584,24 +584,6 @@ body:has(.environment-banner) .catalog-header {
   gap: 8px;
   font-size: 14px;
 }
-.catalog-delivery .ship-to {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-}
-.catalog-delivery .ship-to select {
-  margin: 0;
-  min-height: 40px;
-  min-width: 180px;
-  padding: 0 10px;
-  border: 1px solid var(--site-line, #ddd);
-  border-radius: 10px;
-  background: var(--site-bg, #fff);
-  color: inherit;
-  font: inherit;
-}
 .catalog-delivery p {
   display: flex;
   justify-content: space-between;
@@ -707,32 +689,6 @@ body:has(.environment-banner) .catalog-header {
 }
 .catalog-bag-drawer .catalog-delivery {
   gap: 14px;
-}
-.catalog-bag-drawer .catalog-delivery .ship-to {
-  position: relative;
-}
-.catalog-bag-drawer .catalog-delivery .ship-to > span {
-  color: var(--site-muted, #777);
-}
-.catalog-bag-drawer .catalog-delivery .ship-to select {
-  -webkit-appearance: none;
-  appearance: none;
-  height: 40px;
-  padding: 0 40px 0 16px;
-  cursor: pointer;
-}
-/* The select's chevron, drawn because the native one can't be spaced. */
-.catalog-bag-drawer .catalog-delivery .ship-to::after {
-  content: "";
-  position: absolute;
-  top: 50%;
-  right: 17px;
-  width: 7px;
-  height: 7px;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: translateY(-70%) rotate(45deg);
-  pointer-events: none;
 }
 .catalog-bag-drawer .catalog-delivery p {
   color: var(--site-muted, #777);

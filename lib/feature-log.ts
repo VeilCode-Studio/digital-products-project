@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Error monitoring", area: "Platform", added: "2026-12-23",
+    summary: "PodStore now reports its own crashes, failed requests and slow pages to Sentry, from the admin, the storefronts and the background jobs, so problems can be fixed before a merchant has to write in. Email addresses, cookies, form contents and private links are left out of every report." },
   { name: "Shipping to Canada, the UK and Australia", area: "Sell", added: "2026-12-22", href: "/admin/settings",
     summary: "Store settings › Where you ship switches on Canada, the United Kingdom and Australia. Printful and CJ price delivery for each order's items and country, the buyer pays it unless you make it free, and they choose the country in the bag or on the product page before checkout. CJ one-click ordering works for those countries too." },
   { name: "Centred newsletter sign-up", area: "Grow", added: "2026-12-22", href: "/admin/site",

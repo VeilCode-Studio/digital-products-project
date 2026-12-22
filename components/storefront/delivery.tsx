@@ -1,7 +1,9 @@
 "use client";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useId, useState, useSyncExternalStore } from "react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { COUNTRY_NAMES, isShipCountry, type DeliveryOptions, type ShipCountry } from "@/lib/shipping-countries";
 import type { CartSelection } from "@/lib/cart-types";
+import "./delivery.css";
 
 // Where the shopper wants their order, and what delivering it there costs. The choice is remembered in
 // this browser and shared by the bag and the product page.
@@ -79,14 +81,23 @@ export function useDelivery({ storeId, storefrontId, options, items }: {
 export type Delivery = ReturnType<typeof useDelivery>;
 
 export function ShipToSelect({ delivery }: { delivery: Delivery }) {
+  const label = useId();
+  // The list opens inside the bag's dialog (a modal dialog covers anything outside it), or inside the
+  // product page's root, where its colours are set.
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  const place = useCallback((node: HTMLDivElement | null) => setHost(node?.closest<HTMLElement>("dialog, .st") ?? null), []);
   if (delivery.countries.length < 2) return null;
   return (
-    <label className="ship-to">
-      <span>Deliver to</span>
-      <select value={delivery.country ?? ""} onChange={(event) => delivery.choose(event.target.value)}>
-        {!delivery.country && <option value="" disabled>Choose a country</option>}
-        {delivery.countries.map((code) => <option key={code} value={code}>{COUNTRY_NAMES[code]}</option>)}
-      </select>
-    </label>
+    <div className="ship-to" ref={place}>
+      <span className="ship-to-label" id={label}>Deliver to</span>
+      <Select modal={false} value={delivery.country} onValueChange={(code) => { if (code) delivery.choose(code); }}>
+        <SelectTrigger className="ship-to-trigger" aria-labelledby={label}>
+          <SelectValue>{(code: ShipCountry | null) => (code ? COUNTRY_NAMES[code] : "Choose a country")}</SelectValue>
+        </SelectTrigger>
+        <SelectContent className="ship-to-list" container={host ?? undefined} alignItemWithTrigger={false} align="end" sideOffset={6}>
+          {delivery.countries.map((code) => <SelectItem key={code} value={code} className="ship-to-item">{COUNTRY_NAMES[code]}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </div>
   );
 }
