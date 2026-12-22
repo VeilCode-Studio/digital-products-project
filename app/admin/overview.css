@@ -58,7 +58,7 @@
 .overview-order-product, .overview-order-total { display: grid; gap: 3px; min-width: 0; }
 .overview-order-product strong, .overview-order-total strong { color: var(--ink); font-size: 14px; font-weight: 500; overflow-wrap: anywhere; }
 .overview-order-product .badge { justify-self: start; font-size: 12px; margin-top: 3px; letter-spacing: 0; text-transform: none; }
-.overview-order-total { text-align: right; font-variant-numeric: tabular-nums; }
+.overview-order-total { text-align: right; }
 .overview-order-total time, .overview.ws .ws-recent footer, .overview.ws .ws-status footer { font-size: 12px; font-weight: 400; }
 .overview.ws .ws-recent footer { padding-top: 12px; }
 .overview.ws .ws-status > div:nth-child(2) { margin: 4px 0; }

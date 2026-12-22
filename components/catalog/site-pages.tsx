@@ -137,6 +137,7 @@ export function SiteLegalPage({
   support,
   updated,
   extra,
+  titles = LEGAL_TITLES,
 }: {
   site: StoreSite;
   kind: LegalKind;
@@ -146,6 +147,7 @@ export function SiteLegalPage({
   updated: string;
   /** Anything the store adds after the policy text, such as ad choices. */
   extra?: React.ReactNode;
+  titles?: Record<LegalKind, string>;
 }) {
   return (
     <main className="catalog-legal">
@@ -158,7 +160,7 @@ export function SiteLegalPage({
         <nav className="catalog-legal-nav" aria-label="Help and policies">
           {LEGAL_KINDS.map((other) => (
             <Link key={other} href={`${base}/${other}`} aria-current={other === kind ? "page" : undefined}>
-              {LEGAL_TITLES[other]}
+              {titles[other]}
             </Link>
           ))}
         </nav>
@@ -185,6 +187,14 @@ export function SiteLegalPage({
               {section.paragraphs.map((paragraph, i) => (
                 <p key={i}>{paragraph}</p>
               ))}
+              {section.table && section.table.length > 1 && (
+                <div className="catalog-legal-table">
+                  <table>
+                    <thead><tr>{section.table[0].map((cell) => <th scope="col" key={cell}>{cell}</th>)}</tr></thead>
+                    <tbody>{section.table.slice(1).map((row, r) => <tr key={r}>{row.map((cell, c) => c === 0 ? <th scope="row" key={c}>{cell}</th> : <td key={c}>{cell}</td>)}</tr>)}</tbody>
+                  </table>
+                </div>
+              )}
             </section>
           ))}
           {extra}

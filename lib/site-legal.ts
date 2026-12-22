@@ -19,7 +19,7 @@ export const LEGAL_TITLES: Record<LegalKind, string> = {
   support: "Customer support", privacy: "Privacy policy", terms: "Terms of sale", refunds: "Refund policy", "data-deletion": "Data deletion",
 };
 
-export type LegalSection = { heading: string; paragraphs: string[] };
+export type LegalSection = { heading: string; paragraphs: string[]; table?: string[][] };
 export type LegalDocument = { title: string; intro: string; sections: LegalSection[] };
 
 /** Added to PodStore's own privacy policy: merchants sign up there, shoppers of a merchant's store do not. */

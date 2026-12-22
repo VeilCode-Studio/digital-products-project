@@ -1526,6 +1526,21 @@ body:has(.environment-banner) .catalog-header {
   line-height: 1.8;
 }
 /* Ad choices on the privacy page (components/storefront/tiktok.tsx, AdChoices) when the storefront uses the Pinterest tag. */
+.catalog-legal-table {
+  overflow-x: auto;
+  margin-top: 16px;
+}
+.catalog-legal-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+.catalog-legal-table th,
+.catalog-legal-table td {
+  padding: 10px 16px 10px 0;
+  border-bottom: 1px solid var(--site-line, rgb(127 127 127 / 0.25));
+  vertical-align: top;
+}
 .catalog-legal-doc .st-choices {
   display: grid;
   gap: 12px;

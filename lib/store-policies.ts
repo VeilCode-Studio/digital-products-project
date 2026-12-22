@@ -102,7 +102,10 @@ export function buildPolicy(kind: PolicyKind, ctx: PolicyContext): PolicyDocumen
   const owners = ads.join(" and ");
   const pixels = `${owners} pixel${ads.length > 1 ? "s" : ""}`;
   const contact = ctx.supportEmail ? `email us at ${ctx.supportEmail}` : "contact us through this site";
-  const seller = `${brand} is operated by ${p.sellerName}${p.sellerAddress ? `, ${p.sellerAddress}` : ""}.`;
+  const address = p.sellerAddress ? `, ${p.sellerAddress}` : "";
+  // "Acme is operated by Acme" reads like a mistake when the seller trades under its own name.
+  const seller = p.sellerName.toLowerCase() === brand.toLowerCase()
+    ? `${brand} is the seller${address}.` : `${brand} is operated by ${p.sellerName}${address}.`;
   const extra = p.extra[kind] ? [{ heading: "Additional information", paragraphs: p.extra[kind]!.split(/\n\s*\n/).filter(Boolean) }] : [];
   const fastest = Math.min(...ctx.rates.map((rate) => rate.minDays));
   const slowest = Math.max(...ctx.rates.map((rate) => rate.maxDays));
