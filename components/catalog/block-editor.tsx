@@ -200,6 +200,12 @@ export function BlockOptions({
           items={[["compact", "Compact"], ["normal", "Normal"], ["roomy", "Roomy"]]}
           onChange={(spacing) => update({ spacing: spacing === "normal" ? undefined : (spacing as SiteSection["spacing"]) })}
         />
+        {section.type === "newsletter" && (
+          <label>
+            Small print (optional)
+            <Input maxLength={160} value={section.note ?? ""} placeholder="Monthly notes. Unsubscribe anytime." onChange={(e) => update({ note: e.target.value || undefined })} />
+          </label>
+        )}
         <Segmented
           label="Text"
           value={section.align ?? "left"}

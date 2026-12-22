@@ -565,7 +565,7 @@ export function SiteHome({
                 <h2>{section.title || "Join our newsletter"}</h2>
                 {section.text && <p>{section.text}</p>}
               </div>
-              <NewsletterForm preview={preview} />
+              <NewsletterForm preview={preview} note={section.note} iconField={section.align === "center"} />
             </section>
           ) : section.type === "quote" ? (
             !section.title.trim() ? (

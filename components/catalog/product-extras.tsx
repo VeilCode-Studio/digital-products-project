@@ -69,7 +69,13 @@ export function ProductGoodToKnow({ kind }: { kind: "digital" | "physical" }) {
 }
 
 /** The newsletter block's form. Signing up sends a confirmation email first (double opt-in). */
-export function NewsletterForm({ preview = false }: { preview?: boolean }) {
+export function NewsletterForm({ preview = false, note, iconField = false }: {
+  preview?: boolean;
+  /** The owner's own small print, shown ahead of how signing up works. */
+  note?: string;
+  /** The centred layout puts an envelope inside the email field. */
+  iconField?: boolean;
+}) {
   const shop = useShop();
   const [state, setState] = useState<"idle" | "pending" | "done" | "demo">("idle");
   const [error, setError] = useState("");
@@ -101,6 +107,9 @@ export function NewsletterForm({ preview = false }: { preview?: boolean }) {
       setState("idle");
     }
   }
+  const field = <input id="newsletter-email" name="email" type="email" autoComplete="email" placeholder="Your email" required />;
+  // The owner's line may already say how to leave; don't say it twice.
+  const confirmLine = `We'll email you a link to confirm.${/unsubscri/i.test(note ?? "") ? "" : " Unsubscribe any time."}`;
   if (state === "demo")
     return (
       <p className="catalog-newsletter-done" role="status">
@@ -121,7 +130,12 @@ export function NewsletterForm({ preview = false }: { preview?: boolean }) {
         <label htmlFor="newsletter-email" className="catalog-sr">
           Email address
         </label>
-        <input id="newsletter-email" name="email" type="email" autoComplete="email" placeholder="Your email" required />
+        {iconField ? (
+          <span className="catalog-newsletter-field">
+            <Mail size={18} aria-hidden="true" />
+            {field}
+          </span>
+        ) : field}
         <input name="website" type="text" tabIndex={-1} autoComplete="off" aria-hidden="true" className="catalog-trap" />
         <button type="submit" className="catalog-button" disabled={state === "pending"}>
           {state === "pending" ? "Sending…" : "Subscribe"}
@@ -131,7 +145,7 @@ export function NewsletterForm({ preview = false }: { preview?: boolean }) {
       {error ? (
         <p className="catalog-newsletter-error" role="alert">{error}</p>
       ) : (
-        <small>{demo ? "Preview: sign-ups open when the store goes live." : "We'll email you a link to confirm. Unsubscribe any time."}</small>
+        <small>{[note?.trim(), demo ? "Preview: sign-ups open when the store goes live." : confirmLine].filter(Boolean).join(" ")}</small>
       )}
     </form>
   );
