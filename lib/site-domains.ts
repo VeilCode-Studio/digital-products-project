@@ -1,5 +1,6 @@
 ﻿import "server-only";
 import { headers } from "next/headers";
+import { cache } from "react";
 import { getSupabase } from "./supabase";
 import { publishedSite, resolveStorefront } from "./storefronts";
 import { normalizeDomain } from "./domain-rules";
@@ -48,20 +49,20 @@ export async function primarySiteDomain(
     .maybeSingle();
   return !error && data?.hostname && row.site_published ? data.hostname : null;
 }
-export async function publicSiteUrl(storeId: string, storefrontId?: string) {
+export const publicSiteUrl = cache(async function publicSiteUrl(storeId: string, storefrontId?: string) {
   const row = await resolveStorefront(storeId, storefrontId);
   const host = row && (await primarySiteDomain(storeId, row.id));
   return host
     ? `https://${host}`
     : new URL(row ? `/sites/${row.id}` : `/shops/${storeId}`, getEnv().APP_URL)
         .href;
-}
-export async function siteBaseForRequest(storeId: string) {
+});
+export const siteBaseForRequest = cache(async function siteBaseForRequest(storeId: string) {
   const row = await resolveStorefront(storeId, await requestedStorefrontId());
   const host = (await headers()).get("host")?.split(":")[0];
-  return row && host && (await siteDomain(host))?.storefrontId === row.id
+  return row && host && host !== new URL(getEnv().APP_URL).hostname && (await siteDomain(host))?.storefrontId === row.id
     ? ""
     : row
       ? `/sites/${row.id}`
       : `/shops/${storeId}`;
-}
+});

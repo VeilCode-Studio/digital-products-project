@@ -15,6 +15,7 @@ export async function siteProducts(
   if (site) {
     const { requireFeature } = await import("./platform-features");
     await requireFeature("storefronts");
+    if (!site.productIds.length) return [];
   }
   const [products, variants] = await Promise.all([
     listProducts(published, undefined, storeId, site?.id),

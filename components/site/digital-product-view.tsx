@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { Suspense } from "react";
 import {
   ArrowUpRight,
   Check,
@@ -62,7 +63,7 @@ export async function DigitalProductView({
   privacyHref,
 }: {
   product: CatalogProduct;
-  related: RelatedTileData[];
+  related: RelatedTileData[] | Promise<RelatedTileData[]>;
   cancelled?: boolean;
   sharedPreview?: boolean;
   /** The cover address a shared preview signed for this product. */
@@ -70,16 +71,7 @@ export async function DigitalProductView({
   privacyHref?: string;
 }) {
   const draft = product.status !== "published";
-  const canonical = await publicProductUrl(product);
-  const [store, gift, ratings] = await Promise.all([
-    getStore(product.store_id),
-    product.storefront_id || sharedPreview
-      ? null
-      : currentGift(product.store_id).catch(() => null),
-    draft || sharedPreview
-      ? null
-      : approvedReviews(product.id, product.store_id).catch(() => null),
-  ]);
+  const store = await getStore(product.store_id);
   const price =
     product.price_amount === null
       ? "Price not set"
@@ -112,12 +104,6 @@ export async function DigitalProductView({
     <div id={ROOT_ID} className={`vc vc-pd-page ${monaSans.variable}`}>
       <PageEffects rootId={ROOT_ID} />
 
-      {!draft && !sharedPreview && (
-        <>
-          <JsonLd data={digitalProductLd(product, ratings, canonical, store.name)} />
-          <JsonLd data={await productBreadcrumb(product, canonical)} />
-        </>
-      )}
       <main className="vc-wrap vc-pd">
         {draft && !sharedPreview && (
           <div className="vc-pd-draft" role="status">
@@ -254,34 +240,15 @@ export async function DigitalProductView({
         </div>
       </main>
 
-      {ratings && (
-        <ProductReviews reviews={ratings.reviews} average={ratings.average} />
+      {!draft && !sharedPreview && (
+        <>
+          <Suspense fallback={null}><DigitalReviews product={product} storeName={store.name} /></Suspense>
+          {!product.storefront_id && <Suspense fallback={null}><DigitalGift product={product} /></Suspense>}
+        </>
       )}
-
-      {!draft && !sharedPreview && gift && gift.id !== product.id && (
-        <GiftSignup
-          storeId={product.store_id}
-          name={gift.shortName}
-          tagline={gift.tagline}
-        />
-      )}
-
-      {related.length > 0 && (
-        <section
-          className="vc-related vc-wrap"
-          aria-labelledby="vc-related-title"
-        >
-          <div className="vc-related-head" data-reveal>
-            <p className="vc-eyebrow">Pairs well with</p>
-            <h2 id="vc-related-title">You might also like</h2>
-          </div>
-          <div className="vc-related-grid">
-            {related.map((other, index) => (
-              <RelatedTile key={other.id} tile={other} delay={index} />
-            ))}
-          </div>
-        </section>
-      )}
+      {Array.isArray(related)
+        ? <DigitalRelated products={related} />
+        : <Suspense fallback={null}><LiveDigitalRelated products={related} /></Suspense>}
 
       <footer className="vc-pd-foot vc-wrap">
         <span>
@@ -309,20 +276,52 @@ export async function DigitalProductView({
   );
 }
 
+async function DigitalReviews({ product, storeName }: { product: CatalogProduct; storeName: string }) {
+  const [ratings, canonical] = await Promise.all([
+    approvedReviews(product.id, product.store_id).catch(() => null),
+    publicProductUrl(product),
+  ]);
+  return (
+    <>
+      <JsonLd data={digitalProductLd(product, ratings, canonical, storeName)} />
+      <JsonLd data={await productBreadcrumb(product, canonical)} />
+      {ratings && <ProductReviews reviews={ratings.reviews} average={ratings.average} />}
+    </>
+  );
+}
+
+async function DigitalGift({ product }: { product: CatalogProduct }) {
+  const gift = await currentGift(product.store_id).catch(() => null);
+  return gift && gift.id !== product.id
+    ? <GiftSignup storeId={product.store_id} name={gift.shortName} tagline={gift.tagline} />
+    : null;
+}
+
+async function LiveDigitalRelated({ products }: { products: Promise<RelatedTileData[]> }) {
+  return <DigitalRelated products={await products} />;
+}
+
+function DigitalRelated({ products }: { products: RelatedTileData[] }) {
+  if (!products.length) return null;
+  return (
+    <section className="vc-related vc-wrap" aria-labelledby="vc-related-title">
+      <div className="vc-related-head">
+        <p className="vc-eyebrow">Pairs well with</p>
+        <h2 id="vc-related-title">You might also like</h2>
+      </div>
+      <div className="vc-related-grid">
+        {products.map((product) => <RelatedTile key={product.id} tile={product} />)}
+      </div>
+    </section>
+  );
+}
+
 /** A smaller card than the homepage's, so suggestions never compete with the product above them. */
-function RelatedTile({
-  tile: product,
-  delay,
-}: {
-  tile: RelatedTileData;
-  delay: number;
-}) {
+function RelatedTile({ tile: product }: { tile: RelatedTileData }) {
   return (
     <Link
       href={product.href}
       className="vc-related-card"
-      data-reveal
-      data-delay={delay % 2 ? "1" : undefined}
     >
       <div className="vc-related-thumb">
         {product.image ? (

@@ -67,7 +67,7 @@ export async function listProducts(
   if (error) throw new Error("Could not load products");
   return data ?? [];
 }
-export async function getCatalogProduct(id: string, storeId = STORE_ID) {
+export const getCatalogProduct = cache(async function getCatalogProduct(id: string, storeId = STORE_ID) {
   const { data, error } = await getSupabase()
     .from("products")
     .select("*")
@@ -77,7 +77,7 @@ export async function getCatalogProduct(id: string, storeId = STORE_ID) {
     .maybeSingle();
   if (error) throw new Error("Could not load product");
   return data;
-}
+});
 /** Product IDs are globally unique; only published rows are eligible for public assets. */
 export async function getPublishedProductById(id: string) {
   const { data, error } = await getSupabase()

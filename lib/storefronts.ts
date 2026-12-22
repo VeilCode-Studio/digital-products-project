@@ -154,7 +154,7 @@ export async function loadSiteEditor(storeId: string, storefrontId?: string, inc
     publishedAt: row?.published_at ?? null,
   };
 }
-export async function publishedSite(
+export const publishedSite = cache(async function publishedSite(
   storeId: string,
   storefrontId?: string,
 ): Promise<StoreSite | null> {
@@ -171,7 +171,7 @@ export async function publishedSite(
     return null;
   }
   return withApps(site, await shopperApps(storeId));
-}
+});
 /** Every photo shoppers may load from this workspace's published storefronts: logos, heroes, blocks and collections. */
 export function siteImagePaths(site: StoreSite) {
   return [

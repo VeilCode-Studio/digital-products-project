@@ -2,7 +2,7 @@
 // These files are written under .preview and never served by the production app.
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream, renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { resetFakes, seedOrder, seedProduct, seedPhysicalStore, seedPhysicalOrder, state, storageExists } from "./fakes";
 import { startPhysicalCheckout } from "../lib/physical-checkout";
@@ -86,7 +86,8 @@ it("loads related-product covers from the platform when the product page is on a
   resetFakes();
   const suggestion = seedProduct({ slug: "suggestion", cover_path: "public-cover.png", cover_type: "image/png" });
   const product = seedProduct({ slug: "main", related_ids: [suggestion.id] });
-  const markup = renderToStaticMarkup(await ProductPage({ params: Promise.resolve({ slug: product.slug }), searchParams: Promise.resolve({}) }));
+  const stream = await renderToReadableStream(await ProductPage({ params: Promise.resolve({ slug: product.slug }), searchParams: Promise.resolve({}) }));
+  const markup = await new Response(stream).text();
   expect(markup).toContain(`src="https://delivery.example.com/api/products/${suggestion.id}/cover/${suggestion.revision}"`);
 });
 
