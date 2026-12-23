@@ -1,8 +1,10 @@
 import "server-only";
 import { getSupabase } from "./supabase";
-import { getPublishedProductById, snapshotProduct } from "./catalog";
+import { getPublishedProductById, getStore, snapshotProduct } from "./catalog";
 import { storePath } from "./storefront-paths";
 import { getStripe } from "./stripe";
+import { createBrandedSession, type CheckoutBrand } from "./checkout-branding";
+import { shopIconSource, siteIconSource } from "./site-icons";
 import { getEnv } from "./env";
 import { HttpError } from "./http";
 import { STORE_ID } from "./store-config";
@@ -74,7 +76,7 @@ export async function startCheckout(productId: string, checkoutId: string, linkS
   // Sales tax and VAT, when the owner collects it (lib/tax.ts). The price was made in advance, so Stripe
   // reads it as exclusive or inclusive from the account's default; without one, tax is left out.
   const tax = await checkoutTax(context);
-  const session = await stripe.checkout.sessions.create({
+  const session = await createBrandedSession(stripe, await shopBrand(product.store_id, product.storefront_id), {
     mode: "payment", ui_mode: "hosted_page", adaptive_pricing: { enabled: false },
     line_items: [{ price: checkout.stripe_price_id, quantity: 1 }],
     ...(tax?.storedPrices ? { automatic_tax: { enabled: true } } : {}),
@@ -94,6 +96,18 @@ export async function startCheckout(productId: string, checkoutId: string, linkS
   if (!session.url) throw new Error("Stripe checkout URL missing");
   await bindCheckoutSession(checkout.id, session.id, storeId);
   return session.url;
+}
+
+/** The shop a digital product is sold in: its storefront, or the workspace's own shop. */
+async function shopBrand(storeId: string, storefrontId: string | null | undefined): Promise<CheckoutBrand> {
+  try {
+    const site = await (await import("./store-sites")).publishedSite(storeId, storefrontId ?? undefined);
+    if (site?.id) return { name: site.name, icon: { kind: "site", id: site.id, source: siteIconSource(site) } };
+    const { name } = await getStore(storeId);
+    return { name, icon: { kind: "shop", id: storeId, source: shopIconSource(name) } };
+  } catch {
+    return { name: "" };
+  }
 }
 
 export function validCheckoutSession(session: { id: string; client_reference_id: string | null; currency: string | null; amount_subtotal: number | null; mode: string | null; metadata: Record<string, string> | null }, checkout: Checkout) {

@@ -16,14 +16,12 @@ import { inCountry, type ShipCountry, type ShippingSettings } from "./shipping-c
 export type QuoteLine = {
   name: string; profileId: string; quantity: number; supplierSku: string | null; supplierUrl: string | null;
 };
-export type ShippingQuote = { amount: number; minDays: number; maxDays: number };
+/** Days are the supplier's own transit estimate, or null when it gave none: a date is never made up. */
+export type ShippingQuote = { amount: number; minDays: number | null; maxDays: number | null };
 
 const CACHE_MS = 10 * 60_000;
 const quotes = new Map<string, { at: number; quote: ShippingQuote }>();
 const variants = new Map<string, { at: number; prices: CjVariantPrice[] | null }>();
-
-/** Used when a supplier quotes a price without a delivery estimate. */
-const usualDays = (country: ShipCountry) => (country === "US" ? { minDays: 5, maxDays: 12 } : { minDays: 7, maxDays: 20 });
 
 async function cjPrices(pid: string) {
   const saved = variants.get(pid);
@@ -53,19 +51,17 @@ async function cjPart(country: ShipCountry, lines: QuoteLine[]): Promise<Shippin
   if (!found.length && fromUs) found = await cjShippingQuotes("CN", null, products, country);
   const cheapest = found[0];
   if (!cheapest) throw new Error("CJ has no delivery method");
-  const usual = usualDays(country);
-  return { amount: cheapest.cost, minDays: cheapest.minDays ?? usual.minDays, maxDays: cheapest.maxDays ?? usual.maxDays };
+  return { amount: cheapest.cost, minDays: cheapest.minDays, maxDays: cheapest.maxDays };
 }
 
 async function printfulPart(storeId: string, country: ShipCountry, lines: QuoteLine[]): Promise<ShippingQuote> {
   const rate = await printfulShippingRate(storeId, country, lines.map((line) => ({ catalogVariantId: printfulVariantId(line.supplierSku)!, quantity: line.quantity })));
-  const usual = usualDays(country);
-  return { amount: rate.amount, minDays: rate.minDays ?? usual.minDays, maxDays: rate.maxDays ?? usual.maxDays };
+  return { amount: rate.amount, minDays: rate.minDays, maxDays: rate.maxDays };
 }
 
 /** The store's own cheapest US rate for each shipping profile, added together, as the bag has always charged. */
 async function ownUsPart(storeId: string, lines: QuoteLine[]): Promise<ShippingQuote> {
-  const total: ShippingQuote = { amount: 0, minDays: 1, maxDays: 1 };
+  const total = { amount: 0, minDays: 1, maxDays: 1 };
   for (const profileId of new Set(lines.map((line) => line.profileId))) {
     const { data, error } = await getSupabase().from("shipping_rates").select("*")
       .eq("store_id", storeId).eq("profile_id", profileId).eq("market", "US").eq("currency", "usd").eq("active", true).order("amount");
@@ -114,10 +110,13 @@ export async function quoteShipping(storeId: string, country: ShipCountry, lines
   if (own.length) parts.push(await ownUsPart(storeId, own));
 
   const free = country !== "US" && settings.countries[country]?.free === true;
-  const quote = {
+  // The order has arrived when its slowest part has, which nobody knows if one supplier gave no estimate.
+  const known = parts.flatMap(({ minDays, maxDays }) => (minDays !== null && maxDays ? [{ minDays, maxDays }] : []));
+  const timed = known.length === parts.length;
+  const quote: ShippingQuote = {
     amount: free ? 0 : parts.reduce((sum, part) => sum + part.amount, 0),
-    minDays: Math.max(1, ...parts.map((part) => part.minDays)),
-    maxDays: Math.max(1, ...parts.map((part) => part.maxDays)),
+    minDays: timed ? Math.max(1, ...known.map((part) => part.minDays)) : null,
+    maxDays: timed ? Math.max(1, ...known.map((part) => part.maxDays)) : null,
   };
   // A stand-in price is not kept, so the supplier is asked again next time.
   if (!fellBack) {

@@ -16,7 +16,9 @@ import { StoreVideo } from "./store-video";
 import { ProductGoodToKnow, ProductSave } from "../catalog/product-extras";
 import { shipsFree, type FreeShipping } from "@/lib/free-shipping";
 import { inCountry, US_ONLY, type DeliveryOptions } from "@/lib/shipping-countries";
-import { ShipToSelect, useDelivery } from "./delivery";
+import { ShipToSelect, useDelivery, useShipTo } from "./delivery";
+import { copyFor, destinationIn, fitsDestination } from "@/lib/shipping-copy";
+import { arrivalDays, businessDays, type DayRange } from "@/lib/delivery-days";
 
 type Props = {
   productId: string; name: string; headline: string; subheadline: string; tagline: string;
@@ -25,6 +27,8 @@ type Props = {
   mediaBase: string; draft: boolean;
   /** Where the store delivers, for a single-product store; a storefront's comes from the bag. */
   delivery?: DeliveryOptions; storeId?: string; storefrontId?: string;
+  /** Business days to prepare an order, from the store's policies; without them no arrival date is shown. */
+  processing?: DayRange | null;
   /** Bundle tiers from the hero section; checkout applies the same discount on the server. */
   offers: QuantityOffer[];
   /** The reviews section's average, shown under the title and linking to it. */
@@ -148,14 +152,26 @@ export function ProductHero(props: Props) {
 
   const variantId = variant && !variant.soldOut ? variant.id : null;
   // Where the store delivers beyond its own US rates, this product is priced for the chosen country.
+  const deliveryOptions = siteCart?.delivery ?? props.delivery ?? US_ONLY;
   const delivery = useDelivery({
     storeId: props.storeId ?? "", storefrontId: props.storefrontId,
-    options: siteCart?.delivery ?? props.delivery ?? US_ONLY,
+    options: deliveryOptions,
     items: !props.draft && variantId ? [{ productId: props.productId, variantId, quantity }] : [],
   });
   const own = [...shipping].sort((a, b) => a.amount - b.amount)[0];
-  const window_ = delivery.active ? delivery.quote : own;
-  const minDays = window_?.minDays, maxDays = window_?.maxDays;
+  // The merchant's own words about US shipping only show to someone buying for the US. A draft shows them all.
+  const shipCountry = useShipTo(props.storeId ?? "", props.draft ? US_ONLY : deliveryOptions);
+  const destination = destinationIn(deliveryOptions, shipCountry);
+  const abroad = shipCountry !== "US";
+  const badges = props.badges.filter((badge) => fitsDestination(badge, destination));
+  const highlights = props.highlights.filter((item) => fitsDestination(item, destination));
+  const subheadline = copyFor(props.subheadline, destination);
+  // From ordering to arrival. A quote already includes the processing time; the store's own rate is transit only.
+  const quoted = delivery.quote;
+  const days = delivery.active
+    ? quoted?.minDays && quoted.maxDays ? { min: quoted.minDays, max: quoted.maxDays } : null
+    : abroad ? null : arrivalDays(own, props.processing);
+  const minDays = days?.min, maxDays = days?.max;
 
   useEffect(() => {
     if (minDays === undefined || maxDays === undefined) return;
@@ -286,9 +302,9 @@ export function ProductHero(props: Props) {
             {compareAt && <span className="st-compare"><span className="sr-only">Previously </span><s>{money(compareAt, currency)}</s></span>}
             {saving > 0 && <span className="st-save">You save {money(compareAt! - price, currency)}</span>}
           </div>
-          {props.subheadline && <p className="st-sub">{props.subheadline}</p>}
-          {props.highlights.length > 0 && (
-            <ul className="st-highlights">{props.highlights.map((item) => <li key={item}><StoreIcon name="check" size={18} />{item}</li>)}</ul>
+          {subheadline && <p className="st-sub">{subheadline}</p>}
+          {highlights.length > 0 && (
+            <ul className="st-highlights">{highlights.map((item) => <li key={item}><StoreIcon name="check" size={18} />{item}</li>)}</ul>
           )}
 
           {options.map((option) => {
@@ -354,16 +370,17 @@ export function ProductHero(props: Props) {
                       : shipAmount === 0 ? `Free shipping to ${shipTo}`
                         : goal && shipTo === "the United States" ? `Free US shipping over ${money(goal.threshold, currency)}`
                           : shipAmount !== null ? `Shipping ${money(shipAmount, currency)} to ${shipTo}` : "Delivery is priced at checkout"
+                  : abroad ? `Choose an available option to see delivery to ${inCountry(shipCountry)}`
                   : freeShipping || reachesGoal ? `Free shipping to the US${reachesGoal ? " on this order" : ""}` : goal ? `Free US shipping over ${money(goal.threshold, currency)}` : `Shipping from ${money(cheapestShipping.amount, currency)} to the US`}</strong>
-                {window_ && <span>{arrival ? `Estimated delivery ${arrival}` : `Usually arrives in ${window_.minDays}–${window_.maxDays} business days`}</span>}
-                {delivery.active && <ShipToSelect delivery={delivery} />}
+                {days && <span>{arrival ? `Estimated delivery ${arrival}` : `Usually arrives in ${businessDays(days)}`}</span>}
+                {(delivery.active || abroad) && <ShipToSelect delivery={delivery} />}
                 {delivery.error && <button type="button" className="catalog-text-button" onClick={delivery.retry}>Try again</button>}
               </div>
             </div>
           )}
 
-          {props.badges.length > 0 && (
-            <ul className="st-badges">{props.badges.map((badge) => <li key={badge}><StoreIcon name={badgeIcon(badge)} size={18} />{badge}</li>)}</ul>
+          {badges.length > 0 && (
+            <ul className="st-badges">{badges.map((badge) => <li key={badge}><StoreIcon name={badgeIcon(badge)} size={18} />{badge}</li>)}</ul>
           )}
           <ProductGoodToKnow kind="physical" />
         </div>

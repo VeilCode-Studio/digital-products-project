@@ -33,9 +33,13 @@ import {
   SiteSavedButton,
   money,
   useSavedItems,
+  useShop,
   useStoreCart,
 } from "./store-cart";
 import { NewsletterForm } from "./product-extras";
+import { useShipTo } from "@/components/storefront/delivery";
+import { US_ONLY } from "@/lib/shipping-countries";
+import { copyFor, destinationIn } from "@/lib/shipping-copy";
 import { Countdown } from "@/components/countdown";
 import { BlockFrame, blockHref, RICH_BLOCKS, SiteBlock, SiteVideo } from "./site-blocks";
 
@@ -66,6 +70,10 @@ export function SiteFrame({
   browsePreview?: boolean;
 }) {
   const [menu, setMenu] = useState(false);
+  // An offer for US orders isn't shown to someone who chose another country to deliver to.
+  const shop = useShop(), delivery = useStoreCart()?.delivery ?? US_ONLY;
+  const shipTo = useShipTo(shop?.storeId ?? "", preview ? US_ONLY : delivery);
+  const announcement = copyFor(site.announcement ?? "", destinationIn(delivery, shipTo));
   const logo = site.logoPath
     ? (mediaUrls[siteMediaSrc(site.logoPath)] ?? siteMediaSrc(site.logoPath))
     : null;
@@ -87,8 +95,8 @@ export function SiteFrame({
         data-pills={site.look.pills ?? "wrap"}
         style={siteVariables(site.look) as React.CSSProperties}
       >
-        {site.announcement && (
-          <div className="catalog-announcement" data-edit="home">{site.announcement}</div>
+        {announcement && (
+          <div className="catalog-announcement" data-edit="home">{announcement}</div>
         )}
         {site.countdown && (
           <div data-edit="home">

@@ -31,8 +31,9 @@ async function chosenShipping(session: Stripe.Checkout.Session, snapshot: Physic
       return {
         name: rate.display_name ?? reserved?.name ?? "Shipping",
         amount: cost.amount_total,
-        minDays: rate.delivery_estimate?.minimum?.value ?? reserved?.minDays ?? 0,
-        maxDays: rate.delivery_estimate?.maximum?.value ?? reserved?.maxDays ?? 0,
+        // The reservation holds the transit time; Stripe was shown it with the processing time added.
+        minDays: reserved?.minDays ?? rate.delivery_estimate?.minimum?.value ?? 0,
+        maxDays: reserved?.maxDays ?? rate.delivery_estimate?.maximum?.value ?? 0,
       };
     }
   } catch {

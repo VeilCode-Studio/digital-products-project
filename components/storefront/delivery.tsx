@@ -28,7 +28,28 @@ function read(storeId: string): ShipCountry | null {
   }
 }
 
-export type Quote = { amount: number; minDays: number; maxDays: number };
+/** The country the server worked out for a shopper who hasn't chosen one, so the rest of the page agrees with it. */
+const detected = new Map<string, ShipCountry>();
+
+/** The country this shopper's order would go to, for text that depends on it. The US until known otherwise. */
+export function useShipTo(storeId: string, options: DeliveryOptions): ShipCountry {
+  const country = useSyncExternalStore(subscribe, () => {
+    const saved = read(storeId);
+    return saved && options.countries.includes(saved) ? saved : detected.get(storeId) ?? "US";
+  }, () => "US" as const);
+  return options.countries.includes(country) ? country : "US";
+}
+
+/** Shows `children`, or what `versions` holds for the shopper's country (null shows nothing). */
+export function ByCountry({ storeId, options, versions, children }: {
+  storeId: string; options: DeliveryOptions; versions: Partial<Record<ShipCountry, React.ReactNode>>; children: React.ReactNode;
+}) {
+  const country = useShipTo(storeId, options);
+  return country in versions ? versions[country] : children;
+}
+
+/** Business days from ordering to arrival; null when the supplier gave no transit time. */
+export type Quote = { amount: number; minDays: number | null; maxDays: number | null };
 
 /** `items` empty, or a store whose delivery needs no quote, leaves this switched off. */
 export function useDelivery({ storeId, storefrontId, options, items }: {
@@ -49,6 +70,10 @@ export function useDelivery({ storeId, storefrontId, options, items }: {
         const response = await fetch("/api/cart/shipping", { method: "POST", headers: { "Content-Type": "application/json" }, body: request, signal: abort.signal });
         const body = await response.json().catch(() => ({}));
         const country = isShipCountry(body.country) ? body.country : null;
+        if (country && detected.get(storeId) !== country) {
+          detected.set(storeId, country);
+          window.dispatchEvent(new Event(EVENT));
+        }
         setResult(response.ok
           ? { request, country, quote: body.quote ?? null, error: "" }
           : { request, country, quote: null, error: body.error || "We couldn't price delivery just now." });
@@ -57,7 +82,7 @@ export function useDelivery({ storeId, storefrontId, options, items }: {
       }
     }, 250);
     return () => { clearTimeout(timer); abort.abort(); };
-  }, [request, attempt]);
+  }, [request, attempt, storeId]);
   const current = result?.request === request ? result : null;
   const country = wanted ?? result?.country ?? null;
   return {

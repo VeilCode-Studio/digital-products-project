@@ -1,5 +1,6 @@
 import "server-only";
 import { Resend } from "resend";
+import { arrivalDays, businessDays } from "./delivery-days";
 import { getDeployment, getEnv } from "./env";
 import { emailAllowed } from "./deployment-rules";
 import type { Order } from "./orders";
@@ -35,8 +36,9 @@ export function buildOrderConfirmation(order: Order) {
     detail: `${item.quantity} × ${money(item.unitAmount, currency)}`,
   }));
   const shipping = snapshot.shipping;
+  const arrival = arrivalDays(shipping, snapshot.processingDays ?? { min: 0, max: 0 });
   const shippingLine = shipping
-    ? `${shipping.name}${shipping.amount ? ` · ${money(shipping.amount, currency)}` : " · Free"} · usually ${shipping.minDays}–${shipping.maxDays} business days`
+    ? `${shipping.name}${shipping.amount ? ` · ${money(shipping.amount, currency)}` : " · Free"}${arrival ? ` · usually ${businessDays(arrival)} from ordering` : ""}`
     : null;
   const addressLines = [address.name, address.line1, address.line2, [address.city, address.state, address.postal_code].filter(Boolean).join(", "), address.country]
     .filter((line): line is string => !!line && !!line.trim());
@@ -87,8 +89,9 @@ export function buildTrackingEmail(order: Order) {
   const link = trackingLink(order.tracking_number, order.tracking_url);
   const items = snapshot.items.map((item) => `${item.quantity} × ${item.variantLabel ? `${item.name} (${item.variantLabel})` : item.name}`);
   const carrier = order.tracking_carrier ? `${order.tracking_carrier} · ` : "";
-  const estimate = snapshot.shipping && snapshot.shipping.maxDays
-    ? `Most orders arrive within ${snapshot.shipping.minDays}–${snapshot.shipping.maxDays} business days of ordering. Tracking can take a day or two to show the first update.`
+  const arrival = arrivalDays(snapshot.shipping, snapshot.processingDays ?? { min: 0, max: 0 });
+  const estimate = arrival
+    ? `Most orders arrive within ${businessDays(arrival)} of ordering. Tracking can take a day or two to show the first update.`
     : "Tracking can take a day or two to show the first update.";
   const reference = order.stripe_session_id.slice(-8).toUpperCase();
   const subject = `${brand}: your order has shipped`;

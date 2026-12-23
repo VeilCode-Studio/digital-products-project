@@ -1,4 +1,5 @@
 import { productPath } from "@/lib/storefront-paths";
+import { Fragment } from "react";
 import Image from "next/image";
 import Script from "next/script";
 import { Lock } from "lucide-react";
@@ -9,15 +10,20 @@ import { storeFontVariables } from "@/app/s/[slug]/fonts";
 import { metaPixelLoader, pixelLoader } from "@/lib/tiktok-pixel";
 import { CartButton } from "./cart-button";
 import { Countdown } from "@/components/countdown";
+import { ByCountry } from "./delivery";
+import { copyFor, destinationIn } from "@/lib/shipping-copy";
+import type { AbroadCountry, DeliveryOptions } from "@/lib/shipping-countries";
 
-type NavItem = { href: string; label: string };
+type NavItem = { href: string; label: string; /** Countries whose version of the page has no such section. */ hiddenFor?: AbroadCountry[] };
 
 /**
  * The themed shell shared by a store's page, its policies and its order confirmation: brand header,
  * optional section links, and a footer that always links every policy page.
  */
-export function StoreFrame({ store, children, nav = [], announcement, countdownEndsAt, onStorePage = false, sharedPreview = false }: {
+export function StoreFrame({ store, children, nav = [], announcement, shipping, countdownEndsAt, onStorePage = false, sharedPreview = false }: {
   store: Storefront; children: React.ReactNode; nav?: NavItem[]; announcement?: string;
+  /** The store and where it delivers, so a US-only offer isn't announced to someone buying from abroad. */
+  shipping?: { storeId: string; options: DeliveryOptions };
   /** Adds a live countdown to the announcement bar (lib/store-page.ts). */
   countdownEndsAt?: string | null; onStorePage?: boolean;
   /** A shared draft preview link, which carries its own banner. */
@@ -27,12 +33,18 @@ export function StoreFrame({ store, children, nav = [], announcement, countdownE
   const query = store.product.draft ? "?preview=1" : "";
   const home = `${productPath({ ...store.product, kind: "physical" })}${query}`;
   const policyBase = `${productPath({ ...store.product, kind: "physical" })}/policies`;
+  const announcementBar = (text: string) => <p className="st-announcement" data-edit="type:announcement">{countdownEndsAt
+    ? <Countdown endsAt={countdownEndsAt} className="st-countdown"><span>{text}</span></Countdown>
+    : text}</p>;
+  const inEachCountry = (children: React.ReactNode, versions: Partial<Record<AbroadCountry, React.ReactNode>>) =>
+    shipping && Object.keys(versions).length ? <ByCountry {...shipping} versions={versions}>{children}</ByCountry> : children;
   return (
     <div className={`st ${storeFontVariables}`} data-theme={store.brand.look ? "custom" : store.theme} data-dark={(!store.brand.look && THEME_TOKENS[store.theme].dark) || undefined} style={themeVariables(store.theme, store.brand) as React.CSSProperties}>
       {store.product.draft && !sharedPreview && <p className="st-draft" role="note">Draft preview · only you can see this page</p>}
-      {announcement && <p className="st-announcement" data-edit="type:announcement">{countdownEndsAt
-        ? <Countdown endsAt={countdownEndsAt} className="st-countdown"><span>{announcement}</span></Countdown>
-        : announcement}</p>}
+      {announcement && inEachCountry(announcementBar(announcement), Object.fromEntries((shipping?.options.abroad ?? []).flatMap(({ code }) => {
+        const text = copyFor(announcement, destinationIn(shipping!.options, code));
+        return text === announcement ? [] : [[code, text ? announcementBar(text) : null]];
+      })))}
       <header className="st-header" data-edit="brand">
         <div className="st-shell st-header-inner">
           <a className="st-logo" href={onStorePage ? "#top" : home} aria-label={`${store.brand.name} home`}>
@@ -40,7 +52,7 @@ export function StoreFrame({ store, children, nav = [], announcement, countdownE
               ? <Image src={store.mediaBase + store.brand.logo} alt={store.brand.name} width={160} height={40} loading="eager" />
               : <span>{store.brand.name}</span>}
           </a>
-          {nav.length > 0 && <nav className="st-nav" aria-label="Page sections">{nav.map((item) => <a key={item.href} href={item.href}>{item.label}</a>)}</nav>}
+          {nav.length > 0 && <nav className="st-nav" aria-label="Page sections">{nav.map((item) => <Fragment key={item.href}>{inEachCountry(<a href={item.href}>{item.label}</a>, Object.fromEntries((item.hiddenFor ?? []).map((code) => [code, null])))}</Fragment>)}</nav>}
           <CartButton href={onStorePage ? "#buy" : `${home}#buy`} label="Shop now" />
         </div>
       </header>

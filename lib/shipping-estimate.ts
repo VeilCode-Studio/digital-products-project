@@ -6,12 +6,15 @@ import { shipsFree, type FreeShipping } from "./free-shipping";
 import { publishedSite } from "./store-sites";
 import { parseStorePage, discountedUnit, offerFor } from "./store-page";
 import { shopperApps } from "./workspace-apps";
+import { parseStorePolicies } from "./store-policies";
+import { arrivalDays, type DayRange } from "./delivery-days";
 import { inCountry, parseShippingSettings, shipsTo, type ShipCountry } from "./shipping-countries";
 import { quoteShipping, type QuoteLine, type ShippingQuote } from "./shipping-quote";
 import type { CartSelection } from "./cart-types";
 
 // The delivery price shown before checkout, worked out the way checkout charges it (lib/cart-checkout.ts
 // and lib/physical-checkout.ts). It only informs: checkout prices the order again on the server.
+// The days it returns run from ordering to arrival: the slowest processing time in the bag, then the transit.
 
 export async function estimateShipping(storeId: string, storefrontId: string | undefined, items: CartSelection[], wanted: ShipCountry | null, detected: ShipCountry | null) {
   const settings = parseShippingSettings((await getStore(storeId))?.shipping_settings);
@@ -21,6 +24,7 @@ export async function estimateShipping(storeId: string, storefrontId: string | u
   const lines: QuoteLine[] = [];
   let goods = 0;
   let goal: FreeShipping | undefined;
+  let processing: DayRange | null = { min: 0, max: 0 };
   for (const item of items) {
     const product = await getPublishedProductById(item.productId);
     if (!product || product.store_id !== storeId) throw new HttpError(409, "An item is no longer available from this store.");
@@ -38,6 +42,10 @@ export async function estimateShipping(storeId: string, storefrontId: string | u
       if (!storefrontId && !product.storefront_id && page.freeShipping && (await shopperApps(storeId)).includes("free_shipping")) goal = page.freeShipping;
     } catch { /* An unfinished page has no offers; checkout says why it can't sell it. */ }
     goods += unit * item.quantity;
+    try {
+      const { min, max } = parseStorePolicies(product.policies).processingDays;
+      if (processing) processing = { min: Math.max(processing.min, min), max: Math.max(processing.max, max) };
+    } catch { processing = null; }
     lines.push({ name: product.name, profileId: product.shipping_profile_id, quantity: item.quantity, supplierSku: variant.supplier_sku, supplierUrl: variant.supplier_url });
   }
   if (!lines.length) return { countries, country, quote: null };
@@ -49,5 +57,6 @@ export async function estimateShipping(storeId: string, storefrontId: string | u
       if (cause instanceof HttpError) throw new HttpError(cause.status, cause.message, { country, countries });
       throw new HttpError(503, `We couldn't price delivery to ${inCountry(country)} just now.`, { country, countries });
     });
-  return { countries, country, quote: free ? { ...quote, amount: 0 } : quote };
+  const days = arrivalDays(quote, processing);
+  return { countries, country, quote: { amount: free ? 0 : quote.amount, minDays: days?.min ?? null, maxDays: days?.max ?? null } };
 }

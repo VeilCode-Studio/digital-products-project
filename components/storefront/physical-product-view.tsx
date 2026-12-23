@@ -19,6 +19,9 @@ import { pickRelated } from "@/lib/related-picks";
 import type { SiteCollection, SiteProduct } from "@/lib/store-site";
 import { SECTION_LABELS, type Section } from "@/lib/store-page";
 import { StudioBridge } from "./studio-bridge";
+import { ByCountry } from "./delivery";
+import { destinationIn, sectionFor } from "@/lib/shipping-copy";
+import { US_ONLY, type AbroadCountry } from "@/lib/shipping-countries";
 import "@/app/s/[slug]/storefront.css";
 
 /** Products a Related products section may choose from, and the storefront's collections. */
@@ -87,23 +90,41 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
   const variesInPrice = store.variants.some((variant) => variant.price !== lowest);
   const priceLabel = `${variesInPrice ? "from " : ""}${money(lowest, store.product.currency)}`;
   const ctx = { mediaBase: store.mediaBase, productName: store.product.name, currency: store.product.currency, shipping: store.shipping, priceLabel };
+  // The page is written for US orders. Where the store also delivers abroad, each section that says something
+  // only true of US delivery gets a version for those countries. The owner's editor and draft show it as written.
+  const deliversTo = studio || store.product.draft ? US_ONLY : store.delivery ?? US_ONLY;
+  const elsewhere = (deliversTo.abroad ?? []).map(({ code }) => ({ code, to: destinationIn(deliversTo, code) }));
+  const localSection = (section: Section) => {
+    const versions = Object.fromEntries(elsewhere.flatMap(({ code, to }) => {
+      const local = sectionFor(section, to);
+      const usRates = section.type === "guarantee" && ctx.shipping.length > 0;
+      if (local && !usRates && JSON.stringify(local) === JSON.stringify(section)) return [];
+      return [[code, local && <StoreSection section={local} ctx={{ ...ctx, shipping: [] }} />]];
+    }));
+    const page = <StoreSection section={section} ctx={ctx} />;
+    return Object.keys(versions).length ? <ByCountry storeId={storeId} options={deliversTo} versions={versions}>{page}</ByCountry> : page;
+  };
+  const hiddenFor = (type: string) => {
+    const section = sections.find((item) => item.type === type);
+    return section ? elsewhere.filter(({ to }) => !sectionFor(section, to)).map(({ code }) => code) : [];
+  };
   const has = (type: string) => sections.some((section) => section.type === type);
   const reviews = sections.find((section) => section.type === "reviews");
   const rating = reviews?.type === "reviews" && reviews.data.items.length ? reviewSummary(reviews.data.items) : null;
   const nav = [
     has("features") || has("benefits") ? { href: `#${sections.find((section) => section.type === "features" || section.type === "benefits")!.id}`, label: "Features" } : null,
     has("specs") ? { href: `#${sections.find((section) => section.type === "specs")!.id}`, label: "Details" } : null,
-    has("guarantee") ? { href: `#${sections.find((section) => section.type === "guarantee")!.id}`, label: "Shipping" } : null,
+    has("guarantee") ? { href: `#${sections.find((section) => section.type === "guarantee")!.id}`, label: "Shipping", hiddenFor: hiddenFor("guarantee") } : null,
     rating ? { href: "#reviews", label: "Reviews" } : null,
-    has("faq") ? { href: `#${sections.find((section) => section.type === "faq")!.id}`, label: "FAQ" } : null,
-  ].filter((item): item is { href: string; label: string } => item !== null);
+    has("faq") ? { href: `#${sections.find((section) => section.type === "faq")!.id}`, label: "FAQ", hiddenFor: hiddenFor("faq") } : null,
+  ].filter((item): item is { href: string; label: string; hiddenFor?: AbroadCountry[] } => item !== null);
   const canonical = !store.product.draft && !sharedPreview
     ? publicProductUrl({ ...store.product, kind: "physical" })
     : null;
   const pinterest = liveBrand ? pinterestForStorefront(storeId, storefrontId).catch(() => null) : null;
 
   return (
-    <StoreFrame store={store} nav={nav} sharedPreview={sharedPreview} announcement={announcement?.type === "announcement" ? announcement.data.text : undefined} countdownEndsAt={announcement?.type === "announcement" && apps.includes("countdown") ? announcement.data.endsAt : null} onStorePage>
+    <StoreFrame store={store} nav={nav} shipping={{ storeId, options: deliversTo }} sharedPreview={sharedPreview} announcement={announcement?.type === "announcement" ? announcement.data.text : undefined} countdownEndsAt={announcement?.type === "announcement" && apps.includes("countdown") ? announcement.data.endsAt : null} onStorePage>
       {!sharedPreview && <Suspense fallback={null}>
         <PhysicalTracking store={store} storeId={storeId} liveBrand={!!liveBrand} lowest={lowest} />
       </Suspense>}
@@ -116,13 +137,13 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
           ? <Fragment key={section.id}><ProductHero productId={store.product.id} name={store.product.name} tagline={store.product.tagline}
               headline={section.data.headline} subheadline={section.data.subheadline} media={section.data.media}
               highlights={section.data.highlights} badges={section.data.badges} offers={section.data.offers} rating={rating} variants={store.variants} options={store.options}
-              shipping={store.shipping} delivery={store.delivery} storeId={storeId} storefrontId={store.product.storefront_id ?? undefined} currency={store.product.currency} mediaBase={store.mediaBase} draft={store.product.draft} initialVariant={variant} freeShipping={freeShipping} stockAlertsStore={stockAlertsStore} />
+              shipping={store.shipping} delivery={store.delivery} processing={store.policies?.processingDays} storeId={storeId} storefrontId={store.product.storefront_id ?? undefined} currency={store.product.currency} mediaBase={store.mediaBase} draft={store.product.draft} initialVariant={variant} freeShipping={freeShipping} stockAlertsStore={stockAlertsStore} />
               {pinterest && canonical && <Suspense fallback={null}><PhysicalPinterest store={store} pinterest={pinterest} canonical={canonical} /></Suspense>}</Fragment>
           : section.type === "related"
             ? related instanceof Promise
               ? <Suspense key={section.id} fallback={null}><LivePhysicalRelated productId={store.product.id} section={section} catalog={related} /></Suspense>
               : <PhysicalRelated key={section.id} productId={store.product.id} section={section} catalog={related} />
-            : <StoreSection key={section.id} section={section} ctx={ctx} />)}
+            : <Fragment key={section.id}>{localSection(section)}</Fragment>)}
       </main>
       {studio && <StudioBridge sections={store.page.sections.filter((section) => section.enabled).map((section) => ({ id: section.id, type: section.type, label: SECTION_LABELS[section.type] }))} />}
     </StoreFrame>

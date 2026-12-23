@@ -135,7 +135,7 @@ describe("physical order fulfilment", () => {
     const [message, options] = sendEmail.mock.calls[0];
     expect(message).toMatchObject({ from: "Lumora Co. <orders@mail.veilcode.studio>", replyTo: "help@lumora.example", to: "buyer@example.com", subject: "Lumora Co.: order confirmed" });
     expect(message.text).toContain("Glow Lamp (Black): 2 × $49");
-    expect(message.text).toContain("Shipping: Express · $9.95 · usually 4–6 business days");
+    expect(message.text).toContain("Shipping: Express · $9.95 · usually 5–9 business days");
     expect(message.text).not.toContain("supplier");
     expect(options.idempotencyKey).toBe(`order-confirmation-${session.id}`);
 

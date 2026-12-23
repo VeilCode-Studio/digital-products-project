@@ -12,6 +12,8 @@ import { senderName } from "./physical-email";
 import { paymentContext, stripeOptions } from "./payment-connections";
 import { publishedSite } from "./storefronts";
 import { publicSiteUrl } from "./site-domains";
+import { createBrandedSession } from "./checkout-branding";
+import { siteIconSource } from "./site-icons";
 import { STORE_UUID } from "./storefront-paths";
 import { validEmail } from "./subscribers";
 import type { PaymentConnection } from "./payment.types";
@@ -184,7 +186,7 @@ export async function startGiftCardCheckout(body: Record<string, unknown>) {
   if (error || !data) throw new HttpError(503, "The gift card couldn't be reserved. Please try again.");
   const card = data as GiftCard;
   const base = await publicSiteUrl(storeId, site.id);
-  const session = await getStripe().checkout.sessions.create({
+  const session = await createBrandedSession(getStripe(), { name: site.name, ...(site.id ? { icon: { kind: "site" as const, id: site.id, source: siteIconSource(site) } } : {}) }, {
     mode: "payment",
     line_items: [{ quantity: 1, price_data: { currency: settings.currency, unit_amount: amount, product_data: { name: `${site.name} gift card`, description: `${money(amount, settings.currency)} gift card for ${card.recipient_name || recipientEmail}` } } }],
     allow_promotion_codes: false,

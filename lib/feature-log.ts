@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Delivery details that match the shopper's country", area: "Sell", added: "2026-12-23", href: "/admin/settings",
+    summary: "When a shopper picks a country other than the US, your US shipping badges, sections, questions and announcements step aside and the live price for their country speaks instead. Estimated dates now add your processing time to the supplier's own transit time, and no date shows when the supplier gives none. Stripe's payment page shows the shop's own name and icon." },
   { name: "Let a trusted assistant approve changes", area: "Build", added: "2026-12-23", href: "/admin/connections?tab=assistants",
     summary: "Assistants with the Publish & delete stores permission can now list the changes waiting on your live products and approve or decline them one at a time, when you ask. Every other assistant still can't. Recent decisions on Connections shows what was approved or declined, and whether it was you or which assistant." },
   { name: "Assistants can suggest changes to live products", area: "Build", added: "2026-12-23", href: "/admin/connections?tab=assistants",

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { arrivalDays, businessDays } from "@/lib/delivery-days";
 import Image from "next/image";
 import { Clock, ExternalLink, PackageOpen, Printer, RotateCcw, Truck, Landmark, TriangleAlert } from "lucide-react";
 import { ownerPage } from "@/lib/auth";
@@ -52,6 +53,7 @@ function OrderCard({ order, mediaBase, cj }: { order: Order; mediaBase: string; 
   const fields = entries.filter((entry): entry is [string, string] => !!entry[1]);
   const fullAddress = fields.filter(([label]) => label !== "Phone").map(([, value]) => value).join("\n");
 
+  const promised = arrivalDays(snapshot?.shipping, snapshot?.processingDays ?? { min: 0, max: 0 });
   return <article className="workspace-panel fulfil-card" id={`order-${order.id}`}>
     <header className="fulfil-card-head">
       <div>
@@ -79,7 +81,7 @@ function OrderCard({ order, mediaBase, cj }: { order: Order; mediaBase: string; 
               : <span className="fulfil-missing">No supplier link saved for this variant</span>}
           </div>
         </div>)}
-        {snapshot?.shipping && <p className="fulfil-shipping"><Truck size={14} />{snapshot.shipping.name} · {snapshot.shipping.amount ? formatMoney(snapshot.shipping.amount, currency) : "Free"}{snapshot.shipping.maxDays ? ` · promised ${snapshot.shipping.minDays}–${snapshot.shipping.maxDays} business days` : ""}</p>}
+        {snapshot?.shipping && <p className="fulfil-shipping"><Truck size={14} />{snapshot.shipping.name} · {snapshot.shipping.amount ? formatMoney(snapshot.shipping.amount, currency) : "Free"}{promised ? ` · promised ${businessDays(promised)}` : ""}</p>}
         {order.tax_amount ? <p className="fulfil-shipping"><Landmark size={14} />Sales tax collected · {formatMoney(order.tax_amount, currency)}</p> : null}
         {notices.map((notice) => <p className="fulfil-shipping" key={notice.sentAt}><Clock size={14} />Delay notice sent {day(notice.sentAt)}: new ship-by {day(notice.shipBy)}{notice.reason ? ` (${notice.reason})` : ""}</p>)}
         {order.tracking_number && <p className="fulfil-shipping">Tracking: <a href={trackingLink(order.tracking_number, order.tracking_url)} target="_blank" rel="noopener noreferrer">{order.tracking_carrier ? `${order.tracking_carrier} ` : ""}{order.tracking_number}</a>{order.tracking_email_sent_at ? " · customer emailed" : " · not emailed yet"}</p>}

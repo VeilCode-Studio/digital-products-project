@@ -60,6 +60,11 @@ describe("delivery quotes", () => {
     expect(cjQuotes).toHaveBeenCalledWith("CN", null, [{ vid: "LARGE", quantity: 2 }], "US");
   });
 
+  it("gives no delivery days when a supplier has none, instead of inventing them", async () => {
+    printfulRate.mockResolvedValue({ method: "STANDARD", amount: 1200, minDays: null, maxDays: null });
+    expect(await quoteShipping("s6", "CA", [printed(), cj()], settings)).toEqual({ amount: 1900, minDays: null, maxDays: null });
+  });
+
   it("charges nothing where the store offers free delivery", async () => {
     expect((await quoteShipping("s2", "GB", [printed()], settings)).amount).toBe(0);
   });
