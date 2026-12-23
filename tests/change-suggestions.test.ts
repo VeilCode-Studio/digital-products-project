@@ -15,7 +15,7 @@ vi.mock("../lib/cj", async (original) => ({
 import { POST } from "../app/api/admin/suggestions/route";
 import { createPersonalToken } from "../lib/mcp/oauth";
 import { POST as mcpPost } from "../app/api/mcp/route";
-import { listSuggestions } from "../lib/change-suggestions";
+import { listSuggestions, recentDecisions } from "../lib/change-suggestions";
 import { editableStore, saveStoreDraft } from "../lib/mcp/stores";
 
 const ORIGIN = "https://delivery.example.com", OTHER = "5e46ab45-1909-4087-81f2-1004d7c46689";
@@ -24,8 +24,8 @@ const option = (Color: string, Size: string, extra: Partial<CjVariant> = {}): Cj
 let id = "";
 const product = () => state.products.find((entry) => entry.id === id)!;
 const edited = async (change: (document: Record<string, unknown>) => void) => { const { document } = await editableStore(id, OTHER); const copy = structuredClone(document) as Record<string, unknown>; change(copy); return copy; };
-async function assistant(name: string, args: Record<string, unknown>) {
-  const { token } = await createPersonalToken("Claude", ["read", "build"], OTHER);
+async function assistant(name: string, args: Record<string, unknown>, scopes: ("read" | "build" | "manage")[] = ["read", "build"], workspace = OTHER) {
+  const { token } = await createPersonalToken("Claude", scopes, workspace);
   const response = await mcpPost(new Request(`${ORIGIN}/api/mcp`, { method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: `Bearer ${token}` }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name, arguments: args } }) }));
   return ((await response.json()) as { result: { isError?: boolean; structuredContent?: Record<string, unknown>; content: { text: string }[] } }).result;
 }
@@ -86,6 +86,40 @@ describe("assistants and live products", () => {
     expect((await decide(second.suggestionId, "approve")).body.error).toMatch(/changed after/);
     expect(product().tagline).not.toBe("Two");
     expect((await decide(second.suggestionId, "decline")).status).toBe(200);
+  });
+  it("lets only an assistant with the manage permission approve, one named product at a time, and records it", async () => {
+    const all = ["read", "build", "manage"] as ("read" | "build" | "manage")[];
+    const { suggestionId } = await saveStoreDraft(await edited((d) => { d.tagline = "Brighter"; }), OTHER) as { suggestionId: string };
+    const approve = { suggestion_id: suggestionId, confirm_name: "Glow Lamp", decision: "approve" };
+    expect((await assistant("list_product_suggestions", {})).isError).toBe(true);
+    expect((await assistant("decide_product_suggestion", approve)).isError).toBe(true);
+    expect((await assistant("decide_product_suggestion", { ...approve, confirm_name: "Glow lamp" }, all)).content[0].text).toMatch(/exact product name/);
+    expect((await assistant("decide_product_suggestion", { ...approve, decision: "used" }, all)).isError).toBe(true);
+    expect(product().tagline).not.toBe("Brighter");
+    const waiting = (await assistant("list_product_suggestions", {}, all)).structuredContent as { suggestions: Record<string, unknown>[] };
+    expect(waiting.suggestions).toMatchObject([{ suggestion_id: suggestionId, product_name: "Glow Lamp", can_approve: true, also_changes: ["Tagline"], options_removed: [] }]);
+    const done = await assistant("decide_product_suggestion", approve, all);
+    expect(done.isError, done.content[0].text).toBeFalsy();
+    expect(done.structuredContent).toMatchObject({ decision: "approved", live_product_changed: true, decided_by: "Claude" });
+    expect(product()).toMatchObject({ tagline: "Brighter", status: "published" });
+    expect((await assistant("decide_product_suggestion", approve, all)).isError).toBe(true);
+    const mine = await saveStoreDraft(await edited((d) => { d.tagline = "Another"; }), OTHER) as { suggestionId: string };
+    expect((await decide(mine.suggestionId, "decline")).status).toBe(200);
+    expect((await recentDecisions(OTHER)).map(({ productName, approved, by }) => ({ productName, approved, by }))).toEqual(expect.arrayContaining([
+      { productName: "Glow Lamp", approved: true, by: "Claude" }, { productName: "Glow Lamp", approved: false, by: null }]));
+    expect(await recentDecisions(STORE_ID)).toEqual([]);
+  });
+  it("won't let an assistant approve an out-of-date change or another workspace's", async () => {
+    const all = ["read", "build", "manage"] as ("read" | "build" | "manage")[];
+    const { suggestionId } = await saveStoreDraft(await edited((d) => { d.tagline = "Late"; }), OTHER) as { suggestionId: string };
+    const approve = { suggestion_id: suggestionId, confirm_name: "Glow Lamp", decision: "approve" };
+    state.product_change_suggestions.forEach((row) => { row.store_id = STORE_ID; });
+    expect((await assistant("decide_product_suggestion", approve, all)).isError).toBe(true);
+    state.product_change_suggestions.forEach((row) => { row.store_id = OTHER; });
+    product().revision += 1;
+    expect((await assistant("list_product_suggestions", {}, all)).structuredContent).toMatchObject({ suggestions: [{ can_approve: false }] });
+    expect((await assistant("decide_product_suggestion", approve, all)).content[0].text).toMatch(/changed after/);
+    expect(product().tagline).not.toBe("Late");
   });
   it("refuses a broken change, signed-out visitors and other workspaces", async () => {
     await expect(saveStoreDraft(await edited((d) => { d.variants = []; }), OTHER)).rejects.toMatchObject({ status: 400 });

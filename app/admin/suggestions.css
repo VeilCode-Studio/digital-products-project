@@ -27,13 +27,25 @@
 .cs-dialog [data-slot="alert-dialog-title"] { font-size: 17px; font-weight: 600; }
 .cs-dialog [data-slot="alert-dialog-description"] { font-size: 14px; line-height: 1.6; }
 .cs-dialog button { font-size: 13.5px; }
+.cs-history { padding: 18px 26px 20px; }
+.cs-list + .cs-history { border-top: 1px solid #e6e9f0; }
+.cs-history h3 { margin: 0 0 6px; color: #20232b; font-size: 13.5px; font-weight: 600; }
+.cs-history ul { margin: 0; padding: 0; list-style: none; }
+.cs-history li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid #eef0f5; font-size: 13.5px; }
+.cs-history li:last-child { padding-bottom: 0; border-bottom: 0; }
+.cs-history a { flex: 1 1 200px; min-width: 0; color: #20232b; font-weight: 550; }
+.cs-history a:hover { color: #2f55e8; }
+.cs-history small { display: inline-flex; align-items: center; gap: 5px; color: #5b6475; font-size: 12.5px; }
+.cs-history .is-yes, .cs-history .is-no { min-width: 74px; padding: 3px 9px; text-align: center; border-radius: 7px; font-size: 12px; font-weight: 550; }
+.cs-history .is-yes { background: #e7f6ec; color: #17663a; }
+.cs-history .is-no { background: #f0f2f6; color: #4a5263; }
 .cs-in-editor { margin-bottom: 18px; }
 .cs-reminder { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 20px; padding: 13px 18px; border: 1px solid #cfdaf9; border-radius: 12px; background: #f3f6ff; color: #20232b; font-size: 14px; }
 .cs-reminder svg { flex: none; color: #2f55e8; }
 .cs-reminder span { flex: 1 1 240px; }
 .cs-reminder a { color: #2f55e8; font-weight: 600; }
 @media (max-width: 640px) {
-  .cs-list { padding: 16px; }
+  .cs-list, .cs-history { padding: 16px; }
   .cs-card { padding: 16px; }
   .cs-card footer .button { flex: 1 1 130px; justify-content: center; }
 }

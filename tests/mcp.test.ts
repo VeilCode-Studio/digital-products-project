@@ -240,6 +240,10 @@ describe("the MCP endpoint", () => {
     expect(readerNames).toEqual(expect.arrayContaining(["list_workspace_apps", "get_printful_overview", "list_ads_tracking", "get_sales_by_source"]));
     expect(readerNames).not.toContain("start_printful_mockups");
     expect(readerNames).not.toContain("search_pinterest_trends");
+    const builder = (await rpc(await connect(["read", "research", "build"]), "tools/list")).body.result!.tools!.map((entry) => entry.name);
+    expect(builder).toContain("suggest_cj_options");
+    expect(builder).not.toContain("list_product_suggestions");
+    expect(builder).not.toContain("decide_product_suggestion");
     expect(await call(readOnly, "get_printful_overview")).toMatchObject({
       isError: true, content: [{ text: expect.stringMatching(/Install the Printful .*app/) }],
     });
@@ -251,7 +255,7 @@ describe("the MCP endpoint", () => {
     const full = await connect(["read", "research", "build", "manage"]);
     const tools = (await rpc(full, "tools/list")).body.result!.tools!;
     const names = tools.map((entry) => entry.name);
-    expect(names).toEqual(expect.arrayContaining(["list_printful_catalog", "create_printful_product_draft", "search_pinterest_trends", "create_pinterest_pin_draft"]));
+    expect(names).toEqual(expect.arrayContaining(["decide_product_suggestion", "list_printful_catalog", "create_printful_product_draft", "search_pinterest_trends", "create_pinterest_pin_draft"]));
     expect(tools.find((entry) => entry.name === "start_printful_mockups")).toMatchObject({
       inputSchema: { properties: { placements: { items: { properties: { position: { properties: {
         width: { description: expect.stringContaining("inches") }, height: { description: expect.stringContaining("inches") },

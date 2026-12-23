@@ -24,6 +24,8 @@ export type ProductChangeSuggestion = {
   id: string; store_id: string; product_id: string; connection_id: string | null; revision: number;
   document: unknown; costs: unknown; note: string; status: "pending" | "approved" | "declined" | "replaced";
   created_at: string; decided_at: string | null;
+  /** The assistant that decided, by name; null when the merchant did it in the admin. */
+  decided_by: string | null;
 };
 export type McpScope = "read" | "research" | "build" | "manage";
 export type McpClient = {
@@ -462,7 +464,7 @@ export type Database = {
       product_change_suggestions: {
         Row: ProductChangeSuggestion;
         Insert: Pick<ProductChangeSuggestion, "store_id" | "product_id" | "revision" | "document"> & Partial<ProductChangeSuggestion>;
-        Update: Partial<Pick<ProductChangeSuggestion, "status" | "decided_at">>;
+        Update: Partial<Pick<ProductChangeSuggestion, "status" | "decided_at" | "decided_by">>;
         Relationships: [];
       };
       stock_alerts: {

@@ -46,7 +46,7 @@ export default async function AuthorizePage({ searchParams }: Props) {
             <span><b>{SCOPE_LABELS[scope].title}</b><small>{SCOPE_LABELS[scope].text}</small></span>
           </label>)}
         </fieldset>
-        <p className="oauth-note">Publishing and deletion require the separate Publish &amp; delete stores permission. Assistants cannot charge customers, refund payments or change account settings. Every tool action is logged.</p>
+        <p className="oauth-note">Publishing, approving changes to live products and deletion require the separate Publish &amp; delete stores permission. Assistants cannot charge customers, refund payments or change account settings. Every tool action is logged.</p>
         <div className="oauth-actions">
           <button className="oauth-button secondary" name="decision" value="deny">Cancel</button>
           <button className="oauth-button primary" name="decision" value="approve">Connect</button>
