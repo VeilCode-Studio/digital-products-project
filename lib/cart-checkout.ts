@@ -6,6 +6,9 @@ import { getEnv } from "./env";
 import { getStripe } from "./stripe";
 import { getStore, getPublishedProductById, snapshotProduct } from "./catalog";
 import { paymentContext, stripeOptions } from "./payment-connections";
+import { createBrandedSession } from "./checkout-branding";
+import { siteIconSource } from "./site-icons";
+import { checkoutEstimate } from "./delivery-days";
 import { checkoutTax, lineTaxCode, TAX_CODES, TAX_EXCLUSIVE } from "./tax";
 import { stockProblem } from "./stock";
 import { publishedSite } from "./store-sites";
@@ -316,8 +319,8 @@ export async function startCartCheckout(
       if (live) {
         const quote = await quoteShipping(storeId, country, quoteLines, settings, free);
         snapshot.shippingAmount = quote.amount;
-        minDays = quote.minDays;
-        maxDays = quote.maxDays;
+        minDays = quote.minDays ?? 0;
+        maxDays = quote.maxDays ?? 0;
       }
     }
     if (free) snapshot.shippingAmount = 0;
@@ -384,7 +387,9 @@ export async function startCartCheckout(
     // Sales tax and VAT on top of prices, when the owner collects it (lib/tax.ts).
     tax = await checkoutTax(context),
     taxed = tax ? TAX_EXCLUSIVE : {};
-  const session = await stripe.checkout.sessions.create(
+  const session = await createBrandedSession(
+    stripe,
+    { name: s.brand, ...(site.id ? { icon: { kind: "site" as const, id: site.id, source: siteIconSource(site) } } : {}) },
     {
       mode: "payment",
       line_items: s.lines.map((l) => ({
@@ -418,10 +423,7 @@ export async function startCartCheckout(
                     amount: shipping.amount,
                     currency: s.currency,
                   },
-                  delivery_estimate: {
-                    minimum: { unit: "business_day", value: shipping.minDays },
-                    maximum: { unit: "business_day", value: shipping.maxDays },
-                  },
+                  ...checkoutEstimate(shipping, s.physical?.processingDays),
                   metadata: { rate_id: shipping.rateId },
                   ...taxed,
                   ...(tax ? { tax_code: TAX_CODES.shipping } : {}),

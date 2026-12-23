@@ -17,6 +17,7 @@ import { leftForFreeShipping, type FreeShipping } from "@/lib/free-shipping";
 import { pinterestCartData, trackPinterest } from "@/components/storefront/pinterest";
 import { trackAds } from "@/components/storefront/tiktok";
 import { ShipToSelect, useDelivery } from "@/components/storefront/delivery";
+import { businessDays } from "@/lib/delivery-days";
 import { US_ONLY, type DeliveryOptions } from "@/lib/shipping-countries";
 
 // The shopper's bag and saved items for one storefront. Both live in this browser only (no account
@@ -407,7 +408,7 @@ export function StoreCartProvider({
                     <p aria-live="polite">
                       {shipping.loading ? "Checking the delivery price…"
                         : shipping.error ? <>{shipping.error} <button type="button" className="catalog-text-button" onClick={shipping.retry}>Try again</button></>
-                          : shipping.quote ? <><span>Delivery {shipping.quote.minDays}–{shipping.quote.maxDays} business days</span><strong>{shipping.quote.amount ? money(shipping.quote.amount, "usd") : "Free"}</strong></>
+                          : shipping.quote ? <><span>{shipping.quote.minDays && shipping.quote.maxDays ? `Arrives in ${businessDays({ min: shipping.quote.minDays, max: shipping.quote.maxDays })}` : "Delivery"}</span><strong>{shipping.quote.amount ? money(shipping.quote.amount, "usd") : "Free"}</strong></>
                             : null}
                     </p>
                   </div>

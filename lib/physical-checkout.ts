@@ -9,7 +9,10 @@ import { bindCheckoutSession, findCheckout } from "./checkout";
 import { paymentContext, stripeOptions } from "./payment-connections";
 import { checkoutTax, lineTaxCode, TAX_CODES, TAX_EXCLUSIVE } from "./tax";
 import { stockProblem } from "./stock";
-import { parseBrand, statementSuffix } from "./store-themes";
+import { parseBrand, statementSuffix, type Brand } from "./store-themes";
+import { createBrandedSession } from "./checkout-branding";
+import { brandIconSource } from "./site-icons";
+import { checkoutEstimate } from "./delivery-days";
 import { discountedUnit, offerFor, parseStorePage, storePageReadiness, type QuantityOffer } from "./store-page";
 import { parseStorePolicies, storeReadinessProblems } from "./store-policies";
 import { publicOptions, storefrontMediaBase, variantLabel } from "./storefront";
@@ -142,7 +145,7 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
         supplierUrl: variant.supplier_url, supplierSku: variant.supplier_sku,
       }],
       shippingOptions: quote
-        ? [{ rateId: "supplier", name: free || !quote.amount ? "Free shipping" : "Standard delivery", amount: free ? 0 : quote.amount, minDays: quote.minDays, maxDays: quote.maxDays }]
+        ? [{ rateId: "supplier", name: free || !quote.amount ? "Free shipping" : "Standard delivery", amount: free ? 0 : quote.amount, minDays: quote.minDays ?? 0, maxDays: quote.maxDays ?? 0 }]
         : rates.map((rate) => free && rate.id === cheapest.id
           ? { rateId: rate.id, name: rate.amount === 0 ? rate.name : "Free shipping", amount: 0, minDays: rate.min_days, maxDays: rate.max_days }
           : { rateId: rate.id, name: rate.name, amount: rate.amount, minDays: rate.min_days, maxDays: rate.max_days }),
@@ -178,7 +181,11 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
   // Sales tax and VAT on top of prices, when the owner collects it (lib/tax.ts).
   const tax = await checkoutTax(context);
   const taxed = tax ? TAX_EXCLUSIVE : {};
-  const session = await stripe.checkout.sessions.create({
+  let look: Partial<Brand> = {};
+  try { look = parseBrand(product.brand, storeId, product.id); } catch { /* The name saved with the order is enough. */ }
+  const session = await createBrandedSession(stripe, {
+    name: snapshot.brand.name, icon: { kind: "store", id: product.id, source: brandIconSource(look, product.name) },
+  }, {
     mode: "payment", ui_mode: "hosted_page", adaptive_pricing: { enabled: false },
     line_items: [{
       quantity: item.quantity,
@@ -198,7 +205,7 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
       shipping_rate_data: {
         type: "fixed_amount", display_name: option.name,
         fixed_amount: { amount: option.amount, currency: snapshot.currency },
-        delivery_estimate: { minimum: { unit: "business_day", value: option.minDays }, maximum: { unit: "business_day", value: option.maxDays } },
+        ...checkoutEstimate(option, snapshot.processingDays),
         metadata: { rate_id: option.rateId },
         ...taxed,
         ...(tax ? { tax_code: TAX_CODES.shipping } : {}),
