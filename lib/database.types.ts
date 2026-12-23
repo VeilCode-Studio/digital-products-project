@@ -19,6 +19,12 @@ import type { ResearchProduct } from "./research.types";
 import type { StoreDomain } from "./domain-types";
 import type { DomainPurchase } from "./domain-purchase.types";
 // Mirrors the migrations. Keep these types with the schema.
+/** A change an assistant suggested to a live product, waiting for the merchant (lib/change-suggestions.ts). */
+export type ProductChangeSuggestion = {
+  id: string; store_id: string; product_id: string; connection_id: string | null; revision: number;
+  document: unknown; costs: unknown; note: string; status: "pending" | "approved" | "declined" | "replaced";
+  created_at: string; decided_at: string | null;
+};
 export type McpScope = "read" | "research" | "build" | "manage";
 export type McpClient = {
   client_id: string;
@@ -451,6 +457,12 @@ export type Database = {
         Row: { id: string; store_id: string; name: string; section: unknown; created_at: string };
         Insert: { store_id: string; name: string; section: unknown; id?: string; created_at?: string };
         Update: Partial<{ name: string; section: unknown }>;
+        Relationships: [];
+      };
+      product_change_suggestions: {
+        Row: ProductChangeSuggestion;
+        Insert: Pick<ProductChangeSuggestion, "store_id" | "product_id" | "revision" | "document"> & Partial<ProductChangeSuggestion>;
+        Update: Partial<Pick<ProductChangeSuggestion, "status" | "decided_at">>;
         Relationships: [];
       };
       stock_alerts: {

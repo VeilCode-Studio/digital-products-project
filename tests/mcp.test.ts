@@ -509,7 +509,7 @@ describe("the MCP endpoint", () => {
     const live = seedProduct({ kind: "physical", slug: "live-one", status: "published" });
     const refused = await call(token, "save_store_draft", { document: { ...document, id: live.id } });
     expect(refused.isError).toBe(true);
-    expect(refused.content![0].text).toContain("live");
+    expect(state.products.find((product) => product.id === live.id)).toEqual(live);
   });
 });
 

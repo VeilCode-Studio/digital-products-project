@@ -41,6 +41,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { SuggestionCard, sendDecision } from "@/components/change-suggestions";
+import type { SuggestionReview } from "@/lib/change-suggestions-shared";
 import { MediaProvider } from "./media";
 import { MediaGallery } from "./media-gallery";
 import { EditorApps, EditorProducts, PageBuilder } from "./page-builder";
@@ -165,8 +167,16 @@ function ConfirmDialog({
   );
 }
 
-export function StoreEditor({ data, apps = null, liveUrl, feedUrl }: {
+/** The suggestion as unsaved edits: stock is compared with what this page loaded, and shipping rates stay as they are. */
+function settleSuggested(draft: Draft, baseline: Draft): Draft {
+  const seen = new Map(baseline.variants.map((variant) => [variant.id, variant.stockSeen]));
+  return { ...draft, status: baseline.status, profiles: baseline.profiles, variants: draft.variants.map((variant) => ({ ...variant, stockSeen: seen.get(variant.id) ?? null })) };
+}
+
+export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, feedUrl }: {
   data: StoreEditorData;
+  /** A change an assistant suggested to this live product, waiting for the owner. */
+  suggestion?: SuggestionReview | null;
   /** Installed apps (lib/apps.ts). */
   apps?: readonly AppKey[] | null;
   /** The store's public address when it loaded: its custom domain, or its page on the platform. */
@@ -194,6 +204,9 @@ export function StoreEditor({ data, apps = null, liveUrl, feedUrl }: {
   const [reveal, setReveal] = useState<{ section: number; at: number } | null>(
     null,
   );
+  const [suggested, setSuggested] = useState(suggestion);
+  // The suggestion was opened here to edit: saving it settles it.
+  const [usingSuggestion, setUsingSuggestion] = useState(false);
   const [previewVersion, setPreviewVersion] = useState(0);
   const [confirm, setConfirm] = useState<"discard" | "unpublish" | null>(null);
   const [restorable, setRestorable] = useState<Backup | null>(null);
@@ -428,6 +441,10 @@ export function StoreEditor({ data, apps = null, liveUrl, feedUrl }: {
           const changed = sent.variants.filter((variant) => before.has(variant.id) && before.get(variant.id) !== variant.supplierSku).map((variant) => variant.id);
           void fetch("/api/admin/suppliers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "record-costs", productId, changed }) }).catch(() => {});
         }
+        if (usingSuggestion && suggested) {
+          setUsingSuggestion(false); setSuggested(null);
+          void sendDecision(suggested.id, "used").catch(() => {});
+        }
         setBaseline(settleStock(sent));
         writeBackup(productId, null);
         setDraft((current) => settleStock({ ...current, status }));
@@ -467,6 +484,8 @@ export function StoreEditor({ data, apps = null, liveUrl, feedUrl }: {
       problems,
       draft,
       baseline.variants,
+      suggested,
+      usingSuggestion,
       productId,
       revision,
       changedProfiles,
@@ -604,6 +623,22 @@ export function StoreEditor({ data, apps = null, liveUrl, feedUrl }: {
             </Button>
           </div>
         </header>
+
+        {suggested && !usingSuggestion && (
+          <div className="cs-in-editor">
+            <SuggestionCard
+              review={{ ...suggested, outOfDate: suggested.outOfDate || revision !== data.product.revision }}
+              blocked={dirty ? "Save or discard your own changes first." : undefined}
+              onDone={() => setSuggested(null)}
+              onEdit={() => {
+                const { document } = suggested;
+                setDraft(settleSuggested(toDraft({ ...data, product: { ...data.product, ...(document as Partial<StoreEditorData["product"]>), id: productId }, variants: document.variants as StoreEditorData["variants"] }), baseline));
+                setUsingSuggestion(true);
+                toast("The suggestion is open below", { description: "Nothing is saved yet. Change what you like, then save." });
+              }}
+            />
+          </div>
+        )}
 
         {restorable && (
           <div className="se-restore" role="status">
@@ -1008,6 +1043,7 @@ export function StoreEditor({ data, apps = null, liveUrl, feedUrl }: {
           confirm="Discard changes"
           onConfirm={() => {
             setDraft(baseline);
+            setUsingSuggestion(false);
             setError(null);
             setConfirm(null);
             writeBackup(productId, null);

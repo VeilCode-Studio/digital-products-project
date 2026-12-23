@@ -90,6 +90,7 @@ export const state = {
   gift_cards: [] as Row[],
   gift_card_redemptions: [] as Row[],
   workspace_apps: [] as Row[],
+  product_change_suggestions: [] as Row[],
   printful_connections: [] as Row[],
   printful_mockup_jobs: [] as Row[],
   printful_products: [] as Row[],
@@ -272,6 +273,7 @@ function rows(table: string): Row[] {
       "rate_limits",
       "saved_sections",
       "stock_alerts",
+      "product_change_suggestions",
     ].includes(table)
   )
     throw new Error(`Unexpected table: ${table}`);

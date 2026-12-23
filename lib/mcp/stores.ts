@@ -3,13 +3,14 @@ import { productPath } from "../storefront-paths";
 import "server-only";
 import { HttpError } from "../http";
 import { getCatalogProduct } from "../catalog";
+import { suggestChange } from "../change-suggestions";
 import { importStoreMediaBytes, loadStoreEditor, saveStore } from "../manage-stores";
 import { THEMES } from "../store-themes";
 import { ICONS } from "../store-page";
 
 // Physical product stores for assistants (scope "build"). An assistant reads a store as one editable
 // document, changes it, and saves it back through the editor's own saveStore, so every rule the editor
-// enforces still applies. Only drafts can be changed; publishing stays with the owner in the admin.
+// enforces still applies. A draft is saved; a change to a live store waits for the merchant to approve it.
 
 async function draftStore(id: unknown, storeId: string) {
   if (typeof id !== "string" || !/^[a-z0-9][a-z0-9-]{0,99}$/.test(id)) throw new HttpError(404, "That store doesn't exist.");
@@ -34,7 +35,8 @@ export async function editableStore(id: string, storeId = STORE_ID) {
     },
     otherProfiles: data.profiles.filter((profile) => profile.id !== data.product.shippingProfileId).map((profile) => ({ id: profile.id, name: profile.name })),
     status: data.product.status,
-    editable: data.product.status === "draft",
+    editable: true,
+    ...(data.product.status === "draft" ? {} : { live: "Shoppers can buy this now. Saving it sends your changes to the merchant to approve; the live product stays as it is until they do." }),
     pageProblem: data.pageProblem,
     media: data.media.map((file) => ({ path: file.path, kind: file.kind, url: data.mediaBase + file.path })),
     editorUrl: `/admin/products/${data.product.id}#product`,
@@ -52,17 +54,17 @@ export async function publishPhysicalProduct(id: string, storeId = STORE_ID) {
   return saveStore({ ...document, profiles: [], status: "published" }, storeId);
 }
 
-/** Saves the whole document as a draft. Refuses live stores. */
-export async function saveStoreDraft(document: Record<string, unknown>, storeId = STORE_ID) {
+/** Saves the whole document as a draft; for a live store, keeps it as a suggestion for the merchant to approve. */
+export async function saveStoreDraft(document: Record<string, unknown>, storeId = STORE_ID, connectionId: string | null = null, note = "") {
   const product = await draftStore(document.id, storeId);
-  if (product.status !== "draft") throw new HttpError(403, "This store is live. Assistants can only change draft stores: edit it in the admin.");
+  if (product.status !== "draft") return suggestChange(storeId, connectionId, document, note);
   const result = await saveStore({ ...document, status: "draft" }, storeId);
   return { revision: result.revision, slug: result.slug, status: result.status, previewUrl: `${productPath({ ...product, slug: result.slug })}?preview=1`, editorUrl: `/admin/products/${product.id}#product` };
 }
 
 export async function addStoreMedia(productId: string, bytes: Uint8Array, storeId = STORE_ID) {
   const product = await draftStore(productId, storeId);
-  if (product.status !== "draft") throw new HttpError(403, "This store is live. Add media to it in the admin.");
+  // A new file only joins the media library: a live page shows it once a change using it is approved.
   const file = await importStoreMediaBytes(product.id, bytes, storeId);
   return { path: file.path, kind: file.kind, url: file.url, use: `Put {"path":"${file.path}","kind":"${file.kind}","alt":"…","poster":null} in a section's media, or the path in a variant's image_path or brand.logoPath, then save the draft.` };
 }

@@ -11,7 +11,10 @@ import { AccountsView } from "@/components/connections/accounts-view";
 import { SuppliersView } from "@/components/connections/suppliers-view";
 import { supplierSummary } from "@/lib/suppliers";
 import { AssistantCluster } from "@/components/connections/assistant-cluster";
+import { SuggestionsPanel } from "@/components/change-suggestions";
+import { listSuggestions } from "@/lib/change-suggestions";
 import "../../connections.css";
+import "../../suggestions.css";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Connections" };
@@ -33,7 +36,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
           <h1>Connections</h1>
           <p>{tab === "accounts"
             ? "Payments, print on demand, Pinterest and suppliers: every account PodStore works with, in one place."
-            : "Let Claude, ChatGPT, Gemini and their command-line tools read the store, research products and build drafts."}</p>
+            : "Let Claude, ChatGPT, Gemini and their command-line tools read the store, research products, build drafts and suggest changes for you to approve."}</p>
         </div>
         <AssistantCluster />
       </div>
@@ -51,6 +54,6 @@ async function accounts(storeId: string) {
 }
 
 async function assistants(storeId: string) {
-  const [connections, activity, enabled] = await Promise.all([listConnections(storeId), recentActivity(60, storeId), featureEnabled("assistants")]);
-  return <ConnectionsView enabled={enabled} endpoint={mcpResource()} initialConnections={connections} activity={activity} />;
+  const [connections, activity, enabled, reviews] = await Promise.all([listConnections(storeId), recentActivity(60, storeId), featureEnabled("assistants"), listSuggestions(storeId).catch(() => [])]);
+  return <><SuggestionsPanel reviews={reviews} /><ConnectionsView enabled={enabled} endpoint={mcpResource()} initialConnections={connections} activity={activity} /></>;
 }

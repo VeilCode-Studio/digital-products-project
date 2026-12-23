@@ -1,0 +1,39 @@
+/* Changes assistants suggest to live products (components/change-suggestions.tsx). */
+.admin-shell .cs-panel { margin-bottom: 26px; }
+.cs-list { display: grid; gap: 14px; padding: 22px 26px 26px; }
+.cs-card { min-width: 0; padding: 18px 20px; border: 1px solid #dfe4ee; border-radius: 12px; background: #fff; color: #20232b; }
+.cs-card header { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 18px; }
+.cs-card header strong { display: block; font-size: 15px; font-weight: 600; }
+.cs-card small { display: block; margin-top: 2px; color: #5b6475; font-size: 12px; font-weight: 400; line-height: 1.45; }
+.cs-card header ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cs-card header li { padding: 4px 9px; border-radius: 7px; background: #edf2ff; color: #2745b8; font-size: 12px; font-weight: 550; }
+.cs-card header li.is-warn { background: #fff3dc; color: #8a4b08; }
+.cs-card .cs-note, .cs-card .cs-warn { display: flex; gap: 9px; margin: 14px 0 0; font-size: 13px; line-height: 1.6; }
+.cs-note { color: #3f4656; }
+.cs-warn { color: #8a4b08; }
+.cs-note > svg, .cs-warn > svg { flex: none; margin-top: 3px; }
+.cs-table { margin-top: 14px; overflow-x: auto; }
+.cs-table table { width: 100%; border-collapse: collapse; }
+.cs-table th { padding: 8px 12px 8px 0; border-bottom: 1px solid #e6e9f0; color: #5b6475; font-size: 12px; font-weight: 550; text-align: left; white-space: nowrap; }
+.cs-table td { padding: 10px 12px 10px 0; border-bottom: 1px solid #eef0f5; font-size: 13.5px; vertical-align: top; }
+.cs-table td strong { font-weight: 600; }
+.cs-table .is-low { color: #b42318; }
+.cs-more { margin-top: 10px; padding: 4px 0; border: 0; background: none; color: #2f55e8; font-size: 13px; font-weight: 550; }
+.cs-more:hover { text-decoration: underline; text-underline-offset: 3px; }
+.cs-card footer { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.cs-card footer .button { margin: 0; }
+/* Opens outside the admin shell, so it needs the font said again. */
+.cs-dialog { font-family: var(--font-mona), system-ui, -apple-system, "Segoe UI", sans-serif; }
+.cs-dialog [data-slot="alert-dialog-title"] { font-size: 17px; font-weight: 600; }
+.cs-dialog [data-slot="alert-dialog-description"] { font-size: 14px; line-height: 1.6; }
+.cs-dialog button { font-size: 13.5px; }
+.cs-in-editor { margin-bottom: 18px; }
+.cs-reminder { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 20px; padding: 13px 18px; border: 1px solid #cfdaf9; border-radius: 12px; background: #f3f6ff; color: #20232b; font-size: 14px; }
+.cs-reminder svg { flex: none; color: #2f55e8; }
+.cs-reminder span { flex: 1 1 240px; }
+.cs-reminder a { color: #2f55e8; font-weight: 600; }
+@media (max-width: 640px) {
+  .cs-list { padding: 16px; }
+  .cs-card { padding: 16px; }
+  .cs-card footer .button { flex: 1 1 130px; justify-content: center; }
+}
