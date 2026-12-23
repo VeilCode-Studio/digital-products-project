@@ -122,16 +122,15 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
     const settings = parseShippingSettings((await getStore(storeId))?.shipping_settings);
     const offered = shipsTo(settings);
     if (!offered.includes(country)) throw new HttpError(409, `This store doesn't deliver to ${inCountry(country)}.`);
-    // Priced live by the supplier abroad, and in the US when the store chose that: one delivery option.
-    const quote = country !== "US" || settings.usLive
-      ? await quoteShipping(storeId, country, [{ name: product.name, profileId: product.shipping_profile_id, quantity: input.quantity, supplierSku: variant.supplier_sku, supplierUrl: variant.supplier_url }], settings)
-      : null;
-
     // A bundle tier the quantity reaches discounts every unit; the browser's own maths is never trusted.
     const offer = offerFor(offers, input.quantity);
     const unitAmount = discountedUnit(variant.price_amount, offer);
     // The Free-shipping goal app: an order whose goods reach the store's amount gets its cheapest rate free.
     const free = country === "US" && !!goal && !product.storefront_id && shipsFree(unitAmount * input.quantity, goal) && (await shopperApps(storeId)).includes("free_shipping");
+    // Priced live by the supplier abroad, and in the US when the store chose that: one delivery option.
+    const quote = country !== "US" || settings.usLive
+      ? await quoteShipping(storeId, country, [{ name: product.name, profileId: product.shipping_profile_id, quantity: input.quantity, supplierSku: variant.supplier_sku, supplierUrl: variant.supplier_url }], settings, free)
+      : null;
     const cheapest = rates.reduce((low, rate) => (rate.amount < low.amount ? rate : low), rates[0]);
     const snapshot: PhysicalSnapshot = {
       brand: { name: brand.name || product.name, supportEmail: brand.supportEmail },

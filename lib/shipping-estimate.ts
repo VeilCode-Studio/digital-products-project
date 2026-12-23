@@ -43,10 +43,11 @@ export async function estimateShipping(storeId: string, storefrontId: string | u
   if (!lines.length) return { countries, country, quote: null };
   if (storefrontId) goal = (await publishedSite(storeId, storefrontId))?.freeShipping ?? undefined;
 
-  const quote: ShippingQuote = await quoteShipping(storeId, country, lines, settings)
+  const free = country === "US" && shipsFree(goods, goal);
+  const quote: ShippingQuote = await quoteShipping(storeId, country, lines, settings, free)
     .catch((cause) => {
       if (cause instanceof HttpError) throw new HttpError(cause.status, cause.message, { country, countries });
       throw new HttpError(503, `We couldn't price delivery to ${inCountry(country)} just now.`, { country, countries });
     });
-  return { countries, country, quote: country === "US" && shipsFree(goods, goal) ? { ...quote, amount: 0 } : quote };
+  return { countries, country, quote: free ? { ...quote, amount: 0 } : quote };
 }

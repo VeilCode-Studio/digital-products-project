@@ -300,19 +300,6 @@ export async function startCartCheckout(
         }
       }
     }
-    if (physical.items.length) {
-      const offered = shipsTo(settings);
-      if (!offered.includes(country))
-        throw new HttpError(409, `This store doesn't deliver to ${inCountry(country)}.`);
-      // A store that delivers abroad records where each order was meant to go.
-      if (offered.length > 1) physical.country = country;
-      if (live) {
-        const quote = await quoteShipping(storeId, country, quoteLines, settings);
-        snapshot.shippingAmount = quote.amount;
-        minDays = quote.minDays;
-        maxDays = quote.maxDays;
-      }
-    }
     const amount = snapshot.lines.reduce(
       (n, l) => n + l.unitAmount * l.quantity,
       0,
@@ -320,6 +307,19 @@ export async function startCartCheckout(
     // The Free-shipping goal app: the bag's goods reached the storefront's amount (lib/free-shipping.ts).
     // The goal is a US offer; delivery abroad is free only where the store says so (lib/shipping-quote.ts).
     const free = country === "US" && snapshot.currency === "usd" && shipsFree(amount, site.freeShipping);
+    if (physical.items.length) {
+      const offered = shipsTo(settings);
+      if (!offered.includes(country))
+        throw new HttpError(409, `This store doesn't deliver to ${inCountry(country)}.`);
+      // A store that delivers abroad records where each order was meant to go.
+      if (offered.length > 1) physical.country = country;
+      if (live) {
+        const quote = await quoteShipping(storeId, country, quoteLines, settings, free);
+        snapshot.shippingAmount = quote.amount;
+        minDays = quote.minDays;
+        maxDays = quote.maxDays;
+      }
+    }
     if (free) snapshot.shippingAmount = 0;
     if (physical.items.length) {
       physical.shippingOptions = [
