@@ -1,5 +1,4 @@
 import "server-only";
-import { getStore } from "./catalog";
 import { senderName } from "./physical-email";
 import { randomBytes } from "node:crypto";
 import { Resend } from "resend";
@@ -11,6 +10,8 @@ import { STORE_ID } from "./store-config";
 import { hashToken, issueToken, MAX_DOWNLOADS, TOKEN_LIFETIME_DAYS } from "./tokens";
 import type { CatalogProduct } from "./catalog.types";
 import { emailButton } from "./email-button";
+import { ownStorefront, shopIdentity, type ShopIdentity } from "./shop-identity";
+import { buildConfirmEmail } from "./subscription-email";
 
 // The email list. A visitor leaves an email for a free download the owner picks (stores.gift_product_id);
 // the download link arrives by email, so every address on the list is real. Marketing emails are a
@@ -93,13 +94,15 @@ function escape(value: string) {
   return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
 }
 
-export const unsubscribeUrl = (token: string) => {
+/** Always on the platform address, so the link keeps working if a shop later drops its domain. `shop` is who the email is from. */
+export const unsubscribeUrl = (token: string, shop?: string | null) => {
   const url = new URL("/unsubscribe", getEnv().APP_URL);
   url.searchParams.set("token", token);
+  if (shop) url.searchParams.set("shop", shop);
   return url.toString();
 };
 
-async function sendGiftEmail(subscriber: Subscriber, gift: Gift, token: string) {
+async function sendGiftEmail(subscriber: Subscriber, gift: Gift, token: string, storefrontId: string | null) {
   const env = getEnv();
   const deployment = getDeployment();
   if (!deployment.production && !emailAllowed(subscriber.email, deployment.emailAllowlist)) {
@@ -108,13 +111,14 @@ async function sendGiftEmail(subscriber: Subscriber, gift: Gift, token: string) 
   }
   const download = new URL("/api/free-download", env.APP_URL);
   download.searchParams.set("token", token);
-  const unsubscribe = subscriber.marketing_consent ? unsubscribeUrl(subscriber.unsubscribe_token) : null;
-  const store = subscriber.store_id !== STORE_ID ? await getStore(subscriber.store_id) : null;
-  const message = buildGiftEmail(gift, download.toString(), unsubscribe, store?.name);
+  // From the storefront they asked on, or the workspace; only PodStore's own shop signs as PodStore.
+  const shop = storefrontId || subscriber.store_id !== STORE_ID ? await shopIdentity(subscriber.store_id, storefrontId) : null;
+  const unsubscribe = subscriber.marketing_consent ? unsubscribeUrl(subscriber.unsubscribe_token, shop?.id) : null;
+  const message = buildGiftEmail(gift, download.toString(), unsubscribe, shop?.name);
   const oneClick = new URL("/api/unsubscribe", env.APP_URL);
   oneClick.searchParams.set("token", subscriber.unsubscribe_token);
   const { data, error } = await new Resend(env.RESEND_API_KEY).emails.send({
-    from: `${store ? senderName(store.name) : "PodStore"} <orders@mail.veilcode.studio>`, replyTo: store?.support_email || "support@veilcode.studio", to: subscriber.email,
+    from: `${shop ? senderName(shop.name) : "PodStore"} <orders@mail.veilcode.studio>`, replyTo: shop?.supportEmail || "support@veilcode.studio", to: subscriber.email,
     ...message,
     subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,
     // One-click unsubscribe (RFC 8058), which Gmail and Yahoo expect from senders of marketing mail.
@@ -122,6 +126,14 @@ async function sendGiftEmail(subscriber: Subscriber, gift: Gift, token: string) 
   }, { idempotencyKey: `gift-${subscriber.id}-${hashToken(token).slice(0, 16)}`, signal: AbortSignal.timeout(15_000) });
   if (error || !data) throw new HttpError(502, "We couldn't send the email just now. Please try again in a minute.");
   return true;
+}
+
+/**
+ * The storefront a sign-up belongs to. Until someone agrees to marketing emails it follows the latest shop
+ * they signed up on, so they confirm the shop they are looking at; after that it never moves.
+ */
+function joinsStorefront(subscriber: Subscriber | null, storefrontId: string | null) {
+  return storefrontId && !(subscriber?.marketing_consent && subscriber.storefront_id) ? { storefront_id: storefrontId } : {};
 }
 
 /**
@@ -144,8 +156,10 @@ export async function subscribe(body: Record<string, unknown>, storeId = STORE_I
   if (subscriber?.last_sent_at && now.getTime() - Date.parse(subscriber.last_sent_at) < RESEND_COOLDOWN_MS) return { ok: true };
 
   const token = issueToken();
+  const storefrontId = await ownStorefront(body.storefrontId, storeId);
+  const joins = joinsStorefront(subscriber, storefrontId);
   const consent = marketing ? { marketing_consent: true, consent_text: CONSENT_TEXT, consented_at: now.toISOString(), unsubscribed_at: null } : {};
-  const changes = { gift_product_id: gift.id, download_token_hash: token.hash, download_count: 0, token_expires_at: token.expiresAt, last_sent_at: now.toISOString(), updated_at: now.toISOString(), ...consent };
+  const changes = { gift_product_id: gift.id, download_token_hash: token.hash, download_count: 0, token_expires_at: token.expiresAt, last_sent_at: now.toISOString(), updated_at: now.toISOString(), ...joins, ...consent };
   if (subscriber) {
     const { data, error } = await db.from("subscribers").update(changes).eq("id", subscriber.id).select("*").single();
     if (error || !data) throw new HttpError(500, "Something went wrong. Please try again.");
@@ -157,7 +171,7 @@ export async function subscribe(body: Record<string, unknown>, storeId = STORE_I
     if (error || !data) throw new HttpError(500, "Something went wrong. Please try again.");
     subscriber = data as Subscriber;
   }
-  try { await sendGiftEmail(subscriber, gift, token.token); }
+  try { await sendGiftEmail(subscriber, gift, token.token, storefrontId); }
   catch (error) {
     // Let them try again straight away if the email didn't go.
     await db.from("subscribers").update({ last_sent_at: null }).eq("id", subscriber.id);
@@ -221,25 +235,6 @@ export async function listSubscribers(storeId = STORE_ID): Promise<{ subscribers
 export const NEWSLETTER_CONSENT = "Email me about new products and offers. Unsubscribe any time.";
 export const CONFIRM_LIFETIME_DAYS = 7;
 
-function buildConfirmEmail(storeName: string, confirmUrl: string) {
-  return {
-    subject: `Confirm your subscription to ${storeName}`,
-    html: `<div style="font-family:system-ui,sans-serif;color:#171717;line-height:1.6;max-width:560px">
-<p>Someone (hopefully you) asked to get emails from <strong>${escape(storeName)}</strong> about new products and offers.</p>
-${emailButton("Yes, subscribe me", confirmUrl)}
-<p>This link works for ${CONFIRM_LIFETIME_DAYS} days. If you didn't ask for this, ignore this email and you won't hear from us.</p>
-<p>${escape(storeName)}</p>
-</div>`,
-    text: `Someone (hopefully you) asked to get emails from ${storeName} about new products and offers.
-
-Confirm here: ${confirmUrl}
-
-This link works for ${CONFIRM_LIFETIME_DAYS} days. If you didn't ask for this, ignore this email and you won't hear from us.
-
-${storeName}`,
-  };
-}
-
 async function sendConfirmEmail(subscriber: Subscriber, token: string) {
   const env = getEnv();
   const deployment = getDeployment();
@@ -247,25 +242,19 @@ async function sendConfirmEmail(subscriber: Subscriber, token: string) {
     console.warn("Non-production email blocked: recipient is not on EMAIL_ALLOWLIST");
     return false;
   }
-  const store = await getStore(subscriber.store_id).catch(() => null);
-  const name = store?.name || "PodStore";
-  const confirm = new URL("/newsletter/confirm", env.APP_URL);
+  const shop = await shopIdentity(subscriber.store_id, subscriber.storefront_id);
+  // On the shop's own domain when it has one, so the page they land on is the shop they know.
+  const confirm = new URL("/newsletter/confirm", shop.url ?? env.APP_URL);
   confirm.searchParams.set("token", token);
-  const message = buildConfirmEmail(name, confirm.toString());
+  confirm.searchParams.set("shop", shop.id);
+  const message = buildConfirmEmail(shop, subscriber.email, confirm.toString(), CONFIRM_LIFETIME_DAYS);
   const { data, error } = await new Resend(env.RESEND_API_KEY).emails.send({
-    from: `${senderName(name)} <orders@mail.veilcode.studio>`, replyTo: store?.support_email || "support@veilcode.studio", to: subscriber.email,
+    from: `${senderName(shop.name)} <orders@mail.veilcode.studio>`, replyTo: shop.supportEmail || "support@veilcode.studio", to: subscriber.email,
     ...message,
     subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,
   }, { idempotencyKey: `newsletter-${subscriber.id}-${hashToken(token).slice(0, 16)}`, signal: AbortSignal.timeout(15_000) });
   if (error || !data) throw new HttpError(502, "We couldn't send the email just now. Please try again in a minute.");
   return true;
-}
-
-/** The storefront a newsletter form sits on, if it is one of this workspace's; anything else is ignored. */
-async function signupStorefront(raw: unknown, storeId: string) {
-  if (typeof raw !== "string" || !/^[0-9a-f-]{36}$/i.test(raw)) return null;
-  const { data } = await getSupabase().from("storefronts").select("id").eq("id", raw.toLowerCase()).eq("store_id", storeId).is("deleted_at", null).maybeSingle();
-  return (data as { id: string } | null)?.id ?? null;
 }
 
 /**
@@ -278,7 +267,7 @@ export async function subscribeNewsletter(body: Record<string, unknown>, storeId
   const email = body.email.trim().toLowerCase();
   const db = getSupabase();
   const now = new Date();
-  const storefrontId = await signupStorefront(body.storefrontId, storeId);
+  const storefrontId = await ownStorefront(body.storefrontId, storeId);
   const { data: found } = await db.from("subscribers").select("*").eq("store_id", storeId).eq("email", email).maybeSingle();
   let subscriber = found as Subscriber | null;
   // Someone already on the list who signs up on another storefront joins its product list too.
@@ -292,6 +281,7 @@ export async function subscribeNewsletter(body: Record<string, unknown>, storeId
     confirm_token_hash: hashToken(token),
     confirm_expires_at: new Date(now.getTime() + CONFIRM_LIFETIME_DAYS * 86400_000).toISOString(),
     last_sent_at: now.toISOString(), updated_at: now.toISOString(),
+    ...joinsStorefront(subscriber, storefrontId),
   };
   if (subscriber) {
     const { data, error } = await db.from("subscribers").update(changes).eq("id", subscriber.id).select("*").single();
@@ -299,7 +289,7 @@ export async function subscribeNewsletter(body: Record<string, unknown>, storeId
     subscriber = data as Subscriber;
   } else {
     const { data, error } = await db.from("subscribers").insert({
-      store_id: storeId, email, source, unsubscribe_token: randomBytes(24).toString("base64url"), marketing_consent: false, storefront_id: storefrontId, ...changes,
+      store_id: storeId, email, source, unsubscribe_token: randomBytes(24).toString("base64url"), marketing_consent: false, storefront_id: null, ...changes,
     }).select("*").single();
     if (error || !data) throw new HttpError(500, "Something went wrong. Please try again.");
     subscriber = data as Subscriber;
@@ -321,25 +311,24 @@ async function pendingConfirmation(token: unknown) {
 }
 
 /** What the confirmation page shows before the person presses the button; null for a bad or old link. */
-export async function findNewsletterConfirmation(token: unknown): Promise<{ storeName: string } | null> {
+export async function findNewsletterConfirmation(token: unknown): Promise<{ shop: ShopIdentity; email: string } | null> {
   const subscriber = await pendingConfirmation(token);
-  if (!subscriber) return null;
-  const store = await getStore(subscriber.store_id).catch(() => null);
-  return { storeName: store?.name || "this shop" };
+  return subscriber ? { shop: await shopIdentity(subscriber.store_id, subscriber.storefront_id), email: subscriber.email } : null;
 }
 
 /**
  * Confirms a newsletter sign-up. Done with a button press (POST), not by opening the link, so email
- * scanners that open links can't subscribe anyone.
+ * scanners that open links can't subscribe anyone. Returns the shop they joined (for the page that follows),
+ * or null for a bad or old link.
  */
-export async function confirmNewsletter(token: unknown): Promise<boolean> {
+export async function confirmNewsletter(token: unknown): Promise<string | null> {
   const subscriber = await pendingConfirmation(token);
-  if (!subscriber) return false;
+  if (!subscriber) return null;
   const now = new Date().toISOString();
   const { error } = await getSupabase().from("subscribers").update({
     marketing_consent: true, consent_text: NEWSLETTER_CONSENT, consented_at: now, unsubscribed_at: null,
     confirm_token_hash: null, confirm_expires_at: null, updated_at: now,
   }).eq("id", subscriber.id);
   if (error) throw new HttpError(500, "Something went wrong. Please try again.");
-  return true;
+  return subscriber.storefront_id ?? subscriber.store_id;
 }

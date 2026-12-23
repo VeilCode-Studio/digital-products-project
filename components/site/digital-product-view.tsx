@@ -293,7 +293,7 @@ async function DigitalReviews({ product, storeName }: { product: CatalogProduct;
 async function DigitalGift({ product }: { product: CatalogProduct }) {
   const gift = await currentGift(product.store_id).catch(() => null);
   return gift && gift.id !== product.id
-    ? <GiftSignup storeId={product.store_id} name={gift.shortName} tagline={gift.tagline} />
+    ? <GiftSignup storeId={product.store_id} storefrontId={product.storefront_id} name={gift.shortName} tagline={gift.tagline} />
     : null;
 }
 

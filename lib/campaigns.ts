@@ -32,7 +32,7 @@ const BATCH = 100;
 /** One send request stays well inside the function time limit; a larger list continues on the next press. */
 const PER_REQUEST = 1_000;
 
-type Recipient = { id: string; email: string; unsubscribe_token: string; segment: Segment };
+type Recipient = { id: string; email: string; unsubscribe_token: string; storefront_id: string | null; segment: Segment };
 type Person = { id: string; email: string; unsubscribe_token: string; source: string; gift_product_id: string | null; storefront_id: string | null };
 
 function escape(value: string) {
@@ -224,7 +224,7 @@ async function audience(storeId: string): Promise<Recipient[]> {
     history?.kinds.forEach((kind) => kinds.add(kind));
     history?.brands.forEach((brand) => brands.add(brand));
     return {
-      id: person.id, email: person.email, unsubscribe_token: person.unsubscribe_token,
+      id: person.id, email: person.email, unsubscribe_token: person.unsubscribe_token, storefront_id: person.storefront_id,
       segment: { digital: kinds.has("digital"), physical: kinds.has("physical"), buyer: !!history?.buyer, brands: [...brands].sort() },
     };
   });
@@ -250,12 +250,16 @@ export async function audienceSummary(storeId: string): Promise<AudienceSummary>
 
 /**
  * Who an email comes from: a campaign for one storefront goes out under that brand's name, so its
- * customers never hear from the workspace instead. Anything wider uses the workspace's name.
+ * customers never hear from the workspace instead. In anything wider, each person hears from the storefront
+ * they signed up on. The workspace's name is only for people who signed up outside any storefront.
  */
 async function senderFor(campaign: EmailCampaign, storeName: string, storeId: string) {
   const only = campaign.audience?.brands?.length === 1 ? campaign.audience.brands[0] : null;
-  if (!only || only === STANDALONE) return storeName;
-  return (await workspaceBrands(storeId)).find((brand) => brand.id === only)?.name ?? storeName;
+  const names = new Map(only === STANDALONE ? [] : (await workspaceBrands(storeId)).map((brand) => [brand.id, brand.name]));
+  return (signedUpOn: string | null = null) => {
+    const id = only ?? signedUpOn, name = id ? names.get(id) : undefined;
+    return name ? { id, name } : { id: null, name: storeName };
+  };
 }
 
 async function findCampaign(id: unknown, storeId: string) {
@@ -304,9 +308,9 @@ export async function sendTestCampaign(id: unknown, to: unknown, storeId: string
   const { resend, deployment } = mailer();
   if (!deployment.production && !emailAllowed(to, deployment.emailAllowlist)) throw new HttpError(403, "Test emails outside production only go to addresses on the email allowlist.");
   const store = await getStore(storeId);
-  const name = await senderFor(campaign, store.name, storeId);
+  const { id: shop, name } = (await senderFor(campaign, store.name, storeId))();
   const linked = tagCampaignLinks(campaign, await showcaseProducts(campaign.product_ids ?? [], storeId));
-  const message = buildCampaignEmail(linked.campaign, name, unsubscribeUrl("test"), linked.products);
+  const message = buildCampaignEmail(linked.campaign, name, unsubscribeUrl("test", shop), linked.products);
   const { error } = await resend.emails.send({
     from: `${senderName(name)} <orders@mail.veilcode.studio>`, replyTo: store.support_email || "support@veilcode.studio", to: to.trim(),
     ...message, subject: tag(`[Test] ${message.subject}`, deployment),
@@ -341,18 +345,18 @@ export async function sendCampaign(id: unknown, storeId: string) {
   const [store, showcase] = await Promise.all([getStore(storeId), showcaseProducts(campaign.product_ids ?? [], storeId)]);
   const linked = tagCampaignLinks(campaign, showcase);
   const products = linked.products;
-  const name = await senderFor(campaign, store.name, storeId);
-  const from = `${senderName(name)} <orders@mail.veilcode.studio>`;
+  const sender = await senderFor(campaign, store.name, storeId);
   const app = getEnv().APP_URL;
   let sentNow = 0;
   for (let start = 0; start < Math.min(waiting.length, PER_REQUEST); start += BATCH) {
     const group = waiting.slice(start, Math.min(start + BATCH, PER_REQUEST));
     const { error } = await resend.batch.send(group.map((person) => {
-      const message = buildCampaignEmail(linked.campaign, name, unsubscribeUrl(person.unsubscribe_token), products);
+      const { id: shop, name } = sender(person.storefront_id);
+      const message = buildCampaignEmail(linked.campaign, name, unsubscribeUrl(person.unsubscribe_token, shop), products);
       const oneClick = new URL("/api/unsubscribe", app);
       oneClick.searchParams.set("token", person.unsubscribe_token);
       return {
-        from, to: person.email, replyTo: store.support_email || "support@veilcode.studio", ...message, subject: tag(message.subject, deployment),
+        from: `${senderName(name)} <orders@mail.veilcode.studio>`, to: person.email, replyTo: store.support_email || "support@veilcode.studio", ...message, subject: tag(message.subject, deployment),
         headers: { "List-Unsubscribe": `<${oneClick.toString()}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
       };
     }), { idempotencyKey: `campaign-${campaign.id}-${group[0].id}-${group.length}` });

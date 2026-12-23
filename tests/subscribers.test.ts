@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { resetFakes, seedProduct, sendEmail, signUrl, state } from "./fakes";
+import { resetFakes, seedProduct, seedStorefront, sendEmail, signUrl, state } from "./fakes";
+import { renderToStaticMarkup } from "react-dom/server";
 
 const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => jar.has(name) ? { value: jar.get(name) } : undefined, set: vi.fn(), delete: vi.fn() }) }));
@@ -13,6 +14,11 @@ import { GET as exportRoute } from "../app/api/admin/subscribers/export/route";
 import { POST as newsletterRoute } from "../app/api/newsletter/route";
 import { POST as confirmRoute } from "../app/api/newsletter/confirm/route";
 import { CONSENT_TEXT, currentGift, NEWSLETTER_CONSENT } from "../lib/subscribers";
+import { starterSite } from "../lib/store-site";
+import { emailButton } from "../lib/email-button";
+import { siteDomainPath } from "../lib/site-domain-rules";
+import ConfirmPage from "../app/newsletter/confirm/page";
+import UnsubscribePage from "../app/unsubscribe/page";
 
 const ORIGIN = "https://delivery.example.com";
 const post = (body: unknown) => subscribeRoute(new Request(`${ORIGIN}/api/subscribe`, { method: "POST", headers: { "Content-Type": "application/json", origin: ORIGIN }, body: JSON.stringify(body) }));
@@ -126,7 +132,7 @@ describe("the newsletter block (double opt-in)", () => {
 
     const done = await confirm(token);
     expect(done.status).toBe(303);
-    expect(done.headers.get("location")).toBe(`${ORIGIN}/newsletter/confirm?done=1`);
+    expect(done.headers.get("location")).toBe(`${ORIGIN}/newsletter/confirm?done=1&shop=${storeId()}`);
     expect(state.subscribers[0]).toMatchObject({ marketing_consent: true, consent_text: NEWSLETTER_CONSENT, confirm_token_hash: null });
 
     // The link is single-use, and a confirmed address gets no more emails from the form.
@@ -157,5 +163,88 @@ describe("the newsletter block (double opt-in)", () => {
     expect(state.subscribers[0]).toMatchObject({ source: "free-download", marketing_consent: false });
     await confirm(linkIn(1, "/newsletter/confirm").searchParams.get("token")!);
     expect(state.subscribers[0]).toMatchObject({ source: "free-download", marketing_consent: true });
+  });
+});
+
+describe("each shop's own brand on subscription emails and pages", () => {
+  const signup = (body: unknown) => newsletterRoute(new Request(`${ORIGIN}/api/newsletter`, { method: "POST", headers: { "Content-Type": "application/json", origin: ORIGIN }, body: JSON.stringify(body) }));
+  const storeId = () => state.stores[0].id as string;
+  const shops = () => {
+    (state.stores[0] as Record<string, unknown>).name = "Spire Holdings";
+    return { morrow: seedStorefront(starterSite("Morrow & Thread", "catalog"), storeId()), form: seedStorefront(starterSite("Form Studio", "catalog"), storeId()) };
+  };
+  const sent = (call: number) => sendEmail.mock.calls[call][0] as { from: string; subject: string; html: string; text: string };
+  const page = async (Page: typeof ConfirmPage, params: Record<string, string>) => renderToStaticMarkup(await Page({ searchParams: Promise.resolve(params) }));
+  const never = (value: string) => { expect(value).not.toContain("Spire Holdings"); expect(value).not.toContain("PodStore"); expect(value).not.toContain("Dashboard"); };
+
+  it("carries the storefront from the email to the page that follows, never the workspace or PodStore", async () => {
+    const { morrow } = shops();
+    await signup({ email: "a@example.com", storeId: storeId(), storefrontId: morrow.id });
+    const email = sent(0);
+    expect(email.from).toMatch(/^Morrow & Thread </);
+    expect(email.subject).toContain("Morrow & Thread");
+    expect(email.html).toContain("Morrow &amp; Thread");
+    expect(email.html).toContain(`/api/site-icon/site/${morrow.id}/`);
+    expect(email.text).toContain(`/sites/${morrow.id}`);
+    never(email.html); never(email.text);
+
+    const link = linkIn(0, "/newsletter/confirm");
+    const token = link.searchParams.get("token")!;
+    const ask = await page(ConfirmPage, { token });
+    expect(ask).toContain("Get emails from Morrow &amp; Thread?");
+    expect(ask).toContain("a@example.com");
+    never(ask);
+
+    const done = await confirmRoute(new Request(`${ORIGIN}/api/newsletter/confirm?token=${token}`, { method: "POST" }));
+    const params = Object.fromEntries(new URL(done.headers.get("location")!).searchParams);
+    expect(params).toEqual({ done: "1", shop: morrow.id });
+    const after = await page(ConfirmPage, params);
+    expect(after).toContain("on the list");
+    expect(after).toContain(`/sites/${morrow.id}`);
+    never(after);
+
+    const leave = await page(UnsubscribePage, { token: state.subscribers[0].unsubscribe_token as string });
+    expect(leave).toContain("Morrow &amp; Thread");
+    never(leave);
+  });
+
+  it("follows the shop they signed up on last until they confirm, and never another workspace's", async () => {
+    const { morrow, form } = shops();
+    await signup({ email: "a@example.com", storeId: storeId(), storefrontId: morrow.id });
+    state.subscribers[0].last_sent_at = null;
+    await signup({ email: "a@example.com", storeId: storeId(), storefrontId: form.id });
+    expect(sent(1).from).toMatch(/^Form Studio </);
+    expect(state.subscribers[0].storefront_id).toBe(form.id);
+
+    state.subscribers[0].marketing_consent = true;
+    await signup({ email: "a@example.com", storeId: storeId(), storefrontId: morrow.id });
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+    expect(state.subscribers[0].storefront_id).toBe(form.id);
+
+    const other = seedStorefront(starterSite("Stranger", "catalog"), "6f0f7d1e-0000-4000-8000-000000000009");
+    const leave = await page(UnsubscribePage, { token: state.subscribers[0].unsubscribe_token as string, shop: other.id });
+    expect(leave).toContain("Form Studio");
+    expect(leave).not.toContain("Stranger");
+  });
+
+  it("names a free download after the storefront it was asked for on", async () => {
+    const { morrow } = shops();
+    offerGift();
+    await post({ email: "a@example.com", storefrontId: morrow.id });
+    expect(sent(0).from).toMatch(/^Morrow & Thread </);
+    never(sent(0).html);
+  });
+
+  it("shows a plain page, without PodStore, for a link that says nothing", async () => {
+    never(await page(ConfirmPage, { token: "nope" }));
+    never(await page(UnsubscribePage, { token: "nope" }));
+  });
+
+  it("opens the confirmation page on a shop's own domain, and keeps buttons readable in any colour", () => {
+    for (const path of ["/newsletter/confirm", "/api/newsletter/confirm"]) expect(siteDomainPath(path, storeId())).toBe(path);
+    expect(emailButton("Go", "https://a.example")).toContain('bgcolor="#111111"');
+    expect(emailButton("Go", "https://a.example", { color: "#f7f3ea" })).toContain('bgcolor="#111111"');
+    expect(emailButton("Go", "https://a.example", { color: "#f2b705" })).toMatch(/bgcolor="#f2b705".*color:#111111/);
+    expect(emailButton("Go", "https://a.example", { color: "#1f4d3a" })).toMatch(/bgcolor="#1f4d3a".*color:#ffffff/);
   });
 });

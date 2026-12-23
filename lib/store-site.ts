@@ -24,6 +24,8 @@ export const SITE_FONTS = [
   "outfit",
 ] as const;
 /** Fonts for paragraphs: readable at small sizes. */
+/** The heading fonts with serifs: emails, which can't load a shop's font, use a serif for these. */
+export const SERIF_FONTS: readonly (typeof SITE_FONTS)[number][] = ["fraunces", "playfair", "cormorant", "dmserif"];
 export const SITE_BODY_FONTS = ["inter", "manrope", "jakarta", "dmsans", "outfit", "lora"] as const;
 /** Each font's own name, for menus. */
 export const FONT_NAMES: Record<(typeof SITE_FONTS)[number] | (typeof SITE_BODY_FONTS)[number], string> = {

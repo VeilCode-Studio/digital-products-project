@@ -8,6 +8,7 @@ import { StoreFrame } from "@/components/storefront/store-frame";
 import { AdEvent } from "@/components/storefront/tiktok";
 import { findCheckout } from "@/lib/checkout";
 import { findOrder } from "@/lib/orders";
+import { arrivalDays, businessDays } from "@/lib/delivery-days";
 import { thankYouCode } from "@/lib/thank-you-offers";
 import { ThankYouOffers } from "@/components/site/thank-you-offers";
 import "../storefront.css";
@@ -18,7 +19,7 @@ type Params = { params: Promise<{ slug: string; storeId?: string }>; searchParam
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The paid checkout this page was reached from, for the store's ad pixel. Only ever the purchase's own figures. */
+/** The paid checkout this page was reached from: its delivery time, and what the store's ad pixel reports. Only ever the purchase's own figures. */
 async function purchaseFor(storeProductId: string, ref: unknown, storeId = STORE_ID) {
   if (typeof ref !== "string" || !UUID.test(ref)) return null;
   const checkout = await findCheckout(ref, storeId);
@@ -26,8 +27,11 @@ async function purchaseFor(storeProductId: string, ref: unknown, storeId = STORE
   const order = await findOrder(checkout.stripe_session_id);
   if (!order || order.store_id !== storeId || order.product_id !== storeProductId) return null;
   const item = checkout.physical_snapshot.items[0];
+  const bought = order.physical_snapshot;
   return {
     eventId: checkout.id,
+    // The delivery option this buyer chose, to their country, plus the processing time promised at checkout.
+    arrival: arrivalDays(bought?.shipping, bought?.processingDays ?? { min: 0, max: 0 }),
     params: {
       content_type: "product", currency: checkout.currency.toUpperCase(), value: checkout.amount / 100,
       contents: [{ content_id: item.productId, content_name: item.name, quantity: item.quantity, price: item.unitAmount / 100 }],
@@ -48,14 +52,10 @@ export default async function ThankYouPage({ params, searchParams }: Params) {
     purchaseFor(store.product.id, (await searchParams).ref, store.product.store_id),
     thankYouCode(store.product.store_id).catch(() => null),
   ]);
-  // Total time from ordering: processing (from the store's policies) plus the shipping option's transit time.
-  const processing = store.policies?.processingDays ?? { min: 0, max: 0 };
-  const earliest = store.shipping.length ? processing.min + Math.min(...store.shipping.map((rate) => rate.minDays)) : 0;
-  const latest = store.shipping.length ? processing.max + Math.max(...store.shipping.map((rate) => rate.maxDays)) : 0;
   const steps = [
     { icon: Mail, title: "Confirmation on its way", text: "We've emailed your receipt and order details. Check your spam folder if it isn't there in a few minutes." },
     { icon: PackageCheck, title: "We prepare your order", text: "Your order is packed and handed to the carrier." },
-    { icon: Truck, title: "Tracking by email", text: latest ? `You'll get a tracking link when it ships. Most orders arrive ${earliest}–${latest} business days after ordering, depending on the shipping you chose.` : "You'll get a tracking link as soon as it ships." },
+    { icon: Truck, title: "Tracking by email", text: purchase?.arrival ? `You'll get a tracking link when it ships. Orders like yours usually arrive ${businessDays(purchase.arrival)} after ordering.` : "You'll get a tracking link as soon as it ships." },
   ];
   return (
     <StoreFrame store={store}>

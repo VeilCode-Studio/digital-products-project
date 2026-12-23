@@ -122,6 +122,18 @@ describe("email lists", () => {
     expect((await response.json()).error).toMatch(/lists you chose/);
   });
 
+  it("sends a campaign to everyone under the shop each person signed up on", async () => {
+    const { shop } = workspace();
+    const { campaign } = await (await campaigns({ action: "save", subject: "News", body: "Hello." })).json();
+    await campaigns({ action: "send", id: campaign.id });
+    const batch = sendBatch.mock.calls[0][0] as { to: string; from: string; html: string }[];
+    const bob = batch.find((m) => m.to === "bob@example.com")!, dave = batch.find((m) => m.to === "dave@example.com")!;
+    expect(bob.from).toMatch(/^Morrow </);
+    expect(bob.html).toContain("asked to hear from Morrow about");
+    expect(bob.html).toContain(`shop=${shop.id}`);
+    expect(dave.from).not.toMatch(/^Morrow </);
+  });
+
   it("remembers which storefront a newsletter sign-up came from, only if it is the workspace's own", async () => {
     const { shop } = workspace();
     await subscribeNewsletter({ email: "new@example.com", storefrontId: shop.id }, STORE_ID);

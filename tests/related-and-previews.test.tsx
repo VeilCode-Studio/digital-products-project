@@ -177,7 +177,7 @@ describe("product pages with related products", () => {
 describe("the newsletter form in a preview", () => {
   it("can be tried, and says sign-ups open when the store goes live", async () => {
     const { NewsletterForm } = await import("../components/catalog/product-extras");
-    const html = renderToStaticMarkup(<NewsletterForm preview />);
+    const html = renderToStaticMarkup(<NewsletterForm shopName="Morrow" preview />);
     expect(html).toContain("Preview: sign-ups open when the store goes live.");
     expect(html).not.toContain("disabled");
   });
