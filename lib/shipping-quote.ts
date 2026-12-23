@@ -5,11 +5,13 @@ import { cjConfigured, cjPidFromUrl, cjShippingQuotes, cjVariantPrices, type CjV
 import { matchCjVariant } from "./margins";
 import { printfulShippingRate } from "./printful";
 import { printfulVariantId } from "./printful-shared";
-import { COUNTRY_NAMES, inCountry, type ShipCountry, type ShippingSettings } from "./shipping-countries";
+import { inCountry, type ShipCountry, type ShippingSettings } from "./shipping-countries";
 
 // The delivery price for a set of items to one country, from whoever ships them: Printful for printed
-// items, CJ for CJ items, and the store's own US rates for everything else. The buyer pays the supplier's
-// charge unless the store offers that country free.
+// items, CJ for CJ items, and the store's own US rates for everything else. In the US the store's own rates
+// cover every item unless it chose supplier prices. The buyer pays the supplier's charge unless the store
+// offers that country free. A supplier that can't answer stops the sale: a saved rate can be lower than the
+// real postage (often $0), which the store would then pay.
 
 export type QuoteLine = {
   name: string; profileId: string; quantity: number; supplierSku: string | null; supplierUrl: string | null;
@@ -77,14 +79,17 @@ async function ownUsPart(storeId: string, lines: QuoteLine[]): Promise<ShippingQ
   return total;
 }
 
-export async function quoteShipping(storeId: string, country: ShipCountry, lines: QuoteLine[], settings: ShippingSettings): Promise<ShippingQuote> {
+/** `alreadyFree`: the order earned free delivery (lib/free-shipping.ts), so the price is only for reference. */
+export async function quoteShipping(storeId: string, country: ShipCountry, lines: QuoteLine[], settings: ShippingSettings, alreadyFree = false): Promise<ShippingQuote> {
   const key = JSON.stringify([storeId, country, settings, lines.map((line) => [line.profileId, line.supplierSku, line.supplierUrl, line.quantity])]);
   const saved = quotes.get(key);
   if (saved && Date.now() - saved.at < CACHE_MS) return saved.quote;
 
   const printed: QuoteLine[] = [], cj: QuoteLine[] = [], own: QuoteLine[] = [];
+  const live = country !== "US" || settings.usLive;
   for (const line of lines) {
-    if (printfulVariantId(line.supplierSku)) printed.push(line);
+    if (!live) own.push(line);
+    else if (printfulVariantId(line.supplierSku)) printed.push(line);
     else if (cjPidFromUrl(line.supplierUrl)) cj.push(line);
     else own.push(line);
   }
@@ -97,8 +102,8 @@ export async function quoteShipping(storeId: string, country: ShipCountry, lines
       return await ask();
     } catch (cause) {
       console.warn("Supplier delivery quote failed", { storeId, country, cause: cause instanceof Error ? cause.message : cause });
-      // The store's US rates still stand in if the supplier can't answer; abroad there is nothing to stand in.
-      if (country !== "US") throw new HttpError(503, `We couldn't price delivery to ${COUNTRY_NAMES[country]} just now. Please try again in a moment.`);
+      // With nothing to charge, the store's own rates can still say how long delivery takes.
+      if (country !== "US" || !alreadyFree) throw new HttpError(503, `We couldn't price delivery to ${inCountry(country)} just now. Please try again in a moment.`);
       fellBack = true;
       return ownUsPart(storeId, group);
     }
