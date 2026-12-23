@@ -242,4 +242,29 @@ describe("rich homepage blocks", () => {
     expect(html).not.toContain("What customers say");
     expect(renderToStaticMarkup(<SiteHome site={blocks} products={[product]} base="/shops/x" preview />)).toContain("This block stays hidden until you add a quote");
   });
+
+  it("gives the story block an editorial style only when it's chosen", () => {
+    const story = { id: "st", type: "story", enabled: true, title: "Easier to wear", text: "It began simply.", imagePath: photo, button: { label: "Read our full story \u2192", target: "shop" } };
+    const render = (section: object) => renderToStaticMarkup(<SiteHome site={site([section])} products={[product]} base="/shops/x" />);
+
+    const classic = render(story);
+    expect(site([story]).sections[0]).not.toHaveProperty("layout");
+    expect(classic).toContain('class="catalog-story catalog-section has-photo"');
+    expect(classic).toContain('class="catalog-button"');
+    expect(classic).not.toContain("is-editorial");
+
+    const editorial = render({ ...story, layout: "editorial", tone: "soft", align: "center" });
+    expect(editorial).toContain('class="catalog-story catalog-section is-editorial"');
+    expect(editorial).toContain('class="catalog-block tone-soft align-center"');
+    // Words come before the photo, so phones show them first; the line wraps only the label and heading.
+    expect(editorial.indexOf("It began simply.")).toBeLessThan(editorial.indexOf("catalog-story-photo"));
+    expect(editorial).toMatch(/catalog-story-intro"><span class="catalog-eyebrow">Our story<\/span><h2>Easier to wear<\/h2><\/div>/);
+    expect(editorial).toMatch(/class="catalog-story-link" href="\/shops\/x\/shop">Read our full story<svg/);
+    expect(editorial).not.toContain('class="catalog-button"');
+
+    const wordsOnly = render({ ...story, layout: "editorial", imagePath: null });
+    expect(wordsOnly).toContain("is-editorial no-photo");
+    expect(wordsOnly).toContain("catalog-story-link");
+    expect(() => site([{ ...story, type: "banner", layout: "editorial" }])).toThrow("Only the story block");
+  });
 });

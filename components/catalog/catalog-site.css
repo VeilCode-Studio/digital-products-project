@@ -2977,6 +2977,102 @@ body:has(.environment-banner) .catalog-header {
   }
 }
 
+/* Story, editorial style (a block's own choice): words on the left with a thin line beside the label and
+   heading, an arched photo on the right, and a text link. On phones the words come first. */
+.catalog-story.is-editorial {
+  display: grid;
+  grid-template-columns: minmax(0, 525fr) minmax(0, 440fr);
+  column-gap: 11.8%;
+  align-items: center;
+  max-width: calc(1094px + 2 * var(--site-gutter));
+  padding-block: clamp(52px, 6.4vw, 86px);
+  border-top: 0;
+}
+.catalog-story.is-editorial.no-photo {
+  grid-template-columns: minmax(0, 640px);
+}
+.catalog-story-intro {
+  padding-left: 25px;
+  border-left: 1px solid color-mix(in srgb, var(--site-text) 20%, transparent);
+}
+.is-editorial .catalog-story-intro .catalog-eyebrow {
+  display: block;
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.09em;
+  font-weight: 600;
+}
+.is-editorial .catalog-story-intro h2 {
+  margin: 24px 0 0;
+  font-size: clamp(32px, 3.72vw, 50px);
+  font-weight: 400;
+  line-height: 1.18;
+  letter-spacing: -0.015em;
+}
+@supports (text-wrap: balance) {
+  .is-editorial .catalog-story-intro h2 {
+    text-wrap: balance;
+  }
+}
+.catalog-story.is-editorial .catalog-story-copy > p {
+  margin: 26px 0 0;
+  font-size: clamp(17px, 1.43vw, 19.2px);
+  line-height: 1.615;
+  color: var(--site-text);
+}
+.catalog-story-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 31px;
+  font-size: clamp(17px, 1.45vw, 19.5px);
+  line-height: 1.59;
+}
+.catalog-site .catalog-story-link {
+  color: var(--site-muted);
+}
+.catalog-site .catalog-story-link:hover {
+  color: var(--site-text);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 5px;
+}
+.is-editorial .catalog-story-photo {
+  width: 100%;
+  max-width: 440px;
+  aspect-ratio: 440 / 514;
+  /* A half circle on top: half the width across, and the same length (220 of 514) down. */
+  border-radius: 50% 50% 12px 12px / 42.8% 42.8% 12px 12px;
+  box-shadow: 0 10px 24px rgb(0 0 0 / 9%);
+}
+.catalog-block.align-center .is-editorial .catalog-story-intro {
+  width: fit-content;
+  margin-inline: auto;
+  padding-inline: 16px;
+}
+.catalog-block.align-center .is-editorial .catalog-story-copy > p {
+  margin-inline: auto;
+}
+.catalog-block.align-center .catalog-story.is-editorial.no-photo {
+  justify-content: center;
+}
+@media (max-width: 760px) {
+  .catalog-story.is-editorial,
+  .catalog-story.is-editorial.no-photo {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 40px;
+  }
+  .is-editorial .catalog-story-intro {
+    padding-left: 20px;
+  }
+  .is-editorial .catalog-story-intro h2 {
+    margin-top: 16px;
+  }
+  .is-editorial .catalog-story-photo {
+    margin-inline: auto;
+  }
+}
+
 /* Banner with a photo: the picture fills the block under a dark wash so the words stay readable */
 .catalog-banner.has-photo {
   position: relative;

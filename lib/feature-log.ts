@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Editorial story style", area: "Build", added: "2026-12-23", href: "/admin/site",
+    summary: "The homepage story block has a Style choice. Editorial puts an arched photo on the right with a soft shadow, a thin line beside the label and heading, and a text link instead of a button. Stores keep the classic look unless they choose it." },
   { name: "Error monitoring", area: "Platform", added: "2026-12-23",
     summary: "PodStore now reports its own crashes, failed requests and slow pages to Sentry, from the admin, the storefronts and the background jobs, so problems can be fixed before a merchant has to write in. Email addresses, cookies, form contents and private links are left out of every report." },
   { name: "Shipping to Canada, the UK and Australia", area: "Sell", added: "2026-12-22", href: "/admin/settings",

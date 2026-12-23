@@ -58,10 +58,24 @@ export function BlockOptions({
     next.splice(to, 0, moved);
     update({ items: next });
   };
+  const textLink = section.type === "story" && section.layout === "editorial";
   const members = products.filter((p) => site.productIds.includes(p.id));
 
   return (
     <div className="block-options">
+      {section.type === "story" && (
+        <>
+          <Segmented
+            label="Style"
+            value={section.layout === "editorial" ? "editorial" : "classic"}
+            items={[["classic", "Classic"], ["editorial", "Editorial"]]}
+            onChange={(layout) => update({ layout: layout === "editorial" ? "editorial" : undefined })}
+          />
+          {section.layout === "editorial" && (
+            <p className="builder-hint">An arched photo on the right, a thin line beside the heading, and a text link instead of a button.</p>
+          )}
+        </>
+      )}
       {HAS_PHOTO.includes(section.type) && (
         <SiteImagePicker
           label={section.type === "story" ? "Photo beside your story (optional)" : section.type === "banner" ? "Background photo (optional)" : "Photo"}
@@ -172,16 +186,16 @@ export function BlockOptions({
       {HAS_BUTTON.includes(section.type) && (
         <div className="block-button">
           <label>
-            Button label {section.type !== "feature" && <span className="optional">optional</span>}
+            {textLink ? "Link text" : "Button label"} {section.type !== "feature" && <span className="optional">optional</span>}
             <Input
               maxLength={40}
               value={section.button?.label ?? ""}
-              placeholder={section.type === "hero" ? "Shop the collection" : "Shop now"}
+              placeholder={textLink ? "Read our full story" : section.type === "hero" ? "Shop the collection" : "Shop now"}
               onChange={(e) => update({ button: e.target.value ? { label: e.target.value, target: section.button?.target ?? "shop" } : null })}
             />
           </label>
           {section.button && (
-            <Choice label="Button opens" value={section.button.target} items={targets} onChange={(target) => update({ button: { ...section.button!, target } })} />
+            <Choice label={textLink ? "Link opens" : "Button opens"} value={section.button.target} items={targets} onChange={(target) => update({ button: { ...section.button!, target } })} />
           )}
         </div>
       )}
