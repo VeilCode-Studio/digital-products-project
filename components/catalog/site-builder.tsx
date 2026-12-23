@@ -27,6 +27,7 @@ import {
   Trash2,
   ChevronDown,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -211,6 +212,11 @@ export function SiteBuilder({
     );
   const section = (id: string, update: Partial<SiteSection>) =>
     change({ sections: site.sections.map((x) => (x.id === id ? { ...x, ...update } : x)) });
+  // The newest edits, so ones made while a save is on its way still count as unsaved.
+  const latestSite = useRef(site);
+  useEffect(() => {
+    latestSite.current = site;
+  }, [site]);
   useEffect(() => {
     const protect = (e: BeforeUnloadEvent) => {
       if (dirty) {
@@ -274,27 +280,41 @@ export function SiteBuilder({
           site,
           storefrontId: initial.storefrontId,
         }),
+      }).catch(() => {
+        throw Error("We couldn’t reach PodStore. Check your connection and try again.");
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
       if (Array.isArray(result.held)) setFixes(result.held);
-      if (!response.ok)
-        throw Error(result.error || "Your store could not be saved.");
+      if (!response.ok || result.revision == null)
+        throw Error(result.error || "Your store could not be saved. Please try again.");
       setRevision(result.revision);
       setSavedName(site.name);
-      setDirty(false);
+      const newer = latestSite.current !== site;
+      setDirty(newer);
       if (publish) setPublished(true);
       const held: unknown[] = result.held ?? [];
-      setMessage(
-        !publish
-          ? "Draft saved. Your live store stays as it is."
-          : held.length
+      if (!publish)
+        toast.success("Draft saved", {
+          id: "storefront-draft",
+          description: newer
+            ? "The changes you made while it was saving aren’t in it yet. Save again to keep them."
+            : published
+              ? "Your live store stays as it is until you publish."
+              : "Only you can see it until you publish.",
+        });
+      else
+        setMessage(
+          held.length
             ? `Your store is live. ${held.length === 1 ? "One product isn’t" : `${held.length} products aren’t`} ready to sell yet and ${held.length === 1 ? "stays" : "stay"} hidden until it’s fixed and you publish again:`
             : "Your store is live, with every product in its catalog on sale. Share its address when you’re ready.",
-      );
+        );
       router.refresh();
       return true;
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Please try again.");
+      const reason = cause instanceof Error ? cause.message : "Please try again.";
+      setError(reason);
+      if (!publish)
+        toast.error("Draft not saved", { id: "storefront-draft", description: reason, duration: 10000 });
       return false;
     } finally {
       setPending(false);
@@ -372,6 +392,7 @@ export function SiteBuilder({
           </Button>
           {initial.storefrontId && (
             <PreviewStorefrontButton
+              className="button secondary"
               storefrontId={initial.storefrontId}
               disabled={dirty || pending || uploads > 0}
             />
