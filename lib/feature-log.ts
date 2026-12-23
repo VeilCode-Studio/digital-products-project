@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Printful shipping prices while you build", area: "Build", added: "2026-12-23", href: "/admin/printful",
+    summary: "The Printful builder shows Printful's live shipping price and delivery days beside each size. Choose the US, Canada, the UK or Australia, and see whether your customer or you will pay it with your current shipping settings." },
   { name: "Drag-and-drop print artwork", area: "Build", added: "2026-12-23", href: "/admin/printful",
     summary: "The Printful builder has a new artwork uploader. Drag a file in or choose one, watch it upload and cancel if needed, then see it on the print area with a print-quality check. Size it, snap it to the top, middle or bottom, and reuse the same artwork on another print area." },
   { name: "Single-product stores page", area: "Build", added: "2026-12-23", href: "/admin/stores",

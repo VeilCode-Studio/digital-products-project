@@ -1,7 +1,7 @@
 "use client";
 /* eslint-disable @next/next/no-img-element -- Printful catalogue images, mockups and the artwork preview come from Printful's CDN and signed storage URLs, sized by CSS. */
 /* eslint-disable @next/next/no-html-link-for-pages -- /api/admin/printful/connect is a route handler that redirects to Printful, so it needs a full page load. */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
@@ -15,8 +15,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import type { PrintfulOverview } from "@/lib/printful";
 import {
   MAX_MOCKUP_COLORS, MAX_PRINTFUL_VARIANTS, marginPercent, positionFor, suggestedPrice,
-  type CatalogCategory, type CatalogProductDetail, type CatalogProductSummary, type Mockup, type PrintArea,
+  type CatalogCategory, type CatalogProductDetail, type CatalogProductSummary, type Mockup, type PrintArea, type PrintfulShippingQuote, type PrintfulShippingQuotes,
 } from "@/lib/printful-shared";
+import { COUNTRY_NAMES, SHIP_COUNTRIES, inCountry, type ShipCountry } from "@/lib/shipping-countries";
 
 export type StorefrontOption = { id: string; name: string };
 
@@ -360,6 +361,39 @@ function Builder({ storefronts, disabled, onCreated, start }: { storefronts: Sto
   );
 }
 
+const COUNTRY_ITEMS = SHIP_COUNTRIES.map((code) => ({ value: code, label: COUNTRY_NAMES[code] }));
+const deliveryDays = ({ minDays, maxDays }: PrintfulShippingQuote) =>
+  minDays === null || maxDays === null ? null : minDays === maxDays ? `${minDays} day${minDays === 1 ? "" : "s"}` : `${minDays}–${maxDays} days`;
+
+/** Printful's live delivery price for one of each variant to a country. Prices already fetched are kept. */
+function usePrintfulShipping(country: ShipCountry, variantIds: number[]) {
+  const [quotes, setQuotes] = useState<Record<string, PrintfulShippingQuote | null>>({});
+  const [paidBy, setPaidBy] = useState<Partial<Record<ShipCountry, PrintfulShippingQuotes["paidBy"]>>>({});
+  const [failed, setFailed] = useState<{ batch: string; message: string } | null>(null);
+  // A few at a time; the rest follow once these are in.
+  const batch = variantIds.filter((id) => !(`${country}:${id}` in quotes)).slice(0, 12).join(",");
+  const problem = batch && failed?.batch === `${country}:${batch}` ? failed.message : null;
+  useEffect(() => {
+    if (!batch || problem) return;
+    let current = true;
+    call<PrintfulShippingQuotes>({ action: "shipping", country, variantIds: batch.split(",").map(Number) })
+      .then((result) => {
+        setQuotes((all) => ({ ...all, ...Object.fromEntries(Object.entries(result.quotes).map(([id, quote]) => [`${country}:${id}`, quote])) }));
+        setPaidBy((all) => ({ ...all, [country]: result.paidBy }));
+      })
+      .catch((error: Error) => { if (current) setFailed({ batch: `${country}:${batch}`, message: error.message }); });
+    return () => { current = false; };
+  }, [country, batch, problem]);
+  return { quoteFor: (id: number) => quotes[`${country}:${id}`], paidBy: paidBy[country], problem, retry: () => setFailed(null) };
+}
+
+const SHIPPING_NOTE: Record<PrintfulShippingQuotes["paidBy"], (place: string) => React.ReactNode> = {
+  buyer: () => <>Your customer pays the live price at checkout.</>,
+  store: (place) => <>You&apos;ve made delivery to {place} free, so you pay this on top of Printful&apos;s cost. The margin doesn&apos;t include it.</>,
+  "own-rate": () => <>US customers pay the shipping rate you set yourself, not this one. To charge Printful&apos;s price, turn on supplier prices in <Link href="/admin/settings">Store settings</Link>.</>,
+  off: (place) => <>You don&apos;t deliver to {place} yet. Switch it on in <Link href="/admin/settings">Store settings</Link>.</>,
+};
+
 function Designer({ detail, storefronts, onBack, onCreated }: { detail: CatalogProductDetail; storefronts: StorefrontOption[]; onBack: () => void; onCreated: () => void }) {
   const techniques = useMemo(() => [...new Set(detail.areas.map((a) => a.technique))], [detail]);
   const defaultTech = detail.product.techniques.find((t) => t.isDefault && techniques.includes(t.key))?.key ?? techniques[0] ?? "dtg";
@@ -378,6 +412,10 @@ function Designer({ detail, storefronts, onBack, onCreated }: { detail: CatalogP
   const [name, setName] = useState(detail.product.name.replace(/\s*\|.*$/, ""));
   const [tagline, setTagline] = useState("");
   const [storefront, setStorefront] = useState<string>(storefronts.length === 1 ? storefronts[0].id : "");
+  // Lists open inside the page rather than on <body>, so they keep the admin's font.
+  const [listHost, setListHost] = useState<HTMLElement | null>(null);
+  const findHost = useCallback((node: HTMLElement | null) => setListHost(node?.closest<HTMLElement>(".pf-root") ?? null), []);
+  const [shipCountry, setShipCountry] = useState<ShipCountry>("US");
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<string | null>(null);
 
@@ -389,8 +427,11 @@ function Designer({ detail, storefronts, onBack, onCreated }: { detail: CatalogP
   const sizeKey = (v: { size: string | null }) => v.size ?? "One size";
   const sizeRows = [...new Map(chosen.map((v) => [sizeKey(v), v])).values()].map((v) => {
     const cost = Math.max(...chosen.filter((x) => sizeKey(x) === sizeKey(v)).map((x) => costOf(x.id)));
-    return { size: sizeKey(v), cost, price: prices[sizeKey(v)] ?? suggestedPrice(cost) };
+    return { size: sizeKey(v), cost, price: prices[sizeKey(v)] ?? suggestedPrice(cost), variantId: chosen.find((x) => sizeKey(x) === sizeKey(v))!.id };
   });
+  const shipping = usePrintfulShipping(shipCountry, sizeRows.map((r) => r.variantId));
+  const shown = sizeRows.flatMap((r) => shipping.quoteFor(r.variantId) ?? []);
+  const storefrontItems = [{ value: "standalone", label: "A standalone product" }, ...storefronts.map((s) => ({ value: s.id, label: s.name }))];
 
   function changeArt(key: string, next: Art | null) {
     setArt((all) => {
@@ -455,7 +496,7 @@ function Designer({ detail, storefronts, onBack, onCreated }: { detail: CatalogP
   const tooMany = chosen.length > MAX_PRINTFUL_VARIANTS;
 
   return (
-    <section className="workspace-panel pf-designer">
+    <section className="workspace-panel pf-designer" ref={findHost}>
       <button type="button" className="pf-back" onClick={onBack}><ArrowLeft size={15} aria-hidden="true" /> All products</button>
       <div className="pf-designer-head">
         {detail.product.image && <img src={detail.product.image} alt="" />}
@@ -495,28 +536,52 @@ function Designer({ detail, storefronts, onBack, onCreated }: { detail: CatalogP
             {sizes.map((s) => { const on = pickedSizes.includes(s); return <button key={s} type="button" aria-pressed={on} className={on ? "is-active" : ""} onClick={() => setPickedSizes((list) => on ? list.filter((x) => x !== s) : [...list, s])}>{s}</button>; })}
           </div>
         )}
+        <div className="pf-price-bar">
         <p className={`pf-hint${tooMany ? " pf-error" : ""}`}>{chosen.length} combination{chosen.length === 1 ? "" : "s"}{tooMany ? `: choose ${MAX_PRINTFUL_VARIANTS} or fewer.` : ""}</p>
+          {sizeRows.length > 0 && (
+            <div className="pf-ship-to">
+              <span id="pf-ship-to">Shipping to</span>
+              <Select items={COUNTRY_ITEMS} value={shipCountry} onValueChange={(next) => { if (next) setShipCountry(next as ShipCountry); }}>
+                <SelectTrigger aria-labelledby="pf-ship-to" className="pf-select"><SelectValue /></SelectTrigger>
+                <SelectContent container={listHost ?? undefined} alignItemWithTrigger={false} sideOffset={6} className="pf-select-list">{COUNTRY_ITEMS.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          )}
+        </div>
         {sizeRows.length > 0 && (
-          <table className="pf-prices">
-            <thead><tr><th>Size</th><th>Printful cost</th><th>Your price</th><th>Margin</th></tr></thead>
+          <div className="pf-prices-scroll"><table className="pf-prices">
+            <thead><tr><th>Size</th><th><span className="pf-wide">Printful </span>cost</th><th><span className="pf-wide">Printful </span>shipping</th><th>Your price</th><th>Margin</th></tr></thead>
             <tbody>{sizeRows.map((r) => {
               const m = marginPercent(r.price, r.cost);
+              const quote = shipping.quoteFor(r.variantId);
               return (
                 <tr key={r.size}>
                   <td>{r.size}</td><td>{money(r.cost, detail.currency)}</td>
+                  <td className="pf-ship-cell">{quote ? <>{money(quote.amount)}{deliveryDays(quote) && <small>{deliveryDays(quote)}</small>}</>
+                    : quote === null ? <small>Not available</small>
+                    : shipping.problem ? "—" : <span className="pf-ship-loading" role="status" aria-label="Getting Printful's shipping price" />}</td>
                   <td><input type="number" min={0.5} step={0.01} value={(r.price / 100).toFixed(2)} aria-label={`Price for ${r.size}`} onChange={(e) => setPrices((p) => ({ ...p, [r.size]: Math.round(Number(e.target.value) * 100) }))} /></td>
                   <td className={m !== null && m < 20 ? "is-low" : ""}>{m === null ? "—" : `${m}%`}</td>
                 </tr>
               );
             })}</tbody>
-          </table>
+          </table></div>
         )}
-        <p className="pf-hint">Printful&apos;s cost includes printing {placed.length > 1 ? `on ${placed.length} areas ` : ""}but not shipping, which your customer pays at checkout.</p>
+        {shipping.problem && (
+          <p className="pf-upload-error" role="alert"><TriangleAlert size={15} aria-hidden="true" /><span>{shipping.problem} <button type="button" className="pf-retry" onClick={shipping.retry}>Reload shipping prices</button></span></p>
+        )}
+        <p className="pf-hint">Printful&apos;s cost includes printing {placed.length > 1 ? `on ${placed.length} areas ` : ""}but not shipping.</p>
+        {shown.length > 0 && shipping.paidBy && (
+          <p className="pf-hint pf-ship-note">
+            Shipping is Printful&apos;s live price for one item to {inCountry(shipCountry)}. {SHIPPING_NOTE[shipping.paidBy](inCountry(shipCountry))}
+            {shown.some((quote) => quote.customs) && " Printful says customs fees may also apply."}
+          </p>
+        )}
       </div>
 
       <div className="pf-section">
         <h3><span>4</span> Mockups and details</h3>
-        <button type="button" className="action-btn is-primary" disabled={mocking || uploading || !placed.length || !chosen.length} onClick={() => void makeMockups()}>
+        <button type="button" className="action-btn is-primary pf-make" disabled={mocking || uploading || !placed.length || !chosen.length} onClick={() => void makeMockups()}>
           {mocking ? <><LoaderCircle className="spin" size={15} /> Printful is making your mockups…</> : <><Sparkles size={15} /> {mockups.length ? "Make mockups again" : "Make mockups"}</>}
         </button>
         {!placed.length && <p className="pf-hint">Upload your artwork first.</p>}
@@ -526,7 +591,13 @@ function Designer({ detail, storefronts, onBack, onCreated }: { detail: CatalogP
           <label>Product name<input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} /></label>
           <label>Tagline (optional)<input value={tagline} maxLength={200} onChange={(e) => setTagline(e.target.value)} placeholder="Soft, heavyweight cotton with your design" /></label>
           {storefronts.length > 0 && (
-            <label>Add to storefront<select value={storefront} onChange={(e) => setStorefront(e.target.value)}><option value="">A standalone product</option>{storefronts.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+            <div className="pf-field">
+              <span id="pf-storefront">Add to storefront</span>
+              <Select items={storefrontItems} value={storefront || "standalone"} onValueChange={(next) => { if (next) setStorefront(next === "standalone" ? "" : next); }}>
+                <SelectTrigger aria-labelledby="pf-storefront" className="pf-select"><SelectValue /></SelectTrigger>
+                <SelectContent container={listHost ?? undefined} alignItemWithTrigger={false} sideOffset={6} className="pf-select-list">{storefrontItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
           )}
         </div>
         <button type="button" className="action-btn is-primary pf-create" disabled={creating || !mockups.length || !name.trim() || !chosen.length || tooMany} onClick={() => void create()}>

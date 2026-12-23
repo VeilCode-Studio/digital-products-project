@@ -6,6 +6,7 @@ import {
   artworkUpload, catalogCategories, catalogPage, catalogProduct, createPrintfulProduct, disconnectPrintful,
   mockupResult, printfulOverview, setHoldOrders, startMockups, submitPrintfulOrder, syncPrintfulOrder,
 } from "@/lib/printful";
+import { printfulShippingQuotes } from "@/lib/printful-shipping";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -27,6 +28,7 @@ export async function POST(req: Request) {
       case "categories": result = { categories: await catalogCategories(storeId) }; break;
       case "catalog": result = await catalogPage(storeId, body.offset, body.categoryId); break;
       case "product": result = await catalogProduct(storeId, body.id); break;
+      case "shipping": result = await printfulShippingQuotes(storeId, body.country, body.variantIds); break;
       case "upload": result = await artworkUpload(storeId, body.type); break;
       case "mockups":
         await enforceRateLimit(req, "printful-mockups");

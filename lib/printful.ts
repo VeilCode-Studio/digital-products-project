@@ -202,7 +202,7 @@ async function pf<T = unknown>(storeId: string, method: string, path: string, bo
 
 /** What Printful charges to deliver these catalogue variants to a country: the standard method orders use. */
 export async function printfulShippingRate(storeId: string, country: ShipCountry, items: { catalogVariantId: number; quantity: number }[]) {
-  type Rate = { shipping?: string; rate?: string; currency?: string; min_delivery_days?: number; max_delivery_days?: number };
+  type Rate = { shipping?: string; rate?: string; currency?: string; min_delivery_days?: number; max_delivery_days?: number; shipments?: { customs_fees_possible?: boolean }[] };
   const state = QUOTE_STATE[country];
   const rates = await pf<Rate[]>(storeId, "POST", "/v2/shipping-rates", {
     recipient: { country_code: country, ...(state ? { state_code: state } : {}) },
@@ -212,7 +212,7 @@ export async function printfulShippingRate(storeId: string, country: ShipCountry
   const priced = (Array.isArray(rates) ? rates : []).flatMap((rate) => {
     const amount = Math.round(Number(rate.rate) * 100);
     return rate.rate && Number.isSafeInteger(amount) && amount >= 0 && (rate.currency ?? "USD") === "USD"
-      ? [{ method: rate.shipping, amount, minDays: rate.min_delivery_days ?? null, maxDays: rate.max_delivery_days ?? rate.min_delivery_days ?? null }] : [];
+      ? [{ method: rate.shipping, customs: !!rate.shipments?.some((shipment) => shipment.customs_fees_possible), amount, minDays: rate.min_delivery_days ?? null, maxDays: rate.max_delivery_days ?? rate.min_delivery_days ?? null }] : [];
   });
   const chosen = priced.find((rate) => rate.method === "STANDARD") ?? priced.sort((a, b) => a.amount - b.amount)[0];
   if (!chosen) throw new HttpError(502, "Printful has no delivery method for this order.");
