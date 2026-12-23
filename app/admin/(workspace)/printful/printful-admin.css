@@ -124,8 +124,7 @@
 .pf-more { display: flex; justify-content: center; margin-top: 16px; min-height: 24px; }
 
 .pf-designer { display: grid; gap: 4px; }
-.pf-back, .pf-link { display: inline-flex; gap: 6px; align-items: center; justify-self: start; padding: 0; border: 0; background: none; color: #3458ee; font: inherit; font-size: 13.5px; cursor: pointer; }
-.pf-link { margin-top: 4px; color: #b42318; font-size: 12.5px; }
+.pf-back { display: inline-flex; gap: 6px; align-items: center; justify-self: start; padding: 0; border: 0; background: none; color: #3458ee; font: inherit; font-size: 13.5px; cursor: pointer; }
 .pf-designer-head { display: flex; gap: 14px; align-items: center; margin: 10px 0 6px; }
 .pf-designer-head img { width: 64px; height: 64px; border-radius: 12px; object-fit: contain; background: #f4f6fa; }
 .pf-designer-head h2 { margin: 2px 0 0; }
@@ -137,15 +136,65 @@
 .pf-chips button.is-active, .pf-swatches button.is-active { border-color: #3458ee; background: #eef2ff; color: #1e3a8a; }
 .pf-swatches i { width: 14px; height: 14px; border: 1px solid #0f172a26; border-radius: 99px; }
 
-.pf-art { display: grid; grid-template-columns: minmax(200px, 320px) 1fr; gap: 20px; align-items: start; }
-.pf-canvas { position: relative; display: grid; place-items: center; width: 100%; max-height: 420px; overflow: hidden; border: 2px dashed #c7d0de; border-radius: 12px; background: repeating-conic-gradient(#f4f6fa 0 25%, #fff 0 50%) 0 0 / 18px 18px; color: #64748b; font-size: 12.5px; text-align: center; }
-.pf-canvas img { position: absolute; height: auto; }
-.pf-art-controls { display: grid; gap: 10px; align-content: start; justify-items: start; }
-.pf-range { display: grid; grid-template-columns: 60px minmax(120px, 240px) 64px; gap: 10px; align-items: center; font-size: 13px; }
-.pf-range input { accent-color: #3458ee; }
-.pf-range b { font-weight: 600; }
-.pf-dpi { display: inline-flex; gap: 6px; align-items: center; margin: 0; font-size: 12.5px; color: #15803d; }
-.pf-dpi.is-low { color: #b45309; }
+/* Artwork: a drop area while empty; the print area beside the file and its placement once there's a file. */
+.pf-upload { display: grid; gap: 12px; }
+.pf-root .pf-file { position: absolute; width: 1px; height: 1px; min-height: 0; margin: 0; padding: 0; overflow: hidden; border: 0; opacity: 0; pointer-events: none; }
+.pf-root .pf-drop { position: relative; display: grid; gap: 6px; justify-items: center; margin: 0; padding: 32px 24px 22px; border: 1.5px dashed #b9c5e6; border-radius: 16px; background: #f8faff; color: #1e293b; text-align: center; cursor: pointer; transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s; }
+.pf-root .pf-drop:hover { border-color: #3458ee; background: #f3f6ff; }
+.pf-root .pf-drop:focus-within { border-color: #3458ee; box-shadow: 0 0 0 3px #3458ee26; }
+.pf-root .pf-drop.is-over { border-style: solid; border-color: #3458ee; background: #eaf0ff; box-shadow: 0 0 0 4px #3458ee1f; }
+.pf-root .pf-drop.has-error { border-color: #e5a49d; }
+.pf-drop > * { pointer-events: none; }
+.pf-drop-tile { display: grid; place-items: center; min-width: 46px; min-height: 46px; margin-bottom: 8px; border: 1px solid #d5defa; border-radius: 11px; background: #fff; color: #3458ee; box-shadow: 0 10px 20px -14px #3458ee80; }
+.pf-drop strong { font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
+.pf-drop-text { font-size: 13.5px; font-weight: 400; line-height: 1.5; color: #5b6475; }
+.pf-drop-button { display: inline-flex; gap: 8px; align-items: center; height: 42px; margin-top: 12px; padding: 0 18px; border: 1px solid #2b4fdc; border-radius: 11px; background: linear-gradient(180deg, #4a6ff7, #2f55e4); color: #fff; font-size: 14px; font-weight: 600; box-shadow: inset 0 1px 0 #ffffff2e, 0 6px 14px -6px #2f55e4aa; }
+.pf-drop-facts { display: flex; flex-wrap: wrap; gap: 6px 22px; justify-content: center; width: 100%; margin-top: 18px; padding-top: 16px; border-top: 1px solid #e3e9f8; font-size: 12.5px; font-weight: 400; color: #5b6475; }
+.pf-upload-error { display: flex; gap: 8px; align-items: flex-start; margin: 0; padding: 10px 12px; border: 1px solid #f4d3cf; border-radius: 10px; background: #fef6f5; color: #a1271b; font-size: 13px; line-height: 1.45; }
+.pf-upload-error svg { flex: none; margin-top: 2px; }
+.pf-reuse { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; font-size: 13px; color: #5b6475; }
+.pf-reuse-item { display: inline-flex; gap: 7px; align-items: center; padding: 5px 12px 5px 5px; border: 1px solid #d8dee8; border-radius: 10px; background: #fff; color: #1e293b; font: inherit; font-size: 13px; cursor: pointer; }
+.pf-reuse-item:hover { border-color: #3458ee; background: #f6f8ff; }
+.pf-reuse-item img { width: 28px; height: 28px; border-radius: 6px; object-fit: contain; background: #eef1f7; }
+.pf-reuse-item svg { color: #3458ee; }
+
+.pf-art { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 380px); gap: 24px; align-items: stretch; }
+.pf-stage { display: grid; gap: 12px; align-content: center; justify-items: center; padding: 26px; border: 1px solid #e3e8f2; border-radius: 16px; background: #f1f4fa; transition: border-color 0.15s, box-shadow 0.15s; }
+.pf-stage.is-over { border-color: #3458ee; box-shadow: 0 0 0 4px #3458ee1f; }
+.pf-stage small { font-size: 12.5px; color: #5b6475; }
+.pf-canvas { position: relative; overflow: hidden; border-radius: 6px; outline: 1.5px dashed #a9b7da; outline-offset: 0; background: repeating-conic-gradient(#eef1f7 0 25%, #fff 0 50%) 0 0 / 18px 18px; }
+.pf-canvas img { position: absolute; max-width: none; height: auto; }
+.pf-canvas img.is-uploading { inset: 10%; width: 80%; height: 80%; object-fit: contain; opacity: 0.45; }
+.pf-art-controls { display: grid; gap: 16px; align-content: start; min-width: 0; }
+.pf-filecard { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto; gap: 10px 12px; align-items: center; padding: 10px 12px 10px 10px; border: 1px solid #e3e8f2; border-radius: 13px; background: #fff; }
+.pf-filecard img { width: 48px; height: 48px; border-radius: 9px; object-fit: contain; background: #eef1f7; }
+.pf-filecard > div:not(.pf-progress) { display: grid; gap: 2px; min-width: 0; }
+.pf-filecard strong { overflow: hidden; font-size: 13.5px; font-weight: 600; color: #0f172a; text-overflow: ellipsis; white-space: nowrap; }
+.pf-filecard div > span { font-size: 12.5px; color: #5b6475; }
+.pf-file-ok { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 99px; background: #e6f6ec; color: #15803d; }
+.pf-icon-button { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid #d8dee8; border-radius: 9px; background: #fff; color: #475063; cursor: pointer; }
+.pf-icon-button:hover { border-color: #aeb8ca; background: #f6f8fb; }
+.pf-progress { grid-column: 1 / -1; height: 5px; overflow: hidden; border-radius: 99px; background: #e6ebf7; }
+.pf-progress i { display: block; height: 100%; border-radius: inherit; background: #3458ee; transition: width 0.2s; }
+.pf-quality { display: flex; gap: 10px; align-items: flex-start; margin: 0; padding: 11px 13px; border-radius: 12px; background: #effaf3; color: #166534; font-size: 12.5px; line-height: 1.5; }
+.pf-quality svg { flex: none; margin-top: 2px; }
+.pf-quality span { display: grid; }
+.pf-quality strong { font-size: 13.5px; font-weight: 600; }
+.pf-quality.is-low { background: #fff6e6; color: #8a4b08; }
+.pf-place { display: grid; gap: 14px; }
+.pf-root .pf-range, .pf-position { display: grid; grid-template-columns: 68px minmax(0, 1fr) 46px; gap: 12px; align-items: center; margin: 0; font-size: 13px; font-weight: 500; color: #334155; }
+.pf-root .pf-range input { height: 20px; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; accent-color: #3458ee; }
+.pf-root .pf-range input:focus-visible { outline: 3px solid #3458ee40; outline-offset: 3px; border-radius: 6px; }
+.pf-range b { font-weight: 600; text-align: right; }
+.pf-position > div { display: grid; grid-column: 2 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; padding: 3px; border-radius: 11px; background: #eef1f7; }
+.pf-position button { height: 32px; padding: 0 6px; border: 0; border-radius: 8px; background: none; color: #475063; font: inherit; font-size: 13px; cursor: pointer; }
+.pf-position button[aria-pressed="true"] { background: #fff; color: #0f172a; font-weight: 600; box-shadow: 0 1px 3px #0f172a26; }
+.pf-position button:disabled { opacity: 0.5; cursor: not-allowed; }
+.pf-art-actions { position: relative; display: flex; flex-wrap: wrap; gap: 8px; }
+.pf-icon-button:focus-visible, .pf-position button:focus-visible, .pf-reuse-item:focus-visible { outline: 3px solid #3458ee40; outline-offset: 2px; }
+.pf-chips button:disabled { cursor: not-allowed; opacity: 0.6; }
+@media (prefers-reduced-motion: reduce) { .pf-root .pf-drop, .pf-stage, .pf-progress i { transition: none; } }
+@media (max-width: 1080px) { .pf-art { grid-template-columns: minmax(0, 1fr); } }
 
 .pf-prices { width: 100%; max-width: 560px; border-collapse: collapse; font-size: 13.5px; }
 .pf-prices th { padding: 6px 8px; border-bottom: 1px solid #e3e7ee; color: #5b6475; font-weight: 500; text-align: left; }
@@ -191,7 +240,7 @@
   .pf-hero-copy { padding: 26px 22px 22px; }
   .pf-how { grid-template-columns: 1fr; }
   .pf-art-toast { right: 12px; bottom: 14px; }
-  .pf-art { grid-template-columns: 1fr; }
-  .pf-range { grid-template-columns: 54px 1fr 56px; }
+  .pf-root .pf-drop { padding: 26px 16px 18px; }
+  .pf-stage { padding: 16px; }
 }
 .admin-shell .pf-root .pf-cat-trigger:focus-visible { border-color: #3458ee; box-shadow: 0 0 0 3px #3458ee26; }

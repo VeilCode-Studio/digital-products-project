@@ -57,6 +57,19 @@ export function printDpi(pixelWidth: number, position: Position) {
   return position.width > 0 ? Math.round(pixelWidth / position.width) : 0;
 }
 
+/** How artwork at that resolution prints: under 150 dpi looks blurry, 300 and up is as sharp as it gets. */
+export const printQuality = (dpi: number): "low" | "good" | "excellent" => dpi < 150 ? "low" : dpi < 300 ? "good" : "excellent";
+
+export const MAX_ARTWORK_BYTES = 25 * 1024 * 1024;
+/** Why a file can't be print artwork, or null when it can. */
+export function artworkProblem(file: { type: string; size: number }): string | null {
+  if (file.type !== "image/png" && file.type !== "image/jpeg") return "That file type can't be printed. Choose a PNG or JPG.";
+  if (file.size === 0) return "This file is empty. Choose a different one.";
+  if (file.size > MAX_ARTWORK_BYTES) return `This file is ${fileSizeLabel(file.size)}. Print files can be up to 25 MB.`;
+  return null;
+}
+export const fileSizeLabel = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+
 /** Profit share of the selling price, in whole percent; null when there's no price. */
 export function marginPercent(price: number, cost: number) {
   return price > 0 ? Math.round(((price - cost) / price) * 100) : null;

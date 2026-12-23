@@ -5,15 +5,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
-  ArrowLeft, ArrowRight, CalendarCheck, Check, CreditCard, ExternalLink, ImagePlus, LoaderCircle, Palette, Plug, Printer, Radio, RefreshCw, Search, ShieldCheck, Shirt, Sparkles, Store, TriangleAlert, Truck, Unplug,
+  ArrowLeft, ArrowRight, CalendarCheck, Check, CreditCard, ExternalLink, LoaderCircle, Palette, Plug, Printer, Radio, RefreshCw, Search, ShieldCheck, Shirt, Sparkles, Store, TriangleAlert, Truck, Unplug,
 } from "lucide-react";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { PrintfulArtwork, type Art, type UploadTarget } from "@/components/printful-artwork";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { PrintfulOverview } from "@/lib/printful";
 import {
-  MAX_MOCKUP_COLORS, MAX_PRINTFUL_VARIANTS, marginPercent, positionFor, printDpi, suggestedPrice,
+  MAX_MOCKUP_COLORS, MAX_PRINTFUL_VARIANTS, marginPercent, positionFor, suggestedPrice,
   type CatalogCategory, type CatalogProductDetail, type CatalogProductSummary, type Mockup, type PrintArea,
 } from "@/lib/printful-shared";
 
@@ -29,20 +30,6 @@ async function call<T>(body: Record<string, unknown>): Promise<T> {
   if (!response.ok) throw new Error(json.error || json.message || "Something went wrong. Please try again.");
   return json as T;
 }
-
-function put(url: string, file: File, contentType: string) {
-  return new Promise<void>((resolve, reject) => {
-    const request = new XMLHttpRequest();
-    request.open("PUT", url);
-    request.setRequestHeader("Content-Type", contentType);
-    request.setRequestHeader("x-upsert", "false");
-    request.onload = () => request.status >= 200 && request.status < 300 ? resolve() : reject(new Error("The upload failed. Please try again."));
-    request.onerror = () => reject(new Error("The upload stopped. Check your connection and try again."));
-    request.send(file);
-  });
-}
-
-type Art = { url: string; width: number; height: number; scale: number; offset: number };
 
 /** `start`: open the builder on a catalogue category or product, e.g. from a Pinterest trend's "Make it with Printful". */
 export type BuilderStart = { category: number | null; product: number | null } | null;
@@ -393,7 +380,6 @@ function Designer({ detail, storefronts, onBack, onCreated }: { detail: CatalogP
   const [storefront, setStorefront] = useState<string>(storefronts.length === 1 ? storefronts[0].id : "");
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const area: PrintArea | undefined = areas.find((a) => a.placement === placement) ?? areas[0];
   const placed = Object.entries(art).filter(([key]) => areas.some((a) => a.placement === key));
@@ -406,24 +392,13 @@ function Designer({ detail, storefronts, onBack, onCreated }: { detail: CatalogP
     return { size: sizeKey(v), cost, price: prices[sizeKey(v)] ?? suggestedPrice(cost) };
   });
 
-  async function upload(file: File) {
-    if (!area) return;
-    if (!["image/png", "image/jpeg"].includes(file.type)) { toast.error("Print files must be PNG (best, with a transparent background) or JPG."); return; }
-    if (file.size > 25 * 1024 * 1024) { toast.error("Print files can be up to 25 MB."); return; }
-    setUploading(true);
-    try {
-      const size = await new Promise<{ width: number; height: number }>((resolve, reject) => {
-        const img = new Image(); const url = URL.createObjectURL(file);
-        img.onload = () => { resolve({ width: img.naturalWidth, height: img.naturalHeight }); URL.revokeObjectURL(url); };
-        img.onerror = () => reject(new Error("That image couldn't be read."));
-        img.src = url;
-      });
-      const target = await call<{ signedUrl: string; contentType: string; url: string }>({ action: "upload", type: file.type });
-      await put(target.signedUrl, file, target.contentType);
-      setArt((a) => ({ ...a, [area.placement]: { url: target.url, ...size, scale: 0.8, offset: 0.1 } }));
-      setMockups([]);
-    } catch (error) { toast.error((error as Error).message); }
-    finally { setUploading(false); if (fileRef.current) fileRef.current.value = ""; }
+  function changeArt(key: string, next: Art | null) {
+    setArt((all) => {
+      const rest = { ...all };
+      if (next) rest[key] = next; else delete rest[key];
+      return rest;
+    });
+    setMockups([]);
   }
 
   const designPlacements = () => placed.map(([key, a]) => {
@@ -477,9 +452,6 @@ function Designer({ detail, storefronts, onBack, onCreated }: { detail: CatalogP
     </section>
   );
 
-  const a = area ? art[area.placement] : undefined;
-  const pos = area && a ? positionFor(area, a.scale, a.offset, a.height / a.width) : null;
-  const dpi = a && pos ? printDpi(a.width, pos) : null;
   const tooMany = chosen.length > MAX_PRINTFUL_VARIANTS;
 
   return (
@@ -494,31 +466,17 @@ function Designer({ detail, storefronts, onBack, onCreated }: { detail: CatalogP
         <h3><span>2</span> Your artwork</h3>
         {techniques.length > 1 && (
           <div className="pf-chips" role="radiogroup" aria-label="Print technique">
-            {techniques.map((t) => <button key={t} type="button" role="radio" aria-checked={technique === t} className={technique === t ? "is-active" : ""} onClick={() => { setTechnique(t); setArt({}); setMockups([]); }}>{detail.product.techniques.find((x) => x.key === t)?.name ?? t}</button>)}
+            {techniques.map((t) => <button key={t} type="button" role="radio" disabled={uploading} aria-checked={technique === t} className={technique === t ? "is-active" : ""} onClick={() => { setTechnique(t); setArt({}); setMockups([]); }}>{detail.product.techniques.find((x) => x.key === t)?.name ?? t}</button>)}
           </div>
         )}
         <div className="pf-chips" role="radiogroup" aria-label="Print area">
-          {areas.map((x) => <button key={x.placement} type="button" role="radio" aria-checked={placement === x.placement} className={placement === x.placement ? "is-active" : ""} onClick={() => setPlacement(x.placement)}>{x.name}{art[x.placement] ? " ✓" : ""}</button>)}
+          {areas.map((x) => <button key={x.placement} type="button" role="radio" disabled={uploading} aria-checked={placement === x.placement} className={placement === x.placement ? "is-active" : ""} onClick={() => setPlacement(x.placement)}>{x.name}{art[x.placement] ? " ✓" : ""}</button>)}
         </div>
         {area ? (
-          <div className="pf-art">
-            <div className="pf-canvas" style={{ aspectRatio: `${area.width} / ${area.height}` }}>
-              {a && pos ? <img src={a.url} alt="Your artwork" style={{ left: `${(pos.left / area.width) * 100}%`, top: `${(pos.top / area.height) * 100}%`, width: `${(pos.width / area.width) * 100}%` }} /> : <span>{area.name} print area<br />{area.width}″ × {area.height}″</span>}
-            </div>
-            <div className="pf-art-controls">
-              <input ref={fileRef} type="file" accept="image/png,image/jpeg" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); }} />
-              <button type="button" className="action-btn is-primary" disabled={uploading} onClick={() => fileRef.current?.click()}>{uploading ? <LoaderCircle className="spin" size={15} /> : <ImagePlus size={15} />} {a ? "Replace artwork" : `Upload artwork for ${area.name.toLowerCase()}`}</button>
-              <p className="pf-hint">PNG with a transparent background prints best. Aim for at least {Math.round(area.width * 150)} × {Math.round(area.height * 150)} pixels.</p>
-              {a && (
-                <>
-                  <label className="pf-range">Size <input type="range" min={10} max={100} value={Math.round(a.scale * 100)} onChange={(e) => { setArt((x) => ({ ...x, [area.placement]: { ...a, scale: Number(e.target.value) / 100 } })); setMockups([]); }} /> <b>{Math.round(a.scale * 100)}%</b></label>
-                  <label className="pf-range">Height <input type="range" min={0} max={100} value={Math.round(a.offset * 100)} onChange={(e) => { setArt((x) => ({ ...x, [area.placement]: { ...a, offset: Number(e.target.value) / 100 } })); setMockups([]); }} /> <b>{a.offset < 0.34 ? "Top" : a.offset < 0.67 ? "Middle" : "Bottom"}</b></label>
-                  {dpi !== null && <p className={`pf-dpi${dpi < 150 ? " is-low" : ""}`}>{dpi < 150 ? <TriangleAlert size={14} aria-hidden="true" /> : <Check size={14} aria-hidden="true" />} {dpi} dpi at this size{dpi < 150 ? ": it may print blurry. Make it smaller or upload a larger file." : ""}</p>}
-                  <button type="button" className="pf-link" onClick={() => { setArt((x) => { const n = { ...x }; delete n[area.placement]; return n; }); setMockups([]); }}>Remove from {area.name.toLowerCase()}</button>
-                </>
-              )}
-            </div>
-          </div>
+          <PrintfulArtwork key={`${technique}-${area.placement}`} area={area} art={art[area.placement]}
+            others={placed.filter(([key]) => key !== area.placement).map(([key, item]) => ({ name: areas.find((x) => x.placement === key)?.name ?? key, art: item }))}
+            getTarget={(type) => call<UploadTarget>({ action: "upload", type })}
+            onChange={(next) => changeArt(area.placement, next)} onUploading={setUploading} />
         ) : <p className="muted">Printful has no print areas for this product here. Choose another product.</p>}
       </div>
 
@@ -558,7 +516,7 @@ function Designer({ detail, storefronts, onBack, onCreated }: { detail: CatalogP
 
       <div className="pf-section">
         <h3><span>4</span> Mockups and details</h3>
-        <button type="button" className="action-btn is-primary" disabled={mocking || !placed.length || !chosen.length} onClick={() => void makeMockups()}>
+        <button type="button" className="action-btn is-primary" disabled={mocking || uploading || !placed.length || !chosen.length} onClick={() => void makeMockups()}>
           {mocking ? <><LoaderCircle className="spin" size={15} /> Printful is making your mockups…</> : <><Sparkles size={15} /> {mockups.length ? "Make mockups again" : "Make mockups"}</>}
         </button>
         {!placed.length && <p className="pf-hint">Upload your artwork first.</p>}
