@@ -1194,7 +1194,7 @@
 }
 /* storefront cards: "Open studio" and "Preview storefront" share one width, height and type size */
 .storefront-manager-copy > a[data-slot="button"].button,
-.storefront-manager-copy .storefront-preview-action button[data-slot="button"] {
+.storefront-manager-copy .storefront-preview-action [data-slot="button"] {
   width: 100%;
   height: 48px;
   min-height: 48px;
@@ -1203,8 +1203,46 @@
   font-size: 14px;
   font-weight: 600;
 }
-.storefront-manager-copy .storefront-preview-action button[data-slot="button"] {
+.storefront-manager-copy .storefront-preview-action [data-slot="button"] {
   flex: 1 1 100%;
+}
+/* single-product stores: the same card, with the product's photo in the arch */
+.storefront-miniature.is-store > span {
+  overflow: hidden;
+}
+.admin-shell .storefront-miniature.is-store .catalog-artwork {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+}
+.admin-shell .storefront-miniature.is-store .catalog-artwork img {
+  object-fit: cover;
+}
+.storefront-miniature.is-store > strong {
+  max-width: 52%;
+  max-height: 4.4em;
+  overflow: hidden;
+  font-size: 23px;
+  overflow-wrap: break-word;
+}
+.single-store-manage {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.single-store-manage [data-slot="button"] {
+  width: 100%;
+  border-radius: 12px;
+  font-size: 13px;
+}
+.single-store-manage .store-delete-button {
+  border: 1px solid #f1dfe0;
+  background: #fff8f8;
+  color: #9a4548;
 }
 .storefront-create-dialog {
   width: min(720px, calc(100vw - 32px)) !important;
@@ -2969,7 +3007,7 @@ a.template-place-row:hover {
 
 @media (max-width: 700px) {
   .admin-shell .storefront-manager-heading { align-items: stretch; gap: 18px; }
-  .admin-shell .storefront-manager-heading > button { width: 100%; min-height: 44px; }
+  .admin-shell .storefront-manager-heading > [data-slot="button"] { width: 100%; min-height: 44px; }
 }
 .builder-edit-card .builder-check.builder-gift-toggle { justify-content: flex-start; font-size: 13px !important; }
 .builder-gift-toggle [data-slot="checkbox"] { flex: none; margin: 0; }

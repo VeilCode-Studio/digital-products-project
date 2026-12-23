@@ -43,7 +43,7 @@ export default async function EditProduct({
     return (
       <>
         <NavSection
-          href={product.storefront_id ? "/admin/site" : "/admin/products"}
+          href={product.storefront_id ? "/admin/site" : "/admin/stores"}
         />
         <StoreEditor
           key={`${product.id}-${data.product.revision}`}

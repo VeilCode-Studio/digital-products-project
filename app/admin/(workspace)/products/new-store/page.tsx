@@ -35,13 +35,13 @@ export default async function NewStorePage({
     .map((idea) => ({ id: idea.id, title: idea.title, stage: idea.stage }));
   return (
     <>
-      <NavSection href={storefrontId ? "/admin/site" : "/admin/products"} />
+      <NavSection href={storefrontId ? "/admin/site" : "/admin/stores"} />
       <Link
-        href={storefrontId ? `/admin/site/${storefrontId}` : "/admin/products"}
+        href={storefrontId ? `/admin/site/${storefrontId}` : "/admin/stores"}
         className="back-link"
       >
         <ArrowLeft size={15} />{" "}
-        {storefrontId ? "Back to storefront" : "All products"}
+        {storefrontId ? "Back to storefront" : "All single-product stores"}
       </Link>
       <div className="admin-page-heading">
         <div>

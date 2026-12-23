@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Single-product stores page", area: "Build", added: "2026-12-23", href: "/admin/stores",
+    summary: "Single-product stores have their own page in the sidebar again, laid out as a grid of cards like Storefronts. Each card shows the store's colours, product photo, status, price and address, with buttons to edit, preview, duplicate or delete it. They're still in the Products list too." },
   { name: "Editorial story style", area: "Build", added: "2026-12-23", href: "/admin/site",
     summary: "The homepage story block has a Style choice. Editorial puts an arched photo on the right with a soft shadow, a thin line beside the label and heading, and a text link instead of a button. Stores keep the classic look unless they choose it." },
   { name: "Error monitoring", area: "Platform", added: "2026-12-23",

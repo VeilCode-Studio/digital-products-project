@@ -512,14 +512,14 @@ export function StoreEditor({ data, apps = null, liveUrl, feedUrl }: {
           href={
             data.product.storefrontId
               ? `/admin/site/${data.product.storefrontId}`
-              : "/admin/products"
+              : "/admin/stores"
           }
           className="back-link ss-back"
         >
           <ArrowLeft size={15} aria-hidden />
           {data.product.storefrontId
             ? "Back to storefront catalog"
-            : "All products"}
+            : "All single-product stores"}
         </Link>
         <header className="builder-top" ref={heading}>
           <div>

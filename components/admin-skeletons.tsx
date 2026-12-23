@@ -80,6 +80,17 @@ export function SkCatalog() {
   </Busy>;
 }
 
+/** Cards shaped like the single-product stores: picture, status, name, price and the action buttons. */
+export function SkStores() {
+  return <Busy label="Loading your stores">
+    <SkHeading eyebrow="ONE PRODUCT, ONE SITE" title="Single-product stores" text="Each product has its own site, look and address." actions={1} />
+    <div className="storefront-manager-grid">{Array.from({ length: 3 }, (_, index) => <div className="storefront-manager-card" key={index}>
+      <Bone h={220} r={0} />
+      <div className="storefront-manager-copy"><Bone w={130} h={24} r={99} /><Bone w="72%" h={20} /><Bone w="54%" h={12} /><Bone h={48} r={12} /><Bone h={48} r={12} /></div>
+    </div>)}</div>
+  </Busy>;
+}
+
 export function SkFulfilment() {
   return <Busy label="Loading fulfilment">
     <SkHeading eyebrow="FROM SUPPLIER TO DOORSTEP" title="Fulfilment" text="Order each item from its supplier, add tracking, and we’ll keep the customer updated." />
