@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Check, Mail } from "lucide-react";
 import { ShopMailPage } from "@/components/shop-mail-page";
-import { ownStorefront, shopFromLink, shopIdentity } from "@/lib/shop-identity";
+import { ownStorefront, shopFromLink, shopIdentity, shopPageMetadata } from "@/lib/shop-identity";
 import { findByUnsubscribeToken } from "@/lib/subscribers";
 
 export const dynamic = "force-dynamic";
@@ -20,11 +20,7 @@ async function read(searchParams: Props["searchParams"]) {
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const { shop } = await read(searchParams);
-  return {
-    title: { absolute: `Unsubscribe${shop ? ` | ${shop.name}` : ""}` },
-    robots: { index: false, follow: false },
-    ...(shop?.icon ? { icons: { icon: shop.icon, apple: shop.icon } } : {}),
-  };
+  return shopPageMetadata(shop ?? null, "Unsubscribe");
 }
 
 /** The unsubscribe link in emails opens this page; the button does the unsubscribing (never the link itself). */

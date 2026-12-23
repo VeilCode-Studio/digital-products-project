@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import "server-only";
 import { getStore } from "./catalog";
 import { getEnv } from "./env";
@@ -96,6 +97,19 @@ export async function orderShop(order: Pick<Order, "store_id" | "product_id" | "
     };
   }
   return order.store_id === STORE_ID ? null : shopIdentity(order.store_id);
+}
+
+/** Tab title, icon and link preview for a page an email leads to: the shop's, never PodStore's. */
+export function shopPageMetadata(shop: ShopIdentity | null, title: string): Metadata {
+  const robots = { index: false, follow: false };
+  if (!shop) return { title: { absolute: title }, robots };
+  const full = `${title} | ${shop.name}`;
+  return {
+    title: { absolute: full }, description: shop.name, robots,
+    openGraph: { title: full, description: shop.name, siteName: shop.name, type: "website" },
+    twitter: { card: "summary", title: full, description: shop.name },
+    ...(shop.icon ? { icons: { icon: shop.icon, apple: shop.icon } } : {}),
+  };
 }
 
 /** The shop a page's ?shop= names. Only what a published shop already shows everyone; null for anything else. */

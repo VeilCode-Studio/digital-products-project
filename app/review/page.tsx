@@ -1,23 +1,31 @@
 import type { Metadata } from "next";
-import type { ReactNode } from "react";
+import { cache, type ReactNode } from "react";
 import { SiteHeader } from "@/components/site/chrome";
 import { ReviewForm } from "@/components/site/review-form";
 import { ShopMailPage } from "@/components/shop-mail-page";
 import { reviewContext } from "@/lib/reviews";
-import { orderShop, shopFromLink } from "@/lib/shop-identity";
+import { orderShop, shopFromLink, shopPageMetadata } from "@/lib/shop-identity";
 import { monaSans } from "../studio-fonts";
 import "../studio.css";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: { absolute: "Leave a review" }, robots: { index: false, follow: false } };
 
 type Props = { searchParams: Promise<{ token?: string; rating?: string; shop?: string }> };
 
-/** Where the review request email leads: stars (pre-filled if a star in the email was tapped), a few words, a name. */
-export default async function ReviewPage({ searchParams }: Props) {
+const read = cache(async (searchParams: Props["searchParams"]) => {
   const { token, rating, shop: link } = await searchParams;
   const context = await reviewContext(token).catch(() => null);
   const shop = context ? await orderShop(context.order) : await shopFromLink(link).catch(() => null);
+  return { token, rating, context, shop };
+});
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  return shopPageMetadata((await read(searchParams)).shop, "Leave a review");
+}
+
+/** Where the review request email leads: stars (pre-filled if a star in the email was tapped), a few words, a name. */
+export default async function ReviewPage({ searchParams }: Props) {
+  const { token, rating, context, shop } = await read(searchParams);
   const preset = Number(rating);
   const content: ReactNode = !context ? <>
     <p className="vc-eyebrow">Reviews</p>
