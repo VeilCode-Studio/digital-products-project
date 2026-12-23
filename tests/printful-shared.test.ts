@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { marginPercent, positionFor, printDpi, printfulSku, printfulVariantId, suggestedPrice } from "@/lib/printful-shared";
+import { artworkProblem, fileSizeLabel, marginPercent, positionFor, printDpi, printfulSku, printQuality, printfulVariantId, suggestedPrice } from "@/lib/printful-shared";
 import { open, seal } from "@/lib/secret-box";
 
 describe("printful SKUs", () => {
@@ -11,6 +11,22 @@ describe("printful SKUs", () => {
     expect(printfulVariantId("printful:abc")).toBeNull();
     expect(printfulVariantId("printful:-3")).toBeNull();
     expect(printfulVariantId(null)).toBeNull();
+  });
+});
+
+describe("artwork files", () => {
+  it("accepts PNG and JPG up to 25 MB", () => {
+    expect(artworkProblem({ type: "image/png", size: 25 * 1024 * 1024 })).toBeNull();
+    expect(artworkProblem({ type: "image/jpeg", size: 1 })).toBeNull();
+  });
+  it("says why a file can't be printed", () => {
+    expect(artworkProblem({ type: "image/svg+xml", size: 10 })).toContain("PNG or JPG");
+    expect(artworkProblem({ type: "image/png", size: 0 })).toContain("empty");
+    expect(artworkProblem({ type: "image/png", size: 30 * 1024 * 1024 })).toBe("This file is 30.0 MB. Print files can be up to 25 MB.");
+  });
+  it("grades resolution and labels sizes", () => {
+    expect([149, 150, 299, 300].map(printQuality)).toEqual(["low", "good", "good", "excellent"]);
+    expect([200, 2048, 3 * 1024 * 1024].map(fileSizeLabel)).toEqual(["1 KB", "2 KB", "3.0 MB"]);
   });
 });
 

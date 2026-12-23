@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Drag-and-drop print artwork", area: "Build", added: "2026-12-23", href: "/admin/printful",
+    summary: "The Printful builder has a new artwork uploader. Drag a file in or choose one, watch it upload and cancel if needed, then see it on the print area with a print-quality check. Size it, snap it to the top, middle or bottom, and reuse the same artwork on another print area." },
   { name: "Single-product stores page", area: "Build", added: "2026-12-23", href: "/admin/stores",
     summary: "Single-product stores have their own page in the sidebar again, laid out as a grid of cards like Storefronts. Each card shows the store's colours, product photo, status, price and address, with buttons to edit, preview, duplicate or delete it. They're still in the Products list too." },
   { name: "Editorial story style", area: "Build", added: "2026-12-23", href: "/admin/site",
