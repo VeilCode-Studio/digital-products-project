@@ -22,6 +22,7 @@ import {
   Radar,
   Receipt,
   Settings,
+  Store,
   TicketPercent,
   Send,
   Gift,
@@ -50,6 +51,7 @@ export const ADMIN_GROUPS = [
     label: "Build",
     links: [
       { href: "/admin/site", label: "Storefronts", Icon: LayoutDashboard },
+      { href: "/admin/stores", label: "Single-product stores", Icon: Store },
       { href: "/admin/templates", label: "Templates", Icon: LayoutTemplate },
       { href: "/admin/research", label: "Research", Icon: Radar },
       { href: "/admin/products", label: "Products", Icon: Package },
@@ -168,7 +170,7 @@ export function AdminNav({
   const fromUrl = sectionFor(pathname);
   // The override belongs to the page that set it; while another page loads, the URL decides.
   const active =
-    override && (fromUrl === "/admin/products" || fromUrl === override)
+    override && (fromUrl === "/admin/products" || fromUrl === "/admin/stores" || fromUrl === override)
       ? override
       : fromUrl;
   const navRef = useRef<HTMLElement>(null);

@@ -24,6 +24,7 @@ import { AdminShell } from "../components/admin-shell";
 import { PaymentSettings } from "../components/payment-settings";
 import { DomainsView } from "../components/domains-view";
 import ProductsPage from "../app/admin/(workspace)/products/page";
+import StoresPage from "../app/admin/(workspace)/stores/page";
 import { CatalogList } from "../components/catalog-list";
 import { AssistantCluster } from "../components/connections/assistant-cluster";
 import { ConnectionsView } from "../components/connections/connections-view";
@@ -47,6 +48,25 @@ it("hides storefront creation prompts while paused and restores their design whe
   expect(enabled).toContain('class="storefront-create-link" href="/admin/site"');
   expect(enabled).toContain("Create your storefront");
   expect(enabled).toContain("Bring your products together with your own homepage");
+});
+
+it("shows only standalone physical products as single-product store cards", async () => {
+  resetFakes();
+  const empty = renderToStaticMarkup(await StoresPage());
+  expect(empty).toContain("Your first single-product store starts here.");
+  const digital = seedProduct();
+  const { product } = seedPhysicalStore();
+  const row = state.products.find((p) => p.id === product.id)!;
+  const card = renderToStaticMarkup(await StoresPage());
+  expect(card).toContain(`href="/admin/products/${product.id}"`);
+  expect(card).toContain("?preview=1");
+  expect(card).toContain(`Duplicate ${product.name}`);
+  expect(card).not.toContain(digital.id);
+  expect(card.includes("Visit live store")).toBe(row.status === "published");
+  row.brand = { accent: "not a colour" };
+  expect(renderToStaticMarkup(await StoresPage())).toContain("storefront-manager-card");
+  row.storefront_id = "5e1f0c1a-0000-4000-8000-000000000001";
+  expect(renderToStaticMarkup(await StoresPage())).not.toContain("storefront-manager-card");
 });
 
 it("keeps catalog actions and private-file boundaries while displaying uploaded artwork", () => {
@@ -115,11 +135,11 @@ it("renders real store and owner pages with an isolated catalog for browser revi
     "settings.html": <AdminShell active="/admin/settings"><div className="settings-page"><div className="admin-page-heading settings-heading"><div><span className="eyebrow">MAKE YOURSELF AT HOME</span><h1>Store settings</h1><p>A few details that make this space yours.</p></div></div><SettingsForm store={state.stores[0]} /><PaymentSettings enabled configured livemode={false} connection={{ accountId: "acct_exampleStore", status: "connected", country: "GB", requirementsCount: 0 }} /></div></AdminShell>,
     "connections.html": <AdminShell active="/admin/connections"><div className="admin-page-heading conn-heading"><div className="conn-heading-copy"><span className="eyebrow">YOUR ASSISTANTS</span><h1>Connections</h1><p>Let Claude, ChatGPT, Gemini and their command-line tools read the store, research products and build drafts.</p></div><AssistantCluster /></div><ConnectionsView endpoint="https://delivery.example.com/api/mcp" initialConnections={[]} activity={[]} /></AdminShell>,
     "domains.html": <AdminShell active="/admin/domains"><div className="admin-page-heading"><div><span className="eyebrow">AN ADDRESS OF YOUR OWN</span><h1>Store domains</h1><p>Connect a memorable address to each product or physical store.</p></div></div><DomainsView domains={[]} products={[{ id: physical.id, name: physical.name, kind: "physical", status: "published" }]} ready purchasePreview purchaseMode="live" /></AdminShell>,
-    "store-editor.html": <AdminShell active="/admin/products">{await EditProduct({ params: Promise.resolve({ id: physical.id }), searchParams: Promise.resolve({}) })}</AdminShell>,
+    "store-editor.html": <AdminShell active="/admin/stores">{await EditProduct({ params: Promise.resolve({ id: physical.id }), searchParams: Promise.resolve({}) })}</AdminShell>,
     "index.html": await Home({ searchParams: Promise.resolve({ "landing-theme": "classic" }) }),
     "dashboard.html": <AdminShell>{await Dashboard({ searchParams: Promise.resolve({}) })}</AdminShell>,
     "products.html": <AdminShell active="/admin/products">{await ProductsPage({ searchParams: Promise.resolve({}) })}</AdminShell>,
-    "stores.html": <AdminShell active="/admin/products">{await ProductsPage({ searchParams: Promise.resolve({ type: "physical" }) })}</AdminShell>,
+    "stores.html": <AdminShell active="/admin/stores">{await StoresPage()}</AdminShell>,
     "product.html": await ProductPage({ params: Promise.resolve({ slug: product.slug }), searchParams: Promise.resolve({}) }),
     "editor.html": await EditProduct({ params: Promise.resolve({ id: product.id }), searchParams: Promise.resolve({}) }),
     "payments.html": <AdminShell active="/admin/settings"><div className="admin-page-heading"><div><span className="eyebrow">MAKE YOURSELF AT HOME</span><h1>Store settings</h1><p>Manage where your sales land.</p></div></div><PaymentSettings enabled configured livemode={false} connection={{ accountId: "acct_exampleStore", status: "connected", country: "GB", requirementsCount: 0 }} /></AdminShell>,
