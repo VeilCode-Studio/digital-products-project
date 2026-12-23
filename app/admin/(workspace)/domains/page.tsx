@@ -143,7 +143,7 @@ export default async function DomainsPage({
             id: "storefront:" + s.id,
             name:
               (s.site_draft?.name ?? s.site_published?.name ?? "Storefront") +
-              " ? Entire storefront",
+              " · Entire storefront",
             kind: "site",
             status: s.site_published ? "published" : "draft",
           })),
