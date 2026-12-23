@@ -10,7 +10,8 @@ const KINDS: readonly IconKind[] = ["site", "store", "shop"];
 // (proxy.ts); it can't change address, so it is cached for an hour.
 export async function GET(_req: Request, ctx: { params: Promise<{ kind: string; id: string; version: string; size: string }> }) {
   const { kind, id, version, size } = await ctx.params;
-  const px = Number(size);
+  // Stripe only takes a picture whose address ends in its file type (lib/checkout-branding.ts).
+  const px = Number(size.replace(/\.png$/, ""));
   if (!KINDS.includes(kind as IconKind) || !UUID.test(id) || !(version === "latest" || /^[0-9a-f]{12}$/.test(version)) || !ICON_SIZES.includes(px as IconSize))
     return new Response(null, { status: 404 });
   try {
