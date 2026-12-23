@@ -28,8 +28,9 @@ export async function createBrandedSession(
   try {
     return await stripe.checkout.sessions.create({ ...params, branding_settings: brandingSettings(brand) }, options);
   } catch (cause) {
-    const { param, message } = (cause ?? {}) as { param?: string; message?: string };
-    if (!param?.startsWith("branding_settings")) throw cause;
+    // Any refused request is tried plain once: the message for a bad picture doesn't always name the field.
+    const { type, param, message } = (cause ?? {}) as { type?: string; param?: string; message?: string };
+    if (type !== "StripeInvalidRequestError") throw cause;
     console.warn("Stripe refused the shop's checkout branding", { param, message });
     return stripe.checkout.sessions.create(params, { ...options, idempotencyKey: `${options.idempotencyKey}-plain` });
   }

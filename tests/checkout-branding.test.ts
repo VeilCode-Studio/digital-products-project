@@ -14,7 +14,7 @@ describe("the shop's name on Stripe's payment page", () => {
   });
   it("still opens the checkout when Stripe refuses the branding, and passes on any other error", async () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
-    const create = vi.fn().mockRejectedValueOnce({ param: "branding_settings[icon][url]", message: "bad image" }).mockResolvedValue({ url: "x" });
+    const create = vi.fn().mockRejectedValueOnce({ type: "StripeInvalidRequestError", message: "bad image" }).mockResolvedValue({ url: "x" });
     await expect(open(create)).resolves.toEqual({ url: "x" });
     expect(create.mock.calls[1]).toEqual([{ mode: "payment" }, { idempotencyKey: "k-plain" }]);
     const down = vi.fn().mockRejectedValue(new Error("down"));
