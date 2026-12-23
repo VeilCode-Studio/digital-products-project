@@ -134,6 +134,25 @@ describe("email lists", () => {
     expect(dave.from).not.toMatch(/^Morrow </);
   });
 
+  it("reaches someone on two shops from either, under the shop the campaign is for", async () => {
+    const { shop } = workspace();
+    const second = seedStorefront(starterSite("Form Studio", "catalog"), STORE_ID, true);
+    const bob = state.subscribers.find((s) => s.email === "bob@example.com")!;
+    state.subscriber_storefronts.push({ subscriber_id: bob.id, storefront_id: second.id, store_id: STORE_ID, confirmed_at: new Date().toISOString() });
+    const dave = state.subscribers.find((s) => s.email === "dave@example.com")!;
+    state.subscriber_storefronts.push({ subscriber_id: dave.id, storefront_id: second.id, store_id: STORE_ID, confirmed_at: null });
+    const lists = ["digital", "physical", "other"];
+    const send = async (audience: unknown) => {
+      const { campaign } = await (await campaigns({ action: "save", subject: "News", body: "Hello.", audience })).json();
+      await campaigns({ action: "send", id: campaign.id });
+      return (sendBatch.mock.calls.at(-1)![0] as { to: string; from: string }[]).filter((m) => ["bob@example.com", "dave@example.com"].includes(m.to)).map((m) => [m.to, m.from.split(" <")[0]]);
+    };
+    // Dave hasn't confirmed the second shop, so he isn't on its list.
+    expect(await send({ lists, brands: [second.id] })).toEqual([["bob@example.com", "Form Studio"]]);
+    expect(await send({ lists, brands: [shop.id] })).toEqual([["bob@example.com", "Morrow"]]);
+    expect((await send(null))[0]).toEqual(["bob@example.com", "Morrow"]);
+  });
+
   it("remembers which storefront a newsletter sign-up came from, only if it is the workspace's own", async () => {
     const { shop } = workspace();
     await subscribeNewsletter({ email: "new@example.com", storefrontId: shop.id }, STORE_ID);

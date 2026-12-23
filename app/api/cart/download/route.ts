@@ -1,4 +1,5 @@
 import { getEnv } from "@/lib/env";
+import { downloadErrorUrl } from "@/lib/download-error";
 import { hashToken } from "@/lib/tokens";
 import { getSupabase } from "@/lib/supabase";
 import { resolveDeliveryProduct } from "@/lib/catalog";
@@ -15,7 +16,7 @@ export async function GET(req: Request) {
       status: 302,
       headers: {
         ...headers,
-        Location: new URL("/download-error", env.APP_URL).href,
+        Location: downloadErrorUrl(new URL(req.url).searchParams.get("shop")),
       },
     });
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return invalid();

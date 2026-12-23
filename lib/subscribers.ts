@@ -10,6 +10,7 @@ import { STORE_ID } from "./store-config";
 import { hashToken, issueToken, MAX_DOWNLOADS, TOKEN_LIFETIME_DAYS } from "./tokens";
 import type { CatalogProduct } from "./catalog.types";
 import { emailButton } from "./email-button";
+import { shopEmail } from "./shop-email";
 import { ownStorefront, shopIdentity, type ShopIdentity } from "./shop-identity";
 import { buildConfirmEmail } from "./subscription-email";
 
@@ -31,6 +32,11 @@ export type Subscriber = {
   /** The storefront whose newsletter form they signed up on, which decides their product list. */
   storefront_id?: string | null;
   created_at: string; updated_at: string;
+};
+/** Another of the workspace's shops someone already on the list signed up on: pending until confirmed_at. */
+export type SubscriberStorefront = {
+  subscriber_id: string; storefront_id: string; store_id: string; consent_text: string | null; confirmed_at: string | null;
+  confirm_token_hash: string | null; confirm_expires_at: string | null; last_sent_at: string | null; created_at: string;
 };
 export type Gift = { id: string; name: string; shortName: string; tagline: string };
 
@@ -67,17 +73,23 @@ export async function setGift(productId: unknown, storeId = STORE_ID) {
   return { giftProductId: id };
 }
 
-function buildGiftEmail(gift: Gift, downloadUrl: string, unsubscribeUrl: string | null, seller?: string) {
+function buildGiftEmail(gift: Gift, downloadUrl: string, unsubscribeUrl: string | null, shop?: ShopIdentity | null) {
   const limit = `This link works for ${TOKEN_LIFETIME_DAYS} days and up to ${MAX_DOWNLOADS} downloads.`;
   const footerHtml = unsubscribeUrl ? `<p style="font-size:12px;color:#737373">You asked to hear about new products and offers. <a style="color:#737373" href="${escape(unsubscribeUrl)}">Unsubscribe</a></p>` : "";
   return {
     subject: `Your free download: ${gift.shortName}`,
-    html: `<div style="font-family:system-ui,sans-serif;color:#171717;line-height:1.6;max-width:560px">
+    html: shop ? shopEmail(shop, {
+      title: `Your free download: ${gift.shortName}`, heading: "Your free download is ready.", preheader: `${gift.shortName} from ${shop.name}`,
+      body: `<p style="margin:0 0 20px">Here's <strong>${escape(gift.shortName)}</strong>, as promised.</p>
+${emailButton("Download it now", downloadUrl, { color: shop.accent })}
+<p style="margin:0;font-size:14px;line-height:22px">${limit}</p>`,
+      footer: `Questions? Just reply to this email.${unsubscribeUrl ? `<br>You asked to hear about new products and offers. <a style="color:#6b6b6b" href="${escape(unsubscribeUrl)}">Unsubscribe</a>` : ""}`,
+    }) : `<div style="font-family:system-ui,sans-serif;color:#171717;line-height:1.6;max-width:560px">
 <p>Here's <strong>${escape(gift.shortName)}</strong>, as promised.</p>
 ${emailButton(`Download ${gift.shortName}`, downloadUrl)}
 <p>${limit}</p>
 <p>Questions? Just reply to this email.</p>
-<p>${seller ? escape(seller) : "Frank<br>PodStore"}</p>
+<p>Frank<br>PodStore</p>
 ${footerHtml}
 </div>`,
     text: `Here's ${gift.shortName}, as promised.
@@ -87,7 +99,7 @@ ${limit}
 
 Questions? Just reply to this email.
 
-${seller || "Frank\nPodStore"}${unsubscribeUrl ? `\n\nYou asked to hear about new products and offers. Unsubscribe: ${unsubscribeUrl}` : ""}`,
+${shop?.name || "Frank\nPodStore"}${unsubscribeUrl ? `\n\nYou asked to hear about new products and offers. Unsubscribe: ${unsubscribeUrl}` : ""}`,
   };
 }
 function escape(value: string) {
@@ -113,8 +125,9 @@ async function sendGiftEmail(subscriber: Subscriber, gift: Gift, token: string, 
   download.searchParams.set("token", token);
   // From the storefront they asked on, or the workspace; only PodStore's own shop signs as PodStore.
   const shop = storefrontId || subscriber.store_id !== STORE_ID ? await shopIdentity(subscriber.store_id, storefrontId) : null;
+  if (shop) download.searchParams.set("shop", shop.id);
   const unsubscribe = subscriber.marketing_consent ? unsubscribeUrl(subscriber.unsubscribe_token, shop?.id) : null;
-  const message = buildGiftEmail(gift, download.toString(), unsubscribe, shop?.name);
+  const message = buildGiftEmail(gift, download.toString(), unsubscribe, shop);
   const oneClick = new URL("/api/unsubscribe", env.APP_URL);
   oneClick.searchParams.set("token", subscriber.unsubscribe_token);
   const { data, error } = await new Resend(env.RESEND_API_KEY).emails.send({
@@ -134,6 +147,13 @@ async function sendGiftEmail(subscriber: Subscriber, gift: Gift, token: string, 
  */
 function joinsStorefront(subscriber: Subscriber | null, storefrontId: string | null) {
   return storefrontId && !(subscriber?.marketing_consent && subscriber.storefront_id) ? { storefront_id: storefrontId } : {};
+}
+
+/** Saves another shop for someone already on the list. */
+async function addStorefront(subscriber: Subscriber, storefrontId: string, values: Partial<SubscriberStorefront>) {
+  const { error } = await getSupabase().from("subscriber_storefronts")
+    .upsert({ subscriber_id: subscriber.id, storefront_id: storefrontId, store_id: subscriber.store_id, ...values }, { onConflict: "subscriber_id,storefront_id" });
+  if (error) throw new HttpError(500, "Something went wrong. Please try again.");
 }
 
 /**
@@ -171,6 +191,10 @@ export async function subscribe(body: Record<string, unknown>, storeId = STORE_I
     if (error || !data) throw new HttpError(500, "Something went wrong. Please try again.");
     subscriber = data as Subscriber;
   }
+  // Ticking the box on another shop adds that shop, and leaves the first one as it was.
+  if (marketing && storefrontId && storefrontId !== subscriber.storefront_id) await addStorefront(subscriber, storefrontId, {
+    consent_text: CONSENT_TEXT, confirmed_at: now.toISOString(), confirm_token_hash: null, confirm_expires_at: null,
+  });
   try { await sendGiftEmail(subscriber, gift, token.token, storefrontId); }
   catch (error) {
     // Let them try again straight away if the email didn't go.
@@ -200,12 +224,15 @@ export async function findByUnsubscribeToken(token: unknown): Promise<Subscriber
   return (data as Subscriber | null) ?? null;
 }
 
-/** Stops marketing emails. Idempotent; an unknown token is quietly ignored. */
+/** Stops marketing emails from every shop in the workspace. Idempotent; an unknown token is quietly ignored. */
 export async function unsubscribe(token: unknown) {
   const subscriber = await findByUnsubscribeToken(token);
   if (!subscriber) return false;
   if (!subscriber.marketing_consent && subscriber.unsubscribed_at) return true;
   const now = new Date().toISOString();
+  // The other shops go first: if this fails, they are still subscribed and pressing again starts over.
+  const others = await getSupabase().from("subscriber_storefronts").delete().eq("subscriber_id", subscriber.id);
+  if (others.error) throw new Error("Could not unsubscribe");
   const { error } = await getSupabase().from("subscribers").update({ marketing_consent: false, unsubscribed_at: now, updated_at: now }).eq("id", subscriber.id);
   if (error) throw new Error("Could not unsubscribe");
   return true;
@@ -235,14 +262,14 @@ export async function listSubscribers(storeId = STORE_ID): Promise<{ subscribers
 export const NEWSLETTER_CONSENT = "Email me about new products and offers. Unsubscribe any time.";
 export const CONFIRM_LIFETIME_DAYS = 7;
 
-async function sendConfirmEmail(subscriber: Subscriber, token: string) {
+async function sendConfirmEmail(subscriber: Subscriber, token: string, storefrontId = subscriber.storefront_id) {
   const env = getEnv();
   const deployment = getDeployment();
   if (!deployment.production && !emailAllowed(subscriber.email, deployment.emailAllowlist)) {
     console.warn("Non-production email blocked: recipient is not on EMAIL_ALLOWLIST");
     return false;
   }
-  const shop = await shopIdentity(subscriber.store_id, subscriber.storefront_id);
+  const shop = await shopIdentity(subscriber.store_id, storefrontId);
   // On the shop's own domain when it has one, so the page they land on is the shop they know.
   const confirm = new URL("/newsletter/confirm", shop.url ?? env.APP_URL);
   confirm.searchParams.set("token", token);
@@ -270,10 +297,7 @@ export async function subscribeNewsletter(body: Record<string, unknown>, storeId
   const storefrontId = await ownStorefront(body.storefrontId, storeId);
   const { data: found } = await db.from("subscribers").select("*").eq("store_id", storeId).eq("email", email).maybeSingle();
   let subscriber = found as Subscriber | null;
-  // Someone already on the list who signs up on another storefront joins its product list too.
-  if (subscriber && storefrontId && !subscriber.storefront_id)
-    await db.from("subscribers").update({ storefront_id: storefrontId }).eq("id", subscriber.id).is("storefront_id", null);
-  if (subscriber?.marketing_consent) return { ok: true };
+  if (subscriber?.marketing_consent) return joinAnotherShop(subscriber, storefrontId, now);
   if (subscriber?.last_sent_at && now.getTime() - Date.parse(subscriber.last_sent_at) < RESEND_COOLDOWN_MS) return { ok: true };
 
   const token = randomBytes(32).toString("base64url");
@@ -302,18 +326,45 @@ export async function subscribeNewsletter(body: Record<string, unknown>, storeId
   return { ok: true };
 }
 
+/** Someone already on the list signs up on another of the workspace's shops: that shop asks them to confirm too. */
+async function joinAnotherShop(subscriber: Subscriber, storefrontId: string | null, now: Date) {
+  if (!storefrontId || storefrontId === subscriber.storefront_id) return { ok: true };
+  const db = getSupabase();
+  const { data } = await db.from("subscriber_storefronts").select("*").eq("subscriber_id", subscriber.id).eq("storefront_id", storefrontId).maybeSingle();
+  const joined = data as SubscriberStorefront | null;
+  if (joined?.confirmed_at) return { ok: true };
+  if (joined?.last_sent_at && now.getTime() - Date.parse(joined.last_sent_at) < RESEND_COOLDOWN_MS) return { ok: true };
+  const token = randomBytes(32).toString("base64url");
+  await addStorefront(subscriber, storefrontId, {
+    confirm_token_hash: hashToken(token), confirm_expires_at: new Date(now.getTime() + CONFIRM_LIFETIME_DAYS * 86400_000).toISOString(), last_sent_at: now.toISOString(),
+  });
+  try { await sendConfirmEmail(subscriber, token, storefrontId); }
+  catch (error) {
+    await db.from("subscriber_storefronts").update({ last_sent_at: null }).eq("subscriber_id", subscriber.id).eq("storefront_id", storefrontId);
+    throw error;
+  }
+  return { ok: true };
+}
+
+/** Whose sign-up a link confirms and on which shop; `another` when they were already on the list from a different one. */
 async function pendingConfirmation(token: unknown) {
   if (typeof token !== "string" || !TOKEN_SHAPE.test(token)) return null;
-  const { data } = await getSupabase().from("subscribers").select("*").eq("confirm_token_hash", hashToken(token)).maybeSingle();
+  const db = getSupabase(), hash = hashToken(token);
+  const live = (expires: string | null | undefined) => !!expires && Date.parse(expires) >= Date.now();
+  const { data } = await db.from("subscribers").select("*").eq("confirm_token_hash", hash).maybeSingle();
   const subscriber = data as Subscriber | null;
-  if (!subscriber?.confirm_expires_at || Date.parse(subscriber.confirm_expires_at) < Date.now()) return null;
-  return subscriber;
+  if (subscriber) return live(subscriber.confirm_expires_at) ? { subscriber, storefrontId: subscriber.storefront_id ?? null, another: false } : null;
+  const { data: row } = await db.from("subscriber_storefronts").select("*").eq("confirm_token_hash", hash).maybeSingle();
+  const joining = row as SubscriberStorefront | null;
+  if (!joining || !live(joining.confirm_expires_at)) return null;
+  const { data: person } = await db.from("subscribers").select("*").eq("id", joining.subscriber_id).eq("marketing_consent", true).maybeSingle();
+  return person ? { subscriber: person as Subscriber, storefrontId: joining.storefront_id as string | null, another: true } : null;
 }
 
 /** What the confirmation page shows before the person presses the button; null for a bad or old link. */
 export async function findNewsletterConfirmation(token: unknown): Promise<{ shop: ShopIdentity; email: string } | null> {
-  const subscriber = await pendingConfirmation(token);
-  return subscriber ? { shop: await shopIdentity(subscriber.store_id, subscriber.storefront_id), email: subscriber.email } : null;
+  const pending = await pendingConfirmation(token);
+  return pending ? { shop: await shopIdentity(pending.subscriber.store_id, pending.storefrontId), email: pending.subscriber.email } : null;
 }
 
 /**
@@ -322,9 +373,17 @@ export async function findNewsletterConfirmation(token: unknown): Promise<{ shop
  * or null for a bad or old link.
  */
 export async function confirmNewsletter(token: unknown): Promise<string | null> {
-  const subscriber = await pendingConfirmation(token);
-  if (!subscriber) return null;
+  const pending = await pendingConfirmation(token);
+  if (!pending) return null;
+  const { subscriber, storefrontId } = pending;
   const now = new Date().toISOString();
+  if (pending.another && storefrontId) {
+    const { error } = await getSupabase().from("subscriber_storefronts").update({
+      confirmed_at: now, consent_text: NEWSLETTER_CONSENT, confirm_token_hash: null, confirm_expires_at: null,
+    }).eq("subscriber_id", subscriber.id).eq("storefront_id", storefrontId);
+    if (error) throw new HttpError(500, "Something went wrong. Please try again.");
+    return storefrontId;
+  }
   const { error } = await getSupabase().from("subscribers").update({
     marketing_consent: true, consent_text: NEWSLETTER_CONSENT, consented_at: now, unsubscribed_at: null,
     confirm_token_hash: null, confirm_expires_at: null, updated_at: now,

@@ -83,6 +83,7 @@ export const state = {
   short_link_clicks: [] as Row[],
   discount_codes: [] as Row[],
   subscribers: [] as Row[],
+  subscriber_storefronts: [] as Row[],
   reviews: [] as Row[],
   email_campaigns: [] as Row[],
   email_campaign_sends: [] as Row[],
@@ -259,6 +260,7 @@ function rows(table: string): Row[] {
       "short_link_clicks",
       "discount_codes",
       "subscribers",
+      "subscriber_storefronts",
       "reviews",
       "email_campaigns",
       "email_campaign_sends",
@@ -389,6 +391,12 @@ class Query implements PromiseLike<Result> {
         if (existing) { if (!this.ignoreDuplicates) Object.assign(existing, value); }
         else tableRows.push({ sent_at: new Date().toISOString(), ...value });
       }
+      return { data: null, error: null };
+    }
+    if (this.operation === "upsert" && this.table === "subscriber_storefronts") {
+      const existing = tableRows.find((row) => row.subscriber_id === this.values.subscriber_id && row.storefront_id === this.values.storefront_id);
+      if (existing) Object.assign(existing, this.values);
+      else tableRows.push({ confirmed_at: null, confirm_token_hash: null, confirm_expires_at: null, last_sent_at: null, created_at: new Date().toISOString(), ...this.values });
       return { data: null, error: null };
     }
     if (this.operation === "upsert" && this.table === "workspace_apps") {
@@ -1285,6 +1293,7 @@ export function resetFakes() {
   state.short_link_clicks = [];
   state.discount_codes = [];
   state.subscribers = [];
+  state.subscriber_storefronts = [];
   state.reviews = [];
   state.email_campaigns = [];
   state.email_campaign_sends = [];

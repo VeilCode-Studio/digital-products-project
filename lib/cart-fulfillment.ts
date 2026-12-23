@@ -78,7 +78,7 @@ export async function deliverCartOrder(
       if (saved.error) throw Error("Could not save download access");
       links.push({
         name: line.name,
-        url: `${env.APP_URL}/api/cart/download?token=${token.token}`,
+        url: `${env.APP_URL}/api/cart/download?token=${token.token}${cart.storefrontId ? `&shop=${cart.storefrontId}` : ""}`,
       });
     }
     const amount = new Intl.NumberFormat("en", {

@@ -1,4 +1,5 @@
 import { getEnv } from "@/lib/env";
+import { downloadErrorUrl } from "@/lib/download-error";
 import { getSupabase } from "@/lib/supabase";
 import { consumeGiftDownload } from "@/lib/subscribers";
 
@@ -9,8 +10,9 @@ const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" 
 /** The link in the free download email: one counted use, then a short-lived signed file URL. */
 export async function GET(req: Request) {
   const env = getEnv();
-  const invalid = () => new Response(null, { status: 302, headers: { ...headers, Location: new URL("/download-error", env.APP_URL).toString() } });
-  const token = new URL(req.url).searchParams.get("token");
+  const params = new URL(req.url).searchParams;
+  const invalid = () => new Response(null, { status: 302, headers: { ...headers, Location: downloadErrorUrl(params.get("shop")) } });
+  const token = params.get("token");
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return invalid();
   try {
     const product = await consumeGiftDownload(token);

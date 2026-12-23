@@ -1,4 +1,6 @@
-import { getStore } from "./catalog";
+import { emailButton } from "./email-button";
+import { shopEmail } from "./shop-email";
+import { orderShop, type ShopIdentity } from "./shop-identity";
 import { senderName } from "./physical-email";
 import "server-only";
 import { Resend } from "resend";
@@ -46,18 +48,24 @@ function escape(value: string) {
 }
 const shortName = (name: string) => name.split(":")[0].trim();
 
-export function buildReviewEmail(productName: string, link: string, seller?: string) {
+export function buildReviewEmail(productName: string, link: string, shop?: ShopIdentity | null) {
   const name = shortName(productName);
   const stars = [5, 4, 3, 2, 1].map((rating) => `<a href="${escape(`${link}&rating=${rating}`)}" style="display:inline-block;margin:0 2px;font-size:28px;line-height:1;color:#F5B400;text-decoration:none" aria-label="${rating} stars">★</a>`).reverse().join("");
   return {
     subject: `How is ${name} working for you?`,
-    html: `<div style="font-family:system-ui,sans-serif;color:#171717;line-height:1.6;max-width:560px">
+    html: shop ? shopEmail(shop, {
+      title: `How is ${name} working for you?`, heading: `How is ${name} working for you?`, preheader: "A rating takes ten seconds.", align: "center",
+      body: `<p style="margin:0">A rating takes ten seconds and helps other people decide.</p>
+<p style="margin:22px 0">${stars}</p>
+${emailButton("Leave a short review", link, { margin: "0 auto 4px", color: shop.accent })}`,
+      footer: "If something isn't right, just reply to this email and we'll sort it out.<br>We only ask once for each order.",
+    }) : `<div style="font-family:system-ui,sans-serif;color:#171717;line-height:1.6;max-width:560px">
 <p>Hi,</p>
 <p>A quick one: how are you finding <strong>${escape(name)}</strong>? A rating takes ten seconds and helps other people decide.</p>
 <p style="margin:22px 0">${stars}</p>
 <p><a style="color:#2B59FF" href="${escape(link)}">Leave a short review</a></p>
 <p>If something isn't right, just reply to this email and we'll sort it out.</p>
-<p>${seller ? escape(seller) : "Frank<br>PodStore"}</p>
+<p>Frank<br>PodStore</p>
 <p style="font-size:12px;color:#737373">We only ask once for each order.</p>
 </div>`,
     text: `Hi,
@@ -68,7 +76,7 @@ Leave a review: ${link}
 
 If something isn't right, just reply to this email and we'll sort it out.
 
-${seller || "Frank\nPodStore"}
+${shop?.name || "Frank\nPodStore"}
 
 We only ask once for each order.`,
   };
@@ -101,10 +109,11 @@ export async function sendReviewRequests(now = Date.now()) {
     if (!deployment.production && !emailAllowed(order.email, deployment.emailAllowlist)) { skipped += 1; continue; }
     const link = new URL("/review", env.APP_URL);
     link.searchParams.set("token", token.token);
-    const store = order.store_id !== STORE_ID ? await getStore(order.store_id) : null;
-    const message = buildReviewEmail(productNameFor(order, products), link.toString(), store?.name);
+    const shop = await orderShop(order);
+    if (shop) link.searchParams.set("shop", shop.id);
+    const message = buildReviewEmail(productNameFor(order, products), link.toString(), shop);
     const { error: sendError } = await resend.emails.send({
-      from: `${store ? senderName(store.name) : "PodStore"} <orders@mail.veilcode.studio>`, replyTo: store?.support_email || "support@veilcode.studio", to: order.email, ...message,
+      from: `${shop ? senderName(shop.name) : "PodStore"} <orders@mail.veilcode.studio>`, replyTo: shop?.supportEmail || "support@veilcode.studio", to: order.email, ...message,
       subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,
     }, { idempotencyKey: `review-${order.id}`, signal: AbortSignal.timeout(15_000) }).catch(() => ({ error: true }));
     if (sendError) {

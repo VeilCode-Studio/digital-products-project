@@ -1,6 +1,7 @@
 import "server-only";
-import { getStore } from "./catalog";
-import { STORE_ID } from "./store-config";
+import { emailButton } from "./email-button";
+import { shopEmail } from "./shop-email";
+import type { ShopIdentity } from "./shop-identity";
 import { senderName } from "./physical-email";
 import { Resend } from "resend";
 import { getDeployment, getEnv } from "./env";
@@ -14,9 +15,10 @@ function escapeHtml(value: string) {
   })[character]!);
 }
 
-export function buildDeliveryEmail(product: Product, token: string, seller?: string) {
+export function buildDeliveryEmail(product: Product, token: string, shop?: ShopIdentity | null) {
   const url = new URL("/api/download", getEnv().APP_URL);
   url.searchParams.set("token", token);
+  if (shop) url.searchParams.set("shop", shop.id);
   const downloadUrl = url.toString();
   const limit = `This link works for ${TOKEN_LIFETIME_DAYS} days and up to ${MAX_DOWNLOADS} downloads. Save your download somewhere safe.`;
   const resourcesHtml = product.templatesUrl ? `<h2 style="font-size:18px">2. Get the editable templates</h2>
@@ -27,14 +29,23 @@ export function buildDeliveryEmail(product: Product, token: string, seller?: str
   const fileLabel = product.downloadFilename.toLowerCase().endsWith(".pdf") ? "Download the guide (PDF)" : "Download your kit (ZIP)";
   return {
     subject: product.emailSubject,
-    html: `<div style="font-family:system-ui,sans-serif;color:#171717;line-height:1.6;max-width:560px">
+    html: shop ? shopEmail(shop, {
+      title: product.emailSubject, heading: "Thank you. Your download is ready.", preheader: `${product.shortName} from ${shop.name}`,
+      body: `<p style="margin:0 0 20px">Thanks for buying <strong>${escapeHtml(product.shortName)}</strong>.</p>
+${emailButton(fileLabel, downloadUrl, { color: shop.accent })}
+<p style="margin:0;font-size:14px;line-height:22px">${limit}</p>
+${product.templatesUrl ? `<h2 style="margin:28px 0 8px;font-size:18px;line-height:24px;color:#171717">Your editable templates</h2>
+<p style="margin:0 0 16px">Open any template and choose <strong>File &gt; Make a copy</strong> to save it to your own Google Drive. Start with the &quot;00 Start Here&quot; file, if included.</p>
+${emailButton("Open the template folder", product.templatesUrl, { size: "small", margin: "0", color: shop.accent })}` : ""}`,
+      footer: "Questions or problems? Just reply to this email.",
+    }) : `<div style="font-family:system-ui,sans-serif;color:#171717;line-height:1.6;max-width:560px">
 <p>Thanks for buying <strong>${escapeHtml(product.shortName)}</strong>.</p>
 <h2 style="font-size:18px">1. ${fileLabel}</h2>
 <p><a style="color:#2B59FF" href="${escapeHtml(downloadUrl)}">Download ${escapeHtml(product.shortName)}</a></p>
 <p>${limit}</p>
 ${resourcesHtml}
 <p>Questions or problems? Just reply to this email.</p>
-<p>${seller ? escapeHtml(seller) : "Frank<br>PodStore"}</p>
+<p>Frank<br>PodStore</p>
 </div>`,
     text: `Thanks for buying ${product.shortName}.
 
@@ -44,12 +55,12 @@ ${limit}${resourcesText}
 
 Questions or problems? Just reply to this email.
 
-${seller || "Frank\nPodStore"}`,
+${shop?.name || "Frank\nPodStore"}`,
   };
 }
 
 export async function sendDeliveryEmail(input: {
-  email: string; sessionId: string; product: Product; token: string; tokenHash: string; storeId?: string;
+  email: string; sessionId: string; product: Product; token: string; tokenHash: string; shop?: ShopIdentity | null;
 }) {
   const env = getEnv();
   const deployment = getDeployment();
@@ -58,12 +69,12 @@ export async function sendDeliveryEmail(input: {
     console.warn("Non-production email blocked: recipient is not on EMAIL_ALLOWLIST", { sessionId: input.sessionId });
     throw new Error("Recipient is not allowed outside production");
   }
-  const store = input.storeId && input.storeId !== STORE_ID ? await getStore(input.storeId) : null;
-  const message = buildDeliveryEmail(input.product, input.token, store?.name);
+  const { shop } = input;
+  const message = buildDeliveryEmail(input.product, input.token, shop);
   const resend = new Resend(env.RESEND_API_KEY);
   const { data, error } = await resend.emails.send({
-    from: `${store ? senderName(store.name) : "PodStore"} <orders@mail.veilcode.studio>`,
-    replyTo: store?.support_email || "support@veilcode.studio",
+    from: `${shop ? senderName(shop.name) : "PodStore"} <orders@mail.veilcode.studio>`,
+    replyTo: shop?.supportEmail || "support@veilcode.studio",
     to: input.email,
     ...message,
     subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,
