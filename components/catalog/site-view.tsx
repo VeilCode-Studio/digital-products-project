@@ -591,6 +591,35 @@ export function SiteHome({
                 <p>Click here to write a few lines about who you are. This block stays hidden until you do.</p>
               </section>
             ) : null
+          ) : section.layout === "editorial" ? (
+            <section className={`catalog-story catalog-section is-editorial${section.imagePath ? "" : " no-photo"}`} key={section.id} data-edit={`section:${section.id}`}>
+              <div className="catalog-story-copy">
+                <div className="catalog-story-intro">
+                  <span className="catalog-eyebrow">Our story</span>
+                  {section.title && <h2>{section.title}</h2>}
+                </div>
+                <p>{section.text}</p>
+                {section.button && (
+                  <Link className="catalog-story-link" href={blockHref(section.button.target, { site, products, base }) ?? `${base}/shop`}>
+                    {/* The arrow is drawn here, so one typed into the label isn't shown twice. */}
+                    {section.button.label.replace(/\s*(→|->)\s*$/, "")}
+                    <ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" />
+                  </Link>
+                )}
+              </div>
+              {section.imagePath && (
+                <div className="catalog-story-photo">
+                  <Image
+                    src={mediaUrls[siteMediaSrc(section.imagePath)] ?? siteMediaSrc(section.imagePath)}
+                    alt=""
+                    width={880}
+                    height={1028}
+                    sizes="(max-width:760px) 92vw, 440px"
+                    unoptimized={preview}
+                  />
+                </div>
+              )}
+            </section>
           ) : (
             <section className={`catalog-story catalog-section${section.imagePath ? " has-photo" : ""}`} key={section.id} data-edit={`section:${section.id}`}>
               {section.imagePath ? (

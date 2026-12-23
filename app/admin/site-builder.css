@@ -2743,6 +2743,33 @@ a.template-place-row:hover {
   }
 }
 
+/* ---------- Editorial story at studio preview widths ---------- */
+/* The live rules (catalog-site.css) follow the window; the preview follows its own width. */
+.builder-preview-stage .is-editorial .catalog-story-intro h2 {
+  font-size: clamp(30px, 3.72cqi, 50px);
+}
+.builder-preview-stage .catalog-story.is-editorial .catalog-story-copy > p,
+.builder-preview-stage .catalog-story-link {
+  font-size: clamp(16px, 1.45cqi, 19.5px);
+}
+@container (max-width: 760px) {
+  .builder-preview-stage .catalog-story.is-editorial,
+  .builder-preview-stage .catalog-story.is-editorial.no-photo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 40px;
+  }
+  .builder-preview-stage .is-editorial .catalog-story-intro {
+    padding-left: 20px;
+  }
+  .builder-preview-stage .is-editorial .catalog-story-intro h2 {
+    margin: 16px 0 0;
+  }
+  .builder-preview-stage .is-editorial .catalog-story-photo {
+    margin-inline: auto;
+  }
+}
+
 /* ---------- Header and footer layouts at studio preview widths ---------- */
 /* The phone preview always gets the compact header, whatever the layout. */
 @container (max-width: 550px) {

@@ -127,8 +127,8 @@ export const BLOCK_ALIGN = ["left", "center"] as const;
 export const BLOCK_SHOW = ["desktop", "mobile"] as const;
 /** Blocks that can play a silent looping video in place of their photo. */
 export const VIDEO_BLOCKS: readonly (typeof SECTION_TYPES)[number][] = ["hero", "banner", "feature"];
-/** Layouts a block can choose: photo side for "feature", tile pattern for "gallery". */
-export const BLOCK_LAYOUTS = ["left", "right", "grid", "mosaic"] as const;
+/** Layouts a block can choose: photo side for "feature", tile pattern for "gallery", the arched-photo style for "story". */
+export const BLOCK_LAYOUTS = ["left", "right", "grid", "mosaic", "editorial"] as const;
 export const MAX_BLOCK_ITEMS = 12;
 export type SiteCollection = {
   id: string;
@@ -326,6 +326,7 @@ function parseSection(entry: unknown, { media, target, product }: SectionRules):
   const spacing = pick(s.spacing, BLOCK_SPACING, "block spacing");
   const align = pick(s.align, BLOCK_ALIGN, "block alignment");
   const layout = pick(s.layout, BLOCK_LAYOUTS, "block layout");
+  if (layout === "editorial" && type !== "story") fail("Only the story block has the editorial style.");
   const show = pick(s.show, BLOCK_SHOW, "screen setting");
   const videoPath = s.videoPath == null ? null : VIDEO_BLOCKS.includes(type) ? siteVideo(s.videoPath) : fail("Only the welcome banner, colour banner and photo with text blocks can play a video.");
   const b = s.button == null ? null : object(s.button);
