@@ -19,6 +19,7 @@ import { emailButton } from "../lib/email-button";
 import { siteDomainPath } from "../lib/site-domain-rules";
 import ConfirmPage from "../app/newsletter/confirm/page";
 import UnsubscribePage from "../app/unsubscribe/page";
+import DownloadError from "../app/download-error/page";
 
 const ORIGIN = "https://delivery.example.com";
 const post = (body: unknown) => subscribeRoute(new Request(`${ORIGIN}/api/subscribe`, { method: "POST", headers: { "Content-Type": "application/json", origin: ORIGIN }, body: JSON.stringify(body) }));
@@ -217,7 +218,7 @@ describe("each shop's own brand on subscription emails and pages", () => {
     expect(state.subscribers[0].storefront_id).toBe(form.id);
 
     state.subscribers[0].marketing_consent = true;
-    await signup({ email: "a@example.com", storeId: storeId(), storefrontId: morrow.id });
+    await signup({ email: "a@example.com", storeId: storeId(), storefrontId: form.id });
     expect(sendEmail).toHaveBeenCalledTimes(2);
     expect(state.subscribers[0].storefront_id).toBe(form.id);
 
@@ -225,6 +226,48 @@ describe("each shop's own brand on subscription emails and pages", () => {
     const leave = await page(UnsubscribePage, { token: state.subscribers[0].unsubscribe_token as string, shop: other.id });
     expect(leave).toContain("Form Studio");
     expect(leave).not.toContain("Stranger");
+  });
+
+  it("lets someone on one shop's list join another's, once they confirm it there too", async () => {
+    const { morrow, form } = shops();
+    const confirm = (token: string) => confirmRoute(new Request(`${ORIGIN}/api/newsletter/confirm?token=${token}`, { method: "POST" }));
+    const tokenOf = (call: number) => linkIn(call, "/newsletter/confirm").searchParams.get("token")!;
+    await signup({ email: "a@example.com", storeId: storeId(), storefrontId: morrow.id });
+    await confirm(tokenOf(0));
+
+    // Straight away, without waiting out the first shop's email; asking twice sends one.
+    await signup({ email: "a@example.com", storeId: storeId(), storefrontId: form.id });
+    await signup({ email: "a@example.com", storeId: storeId(), storefrontId: form.id });
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+    expect(sent(1).from).toMatch(/^Form Studio </);
+    expect(state.subscriber_storefronts).toMatchObject([{ storefront_id: form.id, confirmed_at: null }]);
+    expect(await page(ConfirmPage, { token: tokenOf(1) })).toContain("Get emails from Form Studio?");
+
+    const done = await confirm(tokenOf(1));
+    expect(new URL(done.headers.get("location")!).searchParams.get("shop")).toBe(form.id);
+    expect(state.subscriber_storefronts[0]).toMatchObject({ consent_text: NEWSLETTER_CONSENT, confirm_token_hash: null });
+    expect(state.subscriber_storefronts[0].confirmed_at).toBeTruthy();
+    expect(state.subscribers).toHaveLength(1);
+    expect(state.subscribers[0]).toMatchObject({ storefront_id: morrow.id, marketing_consent: true });
+    expect((await confirm(tokenOf(1))).headers.get("location")).toContain("invalid=1");
+    await signup({ email: "a@example.com", storeId: storeId(), storefrontId: form.id });
+    expect(sendEmail).toHaveBeenCalledTimes(2);
+
+    // One unsubscribe ends both, and an old shop doesn't come back later.
+    await unsubscribeRoute(new Request(`${ORIGIN}/api/unsubscribe?token=${state.subscribers[0].unsubscribe_token}`, { method: "POST" }));
+    expect(state.subscribers[0].marketing_consent).toBe(false);
+    expect(state.subscriber_storefronts).toHaveLength(0);
+  });
+
+  it("dresses an ended download link as the shop, and never trusts an unknown one", async () => {
+    const { morrow } = shops();
+    const ended = await freeDownload(new Request(`${ORIGIN}/api/free-download?token=${"x".repeat(43)}&shop=${morrow.id}`));
+    expect(ended.headers.get("location")).toBe(`${ORIGIN}/download-error?shop=${morrow.id}`);
+    const html = renderToStaticMarkup(await DownloadError({ searchParams: Promise.resolve({ shop: morrow.id }) }));
+    expect(html).toContain("Morrow &amp; Thread");
+    never(html);
+    const odd = await freeDownload(new Request(`${ORIGIN}/api/free-download?token=bad&shop=//evil.example`));
+    expect(odd.headers.get("location")).toBe(`${ORIGIN}/download-error`);
   });
 
   it("names a free download after the storefront it was asked for on", async () => {

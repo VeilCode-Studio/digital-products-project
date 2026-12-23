@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "One shopper, several of your shops", area: "Grow", added: "2026-12-23", href: "/admin/subscribers",
+    summary: "Someone already subscribed to one of your storefronts can now subscribe to another: that shop sends its own confirmation, and campaigns to either one reach them under the right name. Digital order emails, review requests, the review page and expired download links also carry the shop the product was bought from." },
   { name: "Subscription emails in each shop's own brand", area: "Grow", added: "2026-12-23", href: "/admin/subscribers",
     summary: "When a shopper subscribes on one of your storefronts, the confirmation email, the page it opens and the unsubscribe page now carry that shop's name, icon or logo, colours and a link back to it, instead of your workspace's name or PodStore. Campaigns to several brands reach each subscriber under the shop they signed up on. Thank-you pages now show delivery times for the option and country the buyer chose." },
   { name: "Delivery details that match the shopper's country", area: "Sell", added: "2026-12-23", href: "/admin/settings",

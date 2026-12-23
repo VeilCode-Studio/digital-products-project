@@ -1,4 +1,5 @@
 import { getEnv } from "@/lib/env";
+import { downloadErrorUrl } from "@/lib/download-error";
 import { hashToken } from "@/lib/tokens";
 import { consumeDownload } from "@/lib/orders";
 import { resolveDeliveryProduct } from "@/lib/catalog";
@@ -10,10 +11,11 @@ const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" 
 
 export async function GET(req: Request) {
   const env = getEnv();
+  const params = new URL(req.url).searchParams;
   const invalid = () => new Response(null, {
-    status: 302, headers: { ...headers, Location: new URL("/download-error", env.APP_URL).toString() },
+    status: 302, headers: { ...headers, Location: downloadErrorUrl(params.get("shop")) },
   });
-  const token = new URL(req.url).searchParams.get("token");
+  const token = params.get("token");
   if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return invalid();
 
   try {

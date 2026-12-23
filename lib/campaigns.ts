@@ -32,7 +32,7 @@ const BATCH = 100;
 /** One send request stays well inside the function time limit; a larger list continues on the next press. */
 const PER_REQUEST = 1_000;
 
-type Recipient = { id: string; email: string; unsubscribe_token: string; storefront_id: string | null; segment: Segment };
+type Recipient = { id: string; email: string; unsubscribe_token: string; shops: string[]; segment: Segment };
 type Person = { id: string; email: string; unsubscribe_token: string; source: string; gift_product_id: string | null; storefront_id: string | null };
 
 function escape(value: string) {
@@ -182,11 +182,13 @@ async function audience(storeId: string): Promise<Recipient[]> {
   const people = await everyRow<Person>((from, to) => db.from("subscribers").select("id, email, unsubscribe_token, source, gift_product_id, storefront_id")
     .eq("store_id", storeId).eq("marketing_consent", true).is("unsubscribed_at", null).order("created_at").range(from, to), "Your subscribers could not be loaded.");
   if (!people.length) return [];
-  const [products, orders, bags] = await Promise.all([
+  const [products, orders, bags, joined] = await Promise.all([
     everyRow<{ id: string; kind: string; storefront_id: string | null }>((from, to) => db.from("products").select("id, kind, storefront_id").eq("store_id", storeId).order("created_at").range(from, to), "Your products could not be loaded."),
     everyRow<Pick<Order, "email" | "kind" | "product_id" | "cart_snapshot">>((from, to) => db.from("orders").select("email, kind, product_id, cart_snapshot").eq("store_id", storeId).order("created_at").range(from, to), "Your orders could not be loaded."),
     everyRow<Pick<Checkout, "reminder_email" | "recovery_email" | "kind" | "product_id" | "cart_snapshot">>((from, to) => db.from("checkouts").select("reminder_email, recovery_email, kind, product_id, cart_snapshot")
       .eq("store_id", storeId).not("reminder_email", "is", null).order("created_at").range(from, to), "Your shoppers' bags could not be loaded."),
+    everyRow<{ subscriber_id: string; storefront_id: string }>((from, to) => db.from("subscriber_storefronts").select("subscriber_id, storefront_id")
+      .eq("store_id", storeId).not("confirmed_at", "is", null).order("subscriber_id").order("storefront_id").range(from, to), "Your subscribers could not be loaded."),
   ]);
   const productKinds = new Map(products.map((p) => [p.id, p.kind]));
   const productBrand = new Map(products.map((p) => [p.id, p.storefront_id ?? STANDALONE]));
@@ -209,22 +211,27 @@ async function audience(storeId: string): Promise<Recipient[]> {
   for (const order of orders) note(order.email, kindsOf(order, productKinds), brandsOf(order, productBrand), true);
   for (const bag of bags) note(bag.reminder_email ?? bag.recovery_email, kindsOf(bag, productKinds), brandsOf(bag, productBrand), false);
 
+  const alsoOn = new Map<string, string[]>();
+  for (const row of joined) alsoOn.set(row.subscriber_id, [...(alsoOn.get(row.subscriber_id) ?? []), row.storefront_id]);
+
   return people.map((person) => {
+    // Every shop they said yes to, the first one first.
+    const shops = [...(person.storefront_id ? [person.storefront_id] : []), ...(alsoOn.get(person.id) ?? [])];
     const kinds: Kinds = new Set();
     const brands = new Set<string>();
     if (person.source === "free-download" && person.gift_product_id) {
       kinds.add(productKinds.get(person.gift_product_id) === "physical" ? "physical" : "digital");
       brands.add(productBrand.get(person.gift_product_id) ?? STANDALONE);
     }
-    if (person.storefront_id) {
-      storefrontKinds.get(person.storefront_id)?.forEach((kind) => kinds.add(kind));
-      brands.add(person.storefront_id);
+    for (const shop of shops) {
+      storefrontKinds.get(shop)?.forEach((kind) => kinds.add(kind));
+      brands.add(shop);
     }
     const history = byEmail.get(person.email);
     history?.kinds.forEach((kind) => kinds.add(kind));
     history?.brands.forEach((brand) => brands.add(brand));
     return {
-      id: person.id, email: person.email, unsubscribe_token: person.unsubscribe_token, storefront_id: person.storefront_id,
+      id: person.id, email: person.email, unsubscribe_token: person.unsubscribe_token, shops,
       segment: { digital: kinds.has("digital"), physical: kinds.has("physical"), buyer: !!history?.buyer, brands: [...brands].sort() },
     };
   });
@@ -251,14 +258,15 @@ export async function audienceSummary(storeId: string): Promise<AudienceSummary>
 /**
  * Who an email comes from: a campaign for one storefront goes out under that brand's name, so its
  * customers never hear from the workspace instead. In anything wider, each person hears from the storefront
- * they signed up on. The workspace's name is only for people who signed up outside any storefront.
+ * they signed up on, or the first of theirs the campaign is for. The workspace's name is only for people who signed up outside any storefront.
  */
 async function senderFor(campaign: EmailCampaign, storeName: string, storeId: string) {
-  const only = campaign.audience?.brands?.length === 1 ? campaign.audience.brands[0] : null;
+  const chosen = campaign.audience?.brands ?? [], only = chosen.length === 1 ? chosen[0] : null;
   const names = new Map(only === STANDALONE ? [] : (await workspaceBrands(storeId)).map((brand) => [brand.id, brand.name]));
-  return (signedUpOn: string | null = null) => {
-    const id = only ?? signedUpOn, name = id ? names.get(id) : undefined;
-    return name ? { id, name } : { id: null, name: storeName };
+  return (shops: string[] = []) => {
+    const known = (only ? [only] : shops).filter((shop) => names.has(shop));
+    const id = known.find((shop) => chosen.includes(shop)) ?? known[0];
+    return id ? { id, name: names.get(id)! } : { id: null, name: storeName };
   };
 }
 
@@ -351,7 +359,7 @@ export async function sendCampaign(id: unknown, storeId: string) {
   for (let start = 0; start < Math.min(waiting.length, PER_REQUEST); start += BATCH) {
     const group = waiting.slice(start, Math.min(start + BATCH, PER_REQUEST));
     const { error } = await resend.batch.send(group.map((person) => {
-      const { id: shop, name } = sender(person.storefront_id);
+      const { id: shop, name } = sender(person.shops);
       const message = buildCampaignEmail(linked.campaign, name, unsubscribeUrl(person.unsubscribe_token, shop), products);
       const oneClick = new URL("/api/unsubscribe", app);
       oneClick.searchParams.set("token", person.unsubscribe_token);

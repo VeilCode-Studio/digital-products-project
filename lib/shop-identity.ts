@@ -6,7 +6,10 @@ import { STORE_UUID } from "./storefront-paths";
 import { getSupabase } from "./supabase";
 import { publicSiteUrl } from "./site-domains";
 import { publicSiteMediaUrls } from "./site-media";
-import { iconVersion, shopIconSource, siteIconSource } from "./site-icons";
+import { brandIconSource, iconVersion, shopIconSource, siteIconSource } from "./site-icons";
+import { publicProductUrl } from "./domains";
+import type { Order } from "./orders";
+import type { Brand } from "./store-themes";
 import { publishedSite } from "./storefronts";
 import { siteMediaSrc, type SiteLook } from "./store-site";
 
@@ -69,6 +72,30 @@ export async function shopIdentity(storeId: string, storefrontId?: string | null
     url: appUrl(storeId === STORE_ID ? "/shop" : `/shops/${storeId}`),
     icon: appUrl(`/api/site-icon/shop/${storeId}/${iconVersion(shopIconSource(name))}/192.png`),
   };
+}
+
+type SoldProduct = { id: string; store_id: string; storefront_id: string | null; slug: string; name: string; kind: string; brand: Partial<Brand> | null };
+
+/**
+ * The shop an order was placed with, for emails after the sale: the storefront, or a single-product store's
+ * own brand, or the workspace. Null only for what PodStore's own shop sold, which signs as PodStore.
+ */
+export async function orderShop(order: Pick<Order, "store_id" | "product_id" | "cart_snapshot" | "physical_snapshot">): Promise<ShopIdentity | null> {
+  const { data } = await getSupabase().from("products").select("id, store_id, storefront_id, slug, name, kind, brand").eq("id", order.product_id).eq("store_id", order.store_id).maybeSingle();
+  const product = data as SoldProduct | null;
+  const storefrontId = order.cart_snapshot?.storefrontId ?? product?.storefront_id;
+  if (storefrontId) return shopIdentity(order.store_id, storefrontId);
+  const brand = order.physical_snapshot?.brand;
+  if (brand?.name) {
+    const source = brandIconSource(product?.brand ?? {}, brand.name);
+    return {
+      id: order.store_id, name: brand.name, description: "", accent: source.accent, logo: null, look: null,
+      supportEmail: brand.supportEmail || (await getStore(order.store_id).catch(() => null))?.support_email || null,
+      url: product ? await publicProductUrl({ ...product, kind: "physical" }).catch(() => null) : null,
+      icon: product ? appUrl(`/api/site-icon/store/${product.id}/${iconVersion(source)}/192.png`) : null,
+    };
+  }
+  return order.store_id === STORE_ID ? null : shopIdentity(order.store_id);
 }
 
 /** The shop a page's ?shop= names. Only what a published shop already shows everyone; null for anything else. */

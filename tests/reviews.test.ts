@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { resetFakes, seedOrder, seedProduct, sendEmail, state } from "./fakes";
+import { resetFakes, seedOrder, seedPhysicalOrder, seedPhysicalStore, seedProduct, seedStorefront, sendEmail, state } from "./fakes";
+import { renderToStaticMarkup } from "react-dom/server";
 
 const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => jar.has(name) ? { value: jar.get(name) } : undefined, set: vi.fn(), delete: vi.fn() }) }));
@@ -9,6 +10,10 @@ import { POST as reviewRoute } from "../app/api/reviews/route";
 import { POST as adminRoute } from "../app/api/admin/reviews/route";
 import { approvedReviews, reviewContext, reviewDue, sendReviewRequests } from "../lib/reviews";
 import { digitalProductLd } from "../lib/seo";
+import { deliverOrder } from "../lib/delivery";
+import { orderShop } from "../lib/shop-identity";
+import { starterSite } from "../lib/store-site";
+import ReviewPage from "../app/review/page";
 import type { Order } from "../lib/database.types";
 
 const ORIGIN = "https://delivery.example.com";
@@ -81,5 +86,33 @@ describe("leaving and publishing reviews", () => {
     expect(ratings).toMatchObject({ count: 1, average: 5 });
     expect(digitalProductLd(product, ratings)).toMatchObject({ aggregateRating: { ratingValue: "5.0", reviewCount: 1 }, review: [{ author: { name: "Sam K." }, reviewBody: "Really useful." }] });
     expect(digitalProductLd(product, { reviews: [], count: 0, average: 0 })).not.toHaveProperty("aggregateRating");
+  });
+});
+
+describe("emails after the sale carry the shop it was bought from", () => {
+  const sent = (call: number) => sendEmail.mock.calls[call][0] as { from: string; html: string; text: string };
+
+  it("sends a storefront's download and review emails, and opens its review page, under its own name", async () => {
+    const shop = seedStorefront(starterSite("Morrow & Thread", "catalog"));
+    const product = seedProduct({ name: "Pattern Book", storefront_id: shop.id, storage_path: "store/book.pdf" });
+    const order = seedOrder({ product_id: product.id, email_status: "pending", created_at: ago(6) });
+    await deliverOrder({ order });
+    expect(sent(0).from).toMatch(/^Morrow & Thread </);
+    expect(sent(0).html).toContain("Morrow &amp; Thread");
+    expect(sent(0).text).toContain(`&shop=${shop.id}`);
+    await sendReviewRequests();
+    expect(sent(1).from).toMatch(/^Morrow & Thread </);
+    for (const { html, text } of [sent(0), sent(1)]) { expect(html).not.toContain("PodStore"); expect(text).not.toContain("PodStore"); }
+    const page = renderToStaticMarkup(await ReviewPage({ searchParams: Promise.resolve({ token: tokenFromEmail(1) }) }));
+    expect(page).toContain("Morrow &amp; Thread");
+    expect(page).not.toContain("Dashboard");
+  });
+
+  it("uses a single-product store's own brand, and keeps PodStore for its own shop", async () => {
+    seedPhysicalStore();
+    const order = seedPhysicalOrder({});
+    expect((await orderShop(order))?.name).toBe(order.physical_snapshot!.brand.name);
+    const guide = seedProduct({ name: "Guide" });
+    expect(await orderShop(seedOrder({ product_id: guide.id, stripe_session_id: "cs_guide", download_token_hash: "c".repeat(64) }))).toBeNull();
   });
 });

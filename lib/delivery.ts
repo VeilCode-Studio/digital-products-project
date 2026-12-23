@@ -4,6 +4,7 @@ import { claimDelivery, findOrder, markOrderSent, releaseDelivery, rotateOrderTo
 import { resolveDeliveryProduct } from "./catalog";
 import { issueToken } from "./tokens";
 import { sendDeliveryEmail } from "./email";
+import { orderShop } from "./shop-identity";
 import { assertDownloadAvailable } from "./product-files";
 
 export class DeliveryBusyError extends Error {}
@@ -37,7 +38,7 @@ export async function deliverOrder(input: {
     }
     await sendDeliveryEmail({
       email: order.email, sessionId: order.stripe_session_id,
-      product, token: token.token, tokenHash: token.hash, storeId: order.store_id,
+      product, token: token.token, tokenHash: token.hash, shop: await orderShop(order),
     });
     await markOrderSent(order.id, lockId, token.hash);
     return order.email;

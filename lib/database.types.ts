@@ -431,6 +431,12 @@ export type Database = {
         Update: Partial<EmailCampaign>;
         Relationships: [];
       };
+      subscriber_storefronts: {
+        Row: import("./subscribers").SubscriberStorefront;
+        Insert: Pick<import("./subscribers").SubscriberStorefront, "subscriber_id" | "storefront_id" | "store_id"> & Partial<import("./subscribers").SubscriberStorefront>;
+        Update: Partial<import("./subscribers").SubscriberStorefront>;
+        Relationships: [];
+      };
       email_campaign_sends: {
         Row: EmailCampaignSend;
         Insert: Pick<EmailCampaignSend, "campaign_id" | "subscriber_id"> & Partial<EmailCampaignSend>;

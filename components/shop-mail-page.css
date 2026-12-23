@@ -129,3 +129,54 @@
   color: var(--site-text, #171717);
   text-underline-offset: 3px;
 }
+.shop-mail main p a {
+  color: var(--site-text, #171717);
+  text-underline-offset: 3px;
+}
+/* The review form (components/site/review-form.tsx) in the shop's colours instead of the studio's. */
+.shop-mail .shop-mail-review {
+  --vc-ink: var(--site-text, #171717);
+  --vc-ink-soft: var(--site-text, #171717);
+  --vc-muted: var(--site-muted, #525252);
+  --vc-line: rgba(128, 128, 128, 0.4);
+  --vc-cobalt: var(--site-accent, #171717);
+  --vc-cobalt-deep: var(--site-accent, #171717);
+  width: 100%;
+  min-height: 0;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+}
+.shop-mail .shop-mail-review .vc-eyebrow {
+  margin: 0 0 14px;
+  color: var(--site-muted, #525252);
+}
+.shop-mail .shop-mail-review input,
+.shop-mail .shop-mail-review textarea {
+  background: #ffffff;
+  color: #171717;
+}
+.shop-mail .shop-mail-review .vc-button {
+  border-radius: min(var(--site-radius, 10px), 27px);
+  color: var(--site-on-accent, #ffffff);
+  box-shadow: none;
+}
+.shop-mail .shop-mail-review .vc-review-done > span {
+  color: var(--site-on-accent, #ffffff);
+}
+.shop-mail .shop-mail-review form {
+  margin-top: 36px;
+}
+.shop-mail .shop-mail-review form p {
+  margin: 0;
+}
+.shop-mail .shop-mail-review svg {
+  display: block;
+}
+.shop-mail .shop-mail-review .vc-gift-error {
+  color: #b42318;
+}
+/* The admin's form rules leave a gap under every label; the form's own grid spaces these. */
+.shop-mail .shop-mail-review label {
+  margin-bottom: 0;
+}
