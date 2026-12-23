@@ -19,7 +19,7 @@ import { emailButton } from "../lib/email-button";
 import { siteDomainPath } from "../lib/site-domain-rules";
 import ConfirmPage from "../app/newsletter/confirm/page";
 import UnsubscribePage from "../app/unsubscribe/page";
-import DownloadError from "../app/download-error/page";
+import DownloadError, { generateMetadata as downloadErrorDetails } from "../app/download-error/page";
 
 const ORIGIN = "https://delivery.example.com";
 const post = (body: unknown) => subscribeRoute(new Request(`${ORIGIN}/api/subscribe`, { method: "POST", headers: { "Content-Type": "application/json", origin: ORIGIN }, body: JSON.stringify(body) }));
@@ -266,6 +266,10 @@ describe("each shop's own brand on subscription emails and pages", () => {
     const html = renderToStaticMarkup(await DownloadError({ searchParams: Promise.resolve({ shop: morrow.id }) }));
     expect(html).toContain("Morrow &amp; Thread");
     never(html);
+    const details = await downloadErrorDetails({ searchParams: Promise.resolve({ shop: morrow.id }) });
+    expect(details.openGraph).toMatchObject({ siteName: "Morrow & Thread" });
+    expect(details.icons).toBeTruthy();
+    never(JSON.stringify(details));
     const odd = await freeDownload(new Request(`${ORIGIN}/api/free-download?token=bad&shop=//evil.example`));
     expect(odd.headers.get("location")).toBe(`${ORIGIN}/download-error`);
   });

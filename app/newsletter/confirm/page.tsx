@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Check, Clock, Mail } from "lucide-react";
 import { ShopMailPage } from "@/components/shop-mail-page";
-import { shopFromLink } from "@/lib/shop-identity";
+import { shopFromLink, shopPageMetadata } from "@/lib/shop-identity";
 import { findNewsletterConfirmation } from "@/lib/subscribers";
 
 export const dynamic = "force-dynamic";
@@ -16,11 +16,7 @@ async function read(searchParams: Props["searchParams"]) {
 
 export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
   const { shop, done } = await read(searchParams);
-  return {
-    title: { absolute: `${done ? "You're subscribed" : "Confirm your subscription"}${shop ? ` | ${shop.name}` : ""}` },
-    robots: { index: false, follow: false },
-    ...(shop?.icon ? { icons: { icon: shop.icon, apple: shop.icon } } : {}),
-  };
+  return shopPageMetadata(shop ?? null, done ? "You're subscribed" : "Confirm your subscription");
 }
 
 /** The newsletter confirmation link opens this page; the button confirms (never the link itself). */

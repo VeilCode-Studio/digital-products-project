@@ -1,16 +1,23 @@
 import type { Metadata } from "next";
+import { cache } from "react";
 import { Clock } from "lucide-react";
 import { ShopMailPage } from "@/components/shop-mail-page";
-import { shopFromLink } from "@/lib/shop-identity";
+import { shopFromLink, shopPageMetadata } from "@/lib/shop-identity";
 
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: { absolute: "Download link unavailable" }, robots: { index: false, follow: false } };
+
+type Props = { searchParams: Promise<{ shop?: string }> };
+const shopFor = cache(async (searchParams: Props["searchParams"]) => shopFromLink((await searchParams).shop).catch(() => null));
+
+export async function generateMetadata({ searchParams }: Props): Promise<Metadata> {
+  return shopPageMetadata(await shopFor(searchParams), "Download link unavailable");
+}
 
 const PODSTORE_SUPPORT = "support@veilcode.studio";
 
 /** Where a used-up or expired download link leads, dressed as the shop it was bought from. */
-export default async function DownloadError({ searchParams }: { searchParams: Promise<{ shop?: string }> }) {
-  const shop = await shopFromLink((await searchParams).shop).catch(() => null);
+export default async function DownloadError({ searchParams }: Props) {
+  const shop = await shopFor(searchParams);
   if (!shop) return (
     <main className="delivery-page">
       <p className="studio">PodStore</p>
