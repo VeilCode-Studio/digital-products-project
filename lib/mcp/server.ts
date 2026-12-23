@@ -29,7 +29,7 @@ import { searchMetaAds } from "../meta-ads";
 import { cjDetail, searchCj } from "../cj";
 import { enforceScopedRateLimit } from "../rate-limit";
 import { cjDetailsFromLink } from "../supplier-costs";
-import { offerCjOptions } from "../change-suggestions";
+import { assistantDecideSuggestion, offerCjOptions, waitingForAssistant } from "../change-suggestions";
 import { getCatalogProduct } from "../catalog";
 import { THEMES } from "../store-themes";
 import type { McpScope } from "../database.types";
@@ -93,9 +93,9 @@ Use these tools to report on the store, research products, and build drafts:
 
 Storefront Studio supports MULTIPLE branded storefronts per workspace. Start with list_storefronts and pass storefront_id on reads, edits, previews and publishing; never overwrite another brand. Use create_storefront_product for catalog items; create_store is only for standalone product stores. site.productIds is the complete membership list; featuredIds is only homepage curation, never the shop catalog. Categories must select from productIds. create_storefront_preview_link returns an external, login-free draft URL. get_storefront reads the Spotlight/Catalog design and its revision. create_storefront_draft starts a brand site; save_storefront_draft edits colors, fonts, layout, homepage, products, collections, pages and navigation. generate_storefront_look composes a custom look. Add logos/photos with import_storefront_image (or start_storefront_image_upload, upload_file_part, import_storefront_image for larger files). Call preview_storefront to show the design inside assistants supporting MCP Apps; other clients receive a text result.
 
-Live products: you can suggest changes to one with save_store_draft or suggest_cj_options. The live product stays the same until the merchant approves the suggestion in the admin; you cannot approve it, so say it is waiting, never that it is done. Read the product again before suggesting, and do not change prices unless asked.
+Live products: you can suggest changes to one with save_store_draft or suggest_cj_options. The live product stays the same until the suggestion is approved, so say it is waiting, never that it is done. The merchant approves it in the admin. Only with the manage grant can you approve or decline one yourself, with list_product_suggestions and decide_product_suggestion: show the merchant what changes first, and decide a product only when they ask for that product. Never approve your own suggestion unasked. Read the product again before suggesting, and do not change prices unless asked.
 
-Permissions: read inspects, research saves ideas, build changes drafts and suggests changes to live products. Publishing and deletion tools exist ONLY with the owner's separate manage grant. Under manage, publish_product and publish_storefront run the same readiness checks as the admin. unpublish_storefront, delete_storefront and delete_product_store require the exact current name and revision. Deletion is destructive: explain what will be removed and only run it when the user requests that specific deletion. Never imply a saved draft is published. Refunds, financial transactions and account settings are unavailable. Amounts are in cents (USD unless stated). A healthy dropshipping margin is 30%+ before ad spend.`;
+Permissions: read inspects, research saves ideas, build changes drafts and suggests changes to live products. Publishing, approval and deletion tools exist ONLY with the owner's separate manage grant. Under manage, publish_product and publish_storefront run the same readiness checks as the admin. unpublish_storefront, delete_storefront and delete_product_store require the exact current name and revision. Deletion is destructive: explain what will be removed and only run it when the user requests that specific deletion. Never imply a saved draft is published. Refunds, financial transactions and account settings are unavailable. Amounts are in cents (USD unless stated). A healthy dropshipping margin is 30%+ before ad spend.`;
 
 type Result = {
   content: { type: "text"; text: string }[];
@@ -175,6 +175,7 @@ function summarise(args: Record<string, unknown>) {
     "product_id",
     "purpose",
     "stage",
+    "confirm_name",
   ]
     .map((key) => args[key])
     .find((value) => typeof value === "string");
@@ -1180,6 +1181,34 @@ export function buildMcpServer(
     },
     ({ product_id, revision, confirm_name }) =>
       assistantPublishProduct(storeId, product_id, revision, confirm_name),
+  );
+  tool(
+    "manage",
+    "list_product_suggestions",
+    {
+      title: "Changes waiting for approval",
+      annotations: read,
+      description:
+        "Suggested changes to live products that are waiting for approval: each option's price, supplier cost and what the merchant keeps (cents), what would be removed, and whether it can still be approved. Read it before decide_product_suggestion.",
+      input: { product_id: z.string().optional().describe("Only this product's") },
+    },
+    ({ product_id }) => waitingForAssistant(storeId, product_id),
+  );
+  tool(
+    "manage",
+    "decide_product_suggestion",
+    {
+      title: "Approve or decline a suggested change",
+      annotations: { ...write, destructiveHint: true },
+      description:
+        "Approve or decline ONE suggested change to a live product, only after the merchant has seen what it changes and asked for this decision on this product. Approving updates the live product straight away, including removing options. Requires the suggestion_id and exact product name from list_product_suggestions. Refused when the product changed since. Recorded under your connection's name.",
+      input: {
+        suggestion_id: z.string().uuid(),
+        confirm_name: z.string().min(1).max(120).describe("The exact product_name"),
+        decision: z.enum(["approve", "decline"]),
+      },
+    },
+    (input) => assistantDecideSuggestion(storeId, caller.connection.name, input),
   );
   tool(
     "manage",

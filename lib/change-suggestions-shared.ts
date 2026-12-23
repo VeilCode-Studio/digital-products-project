@@ -14,3 +14,5 @@ export type SuggestionReview = {
   lines: SuggestionLine[]; removed: string[]; other: string[];
   document: Record<string, unknown>;
 };
+/** A suggestion already approved or declined. `by` is the assistant that did it; null when it was the merchant. */
+export type SuggestionDecision = { id: string; productId: string; productName: string; approved: boolean; by: string | null; at: string };

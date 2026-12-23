@@ -8,7 +8,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { monaSans } from "@/app/studio-fonts";
-import type { SuggestionReview } from "@/lib/change-suggestions-shared";
+import type { SuggestionDecision, SuggestionReview } from "@/lib/change-suggestions-shared";
 
 const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -88,11 +88,19 @@ export function SuggestionCard({ review, onEdit, blocked, onDone }: {
   </article>;
 }
 
-/** Everything waiting for the merchant, on Connections. */
-export function SuggestionsPanel({ reviews }: { reviews: SuggestionReview[] }) {
-  if (!reviews.length) return null;
+/** Everything waiting for the merchant, on Connections, and what was decided lately. */
+export function SuggestionsPanel({ reviews, decisions = [] }: { reviews: SuggestionReview[]; decisions?: SuggestionDecision[] }) {
+  if (!reviews.length && !decisions.length) return null;
   return <section className="workspace-panel cs-panel" id="suggestions">
-    <div className="panel-heading"><div><h2>Waiting for your approval</h2><p>Your assistants suggested these changes to products that are on sale. Shoppers see nothing until you approve.</p></div></div>
-    <div className="cs-list">{reviews.map((review) => <SuggestionCard key={review.id} review={review} />)}</div>
+    <div className="panel-heading"><div><h2>{reviews.length ? "Waiting for your approval" : "Suggested changes"}</h2><p>{reviews.length ? "Your assistants suggested these changes to products that are on sale. Shoppers see nothing until one is approved." : "Nothing is waiting. New suggestions from your assistants appear here."}</p></div></div>
+    {reviews.length > 0 && <div className="cs-list">{reviews.map((review) => <SuggestionCard key={review.id} review={review} />)}</div>}
+    {decisions.length > 0 && <div className="cs-history">
+      <h3>Recent decisions</h3>
+      <ul>{decisions.map((entry) => <li key={entry.id}>
+        <span className={entry.approved ? "is-yes" : "is-no"}>{entry.approved ? "Approved" : "Declined"}</span>
+        <Link href={`/admin/products/${encodeURIComponent(entry.productId)}#product`}>{entry.productName}</Link>
+        <small>{entry.by ? <><Bot size={13} aria-hidden="true" /> by {entry.by}</> : "by you"}{entry.at && ` · ${day.format(new Date(entry.at))}`}</small>
+      </li>)}</ul>
+    </div>}
   </section>;
 }

@@ -12,7 +12,7 @@ import { SuppliersView } from "@/components/connections/suppliers-view";
 import { supplierSummary } from "@/lib/suppliers";
 import { AssistantCluster } from "@/components/connections/assistant-cluster";
 import { SuggestionsPanel } from "@/components/change-suggestions";
-import { listSuggestions } from "@/lib/change-suggestions";
+import { listSuggestions, recentDecisions } from "@/lib/change-suggestions";
 import "../../connections.css";
 import "../../suggestions.css";
 
@@ -54,6 +54,6 @@ async function accounts(storeId: string) {
 }
 
 async function assistants(storeId: string) {
-  const [connections, activity, enabled, reviews] = await Promise.all([listConnections(storeId), recentActivity(60, storeId), featureEnabled("assistants"), listSuggestions(storeId).catch(() => [])]);
-  return <><SuggestionsPanel reviews={reviews} /><ConnectionsView enabled={enabled} endpoint={mcpResource()} initialConnections={connections} activity={activity} /></>;
+  const [connections, activity, enabled, reviews, decisions] = await Promise.all([listConnections(storeId), recentActivity(60, storeId), featureEnabled("assistants"), listSuggestions(storeId).catch(() => []), recentDecisions(storeId).catch(() => [])]);
+  return <><SuggestionsPanel reviews={reviews} decisions={decisions} /><ConnectionsView enabled={enabled} endpoint={mcpResource()} initialConnections={connections} activity={activity} /></>;
 }

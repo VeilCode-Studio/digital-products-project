@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { getSupabase } from "./supabase";
 import { getCatalogProduct } from "./catalog";
-import { cjQuotes, cjDetailsFromLink } from "./supplier-costs";
+import { cjQuotes, cjDetailsFromLink, recordSupplierCosts } from "./supplier-costs";
 import { deliveryTerms } from "./delivery-terms";
 import { HttpError } from "./http";
 import { importCjPhotos } from "./cj-media";
@@ -10,12 +10,12 @@ import { loadStoreEditor, saveStore } from "./manage-stores";
 import { combinationKey, describeVariant, MAX_VARIANTS, type VariantInput } from "./store-input";
 import { marginBothWays } from "./unit-margin";
 import type { ProductChangeSuggestion } from "./database.types";
-import type { SuggestionLine, SuggestionReview } from "./change-suggestions-shared";
+import type { SuggestionDecision, SuggestionLine, SuggestionReview } from "./change-suggestions-shared";
 import { applyCjOptions, defaultCjOptions } from "@/components/store-editor/cj-draft";
 import { saveRequest, toDraft } from "@/components/store-editor/draft";
 
-// Assistants may suggest changes to a live product; only the merchant can make them real, in the admin.
-// There is deliberately no assistant tool that approves one.
+// Assistants may suggest changes to a live product; nothing reaches shoppers until one is approved. The merchant
+// does that in the admin, or lets an assistant do it by giving it the separate "manage" permission.
 
 type Costs = Record<string, { cost: number; shipping: number | null }>;
 const record = (value: unknown) => (value && typeof value === "object" && !Array.isArray(value) ? value : {}) as Record<string, unknown>;
@@ -113,7 +113,7 @@ export async function countSuggestions(storeId: string) {
  * The merchant's decision. `approve` saves the change to the live product; `used` only closes a suggestion
  * they saved from the editor themselves. The save checks the revision, so approving twice changes nothing twice.
  */
-export async function decideSuggestion(storeId: string, id: unknown, decision: unknown) {
+export async function decideSuggestion(storeId: string, id: unknown, decision: unknown, by: string | null = null) {
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(404, "This suggestion no longer exists.");
   if (decision !== "approve" && decision !== "decline" && decision !== "used") throw new HttpError(400, "Choose approve or decline.");
   const db = getSupabase();
@@ -129,9 +129,51 @@ export async function decideSuggestion(storeId: string, id: unknown, decision: u
     if (product.revision !== row.revision) throw new HttpError(409, "The product was changed after this was suggested. Decline it and ask your assistant for a new one.");
     revision = (await saveStore({ ...record(row.document), id: row.product_id, revision: row.revision, profiles: [], status: "published" }, storeId)).revision;
   }
-  const { error: saveError } = await db.from("product_change_suggestions").update({ status: decision === "decline" ? "declined" : "approved", decided_at: new Date().toISOString() }).eq("id", row.id).eq("store_id", storeId).eq("status", "pending");
+  const { error: saveError } = await db.from("product_change_suggestions").update({ status: decision === "decline" ? "declined" : "approved", decided_at: new Date().toISOString(), decided_by: by?.trim().slice(0, 120) || null }).eq("id", row.id).eq("store_id", storeId).eq("status", "pending");
   if (saveError) console.error("Suggestion decided but not closed");
   return { productId: row.product_id, revision };
+}
+
+/** What was approved or declined lately, and by whom. */
+export async function recentDecisions(storeId: string, limit = 10): Promise<SuggestionDecision[]> {
+  const db = getSupabase();
+  const { data, error } = await db.from("product_change_suggestions").select("id, product_id, status, decided_at, decided_by").eq("store_id", storeId)
+    .in("status", ["approved", "declined"]).order("decided_at", { ascending: false }).limit(limit);
+  if (error) throw new Error("Could not load decisions");
+  const rows = (data ?? []) as Pick<ProductChangeSuggestion, "id" | "product_id" | "status" | "decided_at" | "decided_by">[];
+  if (!rows.length) return [];
+  const { data: products } = await db.from("products").select("id, name").eq("store_id", storeId).in("id", [...new Set(rows.map((row) => row.product_id))]);
+  const names = new Map(((products ?? []) as { id: string; name: string }[]).map((product) => [product.id, product.name]));
+  return rows.map((row) => ({ id: row.id, productId: row.product_id, productName: names.get(row.product_id) ?? "A product", approved: row.status === "approved", by: row.decided_by ?? null, at: row.decided_at ?? "" }));
+}
+
+/** The waiting suggestions as an assistant with the manage permission reads them. Amounts in cents. */
+export async function waitingForAssistant(storeId: string, productId?: string) {
+  const reviews = await listSuggestions(storeId, productId);
+  return {
+    suggestions: reviews.map((review) => ({
+      suggestion_id: review.id, product_id: review.productId, product_name: review.productName, suggested_by: review.assistant, note: review.note, suggested_at: review.createdAt,
+      can_approve: !review.outOfDate, ...(review.outOfDate ? { out_of_date: "The product was changed after this was suggested. Decline it and suggest it again." } : {}),
+      options: review.lines.map((line) => ({ option: line.label, is_new: line.isNew, price: line.price, price_before: line.was, supplier_cost: line.cost, merchant_keeps: line.keep, changes: line.changes })),
+      options_removed: review.removed, also_changes: review.other,
+    })),
+    next: reviews.length ? "Show the merchant what changes, above all what is removed or repriced, and decide one only when they ask for that product." : "Nothing is waiting for approval.",
+  };
+}
+
+/** One suggestion decided by an assistant the merchant gave the manage permission. Same checks as the button. */
+export async function assistantDecideSuggestion(storeId: string, assistant: string, input: { suggestion_id: string; confirm_name: string; decision: "approve" | "decline" }) {
+  if (input.decision !== "approve" && input.decision !== "decline") throw new HttpError(400, "Choose approve or decline.");
+  const review = (await listSuggestions(storeId)).find((entry) => entry.id === input.suggestion_id);
+  if (!review) throw new HttpError(409, "This suggestion isn't waiting any more. Read list_product_suggestions again.");
+  if (review.productName !== input.confirm_name) throw new HttpError(400, "Confirm the exact product name from list_product_suggestions.");
+  const { revision } = await decideSuggestion(storeId, review.id, input.decision, assistant);
+  if (input.decision === "approve") {
+    // Fill in the supplier's costs for Margins, as the button does. The change is already live, so this never fails it.
+    const changed = review.lines.filter((line) => line.changes.includes("supplier match")).map((line) => line.id);
+    try { await recordSupplierCosts(storeId, review.productId, undefined, changed, 8_000); } catch { /* Margins has its own update button. */ }
+  }
+  return { product_id: review.productId, product_name: review.productName, decision: input.decision === "approve" ? "approved" : "declined", live_product_changed: input.decision === "approve", revision, decided_by: assistant };
 }
 
 /** Offers a CJ product's real options on one product: a suggestion when it's live, a saved draft when it isn't. */
