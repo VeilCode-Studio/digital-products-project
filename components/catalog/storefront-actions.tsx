@@ -121,9 +121,11 @@ export function CreateStorefrontButton({
 export function PreviewStorefrontButton({
   storefrontId,
   disabled = false,
+  className,
 }: {
   storefrontId: string;
   disabled?: boolean;
+  className?: string;
 }) {
   const [pending, setPending] = useState(false),
     [error, setError] = useState(""),
@@ -132,6 +134,7 @@ export function PreviewStorefrontButton({
     <div className="storefront-preview-action">
       <Button
         variant="outline"
+        className={className}
         disabled={disabled || pending}
         onClick={async () => {
           setPending(true);

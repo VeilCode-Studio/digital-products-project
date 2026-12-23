@@ -2913,6 +2913,9 @@ a.template-place-row:hover {
 .builder-preview-stage .catalog-newsletter h2 {
   font-size: clamp(18px, 3.2cqi, 28px);
 }
+.builder-preview-stage .catalog-block.align-center .catalog-newsletter h2 {
+  font-size: clamp(26px, 4.4cqi, 56px);
+}
 .builder-preview-stage .catalog-newsletter p {
   font-size: 10px;
 }
@@ -2921,6 +2924,21 @@ a.template-place-row:hover {
   min-height: 36px;
   padding: 0 12px;
   font-size: 10px;
+}
+/* The centred layout's field with an envelope: the box carries the size, the input inside has none. */
+.builder-preview-stage .catalog-newsletter-field {
+  flex-basis: 160px;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 12px;
+}
+.builder-preview-stage .catalog-newsletter-form .catalog-newsletter-field input[type="email"] {
+  min-height: 34px;
+  padding: 0;
+}
+.builder-preview-stage .catalog-newsletter-field svg {
+  width: 14px;
+  height: 14px;
 }
 .builder-preview-stage .catalog-newsletter .catalog-button {
   min-height: 36px;
@@ -2942,6 +2960,10 @@ a.template-place-row:hover {
 @container (max-width: 520px) {
   .builder-preview-stage .catalog-newsletter-form > div {
     flex-direction: column;
+  }
+  /* Stacked, a field's basis would set its height, not its width. */
+  .builder-preview-stage .catalog-newsletter-form > div > :is(input[type="email"], .catalog-newsletter-field) {
+    flex: none;
   }
 }
 
