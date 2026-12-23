@@ -397,3 +397,73 @@
 /* Stock: a short number field under the prices. */
 .se-variant .se-stock { max-width: 260px; }
 .se-variant .se-stock .se-field { margin-bottom: 14px; }
+
+/* CJ supplier details (components/store-editor/cj-panel.tsx). */
+.cj-link { display: flex; gap: 10px; }
+.cj-link input { flex: 1; min-width: 0; height: 44px; margin: 0; }
+.cj-link .button { flex: none; height: 44px; min-height: 44px; margin: 0; }
+.se .cj-wait { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 13px; }
+.cj-card { display: flex; gap: 14px; align-items: flex-start; }
+.cj-card img { flex: none; background: #eef1f7; width: 60px; height: 60px; border-radius: 9px; object-fit: cover; }
+.cj-card > div { display: grid; gap: 4px; min-width: 0; }
+.cj-card strong { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: 13.5px; font-weight: 600; line-height: 1.45; }
+.cj-card span { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.cj-card .cj-links { display: flex; align-items: center; gap: 16px; }
+.cj-links a { display: inline-flex; align-items: center; gap: 5px; color: var(--accent); font-weight: 550; }
+.cj-links .se-text-button { padding: 0; }
+:is(.se, .se-picker) .cj-warn { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; color: #8a4b08; font-size: 12.5px; line-height: 1.55; }
+.cj-warn > svg { flex: none; margin-top: 3px; }
+.se .cj-warn-box { margin-top: 16px; padding: 11px 13px; border: 1px solid #f5dcae; border-radius: 10px; background: #fff9ec; }
+.cj-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+.cj-actions .button.small { min-height: 38px; margin: 0; }
+.cj-ship-to { display: flex; align-items: center; gap: 9px; margin-left: auto; font-size: 12.5px; font-weight: 550; }
+.cj-panel .cj-select { justify-content: space-between; height: 38px; padding: 0 10px 0 12px; border-color: #d5dbe7; border-radius: 9px; background: #fff; font-size: 13px; }
+.cj-ship-to .cj-select { width: 158px; }
+.cj-panel .cj-select.is-empty { border-color: #e6b663; }
+/* Pop-ups open outside the admin shell, so they need its font said again. */
+.cj-picker, .cj-select-list { font-family: var(--font-mona), system-ui, -apple-system, "Segoe UI", sans-serif; }
+.cj-select-list { padding: 4px; }
+.cj-select-list [data-slot="select-item"] { padding: 8px 32px 8px 10px; font-size: 13px; }
+.cj-rows { display: grid; gap: 10px; margin: 14px 0 0; padding: 0; list-style: none; }
+.cj-row { padding: 13px 14px; border: 1px solid var(--line); border-radius: 10px; }
+.cj-row-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cj-row-head strong { min-width: 0; font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.cj-row-head .cj-select { flex: 0 1 210px; min-width: 0; }
+.cj-row dl { display: grid; grid-template-columns: .85fr 1fr 1fr 1.25fr; gap: 12px; margin: 12px 0 0; }
+.cj-row dl > div { min-width: 0; }
+.cj-row dt { color: var(--muted); font-size: 11.5px; }
+.cj-row dd { margin: 3px 0 0; font-size: 13.5px; font-weight: 600; }
+.cj-row dd em { margin-left: 3px; color: var(--se-ok); font-style: normal; font-weight: 600; }
+.cj-row dd small { display: block; margin-top: 2px; color: var(--muted); font-size: 11.5px; font-weight: 400; line-height: 1.4; }
+.cj-row dd.is-low, .cj-row dd.is-low em { color: var(--se-danger); }
+.cj-loading { display: block; width: 52px; height: 12px; margin-top: 5px; border-radius: 6px; background: #e6eaf2; animation: cj-pulse 1.2s ease-in-out infinite alternate; }
+@keyframes cj-pulse { to { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .cj-loading { animation: none; } }
+.cj-more { margin-top: 12px; }
+.se .cj-panel > .field-help { display: block; margin-top: 12px; }
+.cj-picker { max-width: 640px; }
+.cj-choice-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 13.5px; font-weight: 600; }
+.cj-choice-head span span { margin-left: 8px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.cj-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.cj-chips button { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 4px 13px; border: 1px solid #d5dbe7; border-radius: 9px; background: #fff; color: #3f4656; font-size: 13px; }
+.cj-chips button:has(img) { padding-left: 5px; }
+.cj-chips button:hover { border-color: #9fb2f5; }
+.cj-chips button.is-active { border-color: var(--accent); background: var(--blue-wash); color: var(--accent); font-weight: 550; box-shadow: inset 0 0 0 1px var(--accent); }
+.cj-chips button:focus-visible { outline: 3px solid #3458ee40; outline-offset: 1px; }
+.cj-chips img { width: 28px; height: 28px; background: #eef1f7; border-radius: 6px; object-fit: cover; }
+.cj-chips small { color: #8a4b08; font-size: 11px; font-weight: 400; }
+.se-picker .cj-photos { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; font-weight: 550; cursor: pointer; }
+.cj-photos [data-slot="checkbox"] { margin-top: 2px; }
+.cj-photos small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.cj-summary { padding: 13px 15px; border-radius: 10px; background: #f6f8fc; }
+.cj-summary strong { font-size: 13.5px; font-weight: 600; }
+.cj-summary p { margin-top: 3px; color: var(--muted); font-size: 12.5px; }
+.cj-picker .se-picker-foot { z-index: 1; }
+/* The studio's side panel is narrow on wide screens too, so this follows the panel, not the screen. */
+.cj-panel { container-type: inline-size; }
+@container (max-width: 520px) {
+  .cj-link { flex-direction: column; }
+  .cj-ship-to { margin-left: 0; }
+  .cj-row-head .cj-select { flex: 0 1 56%; }
+  .cj-row dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

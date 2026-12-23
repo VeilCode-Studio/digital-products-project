@@ -1,13 +1,10 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
-import { STORE_ID } from "./store-config";
 import { getDeployment, getEnv } from "./env";
-import { checkCjPrices } from "./margins";
+import { activeCjVariants, checkCjPrices } from "./margins";
 import { syncCjOrders } from "./cj-orders";
 import { cjConfigured, cjPidFromUrl, cjSetWebhooks, cjSubscribeProducts } from "./cj";
-import type { ProductVariant } from "./catalog.types";
 
 // CJ's notifications (order, tracking, stock and product changes), so orders ship and stock alerts
 // land within minutes instead of at the next daily check.
@@ -50,9 +47,8 @@ export async function handleCjNotification(payload: unknown) {
   const ids = notificationIds(payload);
   if (!ids.length || !cjConfigured()) return { orders: null, products: null };
   const wanted = new Set(ids);
-  const { data } = await getSupabase().from("product_variants").select("*").eq("store_id", STORE_ID).eq("active", true);
   const pids = new Set<string>();
-  for (const variant of (data ?? []) as ProductVariant[]) {
+  for (const variant of await activeCjVariants().catch(() => [])) {
     const pid = cjPidFromUrl(variant.supplier_url);
     // Stock notifications name the variant (vid or SKU), product ones the product.
     if (pid && (wanted.has(pid) || (variant.supplier_sku && wanted.has(variant.supplier_sku)))) pids.add(pid);
@@ -62,11 +58,9 @@ export async function handleCjNotification(payload: unknown) {
   return { orders, products };
 }
 
-/** Every CJ product linked to an active variant. */
+/** Every CJ product linked to an active variant, in any workspace. */
 async function linkedPids() {
-  const { data, error } = await getSupabase().from("product_variants").select("*").eq("store_id", STORE_ID).eq("active", true);
-  if (error) throw new Error("Could not load variants");
-  return [...new Set(((data ?? []) as ProductVariant[]).map((variant) => cjPidFromUrl(variant.supplier_url)).filter((pid): pid is string => !!pid))];
+  return [...new Set((await activeCjVariants()).map((variant) => cjPidFromUrl(variant.supplier_url)).filter((pid): pid is string => !!pid))];
 }
 
 /**

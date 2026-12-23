@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     const result = body.action === "prepare" ? await prepareStoreMedia(body, storeId)
       : body.action === "confirm" ? await confirmStoreMedia(body, storeId)
       : body.action === "delete" ? await deleteStoreMedia(body, storeId)
-      : body.action === "import-cj" ? await importCjPhotos(body, 10, 45_000, storeId)
+      : body.action === "import-cj" ? await importCjPhotos(body, Array.isArray(body.images) ? 16 : 10, 45_000, storeId)
       : (() => { throw new HttpError(400, "Unknown action."); })();
     return Response.json(result, { headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
   } catch (error) { return apiError(error); }

@@ -101,7 +101,9 @@ export function regenerateVariants(options: OptionDraft[], variants: VariantDraf
     const closest = exact ?? variants.find((variant) => !taken.has(variant.id) && contains(combo, variant)) ?? variants.find((variant) => contains(combo, variant));
     if (closest && !taken.has(closest.id)) { taken.add(closest.id); return { ...closest, options: combo }; }
     const template = closest ?? variants[0];
-    return { ...(template ?? blankVariant()), id: crypto.randomUUID(), options: combo, sku: "", active: true, stockSeen: null };
+    return { ...(template ?? blankVariant()), id: crypto.randomUUID(), options: combo, sku: "", active: true, stockSeen: null,
+      // A CJ SKU names one exact option, so a new choice never borrows another's.
+      ...(/cjdropshipping\.com\//i.test(template?.supplierUrl ?? "") ? { supplierSku: "" } : {}) };
   });
 }
 

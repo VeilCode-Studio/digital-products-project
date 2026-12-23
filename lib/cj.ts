@@ -3,6 +3,7 @@ import "server-only";
 import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
 import type { CjDetail, CjProduct } from "./research.types";
+import { splitCjOptions, type CjProductDetails } from "./cj-options";
 import { isAccessFailure, reportIntegrationFailure, reportIntegrationOk } from "./integration-health";
 
 // CJ Dropshipping API 2.0 (developers.cjdropshipping.com), for supplier costs on the research board.
@@ -413,6 +414,61 @@ export function cjPidFromUrl(url: string | null) {
   } catch {
     return null;
   }
+}
+
+const text = (value: unknown, max = 120) => (typeof value === "string" ? value.trim().slice(0, max) : "");
+const texts = (value: unknown) =>
+  Array.isArray(value) ? value.map((entry) => text(entry, 60)).filter(Boolean).slice(0, 8) : [];
+const positive = (value: unknown) => {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? Math.round(number) : null;
+};
+
+/**
+ * Everything the product editor shows about a CJ product: each option with its price, photo, size, weight
+ * and stock. A lookup for any workspace; nothing is ordered. Anything CJ leaves out stays null.
+ */
+export async function cjProductDetails(pid: string): Promise<CjProductDetails> {
+  if (!/^[A-Za-z0-9-]{1,64}$/.test(pid))
+    throw new HttpError(400, "That CJ product id isn't valid.");
+  type Raw = Omit<Detail, "variants"> & {
+    categoryName?: string; entryCode?: string; productKeyEn?: string;
+    productKeyEnSet?: unknown; materialNameEnSet?: unknown; packingNameEnSet?: unknown;
+    variants?: (DetailVariant & {
+      variantKey?: string; variantImage?: string; variantWeight?: number | string;
+      variantLength?: number | string; variantWidth?: number | string; variantHeight?: number | string;
+    })[];
+  };
+  const product = await cj<Raw>(`/product/query?${new URLSearchParams({ pid })}`);
+  const raw = (product.variants ?? []).filter(
+    (variant) => variant.vid && toCents(variant.variantSellPrice) !== null,
+  );
+  if (!raw.length) throw new HttpError(404, "CJ has no options for sale on that product.");
+  const inventory = await cjInventory(pid);
+  const names = texts(product.productKeyEnSet);
+  const optionNames = names.length ? names : text(product.productKeyEn).split("-").filter(Boolean);
+  const options = splitCjOptions(optionNames, raw.map((variant) => text(variant.variantKey, 200)));
+  const name = text(product.productNameEn, 200) || "CJ product";
+  return {
+    pid, name, url: cjProductUrl(name, pid),
+    image: cjImage(product.bigImage) ? product.bigImage : null,
+    category: text(product.categoryName, 160) || null,
+    materials: texts(product.materialNameEnSet), packaging: texts(product.packingNameEnSet),
+    hsCode: text(product.entryCode, 20) || null,
+    optionNames: Object.keys(options[0]),
+    variants: raw.map((variant, index) => {
+      const stock = stockFor(variant, inventory);
+      const weight = positive(variant.variantWeight);
+      const sides = [variant.variantLength, variant.variantWidth, variant.variantHeight].map(positive);
+      const size = sides.every((side) => side !== null) ? (sides as [number, number, number]) : null;
+      return {
+        vid: variant.vid!, sku: text(variant.variantSku, 120) || null, label: text(variant.variantKey, 200),
+        options: options[index], image: cjImage(variant.variantImage) ? variant.variantImage : null,
+        cost: toCents(variant.variantSellPrice)!, weight, size, stock: stock.total, usStock: stock.us,
+        parcel: weight && size ? `${weight}/${size.join("x")}/${(stock.us ?? 0) > 0 ? "us" : "cn"}` : variant.vid!,
+      };
+    }),
+  };
 }
 
 export type CjVariantPrice = {

@@ -4,6 +4,9 @@ import { HttpError } from "./http";
 import { printfulShippingRate } from "./printful";
 import type { PrintfulShippingQuote, PrintfulShippingQuotes } from "./printful-shared";
 import { isShipCountry, parseShippingSettings, type ShipCountry } from "./shipping-countries";
+import { ownUsRates } from "./delivery-terms";
+import { getSupabase } from "./supabase";
+import { whoPays } from "./unit-margin";
 
 // What Printful charges to deliver one of each catalogue variant, for the product builder. It is the same
 // lookup checkout uses (lib/shipping-quote.ts). Nothing is estimated: a variant Printful won't quote is null.
@@ -28,6 +31,13 @@ async function quoteOne(storeId: string, country: ShipCountry, id: number): Prom
   return quote;
 }
 
+/** The US rate a new Printful product starts with: the cheapest in the workspace's first shipping profile. */
+async function newProductRate(storeId: string) {
+  const { data } = await getSupabase().from("shipping_profiles").select("id").eq("store_id", storeId).order("created_at").limit(1);
+  const profile = (data as { id: string }[] | null)?.[0]?.id;
+  return profile ? (await ownUsRates(storeId)).get(profile) ?? null : null;
+}
+
 export async function printfulShippingQuotes(storeId: string, country: unknown, variantIds: unknown): Promise<PrintfulShippingQuotes> {
   if (!isShipCountry(country)) throw new HttpError(400, "Choose a country.");
   const ids = Array.isArray(variantIds) ? [...new Set(variantIds.map(Number))] : [];
@@ -36,7 +46,6 @@ export async function printfulShippingQuotes(storeId: string, country: unknown, 
   const quotes: PrintfulShippingQuotes["quotes"] = {};
   for (let i = 0; i < ids.length; i += AT_ONCE)
     await Promise.all(ids.slice(i, i + AT_ONCE).map(async (id) => { quotes[id] = await quoteOne(storeId, country, id); }));
-  const paidBy = country === "US" ? (settings.usLive ? "buyer" : "own-rate")
-    : !settings.countries[country] ? "off" : settings.countries[country].free ? "store" : "buyer";
-  return { quotes, paidBy };
+  const paidBy = whoPays(settings, country);
+  return { quotes, paidBy, ownRate: paidBy === "own-rate" ? await newProductRate(storeId) : null };
 }

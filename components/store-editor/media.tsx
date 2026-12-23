@@ -19,6 +19,8 @@ type MediaApi = {
   cjUrl: string | null;
   importCj: () => Promise<StoreMediaFile[]>;
   importing: boolean;
+  /** Copies these CJ photos into the library, quietly. Gives each one's saved path; ones that fail are left out. */
+  importCjImages: (url: string, images: string[]) => Promise<Record<string, string>>;
 };
 const MediaContext = createContext<MediaApi | null>(null);
 export function useMedia() {
@@ -158,7 +160,18 @@ export function MediaProvider({ productId, mediaBase, initial, used, cjUrl = nul
     } finally { setImporting(false); }
   }
 
-  return <MediaContext.Provider value={{ productId, mediaBase, files, uploading, used, upload, remove, cjUrl, importCj, importing }}>{children}</MediaContext.Provider>;
+  async function importCjImages(url: string, images: string[]) {
+    try {
+      const { files: saved, sources } = await call<{ files: StoreMediaFile[]; sources: Record<string, string> }>({ action: "import-cj", productId, supplierUrl: url, images });
+      setFiles((list) => [...saved, ...list]);
+      return sources;
+    } catch (error) {
+      toast.error("CJ's photos didn't copy", { description: `${(error as Error).message} Your options are still ready; add photos below.` });
+      return {};
+    }
+  }
+
+  return <MediaContext.Provider value={{ importCjImages, productId, mediaBase, files, uploading, used, upload, remove, cjUrl, importCj, importing }}>{children}</MediaContext.Provider>;
 }
 
 /** A thumbnail for an image, GIF or video. */

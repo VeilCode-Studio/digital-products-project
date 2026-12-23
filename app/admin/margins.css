@@ -69,6 +69,7 @@
 .admin-shell .mg-variants td { padding: 12px 14px; border-top: 1px solid #eef0f5; vertical-align: top; font-size: 13.5px; }
 .admin-shell .mg-variants tbody tr:first-child td { border-top: 0; }
 .admin-shell .mg-variants small { display: flex; align-items: center; gap: 4px; margin-top: 4px; font-size: 12px; color: var(--ad-soft); }
+.admin-shell .mg-variants .mg-money { margin-bottom: 0; }
 .admin-shell .mg-variants small.mg-alert { color: #b42318; font-weight: 560; }
 .admin-shell .mg-variants small.mg-due { color: #93610a; font-weight: 600; }
 .admin-shell .mg-variants tr.mg-flag td:first-child { box-shadow: inset 3px 0 0 #f04438; }
@@ -117,3 +118,7 @@
   .admin-shell .mg-variants tr.mg-flag { border-color: #f4a09a; }
   .admin-shell .mg-pager { padding-inline: 18px; }
 }
+
+/* Fetching a product's costs from CJ or Printful, above its variants. */
+.admin-shell .mg-sync { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; padding: 14px 0 4px; font-size: 13px; color: var(--ad-soft); }
+.admin-shell .mg-sync .button { margin: 0; }

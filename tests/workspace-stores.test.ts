@@ -75,9 +75,14 @@ it("uses the merchant media folder and refuses foreign file paths before inspect
   await expect(deleteStoreMedia(raw, otherStore)).rejects.toMatchObject({ status: 400 });
   expect(storageInfo).not.toHaveBeenCalled(); expect(storageRemove).not.toHaveBeenCalled();
 });
-it("does not import through the platform's CJ credentials for an independent merchant", async () => {
-  await expect(importCjPhotos({ productId: randomUUID() }, 10, 45_000, otherStore)).rejects.toMatchObject({ status: 503 });
-  expect(signedUpload).not.toHaveBeenCalled();
+it("imports CJ photos only into the merchant's own product", async () => {
+  vi.stubEnv("CJ_API_KEY", "fixture");
+  try {
+    const mine = await newStore(), supplierUrl = "https://cjdropshipping.com/product/x-p-1.html";
+    await expect(importCjPhotos({ productId: mine.id, supplierUrl }, 10, 45_000, STORE_ID)).rejects.toMatchObject({ status: 404 });
+    await expect(importCjPhotos({ productId: mine.id, supplierUrl: "https://evil.example/a-p-1.html" }, 10, 45_000, otherStore)).rejects.toMatchObject({ status: 400 });
+    expect(signedUpload).not.toHaveBeenCalled();
+  } finally { vi.unstubAllEnvs(); }
 });
 it("uses database ownership for both physical-store and media endpoints", async () => {
   state.stores[0].owner_user_id = null; state.stores[1].owner_user_id = OWNER_ID; jar.set("veilcode_owner", "owner-token");

@@ -19,6 +19,7 @@ export const LIMITS = {
   "printful-artwork": { limit: 30, windowSeconds: 60 },
   "printful-queue": { limit: 30, windowSeconds: 60 },
   "printful-drafts": { limit: 30, windowSeconds: 60 },
+  "supplier-lookup": { limit: 60, windowSeconds: 60 },
   "pinterest-research": { limit: 40, windowSeconds: 60 },
   "pinterest-publish": { limit: 20, windowSeconds: 60 },
 } as const;

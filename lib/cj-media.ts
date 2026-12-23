@@ -22,20 +22,24 @@ async function download(url: string): Promise<Uint8Array | null> {
   } catch { return null; }
 }
 
-/** Imports up to `max` photos of the CJ product a variant links to. Returns the files that were saved. */
+/**
+ * Imports photos of the CJ product a variant links to: the ones in `raw.images` when given, else its gallery.
+ * Any workspace can use it. Returns the files that were saved, and which CJ photo each came from.
+ */
 export async function importCjPhotos(raw: Record<string, unknown>, max = 10, budgetMs = 45_000, storeId = STORE_ID) {
-  // CJ credentials are currently platform-wide; independent merchants cannot use that account.
-  if (storeId !== STORE_ID) throw new HttpError(503, "CJ photo imports are not configured for this workspace. Upload product photos instead.");
-  if (!cjConfigured()) throw new HttpError(503, "Add CJ_API_KEY to this environment to import from CJ.");
+  if (!cjConfigured()) throw new HttpError(503, "CJ photos can't be imported right now. Upload product photos instead.");
   const productId = typeof raw.productId === "string" ? raw.productId : "";
   const product = await getCatalogProduct(productId, storeId);
   if (!product || product.kind !== "physical") throw new HttpError(404, "This store doesn't exist.");
   const pid = cjPidFromUrl(typeof raw.supplierUrl === "string" ? raw.supplierUrl : null);
   if (!pid) throw new HttpError(400, "Link a variant to a CJ product page first (its supplier link).");
   const started = Date.now();
-  const images = await cjProductImages(pid, max);
+  const wanted = Array.isArray(raw.images) ? new Set(raw.images.filter((url): url is string => typeof url === "string")) : null;
+  // Only photos CJ itself lists for this product are ever fetched.
+  const images = (await cjProductImages(pid, wanted ? 300 : max)).filter((url) => !wanted || wanted.has(url)).slice(0, max);
   if (!images.length) throw new HttpError(404, "CJ has no photos for that product.");
   const saved: StoreMediaFile[] = [];
+  const sources: Record<string, string> = {};
   let skipped = 0;
   for (const image of images) {
     if (Date.now() - started > budgetMs) { skipped += 1; continue; }
@@ -44,6 +48,7 @@ export async function importCjPhotos(raw: Record<string, unknown>, max = 10, bud
     try {
       const file = await importStoreMediaBytes(productId, bytes, storeId);
       saved.push({ path: file.path, kind: file.kind, size: file.size, createdAt: file.createdAt, poster: null });
+      sources[image] = file.path;
     } catch (error) {
       // The product itself is wrong (or gone): stop. A single odd file is just skipped.
       if (error instanceof HttpError && error.status === 404) throw error;
@@ -51,5 +56,5 @@ export async function importCjPhotos(raw: Record<string, unknown>, max = 10, bud
     }
   }
   if (!saved.length) throw new HttpError(502, "None of CJ's photos for that product could be imported. Try again, or upload them yourself.");
-  return { files: saved, skipped };
+  return { files: saved, skipped, sources };
 }

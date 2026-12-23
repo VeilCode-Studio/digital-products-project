@@ -1,6 +1,8 @@
 // Printful print-on-demand: types and pure helpers shared by the builder (browser) and the server
 // (lib/printful.ts). Positions are in inches, as Printful's API takes them.
 
+import type { PaidBy } from "./unit-margin";
+
 export const PRINTFUL_SKU_PREFIX = "printful:";
 export const MAX_PRINTFUL_VARIANTS = 50;
 /** Mockups are slow and rate-limited by Printful: one per colour, a handful at a time. */
@@ -38,7 +40,9 @@ export type PrintfulShippingQuotes = {
   /** By catalogue variant; null when Printful has no delivery for it. */
   quotes: Record<number, PrintfulShippingQuote | null>;
   /** Who pays it: the buyer, the store (free delivery), the store's own US rate instead, or nobody yet (country off). */
-  paidBy: "buyer" | "store" | "own-rate" | "off";
+  paidBy: PaidBy;
+  /** The store's own US rate for a new product, when that is what buyers pay. */
+  ownRate: number | null;
 };
 export type Position = { width: number; height: number; top: number; left: number };
 export type DesignPlacement = { placement: string; url: string; position: Position };
@@ -84,11 +88,6 @@ export function artworkProblem(file: { type: string; size: number }): string | n
   return null;
 }
 export const fileSizeLabel = (bytes: number) => bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-
-/** Profit share of the selling price, in whole percent; null when there's no price. */
-export function marginPercent(price: number, cost: number) {
-  return price > 0 ? Math.round(((price - cost) / price) * 100) : null;
-}
 
 /** A price that leaves `margin` (0 to 0.9) after cost, rounded up to end in .99 (cents). */
 export function suggestedPrice(cost: number, margin = 0.4) {
