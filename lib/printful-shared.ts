@@ -44,6 +44,13 @@ export type Position = { width: number; height: number; top: number; left: numbe
 export type DesignPlacement = { placement: string; url: string; position: Position };
 export type Mockup = { variantId: number; placement: string; url: string };
 
+/** Sizes Printful sells in the chosen colours that weren't chosen, so a product isn't saved short of sizes by accident. */
+export function sizesLeftOut(detail: Pick<CatalogProductDetail, "variants" | "prices">, technique: string, chosenIds: number[]): CatalogVariant[] {
+  const chosen = new Set(chosenIds);
+  const colors = new Set(detail.variants.filter((v) => chosen.has(v.id)).map((v) => v.color));
+  return detail.variants.filter((v) => v.size && colors.has(v.color) && !chosen.has(v.id) && detail.prices[v.id]?.[technique] !== undefined);
+}
+
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
 /**

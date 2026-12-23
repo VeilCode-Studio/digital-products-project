@@ -134,7 +134,7 @@ export function SkSettings() {
 
 export function SkEditor() {
   return <Busy label="Loading the editor">
-    <Bone w={150} h={14} className="sk-back" />
+    <Bone w={230} h={38} className="sk-back" />
     <div className="admin-page-heading"><div><Bone w={160} h={11} /><Bone w={260} h={36} className="sk-gap-lg" /><Bone w={210} h={12} className="sk-gap" /></div><div className="admin-heading-actions"><Bone w={130} h={42} r={12} /></div></div>
     <div className="product-editor"><div className="editor-main"><SkFormPanel fields={4} /><SkFormPanel fields={3} /></div><aside className="editor-aside"><section className="workspace-panel sk-pad"><Bone w="60%" h={14} /><Bone h={180} r={14} className="sk-gap-lg" /><Bone h={44} r={12} className="sk-gap-lg" /></section></aside></div>
   </Busy>;

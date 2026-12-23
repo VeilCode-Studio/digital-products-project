@@ -18,7 +18,6 @@
 
 /* Layout: the visual editor, laid out by the storefront studio's own styles (app/admin/site-builder.css:
    .builder-top, .builder-workspace, .builder-controls, .builder-preview). Only what differs is here. */
-.se-studio .ss-back { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 12px; text-decoration: none; }
 .se-studio .builder-top h1 { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; overflow-wrap: anywhere; }
 .se-studio .builder-top h1 .badge { font-size: 11px; letter-spacing: 0; }
 .se-studio .builder-top p { font-size: 13px; }

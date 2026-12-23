@@ -514,7 +514,7 @@ export function StoreEditor({ data, apps = null, liveUrl, feedUrl }: {
               ? `/admin/site/${data.product.storefrontId}`
               : "/admin/stores"
           }
-          className="back-link ss-back"
+          className="back-link"
         >
           <ArrowLeft size={15} aria-hidden />
           {data.product.storefrontId
