@@ -11,10 +11,11 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { PrintfulArtwork, type Art, type UploadTarget } from "@/components/printful-artwork";
+import { marginBothWays, unitMargin, type DeliveryTerms } from "@/lib/unit-margin";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { PrintfulOverview } from "@/lib/printful";
 import {
-  MAX_MOCKUP_COLORS, MAX_PRINTFUL_VARIANTS, marginPercent, positionFor, suggestedPrice,
+  MAX_MOCKUP_COLORS, MAX_PRINTFUL_VARIANTS, positionFor, suggestedPrice,
   type CatalogCategory, type CatalogProductDetail, type CatalogProductSummary, type Mockup, type PrintArea, type PrintfulShippingQuote, type PrintfulShippingQuotes,
 } from "@/lib/printful-shared";
 import { COUNTRY_NAMES, SHIP_COUNTRIES, inCountry, type ShipCountry } from "@/lib/shipping-countries";
@@ -368,7 +369,7 @@ const deliveryDays = ({ minDays, maxDays }: PrintfulShippingQuote) =>
 /** Printful's live delivery price for one of each variant to a country. Prices already fetched are kept. */
 function usePrintfulShipping(country: ShipCountry, variantIds: number[]) {
   const [quotes, setQuotes] = useState<Record<string, PrintfulShippingQuote | null>>({});
-  const [paidBy, setPaidBy] = useState<Partial<Record<ShipCountry, PrintfulShippingQuotes["paidBy"]>>>({});
+  const [paidBy, setPaidBy] = useState<Partial<Record<ShipCountry, DeliveryTerms>>>({});
   const [failed, setFailed] = useState<{ batch: string; message: string } | null>(null);
   // A few at a time; the rest follow once these are in.
   const batch = variantIds.filter((id) => !(`${country}:${id}` in quotes)).slice(0, 12).join(",");
@@ -379,18 +380,18 @@ function usePrintfulShipping(country: ShipCountry, variantIds: number[]) {
     call<PrintfulShippingQuotes>({ action: "shipping", country, variantIds: batch.split(",").map(Number) })
       .then((result) => {
         setQuotes((all) => ({ ...all, ...Object.fromEntries(Object.entries(result.quotes).map(([id, quote]) => [`${country}:${id}`, quote])) }));
-        setPaidBy((all) => ({ ...all, [country]: result.paidBy }));
+        setPaidBy((all) => ({ ...all, [country]: { paidBy: result.paidBy, ownRate: result.ownRate } }));
       })
       .catch((error: Error) => { if (current) setFailed({ batch: `${country}:${batch}`, message: error.message }); });
     return () => { current = false; };
   }, [country, batch, problem]);
-  return { quoteFor: (id: number) => quotes[`${country}:${id}`], paidBy: paidBy[country], problem, retry: () => setFailed(null) };
+  return { quoteFor: (id: number) => quotes[`${country}:${id}`], paidBy: paidBy[country]?.paidBy, terms: paidBy[country], problem, retry: () => setFailed(null) };
 }
 
 const SHIPPING_NOTE: Record<PrintfulShippingQuotes["paidBy"], (place: string) => React.ReactNode> = {
   buyer: () => <>Your customer pays the live price at checkout.</>,
-  store: (place) => <>You&apos;ve made delivery to {place} free, so you pay this on top of Printful&apos;s cost. The margin doesn&apos;t include it.</>,
-  "own-rate": () => <>US customers pay the shipping rate you set yourself, not this one. To charge Printful&apos;s price, turn on supplier prices in <Link href="/admin/settings">Store settings</Link>.</>,
+  store: (place) => <>You&apos;ve made delivery to {place} free, so you pay this, and it comes off your margin.</>,
+  "own-rate": () => <>US customers pay the shipping rate you set yourself, and you pay Printful this one. To charge Printful&apos;s price, turn on supplier prices in <Link href="/admin/settings">Store settings</Link>.</>,
   off: (place) => <>You don&apos;t deliver to {place} yet. Switch it on in <Link href="/admin/settings">Store settings</Link>.</>,
 };
 
@@ -552,8 +553,9 @@ function Designer({ detail, storefronts, onBack, onCreated }: { detail: CatalogP
           <div className="pf-prices-scroll"><table className="pf-prices">
             <thead><tr><th>Size</th><th><span className="pf-wide">Printful </span>cost</th><th><span className="pf-wide">Printful </span>shipping</th><th>Your price</th><th>Margin</th></tr></thead>
             <tbody>{sizeRows.map((r) => {
-              const m = marginPercent(r.price, r.cost);
               const quote = shipping.quoteFor(r.variantId);
+              const both = quote && shipping.terms ? marginBothWays(r.price, r.cost, quote.amount, shipping.terms) : { now: unitMargin(r.price, r.cost, null), other: null, otherPays: null };
+              const m = both.now.margin === null ? null : Math.round(both.now.margin * 100);
               return (
                 <tr key={r.size}>
                   <td>{r.size}</td><td>{money(r.cost, detail.currency)}</td>
@@ -561,7 +563,7 @@ function Designer({ detail, storefronts, onBack, onCreated }: { detail: CatalogP
                     : quote === null ? <small>Not available</small>
                     : shipping.problem ? "—" : <span className="pf-ship-loading" role="status" aria-label="Getting Printful's shipping price" />}</td>
                   <td><input type="number" min={0.5} step={0.01} value={(r.price / 100).toFixed(2)} aria-label={`Price for ${r.size}`} onChange={(e) => setPrices((p) => ({ ...p, [r.size]: Math.round(Number(e.target.value) * 100) }))} /></td>
-                  <td className={m !== null && m < 20 ? "is-low" : ""}>{m === null ? "—" : `${m}%`}</td>
+                  <td className={m !== null && m < 20 ? "is-low" : ""}>{m === null ? "—" : `${m}%`}{both.other?.margin != null && <small>{Math.round(both.other.margin * 100)}% if {both.otherPays === "store" ? "you pay" : "they pay"} shipping</small>}</td>
                 </tr>
               );
             })}</tbody>
@@ -570,7 +572,7 @@ function Designer({ detail, storefronts, onBack, onCreated }: { detail: CatalogP
         {shipping.problem && (
           <p className="pf-upload-error" role="alert"><TriangleAlert size={15} aria-hidden="true" /><span>{shipping.problem} <button type="button" className="pf-retry" onClick={shipping.retry}>Reload shipping prices</button></span></p>
         )}
-        <p className="pf-hint">Printful&apos;s cost includes printing {placed.length > 1 ? `on ${placed.length} areas ` : ""}but not shipping.</p>
+        <p className="pf-hint">Printful&apos;s cost includes printing {placed.length > 1 ? `on ${placed.length} areas ` : ""}but not shipping. Margin is after estimated card fees, before ads.</p>
         {shown.length > 0 && shipping.paidBy && (
           <p className="pf-hint pf-ship-note">
             Shipping is Printful&apos;s live price for one item to {inCountry(shipCountry)}. {SHIPPING_NOTE[shipping.paidBy](inCountry(shipCountry))}

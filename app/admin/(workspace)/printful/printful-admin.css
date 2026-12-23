@@ -268,3 +268,5 @@
   .pf-root .pf-prices input { width: 74px; padding: 0 8px; }
 }
 .admin-shell .pf-root .pf-cat-trigger:focus-visible { border-color: #3458ee; box-shadow: 0 0 0 3px #3458ee26; }
+
+.pf-prices td small { display: block; font-size: 12px; font-weight: 400; color: #5b6475; }

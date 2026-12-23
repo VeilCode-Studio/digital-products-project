@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { artworkProblem, fileSizeLabel, marginPercent, positionFor, printDpi, printfulSku, printQuality, printfulVariantId, sizesLeftOut, suggestedPrice } from "@/lib/printful-shared";
+import { artworkProblem, fileSizeLabel, positionFor, printDpi, printfulSku, printQuality, printfulVariantId, sizesLeftOut, suggestedPrice } from "@/lib/printful-shared";
 import { open, seal } from "@/lib/secret-box";
 
 describe("printful SKUs", () => {
@@ -69,11 +69,9 @@ describe("pricing", () => {
   it("suggests a .99 price that leaves at least the margin", () => {
     const price = suggestedPrice(1295);
     expect(price % 100).toBe(99);
-    expect(marginPercent(price, 1295)).toBeGreaterThanOrEqual(40);
+    expect((price - 1295) / price).toBeGreaterThanOrEqual(0.4);
   });
   it("reports margin and dpi", () => {
-    expect(marginPercent(2000, 1500)).toBe(25);
-    expect(marginPercent(0, 100)).toBeNull();
     expect(printDpi(3000, { width: 10, height: 10, top: 0, left: 0 })).toBe(300);
   });
 });

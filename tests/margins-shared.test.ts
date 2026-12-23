@@ -7,7 +7,7 @@ const row = (productId: string, name: string, price: number, cost: number | null
   const profit = cost === null ? null : price - cost;
   return { variantId: `v${++n}`, productId, productName: name, productSlug: name.toLowerCase(), productImage: null, sku: null, live: true, label: "Default", price, currency: "usd",
     unitCost: cost, supplierShipping: null, margin: profit === null ? null : profit / price, profit, costSource: null, costUpdatedAt: null,
-    supplierUrl: null, supplier: null, checkedAt: null, checkDue: false, alert: null, ...extra };
+    supplierUrl: null, supplier: null, checkedAt: null, checkDue: false, alert: null, delivery: { paidBy: "own-rate", ownRate: 0 }, ...extra };
 };
 const rows = [
   row("tee", "Classic tee", 2400, 2112), row("tee", "Classic tee", 2400, 1000),   // thin variant 12%, good variant 58%

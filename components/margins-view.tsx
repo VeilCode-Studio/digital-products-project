@@ -4,16 +4,17 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertTriangle, Check, ChevronDown, Download, ExternalLink, Percent, Search } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Download, ExternalLink, Percent, RefreshCw, Search } from "lucide-react";
 import type { MarginRow } from "@/lib/margins";
+import { marginBothWays } from "@/lib/unit-margin";
 import {
   csvOf, filterProducts, groupProducts, MARGIN_SORTS, MARGIN_TABS, overall, statusOf, tabCounts, TARGET_CHOICES,
   type MarginProduct, type MarginSort, type MarginStatus, type MarginTab,
 } from "@/lib/margins-shared";
 
-const SUPPLIERS: Record<string, string> = { cj: "CJ Dropshipping", aliexpress: "AliExpress", alibaba: "Alibaba", other: "Supplier" };
-const SUPPLIER_FILTERS = [["all", "All suppliers"], ["cj", "CJ Dropshipping"], ["aliexpress", "AliExpress"], ["alibaba", "Alibaba"], ["other", "Other supplier"], ["none", "No supplier link"]];
-const SOURCES: Record<string, string> = { manual: "entered by you", order: "from your last order", cj: "from CJ" };
+const SUPPLIERS: Record<string, string> = { cj: "CJ Dropshipping", printful: "Printful", aliexpress: "AliExpress", alibaba: "Alibaba", other: "Supplier" };
+const SUPPLIER_FILTERS = [["all", "All suppliers"], ["cj", "CJ Dropshipping"], ["printful", "Printful"], ["aliexpress", "AliExpress"], ["alibaba", "Alibaba"], ["other", "Other supplier"], ["none", "No supplier link"]];
+const SOURCES: Record<string, string> = { manual: "entered by you", order: "from your last order", cj: "from CJ", printful: "from Printful" };
 const STATUS: Record<MarginStatus, string> = { nocost: "Needs a cost", loss: "Loss making", low: "Low margin", healthy: "Healthy" };
 const PAGE_SIZE = 15;
 const TARGET_KEY = "podstore-margin-target";
@@ -34,13 +35,8 @@ const ago = (value: string | null) => {
   const days = Math.floor((Date.now() - Date.parse(value)) / 86400_000);
   return days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;
 };
-// The same sum as lib/margins.ts unitMargin, so the badge updates while typing.
-const fee = (price: number) => Math.round(price * 0.029) + 30;
-function marginOf(price: number, cost: string, shipping: string) {
-  if (cost === "" || price <= 0) return null;
-  const profit = price - Math.round(Number(cost) * 100) - Math.round(Number(shipping || 0) * 100) - fee(price);
-  return Number.isFinite(profit) ? profit / price : null;
-}
+const typedCents = (text: string) => text.trim() === "" || !Number.isFinite(Number(text)) ? null : Math.round(Number(text) * 100);
+const PAYS: Record<MarginRow["delivery"]["paidBy"], string> = { buyer: "Buyer pays it", store: "You pay it", "own-rate": "Buyer pays your rate", off: "Buyer pays it" };
 const toInput = (cents: number | null) => cents === null ? "" : (cents / 100).toFixed(2);
 const pct = (value: number | null) => value === null ? "—" : `${(value * 100).toFixed(1)}%`;
 // Whole-list money always shows cents, so a column of prices lines up ($15.00, $16.04).
@@ -60,7 +56,7 @@ function VariantRow({ row, target }: { row: MarginRow; target: number }) {
   const [shipping, setShipping] = useState(toInput(row.supplierShipping));
   const [pending, setPending] = useState<string | null>(null);
   const dirty = cost !== toInput(row.unitCost) || shipping !== toInput(row.supplierShipping);
-  const live = marginOf(row.price, cost, shipping);
+  const both = marginBothWays(row.price, typedCents(cost), typedCents(shipping), row.delivery), live = both.now.margin;
 
   const send = async (action: "cost" | "checked") => {
     setPending(action);
@@ -81,11 +77,11 @@ function VariantRow({ row, target }: { row: MarginRow; target: number }) {
       {row.alert && <small className="mg-alert"><AlertTriangle size={13} aria-hidden="true" /> {row.alert}</small>}
     </td>
     <td data-label="Unit cost"><label className="mg-money"><span>{row.currency.toUpperCase()}</span><input type="number" inputMode="decimal" min={0} step="0.01" value={cost} onChange={(event) => setCost(event.target.value)} placeholder="0.00" aria-label={`Unit cost for ${row.productName} ${row.label}`} /></label></td>
-    <td data-label="Supplier shipping"><label className="mg-money"><span>{row.currency.toUpperCase()}</span><input type="number" inputMode="decimal" min={0} step="0.01" value={shipping} onChange={(event) => setShipping(event.target.value)} placeholder="0.00" aria-label={`Supplier shipping for ${row.productName} ${row.label}`} /></label></td>
-    <td data-label="Margin"><Badge margin={live} target={target} />{live !== null && <small>{cents(Math.round(live * row.price), row.currency)} a sale</small>}</td>
+    <td data-label="Supplier shipping"><label className="mg-money"><span>{row.currency.toUpperCase()}</span><input type="number" inputMode="decimal" min={0} step="0.01" value={shipping} onChange={(event) => setShipping(event.target.value)} placeholder="0.00" aria-label={`Supplier shipping for ${row.productName} ${row.label}`} /></label><small>{shipping.trim() === "" ? "Not counted yet" : PAYS[row.delivery.paidBy]}</small></td>
+    <td data-label="Margin"><Badge margin={live} target={target} />{both.now.profit !== null && <small>{cents(both.now.profit, row.currency)} a sale</small>}{both.other?.margin != null && <small>{Math.round(both.other.margin * 100)}% if {both.otherPays === "store" ? "you pay" : "the buyer pays"} shipping</small>}</td>
     <td data-label="Supplier">
-      {row.supplierUrl ? <a className="mg-supplier" href={row.supplierUrl} target="_blank" rel="noreferrer">{SUPPLIERS[row.supplier ?? "other"]} <ExternalLink size={12} aria-hidden="true" /></a> : <small>No supplier link</small>}
-      <small className={row.checkDue ? "mg-due" : ""}>{row.supplier === "cj" ? `Checked daily · ${ago(row.checkedAt)}` : row.supplierUrl ? `Checked ${ago(row.checkedAt)}` : "Add it in the store editor"}</small>
+      {row.supplierUrl ? <a className="mg-supplier" href={row.supplierUrl} target="_blank" rel="noreferrer">{SUPPLIERS[row.supplier ?? "other"]} <ExternalLink size={12} aria-hidden="true" /></a> : row.supplier === "printful" ? <strong className="mg-supplier">Printful</strong> : <small>No supplier link</small>}
+      <small className={row.checkDue ? "mg-due" : ""}>{row.supplier === "cj" ? `Checked daily · ${ago(row.checkedAt)}` : row.supplierUrl ? `Checked ${ago(row.checkedAt)}` : row.supplier === "printful" ? "Printed to order" : "Add it in the store editor"}</small>
     </td>
     <td className="mg-act">
       {dirty ? <button type="button" className="button primary small" disabled={!!pending} onClick={() => send("cost")}>{pending === "cost" ? "Saving…" : "Save"}</button>
@@ -97,6 +93,21 @@ function VariantRow({ row, target }: { row: MarginRow; target: number }) {
 function ProductRow({ product, target, open, onToggle }: { product: MarginProduct; target: number; open: boolean; onToggle: () => void }) {
   const status = statusOf(product, target), money = (amount: number | null) => amount === null ? "—" : cents(Math.round(amount), product.currency);
   const missing = product.rows.length - product.costed;
+  const router = useRouter(), [fetching, setFetching] = useState(false);
+  const source = product.suppliers.includes("cj") ? "CJ" : product.suppliers.includes("printful") ? "Printful" : null;
+  const fetchCosts = async () => {
+    setFetching(true);
+    try {
+      const response = await fetch("/api/admin/suppliers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "record-costs", productId: product.id, mode: "replace" }) });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "The supplier couldn't be reached. Please try again.");
+      const notes = [data.unmatched > 0 ? `${plural(data.unmatched, "variant")} not matched to a CJ option yet. Choose it in the product editor.` : "", data.remaining > 0 ? `${data.remaining} still to do. Press it again to finish.` : ""].filter(Boolean).join(" ");
+      if (data.updated > 0) toast.success(`${plural(data.updated, "variant")} updated from ${source}`, { description: notes || undefined });
+      else toast.warning("Nothing was updated", { description: notes || `${source} gave no prices for these.` });
+      router.refresh();
+    } catch (failure) { toast.error((failure as Error).message); }
+    setFetching(false);
+  };
   const retail = product.priceLow === product.priceHigh ? money(product.priceLow) : `${money(product.priceLow)} – ${money(product.priceHigh)}`;
   return <Fragment>
     <tr className={`mg-product${open ? " is-open" : ""}`}>
@@ -121,6 +132,8 @@ function ProductRow({ product, target, open, onToggle }: { product: MarginProduc
       <td className="mg-edit"><Link className="mg-link" href={`/admin/products/${encodeURIComponent(product.id)}`}>Edit store</Link></td>
     </tr>
     {open && <tr className="mg-detail" id={`mg-${product.id}`}><td colSpan={7}>
+      {source && <div className="mg-sync"><span>{source === "CJ" ? "Costs and US shipping" : "US shipping"} straight from {source}, replacing what&apos;s here.</span>
+        <button type="button" className="button secondary small" disabled={fetching} onClick={() => void fetchCosts()}><RefreshCw size={14} className={fetching ? "spin" : ""} aria-hidden="true" /> {fetching ? `Asking ${source}…` : `Update from ${source}`}</button></div>}
       <div className="table-scroll"><table className="mg-variants">
         <thead><tr><th>Variant</th><th>Unit cost</th><th>Supplier shipping</th><th>Margin</th><th>Supplier</th><th><span className="sl-sr">Actions</span></th></tr></thead>
         <tbody>{product.rows.map((row) => <VariantRow key={row.variantId} row={row} target={target} />)}</tbody>
@@ -155,7 +168,7 @@ export function MarginsView({ rows, target: defaultTarget }: { rows: MarginRow[]
   return <>
     <div className="an-kpis mg-kpis">
       <div className="an-kpi"><span>Catalog margin</span><strong>{pct(totals.margin)}</strong><small>Profit as a share of price, costed variants</small></div>
-      <div className="an-kpi"><span>Average profit per unit</span><strong>{totals.avgProfit === null ? "—" : cents(Math.round(totals.avgProfit), rows[0].currency)}</strong><small>After supplier cost, shipping and fees</small></div>
+      <div className="an-kpi"><span>Average profit per unit</span><strong>{totals.avgProfit === null ? "—" : cents(Math.round(totals.avgProfit), rows[0].currency)}</strong><small>After supplier cost, shipping you pay and fees</small></div>
       <div className="an-kpi"><span>Low margin</span><strong>{counts.low}</strong><small>Products below your {Math.round(target * 100)}% target</small></div>
       <div className="an-kpi"><span>Loss making</span><strong>{counts.loss}</strong><small>Products that lose money on a sale</small></div>
     </div>
@@ -188,7 +201,7 @@ export function MarginsView({ rows, target: defaultTarget }: { rows: MarginRow[]
 
       {shown.length ? <div className="table-scroll"><table className="mg-list">
         <thead><tr>
-          <th>Product</th><th className="mg-num mg-hide-sm">Retail</th><th className="mg-num mg-hide-sm" title="Supplier cost, supplier shipping and card fees">Total cost</th>
+          <th>Product</th><th className="mg-num mg-hide-sm">Retail</th><th className="mg-num mg-hide-sm" title="Supplier cost, shipping you pay and card fees">Total cost</th>
           <th className="mg-num mg-hide-xs">Unit profit</th><th className="mg-num">Margin</th><th>Status</th><th><span className="sl-sr">Actions</span></th>
         </tr></thead>
         <tbody>{shown.map((product) => <ProductRow key={product.id} product={product} target={target} open={openIds.has(product.id)} onToggle={() => toggle(product.id)} />)}</tbody>
@@ -202,6 +215,6 @@ export function MarginsView({ rows, target: defaultTarget }: { rows: MarginRow[]
       </div>}
     </section>
 
-    <div className="workspace-note"><Check size={16} /> Margin is what&apos;s left after the supplier&apos;s price, their shipping and estimated card fees (2.9% + 30¢), before ad spend. A product is judged on its thinnest variant. When you mark an order as ordered with what you paid, that becomes the cost automatically.</div>
+    <div className="workspace-note"><Check size={16} /> Margin is what&apos;s left after the supplier&apos;s price and estimated card fees (2.9% + 30¢), before ad spend. The supplier&apos;s US shipping comes off it too, unless the buyer pays it under your store&apos;s delivery settings. A product is judged on its thinnest variant. When you mark an order as ordered with what you paid, that becomes the cost automatically.</div>
   </>;
 }

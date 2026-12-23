@@ -14,6 +14,10 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "CJ supplier details in the product editor", area: "Build", added: "2026-12-23", href: "/admin/products",
+    summary: "Paste a CJ product link in any product to see CJ's real sizes, colours, cost, stock, US stock and live delivery prices to the US, Canada, the UK and Australia. Choose which options to sell and they're matched to CJ's own SKUs, with photos if you want them. Works in every workspace, and nothing changes for shoppers until you save." },
+  { name: "Margins that know who pays shipping", area: "Sell", added: "2026-12-23", href: "/admin/margins",
+    summary: "Margins now follow your delivery settings: supplier shipping comes off only when you pay it, and card fees are always included. The Printful builder, the CJ details and the Margins page all show the same figure, plus what it would be the other way round. Update from CJ or Printful fills in costs and US shipping in one click." },
   { name: "All sizes on assistant-made Printful products", area: "Build", added: "2026-12-23", href: "/admin/printful",
     summary: "When an AI assistant creates a Printful product, PodStore now stops and lists any sizes it left out in the colours it chose, so a mug isn't saved in one size by accident. The assistant can still offer fewer sizes when you ask for that." },
   { name: "Printful shipping prices while you build", area: "Build", added: "2026-12-23", href: "/admin/printful",

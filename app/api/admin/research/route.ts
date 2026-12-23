@@ -1,3 +1,4 @@
+import { enforceScopedRateLimit } from "@/lib/rate-limit";
 import { STORE_ID } from "@/lib/store-config";
 import { requireWorkspace } from "@/lib/workspace";
 import { apiError, HttpError, jsonObject, sameOrigin } from "@/lib/http";
@@ -21,7 +22,9 @@ export async function POST(req: Request) {
       if (value.length < 2 || value.length > 100) throw new HttpError(400, "Search for 2 to 100 characters.");
       return value;
     };
-    if (storeId !== STORE_ID && ["meta-search", "cj-search", "cj-detail"].includes(String(body.action))) throw new HttpError(503, "Supplier search is not configured for this workspace. Add research manually.");
+    if (storeId !== STORE_ID && body.action === "meta-search") throw new HttpError(503, "Meta ad search is not configured for this workspace. Add research manually.");
+    // CJ is read with PodStore's key, so each workspace gets a fair share of it.
+    if (body.action === "cj-search" || body.action === "cj-detail") await enforceScopedRateLimit("supplier-lookup", storeId);
     let result: unknown;
     switch (body.action) {
       case "create": result = { item: await createResearch(body, storeId) }; break;

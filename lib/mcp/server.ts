@@ -27,6 +27,8 @@ import {
 import { RESEARCH_KINDS, STAGES } from "../research.types";
 import { searchMetaAds } from "../meta-ads";
 import { cjDetail, searchCj } from "../cj";
+import { enforceScopedRateLimit } from "../rate-limit";
+import { cjDetailsFromLink } from "../supplier-costs";
 import { getCatalogProduct } from "../catalog";
 import { THEMES } from "../store-themes";
 import type { McpScope } from "../database.types";
@@ -83,7 +85,7 @@ Use these tools to report on the store, research products, and build drafts:
 - Use list_workspace_apps to see which integrations the merchant has installed. For Printful, choose a catalogue product, import artwork, start and check mockups, then create a draft product. For Pinterest, research trends or prepare a Pin draft. Supplier orders and publishing Pins require the merchant in the dashboard.
 - Printful mockup placement width, height, top and left use inches. Read the print area dimensions from get_printful_catalog_product before calling start_printful_mockups. Mockups need one variant per colour, but the product itself should include every size in those colours. Only add shipping promotions with the merchant's approval.
 - Performance and orders: get_store_overview, list_orders, get_order. Lists leave out customer names and addresses; get_order shows them for one order.
-- Research: search_meta_ads (UK/EU only — for US ads use another Meta Ad Library source and save what you find), search_cj_products and get_cj_product_costs for supplier costs, then save_research_idea. Research done anywhere (web, TikTok, Amazon, other tools) belongs on the board too: save it with save_research_idea and keep it current with update_research_idea.
+- Research: search_meta_ads (UK/EU only — for US ads use another Meta Ad Library source and save what you find), search_cj_products and get_cj_product_costs for supplier costs, then save_research_idea. Before building a product from CJ, call get_cj_product_options and give it every size and colour the merchant sells, each with its own CJ SKU; never save a CJ product as one unconfirmed option. Research done anywhere (web, TikTok, Amazon, other tools) belongs on the board too: save it with save_research_idea and keep it current with update_research_idea.
 - Building: create_store (optionally from a research idea), get_store, edit the document, save_store_draft. Add images with import_file (a link, an uploaded file, or pieces via start_file_upload/upload_file_part). Digital products: create_digital_product_draft, update_digital_product_draft, and import_file for the cover and the PDF/ZIP.
 - Pop-up campaigns (if the Pop-up campaigns app is installed): list_popups, then save_popup_draft from a template (Black Friday, Christmas, sign-up offer, exit offer, flash sale, new arrivals, free shipping, announcement) with dates, storefronts, a discount code and display rules. Drafts only: the owner goes live from the admin.
 - Email campaigns: list_email_campaigns (with digital/physical list and brand sizes), save_email_campaign_draft (subject, body, lists, brands, optional button, up to 3 published products to showcase). Drafts only: the owner sends from the admin.
@@ -265,17 +267,15 @@ export function buildMcpServer(
             await requireCatalogFeature(product?.storefront_id);
           }
           if (
-            storeId !== STORE_ID &&
-            [
-              "search_meta_ads",
-              "search_cj_products",
-              "get_cj_product_costs",
-            ].includes(name)
+            storeId !== STORE_ID && name === "search_meta_ads"
           )
             throw new HttpError(
               503,
-              "Supplier search is not configured for this workspace. Save research manually.",
+              "Meta ad search is not configured for this workspace. Save research manually.",
             );
+          // CJ is read with PodStore's key, so each workspace gets a fair share of it.
+          if (["search_cj_products", "get_cj_product_costs"].includes(name))
+            await enforceScopedRateLimit("supplier-lookup", storeId);
           const data = await run(args);
           await logActivity(
             caller.connection.id,
@@ -534,6 +534,22 @@ export function buildMcpServer(
       input: { cj_product_id: z.string() },
     },
     async ({ cj_product_id }) => ({ supplier: await cjDetail(cj_product_id) }),
+  );
+
+  tool(
+    "research",
+    "get_cj_product_options",
+    {
+      title: "CJ sizes, colours and stock",
+      annotations: lookup,
+      description:
+        "Every option CJ sells for a product page link, with its choices, CJ SKU, cost in US cents, weight, photo and stock. Use it before saving a CJ product: create one variant for each size and colour the merchant sells, with the same choices as options, the product link as supplier_url and that option's exact sku as supplier_sku. A null stock is unknown, not sold out.",
+      input: { url: z.string().url().max(500) },
+    },
+    async ({ url }) => {
+      await enforceScopedRateLimit("supplier-lookup", storeId);
+      return { product: await cjDetailsFromLink(url, false) };
+    },
   );
 
   tool(

@@ -29,6 +29,6 @@ export default async function ResearchPage({ searchParams }: { searchParams: Pro
     <div className="admin-page-heading">
       <div><span className="eyebrow">FIND THE NEXT WINNER</span><h1>Product research</h1><p>Spot what&apos;s selling and what people search for, check the numbers, then turn it into a store and a Pin.</p></div>
     </div>
-    <ResearchWorkspace initialItems={items} meta={storeId === STORE_ID && metaConfigured()} cj={storeId === STORE_ID && cjConfigured()} pinterest={pinterest} printful={printful} initialSource={source} />
+    <ResearchWorkspace initialItems={items} meta={storeId === STORE_ID && metaConfigured()} cj={cjConfigured()} pinterest={pinterest} printful={printful} initialSource={source} />
   </>;
 }

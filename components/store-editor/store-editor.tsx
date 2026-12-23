@@ -422,6 +422,12 @@ export function StoreEditor({ data, apps = null, liveUrl, feedUrl }: {
           });
           return false;
         }
+        // Fill in what the supplier charges for new or re-matched options, for the Margins page. Never blocks the save.
+        if (sent.variants.some((variant) => variant.supplierSku.startsWith("printful:") || /cjdropshipping\.com\//i.test(variant.supplierUrl))) {
+          const before = new Map(baseline.variants.map((variant) => [variant.id, variant.supplierSku]));
+          const changed = sent.variants.filter((variant) => before.has(variant.id) && before.get(variant.id) !== variant.supplierSku).map((variant) => variant.id);
+          void fetch("/api/admin/suppliers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "record-costs", productId, changed }) }).catch(() => {});
+        }
         setBaseline(settleStock(sent));
         writeBackup(productId, null);
         setDraft((current) => settleStock({ ...current, status }));
@@ -460,6 +466,7 @@ export function StoreEditor({ data, apps = null, liveUrl, feedUrl }: {
       saving,
       problems,
       draft,
+      baseline.variants,
       productId,
       revision,
       changedProfiles,

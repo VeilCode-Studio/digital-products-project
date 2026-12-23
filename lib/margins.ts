@@ -2,7 +2,10 @@ import "server-only";
 import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
 import { STORE_ID } from "./store-config";
-import { cardFee } from "./research.types";
+import { deliveryTerms } from "./delivery-terms";
+import { findCjVariant } from "./cj-options";
+import { printfulVariantId } from "./printful-shared";
+import { deliveryCharged, unitMargin, type DeliveryTerms } from "./unit-margin";
 import { cjConfigured, cjPidFromUrl, cjVariantPrices, type CjVariantPrice } from "./cj";
 import { variantLabel, storefrontMediaBase } from "./storefront";
 import { parseStorePage } from "./store-page";
@@ -14,7 +17,8 @@ import type { Order } from "./database.types";
 //  - when an order is marked as ordered, what the owner really paid becomes the variant's cost;
 //  - CJ products are re-priced daily from CJ's free API; every other supplier (AliExpress and the
 //    like) gets a "check due" reminder once a week, since their prices can't be read automatically.
-// Margin here is after supplier cost, supplier shipping and estimated card fees, before ad spend.
+// Margin here is after supplier cost, card fees and any supplier shipping the buyer doesn't cover, before ad
+// spend. Who covers it comes from the workspace's own delivery settings (lib/delivery-terms.ts).
 
 export const MARGIN_TARGET = 0.3;
 /** A supplier price this much above the recorded cost raises an alert. */
@@ -24,12 +28,15 @@ export const CHECK_EVERY_DAYS = 7;
 const DAY = 86400_000;
 
 export type CostVariant = ProductVariant;
-export type Supplier = "cj" | "aliexpress" | "alibaba" | "other" | null;
+export { unitMargin };
+export type Supplier = "cj" | "printful" | "aliexpress" | "alibaba" | "other" | null;
 export type MarginRow = {
   variantId: string; productId: string; productName: string; productSlug: string; productImage: string | null; sku: string | null; live: boolean; label: string;
   price: number; currency: string; unitCost: number | null; supplierShipping: number | null; margin: number | null; profit: number | null;
   costSource: CostVariant["cost_source"] | null; costUpdatedAt: string | null;
   supplierUrl: string | null; supplier: Supplier; checkedAt: string | null; checkDue: boolean; alert: string | null;
+  /** Who pays US delivery for one of these, so the margin can be worked out again while a cost is typed. */
+  delivery: DeliveryTerms;
 };
 
 export function supplierOf(url: string | null): Supplier {
@@ -41,13 +48,6 @@ export function supplierOf(url: string | null): Supplier {
     if (/(^|\.)(alibaba|1688)\.com$/.test(host)) return "alibaba";
     return "other";
   } catch { return "other"; }
-}
-
-/** Profit and margin on one unit: price minus supplier cost, supplier shipping and card fees. */
-export function unitMargin(price: number, unitCost: number | null | undefined, supplierShipping: number | null | undefined) {
-  if (unitCost === null || unitCost === undefined || price <= 0) return { profit: null, margin: null };
-  const profit = price - unitCost - (supplierShipping ?? 0) - cardFee(price);
-  return { profit, margin: profit / price };
 }
 
 export function checkDue(variant: Pick<CostVariant, "supplier_url" | "supplier_checked_at">, now = Date.now()) {
@@ -76,17 +76,19 @@ export async function listMarginRows(now = Date.now(), storeId = STORE_ID, optio
   if (variantError) throw new HttpError(503, "Margins are temporarily unavailable.");
   const byProduct = new Map(list.map((product) => [product.id, product]));
   const images = new Map(list.map((product) => [product.id, productImage(product)]));
+  const termsFor = await deliveryTerms(storeId, list);
   return ((variants ?? []) as CostVariant[]).filter((variant) => variant.active).flatMap((variant) => {
     const product = byProduct.get(variant.product_id);
     if (!product) return [];
-    const { profit, margin } = unitMargin(variant.price_amount, variant.unit_cost, variant.supplier_shipping);
+    const delivery = termsFor(product.id, variant.price_amount);
+    const { profit, margin } = unitMargin(variant.price_amount, variant.unit_cost, variant.supplier_shipping, deliveryCharged(delivery, variant.supplier_shipping));
     return [{
       variantId: variant.id, productId: product.id, productName: product.name, productSlug: product.slug, productImage: images.get(product.id) ?? null, sku: variant.sku ?? null, live: product.status === "published",
       label: variantLabel(variant.options ?? {}) || "Default", price: variant.price_amount, currency: product.currency,
       unitCost: variant.unit_cost ?? null, supplierShipping: variant.supplier_shipping ?? null, margin, profit,
       costSource: variant.cost_source ?? null, costUpdatedAt: variant.cost_updated_at ?? null,
-      supplierUrl: variant.supplier_url, supplier: supplierOf(variant.supplier_url), checkedAt: variant.supplier_checked_at ?? null,
-      checkDue: checkDue(variant, now), alert: variant.supplier_alert ?? null,
+      supplierUrl: variant.supplier_url, supplier: printfulVariantId(variant.supplier_sku) ? "printful" as const : supplierOf(variant.supplier_url), checkedAt: variant.supplier_checked_at ?? null,
+      checkDue: checkDue(variant, now), alert: variant.supplier_alert ?? null, delivery,
     }];
   });
 }
@@ -146,6 +148,8 @@ export async function learnFromOrder(order: Order, supplierCost: number) {
   if (!items.length || !units || !subtotal) return;
   const db = getSupabase();
   const now = new Date().toISOString();
+  const { data: products } = await db.from("products").select("*").eq("store_id", order.store_id).in("id", [...new Set(items.map((item) => item.productId))]);
+  const termsFor = await deliveryTerms(order.store_id, (products ?? []) as CatalogProduct[]).catch(() => null);
   for (const item of items) {
     const share = (item.unitAmount * item.quantity) / subtotal;
     const perUnit = Math.round((supplierCost * share) / item.quantity);
@@ -154,7 +158,7 @@ export async function learnFromOrder(order: Order, supplierCost: number) {
     if (!variant) continue;
     // The supplier's shipping is part of what was paid, so the product cost is what's left after it.
     const unitCost = Math.max(0, perUnit - (variant.supplier_shipping ?? 0));
-    const { margin } = unitMargin(variant.price_amount, unitCost, variant.supplier_shipping);
+    const { margin } = unitMargin(variant.price_amount, unitCost, variant.supplier_shipping, termsFor ? deliveryCharged(termsFor(item.productId, variant.price_amount), variant.supplier_shipping) : 0);
     const rose = variant.unit_cost !== null && variant.unit_cost !== undefined && unitCost > variant.unit_cost * (1 + PRICE_RISE);
     const alert = rose ? `Last order cost ${(perUnit / 100).toFixed(2)} a unit, up from ${(((variant.unit_cost ?? 0) + (variant.supplier_shipping ?? 0)) / 100).toFixed(2)}.`
       : margin !== null && margin < MARGIN_TARGET ? `Margin is ${Math.round(margin * 100)}% at the last order's cost.` : null;
@@ -167,25 +171,26 @@ export const LOW_STOCK = 20;
 
 /** Which CJ variant a store variant is: by CJ's variant id or SKU in the supplier SKU field, or the only one there is. */
 export function matchCjVariant(prices: CjVariantPrice[], supplierSku: string | null) {
-  const sku = supplierSku?.trim();
-  if (sku) {
-    const match = prices.find((price) => price.vid === sku || (price.sku !== null && price.sku.toLowerCase() === sku.toLowerCase()));
-    if (match) return match;
-  }
-  return prices.length === 1 ? prices[0] : null;
+  return findCjVariant(prices, supplierSku);
+}
+
+/** Active variants in every workspace that link to a CJ product, longest unchecked first (a thousand at a time). */
+export async function activeCjVariants(): Promise<CostVariant[]> {
+  const { data, error } = await getSupabase().from("product_variants").select("*").eq("active", true)
+    .or("supplier_url.ilike.%cjdropshipping.com%").order("supplier_checked_at", { ascending: true, nullsFirst: true }).limit(1000);
+  if (error) throw new Error("Could not load variants");
+  return ((data ?? []) as CostVariant[]).filter((variant) => cjPidFromUrl(variant.supplier_url));
 }
 
 /**
- * The daily CJ check: re-price CJ variants, flag any that got dearer, ran low or out, or disappeared.
+ * The daily CJ check, for every workspace: re-price CJ variants, flag any that got dearer, ran low or out, or disappeared.
  * The products checked longest ago go first, so every product gets its turn even past the daily limit.
  */
 export async function checkCjPrices(limit = 25, budgetMs = 40_000, onlyPids?: string[]) {
   if (!cjConfigured()) return { checked: 0, alerts: 0, skipped: "CJ_API_KEY not set" };
   const started = Date.now();
   const db = getSupabase();
-  const { data, error } = await db.from("product_variants").select("*").eq("store_id", STORE_ID).eq("active", true);
-  if (error) throw new Error("Could not load variants");
-  const cjVariants = ((data ?? []) as CostVariant[]).filter((variant) => cjPidFromUrl(variant.supplier_url));
+  const cjVariants = await activeCjVariants();
   const byPid = new Map<string, CostVariant[]>();
   for (const variant of cjVariants) {
     const pid = cjPidFromUrl(variant.supplier_url)!;
@@ -205,7 +210,7 @@ export async function checkCjPrices(limit = 25, budgetMs = 40_000, onlyPids?: st
       if (prices === null || !prices.length) notes.push("CJ no longer lists this product.");
       else {
         const match = matchCjVariant(prices, variant.supplier_sku);
-        if (!match) notes.push("Can't tell which CJ variant this is. Put CJ's variant SKU in this variant's supplier SKU.");
+        if (!match) notes.push("Can't tell which CJ variant this is. Choose it under CJ supplier details in the product editor.");
         else {
           seen = match.cost;
           if (variant.unit_cost !== null && variant.unit_cost !== undefined && seen > variant.unit_cost * (1 + PRICE_RISE)) {

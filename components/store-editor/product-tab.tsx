@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Lock, Plus, Tag, X } from "lucide-react";
 import { describeVariant, MAX_OPTIONS, MAX_STOCK, MAX_VARIANTS, parseMoney, slugify } from "@/lib/store-input";
+import { CjPanel, isCjLink } from "./cj-panel";
 import { ImagePathField } from "./media";
 import { Switch, TextField } from "./fields";
 import { blankVariant, regenerateVariants, relinkPage, stockInput, type Draft, type OptionDraft, type VariantDraft } from "./draft";
@@ -120,6 +121,8 @@ export function ProductTab({ draft, update, published, savedSlug, waiting = {} }
       {combinations > MAX_VARIANTS && <p className="form-error" role="alert">That makes {combinations} variants. A store can have at most {MAX_VARIANTS}; remove some values.</p>}
     </section>
 
+    {!draft.variants.some((variant) => variant.supplierSku.startsWith("printful:")) && <CjPanel draft={draft} update={update} />}
+
     <section className="workspace-panel form-panel">
       <div className="form-section-heading"><span className="step-number">03</span><div><h2>{draft.options.some((option) => option.values.length) ? `Variants (${draft.variants.length})` : "Price and supplier"}</h2><p>What each version costs, and where you order it from.</p></div></div>
       {draft.variants.length > 1 && <div className="se-bulk">
@@ -154,7 +157,7 @@ export function ProductTab({ draft, update, published, savedSlug, waiting = {} }
               <span className="se-private-label"><Lock size={12} aria-hidden />Private · never shown to customers</span>
               <div className="se-grid-2">
                 <TextField label="Supplier link" type="url" value={variant.supplierUrl} placeholder="https://www.aliexpress.com/item/…" onChange={(supplierUrl) => setVariant(variant.id, { supplierUrl })} />
-                <TextField label="Supplier SKU or option" optional max={120} value={variant.supplierSku} placeholder="Black, US plug" onChange={(supplierSku) => setVariant(variant.id, { supplierSku })} />
+                <TextField label="Supplier SKU or option" optional max={120} value={variant.supplierSku} placeholder="Black, US plug" help={isCjLink(variant.supplierUrl) ? "CJ's SKU. Choosing the option under CJ supplier details fills this in." : undefined} onChange={(supplierSku) => setVariant(variant.id, { supplierSku })} />
               </div>
             </div>
             {problem && <p className="se-inline-error" role="alert">{problem}</p>}
