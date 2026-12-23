@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "All sizes on assistant-made Printful products", area: "Build", added: "2026-12-23", href: "/admin/printful",
+    summary: "When an AI assistant creates a Printful product, PodStore now stops and lists any sizes it left out in the colours it chose, so a mug isn't saved in one size by accident. The assistant can still offer fewer sizes when you ask for that." },
   { name: "Printful shipping prices while you build", area: "Build", added: "2026-12-23", href: "/admin/printful",
     summary: "The Printful builder shows Printful's live shipping price and delivery days beside each size. Choose the US, Canada, the UK or Australia, and see whether your customer or you will pay it with your current shipping settings." },
   { name: "Drag-and-drop print artwork", area: "Build", added: "2026-12-23", href: "/admin/printful",

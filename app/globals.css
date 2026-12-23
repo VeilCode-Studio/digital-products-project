@@ -137,7 +137,12 @@ a { transition: color .16s ease; }
 .quiet-link, .text-link, .back-link { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 550; text-decoration: none; }
 .quiet-link { color: var(--muted); }
 .text-link { color: var(--accent); }
-.back-link { color: var(--muted); margin-bottom: 30px; }
+.back-link { display: flex; width: fit-content; min-height: 38px; margin-bottom: 30px; padding: 0 15px 0 11px; border: 1px solid #d8dee8; border-radius: 10px; background: #fff; color: var(--foreground); transition: border-color .15s, background-color .15s; }
+.back-link svg { flex: none; color: var(--accent); transition: transform .15s; }
+.back-link:hover { border-color: var(--accent); background: #f6f8ff; }
+.back-link:hover svg { transform: translateX(-2px); }
+.back-link:focus-visible { outline: 3px solid #3458ee40; outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .back-link, .back-link svg { transition: none; } }
 .brand { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--foreground); font-weight: 650; font-size: 15px; letter-spacing: -.03em; }
 .brand-mark { display: block; flex-shrink: 0; width: 34px; height: 34px; }
 .store-page { width: min(1160px, 100%); margin: auto; padding: 0 40px; }

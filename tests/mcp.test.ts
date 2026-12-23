@@ -307,6 +307,10 @@ describe("the MCP endpoint", () => {
       status: "completed", mockups: [{ variantId: 42, placement: "front", url: "https://cdn.printful.com/mockup.jpg" }], problem: null,
     });
     const mockedCreate = vi.spyOn(printful, "createPrintfulProduct").mockResolvedValue({ productId: "example-product" });
+    const mockedCatalog = vi.spyOn(printful, "catalogProduct").mockResolvedValue({
+      variants: [{ id: 42, name: "Black / M", color: "Black", size: "M" }, { id: 43, name: "Black / L", color: "Black", size: "L" }],
+      prices: { 42: { dtg: 963 }, 43: { dtg: 963 } },
+    } as unknown as Awaited<ReturnType<typeof printful.catalogProduct>>);
     try {
       state.workspace_apps.push({ store_id: STORE_ID, app_key: "printful" });
       state.printful_connections.push({ store_id: STORE_ID, mockup_available_at: null });
@@ -337,8 +341,14 @@ describe("the MCP endpoint", () => {
       await processPrintfulMockup({ jobId: task });
       await processPrintfulMockup({ jobId: task });
       expect(mockedResult).toHaveBeenCalledTimes(1);
+      const short = await call(token, "create_printful_product_draft", { task, name: "Example shirt", variants: [{ id: 42, price: 2900 }] });
+      expect(short.structuredContent).toMatchObject({ error_code: "PRINTFUL_SIZES_MISSING" });
+      expect(JSON.stringify(short.content)).toContain("Black / L (variant 43)");
+      expect(mockedCreate).not.toHaveBeenCalled();
+      await call(token, "create_printful_product_draft", { task, name: "Example shirt", limitedSizes: true, variants: [{ id: 42, price: 2900 }] });
+      expect(mockedCreate).toHaveBeenCalledTimes(1);
       const result = await call(token, "create_printful_product_draft", {
-        task, name: "Example shirt", variants: [{ id: 42, price: 2900 }],
+        task, name: "Example shirt", variants: [{ id: 42, price: 2900 }, { id: 43, price: 2900 }],
       });
       expect(result.structuredContent).toMatchObject({ status: "draft", productId: "example-product" });
       expect(mockedCreate).toHaveBeenCalledWith(STORE_ID, expect.objectContaining({ catalogProductId: 5, mockups: [expect.objectContaining({ variantId: 42 })] }));
@@ -346,6 +356,7 @@ describe("the MCP endpoint", () => {
       mockedStart.mockRestore();
       mockedResult.mockRestore();
       mockedCreate.mockRestore();
+      mockedCatalog.mockRestore();
       vi.unstubAllEnvs();
     }
   });

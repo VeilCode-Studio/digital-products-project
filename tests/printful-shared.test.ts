@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { artworkProblem, fileSizeLabel, marginPercent, positionFor, printDpi, printfulSku, printQuality, printfulVariantId, suggestedPrice } from "@/lib/printful-shared";
+import { artworkProblem, fileSizeLabel, marginPercent, positionFor, printDpi, printfulSku, printQuality, printfulVariantId, sizesLeftOut, suggestedPrice } from "@/lib/printful-shared";
 import { open, seal } from "@/lib/secret-box";
 
 describe("printful SKUs", () => {
@@ -11,6 +11,20 @@ describe("printful SKUs", () => {
     expect(printfulVariantId("printful:abc")).toBeNull();
     expect(printfulVariantId("printful:-3")).toBeNull();
     expect(printfulVariantId(null)).toBeNull();
+  });
+});
+
+describe("sizes left out", () => {
+  const variant = (id: number, color: string | null, size: string | null) => ({ id, name: `${id}`, color, size, colorCode: null, image: null });
+  const price = { dtg: 900 };
+  it("lists the other sizes of a mug and stops once they're all there", () => {
+    const mug = { variants: [variant(1, "White", "11 oz"), variant(2, "White", "15 oz"), variant(3, "White", "20 oz")], prices: { 1: price, 2: price, 3: price } };
+    expect(sizesLeftOut(mug, "dtg", [1]).map((v) => v.id)).toEqual([2, 3]);
+    expect(sizesLeftOut(mug, "dtg", [1, 2, 3])).toEqual([]);
+  });
+  it("ignores colours that weren't chosen and sizes that can't be made", () => {
+    const tee = { variants: [variant(1, "Black", "S"), variant(2, "Black", "M"), variant(3, "White", "S")], prices: { 1: price, 2: { embroidery: 900 }, 3: price } };
+    expect(sizesLeftOut(tee, "dtg", [1])).toEqual([]);
   });
 });
 

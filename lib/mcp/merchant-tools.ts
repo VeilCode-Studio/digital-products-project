@@ -8,7 +8,7 @@ import { enforceScopedRateLimit } from "../rate-limit";
 import { getStore, getCatalogProduct } from "../catalog";
 import { featureEnabled, requireCatalogFeature, requireFeature } from "../platform-features";
 import { resolveStorefront } from "../storefronts";
-import { MAX_PRINTFUL_VARIANTS } from "../printful-shared";
+import { MAX_PRINTFUL_VARIANTS, sizesLeftOut } from "../printful-shared";
 import { TREND_REGIONS, TREND_TYPES } from "../pinterest-shared";
 import { importPrintfulArtwork, assistantMockupResult, mockupInput } from "./printful";
 
@@ -117,13 +117,14 @@ export function registerMerchantTools(tool: MerchantTool, storeId: string) {
   });
 
   tool("build", "create_printful_product_draft", {
-    title: "Create a print-on-demand draft", description: "Create a draft with Printful artwork and generated mockups. Set each selected variant’s retail price in US cents. Provide storefrontId for a branded storefront, or omit for a standalone product. Does not publish or place orders.", annotations: vendorDraft,
+    title: "Create a print-on-demand draft", description: "Create a draft with Printful artwork and generated mockups. Include every size Printful offers in each colour you sell, not only the variants used for mockups, and set each one’s retail price in US cents. If sizes are missing the tool lists them instead of saving; set limitedSizes only when the merchant asked for fewer sizes. Provide storefrontId for a branded storefront, or omit for a standalone product. Does not publish or place orders.", annotations: vendorDraft,
     input: {
       task, name: z.string().trim().min(1).max(120), slug: z.string().max(50).optional(),
       tagline: z.string().max(200).optional(), storefrontId: z.string().uuid().optional(),
       variants: z.array(z.object({ id: externalId, price: z.number().int().min(50).max(99_999_999) })).min(1).max(MAX_PRINTFUL_VARIANTS),
+      limitedSizes: z.boolean().default(false).describe("True only when the merchant asked to sell fewer sizes than Printful offers."),
     },
-  }, async ({ task, storefrontId, variants, ...draft }) => {
+  }, async ({ task, storefrontId, variants, limitedSizes, ...draft }) => {
     await requireApp(storeId, "printful");
     if (storefrontId) {
       await requireFeature("storefronts");
@@ -139,7 +140,14 @@ export function registerMerchantTools(tool: MerchantTool, storeId: string) {
       retry_after_seconds: "poll_after_seconds" in job ? job.poll_after_seconds : 10,
     });
     const { catalogProductId, technique, placements, mockups } = job;
-    const result = await (await import("../printful")).createPrintfulProduct(storeId, {
+    const printful = await import("../printful");
+    if (!limitedSizes) {
+      const missing = sizesLeftOut(await printful.catalogProduct(storeId, catalogProductId), technique, variants.map(({ id }) => id));
+      if (missing.length) throw new HttpError(400, `Nothing was saved: these sizes are missing. ${missing.slice(0, 60).map((v) => `${v.name} (variant ${v.id})`).join(", ")}. Add them with a price each, or set limitedSizes to true if the merchant asked for fewer sizes.`, {
+        error_code: "PRINTFUL_SIZES_MISSING", retryable: false,
+      });
+    }
+    const result = await printful.createPrintfulProduct(storeId, {
       ...draft, storefrontId, variants, catalogProductId, technique, placements, mockups,
     });
     return { ...result, status: "draft", editorPath: `/admin/products/${result.productId}` };
