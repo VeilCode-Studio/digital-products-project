@@ -29,6 +29,7 @@ import { searchMetaAds } from "../meta-ads";
 import { cjDetail, searchCj } from "../cj";
 import { enforceScopedRateLimit } from "../rate-limit";
 import { cjDetailsFromLink } from "../supplier-costs";
+import { offerCjOptions } from "../change-suggestions";
 import { getCatalogProduct } from "../catalog";
 import { THEMES } from "../store-themes";
 import type { McpScope } from "../database.types";
@@ -92,7 +93,9 @@ Use these tools to report on the store, research products, and build drafts:
 
 Storefront Studio supports MULTIPLE branded storefronts per workspace. Start with list_storefronts and pass storefront_id on reads, edits, previews and publishing; never overwrite another brand. Use create_storefront_product for catalog items; create_store is only for standalone product stores. site.productIds is the complete membership list; featuredIds is only homepage curation, never the shop catalog. Categories must select from productIds. create_storefront_preview_link returns an external, login-free draft URL. get_storefront reads the Spotlight/Catalog design and its revision. create_storefront_draft starts a brand site; save_storefront_draft edits colors, fonts, layout, homepage, products, collections, pages and navigation. generate_storefront_look composes a custom look. Add logos/photos with import_storefront_image (or start_storefront_image_upload, upload_file_part, import_storefront_image for larger files). Call preview_storefront to show the design inside assistants supporting MCP Apps; other clients receive a text result.
 
-Permissions: read inspects, research saves ideas, build changes drafts. Publishing and deletion tools exist ONLY with the owner's separate manage grant. Under manage, publish_product and publish_storefront run the same readiness checks as the admin. unpublish_storefront, delete_storefront and delete_product_store require the exact current name and revision. Deletion is destructive: explain what will be removed and only run it when the user requests that specific deletion. Never imply a saved draft is published. Refunds, financial transactions and account settings are unavailable. Amounts are in cents (USD unless stated). A healthy dropshipping margin is 30%+ before ad spend.`;
+Live products: you can suggest changes to one with save_store_draft or suggest_cj_options. The live product stays the same until the merchant approves the suggestion in the admin; you cannot approve it, so say it is waiting, never that it is done. Read the product again before suggesting, and do not change prices unless asked.
+
+Permissions: read inspects, research saves ideas, build changes drafts and suggests changes to live products. Publishing and deletion tools exist ONLY with the owner's separate manage grant. Under manage, publish_product and publish_storefront run the same readiness checks as the admin. unpublish_storefront, delete_storefront and delete_product_store require the exact current name and revision. Deletion is destructive: explain what will be removed and only run it when the user requests that specific deletion. Never imply a saved draft is published. Refunds, financial transactions and account settings are unavailable. Amounts are in cents (USD unless stated). A healthy dropshipping margin is 30%+ before ad spend.`;
 
 type Result = {
   content: { type: "text"; text: string }[];
@@ -676,17 +679,39 @@ export function buildMcpServer(
     "build",
     "save_store_draft",
     {
-      title: "Save a draft store",
+      title: "Save a store, or suggest changes to a live one",
       annotations: write,
       description:
-        "Saves a store document (from get_store, edited) as a draft. Send the whole document with the revision you received. Only draft stores can be changed.",
+        "Saves a store document (from get_store, edited). Send the whole document with the revision you received. A draft store is saved. A LIVE store is not changed: the edit becomes a suggestion the merchant approves or declines in the admin, replacing any earlier one waiting for that product.",
       input: {
         document: z
           .record(z.string(), z.unknown())
           .describe("The full document from get_store, edited"),
+        note: z.string().max(500).optional().describe("For a live store: what you changed and why, in plain words for the merchant"),
       },
     },
-    ({ document }) => saveStoreDraft(document, storeId),
+    ({ document, note }) => saveStoreDraft(document, storeId, caller.connection.id, note),
+  );
+
+  tool(
+    "build",
+    "suggest_cj_options",
+    {
+      title: "Offer a CJ product's real sizes and colours",
+      annotations: write,
+      description:
+        "For a product already linked to a CJ page: gives it the sizes and colours CJ has in stock, each matched to its own CJ SKU, with CJ's photo per colour. Options the product already has keep their price and stock; new ones start at its current price. On a live product this is a suggestion the merchant must approve; on a draft it is saved. Leave choices out for everything in stock (up to 50 options).",
+      input: {
+        product_id: z.string(),
+        choices: z.record(z.string(), z.array(z.string().max(60)).min(1).max(60)).optional().describe('Only these, for example {"Color":["Black","Khaki"],"Size":["S","M","L"]}'),
+        copy_photos: z.boolean().optional().describe("Copy CJ's photo for each colour (default true)"),
+        note: z.string().max(500).optional().describe("A plain-words note for the merchant, such as sizes that cost more"),
+      },
+    },
+    async (input) => {
+      await enforceScopedRateLimit("supplier-lookup", storeId);
+      return offerCjOptions(storeId, caller.connection.id, input);
+    },
   );
 
   tool(
@@ -861,7 +886,7 @@ export function buildMcpServer(
       title: "Add an image or file",
       annotations: write,
       description:
-        "Adds a file to a draft: store_media (images/videos for a store's page and variants), cover (a digital product's cover image), or download (its PDF/ZIP). Give one source: a public https url, an upload_id from start_file_upload, or an attached file.",
+        "Adds a file to a product: store_media (images/videos for a store's media library, also on a live store, where nothing shows until a change using it is approved), cover (a digital product's cover image), or download (its PDF/ZIP). Give one source: a public https url, an upload_id from start_file_upload, or an attached file.",
       input: {
         product_id: z.string(),
         purpose: z.enum(["store_media", "cover", "download"]),

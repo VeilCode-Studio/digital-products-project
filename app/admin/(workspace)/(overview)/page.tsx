@@ -6,6 +6,9 @@ import { NavSection } from "@/components/admin-nav";
 import { DashboardView } from "@/components/dashboard-view";
 import { merchantSetup } from "@/lib/merchant-setup";
 import { SetupReminder } from "@/components/setup-guide";
+import Link from "next/link";
+import { Bot } from "lucide-react";
+import { countSuggestions } from "@/lib/change-suggestions";
 import { STORE_ID } from "@/lib/store-config";
 import { platformFeatures } from "@/lib/platform-features";
 import "../../setup.css";
@@ -13,6 +16,7 @@ import "../../products.css";
 import "../../site-builder.css";
 import "../../workspace-summary.css";
 import "../../overview.css";
+import "../../suggestions.css";
 
 export const dynamic = "force-dynamic";
 export default async function Dashboard({
@@ -34,14 +38,16 @@ export default async function Dashboard({
   const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - days + 1));
   const products = items.map((i) => i.product);
   const scoped = items.filter((i) => place === "all" || i.place === place).map((i) => i.product);
-  const [setup, orders] = await Promise.all([
+  const [setup, orders, waiting] = await Promise.all([
     storeId !== STORE_ID ? merchantSetup(storeId, products) : null,
     overviewOrders(storeId, since, place, new Set(scoped.map((p) => p.id))),
+    countSuggestions(storeId).catch(() => 0),
   ]);
   return (
     <>
       <NavSection href="/admin" />
       {setup && !setup.finished && <SetupReminder completed={setup.completed} total={setup.steps.length} />}
+      {waiting > 0 && <p className="cs-reminder"><Bot size={17} aria-hidden="true" /><span>{waiting === 1 ? "An assistant suggested a change to a live product." : `Assistants suggested changes to ${waiting} live products.`}</span><Link href="/admin/connections?tab=assistants#suggestions">Review</Link></p>}
       <DashboardView
         products={scoped}
         orders={orders}

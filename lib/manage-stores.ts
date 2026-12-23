@@ -555,6 +555,8 @@ export async function duplicateStore(
 export async function saveStore(
   raw: Record<string, unknown>,
   storeId = STORE_ID,
+  /** `checkOnly` runs every check and saves nothing. */
+  { checkOnly = false }: { checkOnly?: boolean } = {},
 ) {
   const product = await loadPhysical(raw.id, storeId);
   const revision = raw.revision;
@@ -685,6 +687,8 @@ export async function saveStore(
       throw new HttpError(400, `Before publishing: ${problems.join(" ")}`);
     if (storeId !== STORE_ID) await paymentContext(storeId);
   }
+
+  if (checkOnly) return { revision, slug, status, policies, alerted: 0 };
 
   for (const profile of profiles) {
     const { error } = await db.rpc("save_shipping_profile", {

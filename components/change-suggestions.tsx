@@ -1,0 +1,98 @@
+"use client";
+import { useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { AlertTriangle, Bot, Check, Loader2, PencilLine, X } from "lucide-react";
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { monaSans } from "@/app/studio-fonts";
+import type { SuggestionReview } from "@/lib/change-suggestions-shared";
+
+const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
+const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+export async function sendDecision(id: string, decision: "approve" | "decline" | "used") {
+  const response = await fetch("/api/admin/suggestions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, decision }) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "That didn't go through. Nothing was changed; please try again.");
+}
+
+/** One change an assistant suggested to a live product. Nothing reaches shoppers until it's approved here. */
+export function SuggestionCard({ review, onEdit, blocked, onDone }: {
+  review: SuggestionReview;
+  /** In the product's own editor: opens the change there, unsaved. */
+  onEdit?: () => void;
+  /** Why it can't be approved right now, such as unsaved edits. */
+  blocked?: string;
+  onDone?: () => void;
+}) {
+  const router = useRouter(), first = onEdit ? 3 : 6;
+  const [all, setAll] = useState(false), [asking, setAsking] = useState<"approve" | "decline" | null>(null), [busy, setBusy] = useState(false);
+  const added = review.lines.filter((line) => line.isNew).length, repriced = review.lines.filter((line) => line.was !== null).length;
+  const touched = added || review.removed.length || review.lines.some((line) => line.was !== null || line.changes.length);
+  const costed = review.lines.some((line) => line.cost !== null), shown = all ? review.lines : review.lines.slice(0, first);
+  const stop = review.outOfDate ? "You changed this product after this was suggested. Decline it and ask your assistant for a new one." : blocked;
+
+  const decide = async (decision: "approve" | "decline") => {
+    setBusy(true);
+    try {
+      await sendDecision(review.id, decision);
+      if (decision === "approve") {
+        toast.success(`${review.productName} updated`, { description: "Shoppers see the change now." });
+        // Fill in the supplier's costs for Margins. Never holds up the approval.
+        void fetch("/api/admin/suppliers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "record-costs", productId: review.productId, changed: review.lines.filter((line) => line.changes.includes("supplier match")).map((line) => line.id) }) }).catch(() => {});
+      } else toast.success("Suggestion declined", { description: "Your product stays as it was." });
+      onDone?.(); router.refresh();
+    } catch (failure) { toast.error((failure as Error).message); }
+    setBusy(false); setAsking(null);
+  };
+
+  return <article className="cs-card">
+    <header>
+      <div><strong>{onEdit ? "A change waiting for your approval" : review.productName}</strong><small>Suggested by {review.assistant ?? "an assistant"} · {day.format(new Date(review.createdAt))}</small></div>
+      <ul>{added > 0 && <li>{plural(added, "option")} added</li>}{review.removed.length > 0 && <li className="is-warn">{review.removed.length} removed</li>}{repriced > 0 && <li>{plural(repriced, "price")} changed</li>}{review.other.map((label) => <li key={label}>{label}</li>)}</ul>
+    </header>
+    {review.note && <p className="cs-note"><Bot size={15} aria-hidden="true" /><span>{review.note}</span></p>}
+    {!!touched && <div className="cs-table"><table>
+      <thead><tr><th>Option</th><th>Price</th>{costed && <><th>Supplier cost</th><th>You keep</th></>}</tr></thead>
+      <tbody>{shown.map((line) => <tr key={line.id}>
+        <td><strong>{line.label}</strong><small>{line.isNew ? "New" : line.changes.length ? `Changed: ${line.changes.join(", ")}` : line.was !== null ? "New price" : "No change"}</small></td>
+        <td>{money(line.price)}{line.was !== null && <small>was {money(line.was)}</small>}</td>
+        {costed && <><td>{line.cost === null ? "—" : money(line.cost)}</td><td className={line.margin !== null && line.margin < 0.2 ? "is-low" : ""}>{line.keep === null ? "—" : <>{money(line.keep)}<small>{Math.round((line.margin ?? 0) * 100)}%</small></>}</td></>}
+      </tr>)}</tbody>
+    </table></div>}
+    {review.lines.length > first && !!touched && <button type="button" className="cs-more" onClick={() => setAll((open) => !open)}>{all ? "Show fewer" : `Show all ${review.lines.length} options`}</button>}
+    {review.removed.length > 0 && <p className="cs-warn"><AlertTriangle size={15} aria-hidden="true" /><span>Shoppers will no longer see: {review.removed.join(", ")}.</span></p>}
+    {stop && <p className="cs-warn" role="status"><AlertTriangle size={15} aria-hidden="true" /><span>{stop}</span></p>}
+    <footer>
+      <button type="button" className="button primary small" disabled={busy || !!stop} onClick={() => setAsking("approve")}><Check size={15} aria-hidden="true" /> Approve</button>
+      {onEdit ? <button type="button" className="button secondary small" disabled={busy || !!stop} onClick={onEdit}><PencilLine size={15} aria-hidden="true" /> Edit first</button>
+        : <Link className="button secondary small" href={`/admin/products/${encodeURIComponent(review.productId)}#product`}><PencilLine size={15} aria-hidden="true" /> Open in editor</Link>}
+      <button type="button" className="button secondary small" disabled={busy} onClick={() => setAsking("decline")}><X size={15} aria-hidden="true" /> Decline</button>
+    </footer>
+    <AlertDialog open={!!asking} onOpenChange={(open) => { if (!open && !busy) setAsking(null); }}>
+      <AlertDialogContent className={`${monaSans.variable} cs-dialog`}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{asking === "decline" ? "Decline this suggestion?" : `Update ${review.productName}?`}</AlertDialogTitle>
+          <AlertDialogDescription>{asking === "decline" ? "Your product stays as it is. Your assistant can suggest something else later." : `Shoppers will see this straight away.${review.removed.length ? ` ${plural(review.removed.length, "option")} will be removed.` : ""}`}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+          <AlertDialogAction disabled={busy} onClick={(event) => { event.preventDefault(); if (asking) void decide(asking); }}>{busy && <Loader2 className="spin" size={15} aria-hidden="true" />}{asking === "decline" ? "Decline" : "Approve and update"}</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  </article>;
+}
+
+/** Everything waiting for the merchant, on Connections. */
+export function SuggestionsPanel({ reviews }: { reviews: SuggestionReview[] }) {
+  if (!reviews.length) return null;
+  return <section className="workspace-panel cs-panel" id="suggestions">
+    <div className="panel-heading"><div><h2>Waiting for your approval</h2><p>Your assistants suggested these changes to products that are on sale. Shoppers see nothing until you approve.</p></div></div>
+    <div className="cs-list">{reviews.map((review) => <SuggestionCard key={review.id} review={review} />)}</div>
+  </section>;
+}

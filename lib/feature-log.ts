@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Assistants can suggest changes to live products", area: "Build", added: "2026-12-23", href: "/admin/connections?tab=assistants",
+    summary: "Claude, ChatGPT and other connected assistants can now prepare changes to a product that's already on sale, including CJ's real sizes and colours. The live product stays as it is until you approve: you see what's added, removed and repriced, and what you keep on each sale, then approve, decline or open it in the editor." },
   { name: "CJ supplier details in the product editor", area: "Build", added: "2026-12-23", href: "/admin/products",
     summary: "Paste a CJ product link in any product to see CJ's real sizes, colours, cost, stock, US stock and live delivery prices to the US, Canada, the UK and Australia. Choose which options to sell and they're matched to CJ's own SKUs, with photos if you want them. Works in every workspace, and nothing changes for shoppers until you save." },
   { name: "Margins that know who pays shipping", area: "Sell", added: "2026-12-23", href: "/admin/margins",

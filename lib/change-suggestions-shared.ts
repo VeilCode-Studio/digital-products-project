@@ -1,0 +1,16 @@
+// What the merchant sees before approving an assistant's change to a live product. Browser-safe.
+export type SuggestionLine = {
+  id: string; label: string; isNew: boolean;
+  /** Cents. `was` only when the price changes. */
+  price: number; was: number | null;
+  /** From the supplier when suggested; null when it wasn't looked up. */
+  cost: number | null; keep: number | null; margin: number | null;
+  changes: string[];
+};
+export type SuggestionReview = {
+  id: string; productId: string; productName: string; assistant: string | null; note: string; createdAt: string;
+  /** The product was saved after this was suggested, so it can't be approved. */
+  outOfDate: boolean;
+  lines: SuggestionLine[]; removed: string[]; other: string[];
+  document: Record<string, unknown>;
+};

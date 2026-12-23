@@ -19,7 +19,9 @@ import { ProductEditor } from "@/components/product-editor";
 import { StoreEditor } from "@/components/store-editor/store-editor";
 import { getDownloadAvailability } from "@/lib/product-files";
 import "../../../site-builder.css";
+import { listSuggestions } from "@/lib/change-suggestions";
 import "../../../store-editor.css";
+import "../../../suggestions.css";
 
 export const dynamic = "force-dynamic";
 export default async function EditProduct({
@@ -35,10 +37,11 @@ export default async function EditProduct({
   if (!product) notFound();
   await requireCatalogFeature(product.storefront_id);
   if (product.kind === "physical") {
-    const [data, apps, liveUrl] = await Promise.all([
+    const [data, apps, liveUrl, suggestions] = await Promise.all([
       loadStoreEditor(product.id, storeId),
       installedApps(storeId).catch(() => null),
       publicProductUrl(product).catch(() => undefined),
+      listSuggestions(storeId, product.id).catch(() => []),
     ]);
     return (
       <>
@@ -48,6 +51,7 @@ export default async function EditProduct({
         <StoreEditor
           key={`${product.id}-${data.product.revision}`}
           data={data}
+          suggestion={suggestions[0] ?? null}
           apps={apps}
           liveUrl={liveUrl}
           feedUrl={product.storefront_id ? undefined : new URL(feedPath({ productId: product.id }), getEnv().APP_URL).toString()}
