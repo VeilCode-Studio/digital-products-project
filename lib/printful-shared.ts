@@ -32,6 +32,14 @@ export type CatalogProductDetail = {
   currency: string;
   areas: PrintArea[];
 };
+/** What Printful charges to deliver one item, as it quoted it. Days are null when Printful gives no estimate. */
+export type PrintfulShippingQuote = { amount: number; minDays: number | null; maxDays: number | null; customs: boolean };
+export type PrintfulShippingQuotes = {
+  /** By catalogue variant; null when Printful has no delivery for it. */
+  quotes: Record<number, PrintfulShippingQuote | null>;
+  /** Who pays it: the buyer, the store (free delivery), the store's own US rate instead, or nobody yet (country off). */
+  paidBy: "buyer" | "store" | "own-rate" | "off";
+};
 export type Position = { width: number; height: number; top: number; left: number };
 export type DesignPlacement = { placement: string; url: string; position: Position };
 export type Mockup = { variantId: number; placement: string; url: string };
