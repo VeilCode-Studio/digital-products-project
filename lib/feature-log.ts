@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Subscription emails in each shop's own brand", area: "Grow", added: "2026-12-23", href: "/admin/subscribers",
+    summary: "When a shopper subscribes on one of your storefronts, the confirmation email, the page it opens and the unsubscribe page now carry that shop's name, icon or logo, colours and a link back to it, instead of your workspace's name or PodStore. Campaigns to several brands reach each subscriber under the shop they signed up on. Thank-you pages now show delivery times for the option and country the buyer chose." },
   { name: "Delivery details that match the shopper's country", area: "Sell", added: "2026-12-23", href: "/admin/settings",
     summary: "When a shopper picks a country other than the US, your US shipping badges, sections, questions and announcements step aside and the live price for their country speaks instead. Estimated dates now add your processing time to the supplier's own transit time, and no date shows when the supplier gives none. Stripe's payment page shows the shop's own name and icon." },
   { name: "Let a trusted assistant approve changes", area: "Build", added: "2026-12-23", href: "/admin/connections?tab=assistants",

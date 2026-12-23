@@ -69,7 +69,9 @@ export function ProductGoodToKnow({ kind }: { kind: "digital" | "physical" }) {
 }
 
 /** The newsletter block's form. Signing up sends a confirmation email first (double opt-in). */
-export function NewsletterForm({ preview = false, note, iconField = false }: {
+export function NewsletterForm({ shopName, preview = false, note, iconField = false }: {
+  /** Named once they sign up, so they know whose email to look for. */
+  shopName: string;
   preview?: boolean;
   /** The owner's own small print, shown ahead of how signing up works. */
   note?: string;
@@ -79,6 +81,7 @@ export function NewsletterForm({ preview = false, note, iconField = false }: {
   const shop = useShop();
   const [state, setState] = useState<"idle" | "pending" | "done" | "demo">("idle");
   const [error, setError] = useState("");
+  const [sentTo, setSentTo] = useState("");
   // Drafts and previews never add anyone to the real list; the form still works so the owner can try it.
   const demo = preview || !shop;
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -101,6 +104,7 @@ export function NewsletterForm({ preview = false, note, iconField = false }: {
         const data = await res.json().catch(() => null);
         throw new Error(data?.error || "Something went wrong. Please try again.");
       }
+      setSentTo(String(form.get("email") ?? "").trim());
       setState("done");
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong. Please try again.");
@@ -119,10 +123,13 @@ export function NewsletterForm({ preview = false, note, iconField = false }: {
     );
   if (state === "done")
     return (
-      <p className="catalog-newsletter-done" role="status">
-        <Mail size={20} aria-hidden="true" />
-        Almost done. Check your inbox and confirm your email to subscribe.
-      </p>
+      <div className="catalog-newsletter-sent" role="status">
+        <span><Mail size={22} aria-hidden="true" /></span>
+        <div>
+          <strong>Check your inbox</strong>
+          <p>Look for an email from {shopName} at <b>{sentTo}</b> and press &ldquo;Yes, subscribe me&rdquo;. If you&apos;re already subscribed, there&apos;s nothing more to do.</p>
+        </div>
+      </div>
     );
   return (
     <form className="catalog-newsletter-form" onSubmit={submit} noValidate>

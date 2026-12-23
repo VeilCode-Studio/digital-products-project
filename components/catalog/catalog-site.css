@@ -2755,6 +2755,34 @@ body:has(.environment-banner) .catalog-header {
   font-weight: 600;
   opacity: 1 !important;
 }
+/* After signing up: whose email to look for, and where. */
+.catalog-newsletter-sent {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  text-align: left;
+}
+.catalog-newsletter-sent > span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.catalog-newsletter-sent strong {
+  display: block;
+  font-size: 18px;
+  line-height: 1.3;
+}
+.catalog-newsletter-sent p {
+  margin: 6px 0 0;
+}
+.catalog-newsletter-sent b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
 .catalog-trap,
 .catalog-sr {
   position: absolute;
@@ -3190,6 +3218,10 @@ body:has(.environment-banner) .catalog-header {
 .catalog-block.align-center .catalog-newsletter-form {
   width: 100%;
   max-width: 580px;
+}
+.catalog-block.align-center .catalog-newsletter-sent {
+  max-width: 480px;
+  margin: 0 auto;
 }
 .catalog-block.align-center .catalog-newsletter-done {
   justify-content: center;

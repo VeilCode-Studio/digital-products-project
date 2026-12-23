@@ -8,7 +8,7 @@ import { ArrowRight, Check, Gift } from "lucide-react";
 const CONSENT = "Email me when there are new products and offers. Unsubscribe any time.";
 
 /** "Get it free": an email address for the owner's chosen free download, with an optional, unticked opt-in. */
-export function GiftSignup({ name, tagline, storeId }: { name: string; tagline: string; storeId?: string }) {
+export function GiftSignup({ name, tagline, storeId, storefrontId }: { name: string; tagline: string; storeId?: string; storefrontId?: string | null }) {
   const id = useId();
   const [email, setEmail] = useState("");
   const [marketing, setMarketing] = useState(false);
@@ -20,7 +20,7 @@ export function GiftSignup({ name, tagline, storeId }: { name: string; tagline: 
     event.preventDefault();
     setState("sending"); setError("");
     try {
-      const response = await fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, marketing, website, storeId }) });
+      const response = await fetch("/api/subscribe", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, marketing, website, storeId, storefrontId }) });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || "Something went wrong. Please try again.");
       setState("sent");

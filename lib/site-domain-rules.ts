@@ -23,6 +23,8 @@ export function siteDomainPath(path: string, storeId: string): string | null {
       "/api/cart/restore",
       "/api/cart/status",
       "/api/newsletter",
+      "/newsletter/confirm",
+      "/api/newsletter/confirm",
       "/api/csp-report",
       "/api/via",
       "/api/gift-cards/checkout",

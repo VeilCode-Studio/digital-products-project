@@ -99,7 +99,16 @@ it("shows payment confirmation only after the physical order has been recorded",
   expect(pending).not.toContain("Confirmation on its way");
   expect(pending).not.toContain("We&#x27;ve emailed your receipt");
   seedPhysicalOrder({ stripe_session_id: state.checkouts[0].stripe_session_id! });
-  expect(renderToStaticMarkup(await PhysicalThankYou(props))).toContain("Thank you. Your order is confirmed.");
+  const order = state.orders[0];
+  order.physical_snapshot = { ...order.physical_snapshot!, processingDays: { min: 1, max: 3 }, shipping: { name: "Canada", amount: 670, minDays: 6, maxDays: 9 } };
+  const confirmed = renderToStaticMarkup(await PhysicalThankYou(props));
+  expect(confirmed).toContain("Thank you. Your order is confirmed.");
+  // This buyer's own option plus processing, not the store's US rates.
+  expect(confirmed).toContain("usually arrive 7–12 business days after ordering");
+  order.physical_snapshot = { ...order.physical_snapshot!, shipping: { name: "Canada", amount: 670, minDays: 0, maxDays: 0 } };
+  const unknown = renderToStaticMarkup(await PhysicalThankYou(props));
+  expect(unknown).toContain("tracking link as soon as it ships");
+  expect(unknown).not.toContain("business day");
 });
 
 it("loads related-product covers from the platform when the product page is on a custom domain", async () => {
