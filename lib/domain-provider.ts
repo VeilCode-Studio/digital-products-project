@@ -27,7 +27,6 @@ type DomainConfig = {
   recommendedCNAME: { rank: number; value: string }[];
   recommendedIPv4: { rank: number; value: string[] }[];
 };
-type Certificate = { cns: string[]; expiresAt: number };
 
 export function domainConnectionReady() {
   return (
@@ -74,6 +73,9 @@ async function vercel<T>(
     );
   });
   if (!response.ok) {
+    // The merchant sees a general message; the log says which step was refused. Never the token or the reply itself.
+    if (response.status === 401 || response.status === 403)
+      console.error("Domain provider refused", method, url.pathname, response.status);
     if (response.status === 401)
       throw new HttpError(
         401,
@@ -100,6 +102,23 @@ async function vercel<T>(
     );
   }
   return response.json() as Promise<T>;
+}
+/**
+ * Any answer over HTTPS proves a valid certificate for this address: the connection fails without one. Listing the
+ * account's certificates instead needs access to the whole provider account, which a token kept to this project lacks.
+ */
+async function opensSecurely(hostname: string, signal: AbortSignal) {
+  try {
+    await fetch(`https://${hostname}/`, {
+      method: "HEAD",
+      redirect: "manual",
+      cache: "no-store",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(8_000)]),
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }
 const project = () => encodeURIComponent(process.env.DOMAIN_VERCEL_PROJECT_ID!);
 
@@ -286,22 +305,7 @@ export async function checkDomain(
   }
   let secure = false;
   if (assigned.verified && config.misconfigured === false) {
-    const certificates = await vercel<{ certs: Certificate[] }>(
-      "/v8/certs",
-      "GET",
-      undefined,
-      signal,
-    );
-    secure = certificates.certs.some(
-      (cert) =>
-        cert.expiresAt > Date.now() &&
-        cert.cns.some(
-          (name) =>
-            name === row.hostname ||
-            (name.startsWith("*.") &&
-              row.hostname.split(".").slice(1).join(".") === name.slice(2)),
-        ),
-    );
+    secure = await opensSecurely(row.hostname, signal);
   }
   const update = {
     status: secure ? ("active" as const) : ("pending" as const),
