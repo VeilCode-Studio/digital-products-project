@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -54,7 +54,7 @@ const domainsHref = (shop: SenderShopView) => (shop.id === OWN_SHOP ? "/admin/do
 
 /** /admin/email-sender: the address each shop's marketing emails come from. */
 export function EmailSenderView({ shops: saved, service, selected }: { shops: SenderShopView[]; service: "off" | "waiting" | "live"; selected?: string }) {
-  const router = useRouter(), dock = useRef<HTMLDivElement>(null);
+  const router = useRouter(), [dock, setDock] = useState<HTMLDivElement | null>(null);
   const docked = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches, () => true);
   const [results, setResults] = useState<Record<string, Result>>({});
   const [drafts, setDrafts] = useState<Record<string, SenderForm>>({});
@@ -165,7 +165,7 @@ export function EmailSenderView({ shops: saved, service, selected }: { shops: Se
         </footer>
       </div>
 
-      <div className="es-dock" ref={dock}>
+      <div className="es-dock" ref={setDock}>
         <SenderPanel shop={active} open={panel.open} docked={docked} container={dock} step={panel.step} onStep={(step) => { setError(""); setPanel((p) => ({ ...p, step })); }}
           form={form} onChange={(patch) => { if (active && form) setDrafts((all) => ({ ...all, [active.id]: { ...form, ...patch } })); }}
           onClose={close} onCancel={() => { if (active) drop(active.id); setError(""); close(); }} onRun={(action) => void run(action)}

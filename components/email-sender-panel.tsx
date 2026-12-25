@@ -113,7 +113,7 @@ function Verify({ sender, found }: { sender: SenderView; found: boolean[] | null
 
 /** Sets up one shop's sending address in two steps. Beside the list on a wide screen, over it on a small one. */
 export function SenderPanel({ shop, open, docked, container, step, onStep, form, onChange, onClose, onCancel, onRun, pending, error, found, serviceOn }: {
-  shop: SenderShopView | null; open: boolean; docked: boolean; container: React.RefObject<HTMLDivElement | null>; step: PanelStep; onStep: (step: PanelStep) => void;
+  shop: SenderShopView | null; open: boolean; docked: boolean; container: HTMLDivElement | null; step: PanelStep; onStep: (step: PanelStep) => void;
   form: SenderForm | null; onChange: (patch: Partial<SenderForm>) => void; onClose: () => void; onCancel: () => void;
   onRun: (action: "save" | "check") => void; pending: "save" | "check" | null; error: string; found: boolean[] | null; serviceOn: boolean;
 }) {
@@ -133,6 +133,7 @@ export function SenderPanel({ shop, open, docked, container, step, onStep, form,
   const canCheck = sender?.status !== "verified" && sender?.pause_reason !== "reputation";
   return (
     <DialogPrimitive.Root open={open && !!shop && !!form} onOpenChange={(next) => { if (!next) onClose(); }} modal={!docked} disablePointerDismissal={docked}>
+      {/* The element, not a ref: a panel open on arrival mounts before the ref is set and would land in <body>. Null makes it wait. */}
       <DialogPrimitive.Portal container={container} className="es-portal">
         {!docked && <DialogPrimitive.Backdrop className="es-backdrop" />}
         <DialogPrimitive.Popup ref={popup} className="es-panel" initialFocus={popup}>
