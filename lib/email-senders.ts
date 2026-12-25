@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { resolve4, resolveCname, resolveMx, resolveTxt } from "node:dns/promises";
+import { resolve4, resolveCname, resolveMx, resolveSoa, resolveTxt } from "node:dns/promises";
 import { Resend } from "resend";
 import { getSupabase } from "./supabase";
 import { getDeployment, getEnv } from "./env";
@@ -110,11 +110,44 @@ export async function buildRecords(domain: string, identity: Pick<SesIdentity, "
     ...((await hasDmarc(domain)) ? [] : [{ type: "TXT", name: `_dmarc.${domain}`, value: "v=DMARC1; p=none;" }]),
   ];
 }
+const same = (a: string, b: string) => a.replace(/\.$/, "").toLowerCase() === b.replace(/\.$/, "").toLowerCase();
+/** A name nobody uses beside `name`: only a catch-all record (*) can answer for it. */
+const unusedBeside = (name: string) => `podstore-${randomUUID().slice(0, 8)}.${name.slice(name.indexOf(".") + 1)}`;
+/** Whether a catch-all answers beside this name. Counts as yes when the lookup itself fails, since a spare record does no harm. */
+const catchAllAt = (name: string) => Promise.race([
+  resolve4(unusedBeside(name)).then(() => true, (error: { code?: string }) => !["ENOTFOUND", "ENODATA"].includes(error?.code ?? "")),
+  new Promise<boolean>((done) => { setTimeout(() => done(true), 4000).unref?.(); }),
+]);
+/**
+ * The website records to add before the email ones. A catch-all stops covering a name as soon as anything exists
+ * at or below it, so adding mail.shop.brand.com would take a shop at shop.brand.com offline if only *.brand.com
+ * keeps it online. Each such shop gets a record of its own first.
+ */
+export async function websiteRecords(domain: string, sites: Pick<StoreDomain, "hostname" | "verification">[]): Promise<SenderRecord[]> {
+  const records = new Map<string, SenderRecord>();
+  for (const name of [domain.slice(domain.indexOf(".") + 1), domain]) {
+    const here = sites.filter(({ hostname }) => hostname === name || hostname.endsWith(`.${name}`));
+    // A registered domain itself always exists, so no catch-all was covering it.
+    if (!here.length || await lookup(resolveSoa(name)) || !(await catchAllAt(name))) continue;
+    for (const { hostname, verification } of here) records.set(hostname, {
+      type: "CNAME", name: hostname, website: true,
+      value: verification?.find((record) => record.type === "CNAME" && record.name === hostname)?.value ?? "cname.vercel-dns.com",
+    });
+  }
+  return [...records.values()];
+}
+async function connectedSites(storeId: string) {
+  const { data, error } = await getSupabase().from("store_domains").select("*").eq("store_id", storeId);
+  if (error) throw new HttpError(503, "Your domains could not be loaded.");
+  return (data ?? []) as StoreDomain[];
+}
 /** Which records the internet can already see, in order. */
 export async function recordsFound(records: SenderRecord[]): Promise<boolean[]> {
-  const same = (a: string, b: string) => a.replace(/\.$/, "").toLowerCase() === b.toLowerCase();
+  const points = async (name: string, to: string) => !!(await lookup(resolveCname(name)))?.some((value) => same(value, to));
   return Promise.all(records.map(async (record) => {
-    if (record.type === "CNAME") return !!(await lookup(resolveCname(record.name)))?.some((value) => same(value, record.value));
+    // The same answer beside it means the catch-all is replying, not a record of the shop's own.
+    if (record.website) return (await points(record.name, record.value)) && !(await points(unusedBeside(record.name), record.value));
+    if (record.type === "CNAME") return points(record.name, record.value);
     if (record.type === "A") return !!(await lookup(resolve4(record.name)))?.includes(record.value);
     if (record.type === "MX") return !!(await lookup(resolveMx(record.name)))?.some((mx) => same(mx.exchange, record.value));
     return !!(await lookup(resolveTxt(record.name)))?.some((txt) => txt.join("") === record.value);
@@ -180,10 +213,11 @@ export async function checkSender(sender: EmailSender): Promise<EmailSender> {
   try {
     identity = await getIdentity(sender.domain);
     if (!identity || !records.length) {
+      const website = await websiteRecords(sender.domain, await connectedSites(sender.store_id));
       await createIdentity(sender.domain, sender.tenant);
       identity = await getIdentity(sender.domain);
       if (!identity || !config) throw new SesError("NotFoundException", 503, "The domain was not registered.");
-      records = await buildRecords(sender.domain, identity, config.region);
+      records = [...website, ...(await buildRecords(sender.domain, identity, config.region))];
     }
   } catch (error) { throw unavailable(error); }
   if (!identity.verified) {

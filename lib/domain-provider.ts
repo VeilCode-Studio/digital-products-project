@@ -14,6 +14,7 @@ import {
 import { domainPurchasePreview } from "./domain-rules";
 import { getDeployment } from "./env";
 import type { DnsRecord, DomainQuote } from "./domain-types";
+import type { SenderRecord } from "./email-automations-shared";
 
 type ProjectDomain = {
   name: string;
@@ -509,19 +510,28 @@ export async function rehearsePurchase(input: unknown, expectedPrice: unknown) {
 type ZoneRecord = { name: string; type: string; value: string };
 /**
  * Adds the records a sending address needs (lib/email-senders.ts) to a domain bought through PodStore. Only ever
- * adds: a record that is already there is left alone, and nothing existing is changed or removed.
+ * adds: a record that is already there is left alone, and nothing existing is changed or removed. Website records
+ * go first, and if one can't be added nothing else is: the email records would take that shop offline.
  */
 export async function addDnsRecords(
   zone: string,
-  records: (DnsRecord & { priority?: number })[],
+  records: SenderRecord[],
 ) {
   const path = `/domains/${encodeURIComponent(zone)}/records`;
-  const { records: existing } = await vercel<{ records: ZoneRecord[] }>(
-    `/v5${path}?limit=100`,
-  );
-  for (const record of records) {
+  const existing: ZoneRecord[] = [];
+  for (let until: number | null = null, page = 0; page < 20; page++) {
+    const next: { records: ZoneRecord[]; pagination?: { next: number | null } } =
+      await vercel(`/v5${path}?limit=100${until ? `&until=${until}` : ""}`);
+    existing.push(...next.records);
+    until = next.pagination?.next ?? null;
+    if (!until) break;
+  }
+  const websiteFirst = [...records].sort((a, b) => Number(!!b.website) - Number(!!a.website));
+  for (const record of websiteFirst) {
     const name = record.name.slice(0, -(zone.length + 1));
     const here = existing.filter((r) => r.name === name);
+    // Anything at or below a shop's address means no catch-all covers it, so it has what it needs already.
+    if (record.website && existing.some((r) => r.name === name || r.name.endsWith(`.${name}`))) continue;
     if (here.some((r) => r.type === record.type || r.type === "CNAME")) continue;
     await vercel(`/v2${path}`, "POST", {
       name,

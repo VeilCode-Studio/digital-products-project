@@ -86,6 +86,7 @@ function Details({ id, shop, form, onChange, onSubmit, postalOpen, onPostalOpen 
 }
 
 function Verify({ sender, found }: { sender: SenderView; found: boolean[] | null }) {
+  const website = sender.records.filter((r) => r.website).map((r) => r.name);
   if (sender.status === "verified") return (
     <div className="es-verify">
       <p className="es-callout is-good"><CircleCheck size={18} aria-hidden="true" /><span><strong>Your domain is verified</strong>Marketing emails for this shop come from the address below.</span></p>
@@ -100,9 +101,10 @@ function Verify({ sender, found }: { sender: SenderView; found: boolean[] | null
           <h3>{sender.auto_dns ? "We've added these records for you" : "Add these records where you manage your domain"}</h3>
           <p>{sender.auto_dns ? "They usually take a few minutes to be recognised, and we keep checking." : "Add each one as it is and leave your existing records alone. We check every few minutes, so you can close this panel."}</p>
         </div>
+        {!sender.auto_dns && website.length > 0 && <p className="es-callout is-warning" role="status"><span><strong>Add the website record first</strong>{website.join(" and ")} may only be online through a catch-all record (*), which stops working for {website.length > 1 ? "them" : "it"} once the email records are added. {website.length > 1 ? "The records marked Website keep your shops" : "The record marked Website keeps your shop"} open. If your DNS already lists {website.length > 1 ? "an address" : website[0]} by name, keep that record and skip this step.</span></p>}
         <ul className="es-records">{sender.records.map((r, i) => (
           <li key={`${r.type}-${r.name}`}>
-            <div className="es-record-head"><strong>{r.type}</strong>{r.priority !== undefined && <span>Priority {r.priority}</span>}
+            <div className="es-record-head"><strong>{r.type}</strong>{r.website && <span>Website</span>}{r.priority !== undefined && <span>Priority {r.priority}</span>}
               <span className={`es-tag${found?.[i] ? " is-done" : ""}`}>{found ? (found[i] ? "Found" : "Not found yet") : "Not checked"}</span></div>
             <dl><dt>Name</dt><dd><CopyValue value={r.name} label={`${r.type} name`} /></dd><dt>Value</dt><dd><CopyValue value={r.value} label={`${r.type} value`} /></dd></dl>
           </li>))}</ul>
