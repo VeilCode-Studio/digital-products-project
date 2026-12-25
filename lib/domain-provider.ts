@@ -198,6 +198,7 @@ export async function connectDomain(
     );
   const target = wholeStore ? null : await domainTarget(productId, storeId);
   const hostname = assertDomainName(input);
+  await assertNotAnothers(hostname, storeId);
   const branch = domainBranch();
   const service = await domainServiceState(signal);
   if (!service.ready) throw new HttpError(503, service.message);
@@ -501,4 +502,56 @@ export async function rehearsePurchase(input: unknown, expectedPrice: unknown) {
       "The registration price changed. Search again to review the latest price.",
     );
   return { simulated: true, registered: false, charged: false, quote };
+}
+
+type ZoneRecord = { name: string; type: string; value: string };
+/**
+ * Adds the records a sending address needs (lib/email-senders.ts) to a domain bought through PodStore. Only ever
+ * adds: a record that is already there is left alone, and nothing existing is changed or removed.
+ */
+export async function addDnsRecords(
+  zone: string,
+  records: (DnsRecord & { priority?: number })[],
+) {
+  const path = `/domains/${encodeURIComponent(zone)}/records`;
+  const { records: existing } = await vercel<{ records: ZoneRecord[] }>(
+    `/v5${path}?limit=100`,
+  );
+  for (const record of records) {
+    const name = record.name.slice(0, -(zone.length + 1));
+    const here = existing.filter((r) => r.name === name);
+    if (here.some((r) => r.type === record.type || r.type === "CNAME")) continue;
+    await vercel(`/v2${path}`, "POST", {
+      name,
+      type: record.type,
+      value: record.value,
+      ttl: 3600,
+      ...(record.type === "MX" ? { mxPriority: record.priority ?? 10 } : {}),
+    });
+  }
+}
+
+/** Domains of other workspaces, or the platform's own, share our provider account, so a subdomain of one could be attached without proof. */
+async function assertNotAnothers(hostname: string, storeId: string) {
+  const parts = hostname.split(".");
+  const parents = parts.slice(0, -1).map((_, i) => parts.slice(i).join("."));
+  const platform = [process.env.APP_URL, process.env.PRODUCTION_APP_URL]
+    .filter(Boolean)
+    .map((url) => new URL(url!).hostname.split(".").slice(-2).join("."));
+  const db = getSupabase();
+  const [bought, connected] = await Promise.all([
+    db.from("domain_purchases").select("store_id, status").in("hostname", parents),
+    db.from("store_domains").select("store_id").in("hostname", parents),
+  ]);
+  if (bought.error || connected.error)
+    throw new HttpError(503, "Could not check this domain. Please try again.");
+  const taken =
+    (bought.data ?? []).some(
+      (row) => row.store_id !== storeId && row.status === "registered",
+    ) || (connected.data ?? []).some((row) => row.store_id !== storeId);
+  if (taken || (storeId !== STORE_ID && parents.some((p) => platform.includes(p))))
+    throw new HttpError(
+      409,
+      "This address is part of a domain that belongs to someone else.",
+    );
 }

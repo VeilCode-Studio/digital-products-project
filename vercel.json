@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [{ "path": "/api/cron/daily", "schedule": "0 15 * * *" }],
+  "crons": [
+    { "path": "/api/cron/daily", "schedule": "0 15 * * *" },
+    { "path": "/api/cron/email-automations", "schedule": "*/5 * * * *" }
+  ],
   "functions": {
     "app/api/queues/printful-mockups/route.ts": {
       "experimentalTriggers": [{ "type": "queue/v2beta", "topic": "printful-mockups", "maxConcurrency": 1 }]

@@ -1,8 +1,9 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { toast } from "sonner";
-import { Download, ImageOff, Mail, Package, Pencil, Send, Store, Trash2, UserRound, Users } from "lucide-react";
+import { AtSign, Download, ImageOff, Mail, Package, Pencil, Send, Store, Trash2, UserRound, Users } from "lucide-react";
 import { formatMoney } from "@/lib/store-config";
 import {
   AlertDialog,
@@ -69,10 +70,12 @@ function Reached({ campaign: c }: { campaign: EmailCampaign }) {
 }
 
 /** The Email campaigns page (/admin/campaigns): write an email, check it in your inbox, send it to your list. */
-export function CampaignsView({ campaigns, audience: summary, ownerEmail, products = [] }: {
+export function CampaignsView({ campaigns, audience: summary, ownerEmail, products = [], sending = { live: false, ready: [] } }: {
   campaigns: EmailCampaign[]; audience: AudienceSummary; ownerEmail: string | null;
   /** Live products the owner can showcase in an email. */
   products?: PickableProduct[];
+  /** Once shops send from their own domains (`live`), the ones that have a working address. */
+  sending?: { live: boolean; ready: string[] };
 }) {
   const router = useRouter();
   // With one brand there is nothing to choose between, so the brand row stays out of the way.
@@ -103,6 +106,7 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
   const audience = audienceCount(summary, audienceOf(draft));
   const total = summary.total;
   const overlap = overlapCount(summary, draft.brands);
+  const unready = sending.live ? summary.brands.filter((brand) => !sending.ready.includes(brand.id)) : [];
   const ready = draft.subject.trim() && draft.body.trim();
 
   /** Saves the draft and returns it, so test and send always use what's on screen. */
@@ -129,7 +133,8 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
   });
   const send = (campaign: EmailCampaign) => run(`send-${campaign.id}`, async () => {
     const result = await call({ action: "send", id: campaign.id });
-    if (result.remaining) toast.success(`${result.sentNow} sent`, { description: `${result.remaining} still to go. Press Continue sending to reach them.` });
+    if (result.held) toast.warning(`${result.sentNow} sent, ${result.remaining} still to go`, { description: result.held });
+    else if (result.remaining) toast.success(`${result.sentNow} sent`, { description: `${result.remaining} still to go. Press Continue sending to reach them.` });
     else toast.success("Campaign sent", { description: `${result.total} ${result.total === 1 ? "person has" : "people have"} it.` });
     if (campaign.id === draft.id) setDraft(blank);
     router.refresh();
@@ -153,6 +158,16 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
       <span><Users size={18} aria-hidden="true" /></span>
       <p><strong>{total} {total === 1 ? "subscriber" : "subscribers"}</strong> can receive your emails, sorted into lists by what they signed up for, bought or put in their bag. Only people who confirmed they want to hear from you are included, and every email has an unsubscribe link.</p>
     </div>
+
+    {sending.live && (!sending.ready.length || unready.length > 0) && (
+      <div className="campaign-audience campaign-sender" role="note">
+        <span><AtSign size={18} aria-hidden="true" /></span>
+        <p>{sending.ready.length
+          ? <><strong>{unready.map((brand) => brand.name).join(", ")}</strong> can&apos;t send yet: each shop&apos;s emails go out from its own domain. People who signed up there are left out until you set one up.</>
+          : <><strong>Your campaigns go out from your own domain.</strong> Set up a sending address to send a test or a campaign. You can write and save drafts meanwhile.</>}{" "}
+          <Link href="/admin/email-sender">Open Email sender</Link></p>
+      </div>
+    )}
 
     <section id="campaign-editor" className="workspace-panel form-panel sl-create" aria-labelledby="campaign-editor-title">
       <div className="sl-create-head"><h2 id="campaign-editor-title">{draft.id ? "Edit draft" : "New email"}</h2><p>Plain and personal works best: a new product, a restock, a sale. Leave a blank line between paragraphs.</p></div>

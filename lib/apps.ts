@@ -24,7 +24,7 @@ export type AppDefinition = {
   keeps: string;
   /** A plan note, when part of the app needs one. */
   planNote?: string;
-  icon: "gift" | "users" | "timer" | "shopping-bag" | "search" | "truck" | "bell" | "popup" | "printer" | "pin";
+  icon: "gift" | "users" | "timer" | "shopping-bag" | "search" | "truck" | "bell" | "popup" | "printer" | "pin" | "workflow";
   /** The date it became an app, YYYY-MM-DD. */
   added: string;
 };
@@ -181,6 +181,22 @@ export const APPS = {
     icon: "pin",
     added: "2026-12-19",
   },
+  email_automations: {
+    name: "Email automations",
+    category: "Marketing",
+    tagline: "Welcome new subscribers with a series of emails that sends itself, from your shop's own domain.",
+    adds: [
+      "A welcome series for each shop: add, remove, reorder and time up to 10 emails",
+      "Emails in the shop's own look, with a product, a discount code or a private file link",
+      "Live preview, test emails to yourself, and an on/off switch",
+      "Unsubscribe links, bounce and spam handling, and sending limits that protect your domain",
+    ],
+    setup: { label: "Create a welcome series", href: "/admin/automations" },
+    stops: "Automation emails stop straight away, including for people partway through a series.",
+    keeps: "Your emails, who has had what and your sending address stay, ready for when you install it again.",
+    icon: "workflow",
+    added: "2026-12-25",
+  },
 } as const satisfies Record<string, AppDefinition>;
 
 export type AppKey = keyof typeof APPS;
@@ -195,6 +211,7 @@ export const APP_NAV: Partial<Record<string, AppKey>> = {
   "/admin/popups": "popups",
   "/admin/printful": "printful",
   "/admin/pinterest": "pinterest",
+  "/admin/automations": "email_automations",
 };
 
 /**

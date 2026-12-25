@@ -437,6 +437,42 @@ export type Database = {
         Update: Partial<import("./subscribers").SubscriberStorefront>;
         Relationships: [];
       };
+      email_senders: {
+        Row: import("./email-automations-shared").EmailSender;
+        Insert: Pick<import("./email-automations-shared").EmailSender, "store_id" | "domain" | "from_name" | "from_local" | "reply_to" | "postal_address" | "tenant"> & Partial<import("./email-automations-shared").EmailSender>;
+        Update: Partial<import("./email-automations-shared").EmailSender>;
+        Relationships: [];
+      };
+      email_automations: {
+        Row: import("./email-automations-shared").EmailAutomation;
+        Insert: Pick<import("./email-automations-shared").EmailAutomation, "store_id"> & Partial<import("./email-automations-shared").EmailAutomation>;
+        Update: Partial<import("./email-automations-shared").EmailAutomation>;
+        Relationships: [];
+      };
+      email_automation_steps: {
+        Row: import("./email-automations-shared").AutomationStep;
+        Insert: Pick<import("./email-automations-shared").AutomationStep, "id" | "store_id" | "automation_id" | "position" | "subject" | "body"> & Partial<import("./email-automations-shared").AutomationStep>;
+        Update: Partial<import("./email-automations-shared").AutomationStep>;
+        Relationships: [];
+      };
+      email_enrolments: {
+        Row: import("./email-automations-shared").EmailEnrolment;
+        Insert: Pick<import("./email-automations-shared").EmailEnrolment, "store_id" | "automation_id" | "subscriber_id"> & Partial<import("./email-automations-shared").EmailEnrolment>;
+        Update: Partial<import("./email-automations-shared").EmailEnrolment>;
+        Relationships: [];
+      };
+      email_sends: {
+        Row: import("./email-automations-shared").EmailSend;
+        Insert: Pick<import("./email-automations-shared").EmailSend, "store_id"> & Partial<import("./email-automations-shared").EmailSend>;
+        Update: Partial<import("./email-automations-shared").EmailSend>;
+        Relationships: [];
+      };
+      email_suppressions: {
+        Row: { store_id: string; email: string; reason: "bounced" | "complained"; created_at: string };
+        Insert: { store_id: string; email: string; reason: "bounced" | "complained" };
+        Update: { reason?: "bounced" | "complained" };
+        Relationships: [];
+      };
       email_campaign_sends: {
         Row: EmailCampaignSend;
         Insert: Pick<EmailCampaignSend, "campaign_id" | "subscriber_id"> & Partial<EmailCampaignSend>;
@@ -592,6 +628,9 @@ export type Database = {
       delete_workspace: { Args: { p_user_id: string; p_protected_user: string }; Returns: undefined };
       popup_campaign_count: { Args: { p_id: string; p_store: string; p_kind: string }; Returns: undefined };
       record_affiliate_click: { Args: { p_affiliate_id: string }; Returns: undefined };
+      save_email_automation: { Args: { p_store_id: string; p_automation_id: string; p_stop_on_purchase: boolean; p_steps: unknown }; Returns: undefined };
+      claim_email_enrolments: { Args: { p_limit: number; p_per_store: number; p_lease_seconds: number }; Returns: import("./email-automations-shared").EmailEnrolment[] };
+      consume_email_file: { Args: { p_token_hash: string; p_max: number }; Returns: { store_id: string; product_id: string }[] };
       hit_rate_limit: { Args: { p_key: string; p_limit: number; p_window_seconds: number }; Returns: boolean };
       workspace_billing_usage: {Args:{p_store_id:string};Returns:{products:number;researchIdeas:number;storedBytes:number}};
       reserve_billing_checkout: {Args:{p_store_id:string;p_owner_id:string;p_livemode:boolean;p_plan:string;p_interval:string};Returns:import('./billing-plans').BillingAttempt[]};
