@@ -136,7 +136,7 @@ const TITLES: Record<DomainPanelMode, string> = { details: "Domain details", con
 
 /** Beside the list on a wide screen, over it on a small one. Dialogs opened from it are passed as children, so they stack on top. */
 export function DomainPanel({ mode, open, docked, container, onClose, domain, target, now, busy, ready, onCheck, onRemove, connect, buy, error, onConnectInstead, children }: {
-  mode: DomainPanelMode; open: boolean; docked: boolean; container: React.RefObject<HTMLDivElement | null>; onClose: () => void;
+  mode: DomainPanelMode; open: boolean; docked: boolean; container: HTMLDivElement | null; onClose: () => void;
   domain: DomainRow | null; target?: DomainTarget; now: number; busy: string | null; ready: boolean; onCheck: () => void; onRemove: () => void;
   connect: Omit<Parameters<typeof Connect>[0], "id">; error: string; onConnectInstead: () => void; children?: ReactNode;
   buy: { text: string; onText: (value: string) => void; onSearch: () => void; intro: string; result: ReactNode };
@@ -145,6 +145,7 @@ export function DomainPanel({ mode, open, docked, container, onClose, domain, ta
   const shown = open && (mode !== "details" || !!domain);
   return (
     <DialogPrimitive.Root open={shown} onOpenChange={(next) => { if (!next) onClose(); }} modal={!docked} disablePointerDismissal={docked}>
+      {/* The element, not a ref: a panel open on arrival mounts before the ref is set and would land in <body>. Null makes it wait. */}
       <DialogPrimitive.Portal container={container} className="es-portal">
         {!docked && <DialogPrimitive.Backdrop className="es-backdrop" />}
         <DialogPrimitive.Popup ref={popup} className="es-panel dm-panel" initialFocus={popup}>

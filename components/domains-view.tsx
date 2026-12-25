@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Fragment, useState, useSyncExternalStore, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -46,7 +46,7 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
   domains: DomainRow[]; products: DomainTarget[]; ready: boolean; purchasePreview: boolean; selectedProduct?: string; paymentTest?: boolean;
   connectionNotice?: string; purchaseMode?: "sandbox" | "live" | null; now: number; notice?: ReactNode;
 }) {
-  const router = useRouter(), dock = useRef<HTMLDivElement>(null);
+  const router = useRouter(), [dock, setDock] = useState<HTMLDivElement | null>(null);
   const docked = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches, () => true);
   const [results, setResults] = useState<Record<string, DomainRow>>({}), [gone, setGone] = useState<string[]>([]);
   // The server's copy catches up on refresh, so the newer check wins.
@@ -173,7 +173,7 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
         <p className="dm-need"><button type="button" onClick={() => show("help")}><CircleHelp size={20} strokeWidth={1.8} aria-hidden="true" />Need help connecting a domain?</button></p>
       </div>
 
-      <div className="es-dock" ref={dock}>
+      <div className="es-dock" ref={setDock}>
         <DomainPanel mode={panel.mode} open={panel.open} docked={docked} container={dock} onClose={close} domain={active} target={active ? find(active) : undefined} now={now} busy={busy} ready={ready}
           onCheck={() => { if (active) check(active); }} onRemove={() => { setError(""); setRemoving(true); }} error={review || removing ? "" : error} onConnectInstead={() => show("connect")}
           connect={{ free, targetId, onTarget: setChosen, hostname, onHostname: setHostname, notice: ready ? null : connectionNotice ?? "Domain connections need service configuration before a domain can be added.", onSubmit: connect }}
