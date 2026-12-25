@@ -16,6 +16,7 @@ and other transactional email stays on Resend.
 
 - A shop without a verified domain sends nothing, tests included. There is no shared address to fall back on.
 - The sending domain is `mail.<shop domain>`, so website and mailbox records are never touched. Records are only added.
+- A catch-all record (`*.brand.com`) stops covering a name once anything exists at or below it. If only a catch-all keeps a shop online, its own website record comes first (`websiteRecords`), added automatically where we manage the DNS and shown first where the merchant does.
 - `email_sends` is written before an email is handed over and is unique per person and email. An unclear answer from
   Amazon is never retried.
 - `email_enrolments` keeps one row per person per automation for good, so nobody restarts a series.

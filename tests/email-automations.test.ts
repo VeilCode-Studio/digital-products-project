@@ -5,7 +5,8 @@ import { resetFakes, seedOrder, seedProduct, seedStorefront, sendBatch, sendEmai
 const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), after: (task: () => unknown) => { void task(); } }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => jar.has(name) ? { value: jar.get(name) } : undefined, set: vi.fn(), delete: vi.fn() }) }));
-const dns = vi.hoisted(() => ({ resolveTxt: vi.fn(async () => { throw new Error("none"); }), resolveMx: vi.fn(async () => []), resolveCname: vi.fn(async () => []) }));
+const dns = vi.hoisted(() => ({ resolveTxt: vi.fn(async () => { throw new Error("none"); }), resolveMx: vi.fn(async () => []), resolveCname: vi.fn(async (name: string): Promise<string[]> => (void name, [])),
+  resolveSoa: vi.fn(async (name: string): Promise<unknown> => { throw new Error(name); }), resolve4: vi.fn(async (name: string): Promise<string[]> => { throw Object.assign(new Error(name), { code: "ENOTFOUND" }); }) }));
 vi.mock("node:dns/promises", () => ({ ...dns, default: dns }));
 
 import { POST as automationsRoute } from "../app/api/admin/automations/route";
@@ -15,8 +16,8 @@ import { POST as webhook } from "../app/api/webhooks/ses/route";
 import { GET as fileRoute } from "../app/api/email-file/route";
 import { GET as cron } from "../app/api/cron/email-automations/route";
 import { enrolSignup, nextStep, runEmailAutomations } from "../lib/email-automations";
-import { checkSender, reputationBad } from "../lib/email-senders";
-import { dailyLimit, describeDelay, joinDelay, senderStage, splitDelay, type AutomationStep, type EmailSender } from "../lib/email-automations-shared";
+import { checkSender, recordsFound, reputationBad, websiteRecords } from "../lib/email-senders";
+import { dailyLimit, describeDelay, joinDelay, senderStage, splitDelay, type AutomationStep, type EmailSender, type SenderRecord } from "../lib/email-automations-shared";
 import { forgetMarketingState } from "../lib/ses";
 import { confirmNewsletter, unsubscribe } from "../lib/subscribers";
 import { hashToken } from "../lib/tokens";
@@ -88,6 +89,7 @@ const later = (ms: number) => vi.setSystemTime(Date.now() + ms);
 
 beforeEach(() => {
   resetFakes();
+  dns.resolve4.mockReset(); dns.resolveCname.mockReset(); dns.resolveSoa.mockReset();
   jar.clear(); jar.set("veilcode_owner", "owner-token");
   outbox = []; calls = []; refuse = null; identity = { verified: true };
   vi.stubEnv("SES_ACCESS_KEY_ID", "AKIATEST"); vi.stubEnv("SES_SECRET_ACCESS_KEY", "secret"); vi.stubEnv("SES_EVENTS_TOPIC_ARN", TOPIC); vi.stubEnv("CUSTOM_DOMAINS_ENABLED", "true");
@@ -253,6 +255,33 @@ describe("a shop's sending address", () => {
     expect(calls.filter((c) => c === "POST tenants/resources")).toHaveLength(2);
     identity = { verified: true };
     expect((await senders({ action: "check", shop: front.id })).body.sender.status).toBe("verified");
+  });
+  it("puts the shop's own website record first when only a catch-all keeps it online", async () => {
+    identity = null;
+    const { front, domain } = shop("Morrow", "morrow.brand.example");
+    (domain as { verification: unknown[] }).verification = [{ type: "CNAME", name: "morrow.brand.example", value: "abc.vercel-dns-017.com." }];
+    // *.brand.example answers for every name nobody has set up.
+    dns.resolve4.mockImplementation(async (name) => { if (name.endsWith(".brand.example")) return ["192.0.2.1"]; throw Object.assign(new Error(name), { code: "ENOTFOUND" }); });
+    dns.resolveCname.mockImplementation(async (name) => (name.endsWith(".brand.example") && !name.includes("_domainkey") ? ["abc.vercel-dns-017.com"] : []));
+    const { body } = await senders({ ...form, shop: front.id, domainId: domain.id });
+    const [first, ...rest] = body.sender.records as SenderRecord[];
+    expect(first).toEqual({ type: "CNAME", name: "morrow.brand.example", value: "abc.vercel-dns-017.com.", website: true });
+    expect(rest.some((r) => r.website)).toBe(false);
+    // The catch-all's own answer is not mistaken for the record; one that only this name gives is.
+    expect((await recordsFound([first]))[0]).toBe(false);
+    dns.resolveCname.mockImplementation(async (name) => (name === "morrow.brand.example" ? ["abc.vercel-dns-017.com"] : []));
+    expect((await recordsFound([first]))[0]).toBe(true);
+  });
+  it("asks for no website record on a registered domain, or without a catch-all", async () => {
+    const sites = (hostname: string) => [{ hostname, verification: [] }];
+    dns.resolve4.mockImplementation(async (name) => { throw Object.assign(new Error(name), { code: "ENOTFOUND" }); });
+    expect(await websiteRecords("mail.shop.brand.example", sites("shop.brand.example"))).toEqual([]);
+    dns.resolve4.mockImplementation(async () => ["192.0.2.1"]);
+    dns.resolveSoa.mockImplementation(async (name) => { if (name === "brand.example") return {}; throw new Error(name); });
+    expect(await websiteRecords("mail.brand.example", sites("www.brand.example"))).toEqual([]);
+    expect(await websiteRecords("mail.shop.brand.example", sites("www.shop.brand.example"))).toMatchObject([{ name: "www.shop.brand.example", website: true }]);
+    // A shop on the mail. name itself.
+    expect(await websiteRecords("mail.brand.example", sites("mail.brand.example"))).toMatchObject([{ name: "mail.brand.example" }]);
   });
   it("must be on a domain connected to that same shop", async () => {
     const one = shop(), two = shop("Other", "other.example");

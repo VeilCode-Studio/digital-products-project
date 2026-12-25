@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Email set-up keeps your shop online", area: "Grow", added: "2026-12-25", href: "/admin/email-sender",
+    summary: "Some shops are only online through a catch-all DNS record, which stops working for them once email records are added. PodStore now spots this and adds the shop's own website record first, or shows it at the top of the list when you add records yourself." },
   { name: "Domains: one list with a details panel", area: "Setup", added: "2026-12-25", href: "/admin/domains",
     summary: "Domains now lists every address in your workspace with its store and status, with tabs, search and filters. A side panel shows whether DNS and HTTPS are working, the records to add, a link to that store's email sender and what you can do next, and it is also where you connect or buy a domain. Domains still being set up now tell you whether they are waiting for your DNS records or for HTTPS." },
   { name: "Email automations", area: "Grow", added: "2026-12-25", href: "/admin/automations",

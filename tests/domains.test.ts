@@ -5,7 +5,7 @@ import { resetFakes, seedProduct, state, sessionsCreate } from "./fakes";
 import { stubDevelopment } from "./env";
 import { normalizeDomain, domainPurchasePreview, domainPath } from "../lib/domain-rules";
 import { domainProduct, shopperOrigin, publicProductUrl } from "../lib/domains";
-import { connectDomain, checkDomain, removeDomain, searchDomain, rehearsePurchase, domainServiceState } from "../lib/domain-provider";
+import { connectDomain, checkDomain, removeDomain, searchDomain, rehearsePurchase, domainServiceState, addDnsRecords } from "../lib/domain-provider";
 import { startCheckout } from "../lib/checkout";
 import { domainStage } from "../components/domain-panel";
 import { proxy } from "../proxy";
@@ -147,6 +147,28 @@ describe("store domain resolution and checkout", () => {
     state.dbError = true;
     expect(await domainProduct("mybrand.com")).toBeNull();
     expect(await publicProductUrl({ id: "a", slug: "kit", kind: "digital" })).toBe("https://delivery.example.com/p/kit");
+  });
+});
+
+describe("adding email records to a domain we look after", () => {
+  const website = { type: "CNAME", name: "shop.brand.com", value: "abc.vercel-dns-017.com.", website: true as const };
+  const mx = { type: "MX", name: "bounce.mail.shop.brand.com", value: "feedback.example", priority: 10 };
+  const wildcard = { name: "*", type: "ALIAS", value: "cname.vercel-dns.com" };
+  const posted = () => vi.mocked(fetch).mock.calls.filter(([, init]) => init?.method === "POST").map(([, init]) => JSON.parse(String(init!.body)));
+  it("gives the shop its own website record before any email record", async () => {
+    respond({ records: [wildcard] }); respond({ uid: "1" }); respond({ uid: "2" });
+    await addDnsRecords("brand.com", [mx, website]);
+    expect(posted()).toEqual([{ name: "shop", type: "CNAME", value: website.value, ttl: 3600 }, { name: "bounce.mail.shop", type: "MX", value: mx.value, ttl: 3600, mxPriority: 10 }]);
+  });
+  it("adds no email record when the website one is refused", async () => {
+    respond({ records: [wildcard] }); respond({ error: { message: "no" } }, 400);
+    await expect(addDnsRecords("brand.com", [mx, website])).rejects.toBeTruthy();
+    expect(posted()).toHaveLength(1);
+  });
+  it("leaves a shop's existing record alone, on any page of the list", async () => {
+    respond({ records: [wildcard], pagination: { next: 5 } }); respond({ records: [{ name: "shop", type: "A", value: "192.0.2.9" }], pagination: { next: null } }); respond({ uid: "1" });
+    await addDnsRecords("brand.com", [website, mx]);
+    expect(posted().map((r) => r.type)).toEqual(["MX"]);
   });
 });
 

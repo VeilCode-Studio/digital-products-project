@@ -11,7 +11,8 @@ export const BODY_LIMIT = 10_000;
 
 export type SenderStatus = "pending" | "verified" | "paused";
 export type PauseReason = "domain_removed" | "verification_failed" | "reputation";
-export type SenderRecord = DnsRecord & { priority?: number };
+/** `website` marks a shop's own address, added first when only a catch-all record keeps that shop online. */
+export type SenderRecord = DnsRecord & { priority?: number; website?: true };
 export type EmailSender = {
   id: string; store_id: string; storefront_id: string | null; domain_id: string | null; domain: string;
   from_name: string; from_local: string; reply_to: string; postal_address: string;
