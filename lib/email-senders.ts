@@ -281,7 +281,7 @@ async function tellOwner(sender: EmailSender, reason: PauseReason) {
     from: "PodStore <orders@mail.veilcode.studio>", to: email,
     subject: deployment.production ? subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${subject}`,
     text: `We paused marketing emails from ${address}.\n\n${PAUSE_TEXT[reason]}\n\nNobody misses anything: automations carry on from where they stopped. Order emails are not affected.\n\n${link}`,
-    html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#171717;max-width:560px"><p>We paused marketing emails from <strong>${escape(address)}</strong>.</p><p>${escape(PAUSE_TEXT[reason])}</p><p>Automations carry on from where they stopped once sending is back on. Order emails are not affected.</p>${emailButton("Open Email sender", link)}</div>`,
+    html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#171717;max-width:560px"><p>We paused marketing emails from <strong>${escape(address)}</strong>.</p><p>${escape(PAUSE_TEXT[reason])}</p><p>Automations carry on from where they stopped once sending is back on. Order emails are not affected.</p>${emailButton("Open Email senders", link)}</div>`,
   }, { signal: AbortSignal.timeout(15_000) });
 }
 

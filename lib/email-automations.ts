@@ -188,7 +188,7 @@ export async function switchAutomation(body: Record<string, unknown>, storeId: s
     const [state, sender, steps] = await Promise.all([marketingState(), findSender(storeId, storefrontId), stepsOf(automation.id)]);
     if (state.state !== "live") throw new HttpError(503, "Email sending is still being approved for PodStore. Your series is saved, and you can switch it on as soon as that's done.");
     const paused = sender?.status === "paused";
-    if (!senderReady(sender)) throw new HttpError(409, paused ? "Sending is paused for this shop. Open Email sender to see why." : "This shop needs its own verified domain before it can send. Set it up under Email sender.");
+    if (!senderReady(sender)) throw new HttpError(409, paused ? "Sending is paused for this shop. Open Email senders to see why." : "This shop needs its own verified domain before it can send. Set it up under Email senders.");
     if (!steps.length) throw new HttpError(409, "Add at least one email first.");
     const has = await ingredients(storeId, productIdsOf(steps));
     steps.forEach((step, i) => { const problem = stepProblem(step, has); if (problem) throw new HttpError(409, `Email ${i + 1}: ${problem}`); });
@@ -215,7 +215,7 @@ export async function testStep(body: Record<string, unknown>, to: string | undef
   const step = parseStep(body.step, "This email");
   const storefrontId = await ownShop(body.shop, storeId);
   const sender = await findSender(storeId, storefrontId);
-  if (!senderReady(sender)) throw new HttpError(409, "Tests are sent from this shop's own domain too, so set that up under Email sender first.");
+  if (!senderReady(sender)) throw new HttpError(409, "Tests are sent from this shop's own domain too, so set that up under Email senders first.");
   await deliverTest(sender, to, await previewStep(body, storeId));
   return step;
 }

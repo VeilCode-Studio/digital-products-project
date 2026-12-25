@@ -304,7 +304,7 @@ export async function campaignSending(storeId: string): Promise<{ live: boolean;
   if (!senders) return { live: false, ready: [] };
   return { live: true, ready: (await listSenders(storeId)).filter(senderReady).map((sender) => sender.storefront_id ?? STANDALONE) };
 }
-const NO_SENDER = "Marketing emails go out from your shop's own domain. Set one up under Email sender, then send this campaign.";
+const NO_SENDER = "Marketing emails go out from your shop's own domain. Set one up under Email senders, then send this campaign.";
 
 async function findCampaign(id: unknown, storeId: string) {
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400, "Choose a campaign.");
@@ -417,7 +417,7 @@ export async function sendCampaign(id: unknown, storeId: string) {
       const result = await deliver(from, person, message, { campaign_id: campaign.id });
       if (result === "later" || result === "stop") {
         allowance.set(from.id, left);
-        held = result === "later" ? "The email service asked us to slow down. Continue in a few minutes." : "The email service refused this shop's emails. Check Email sender, then continue.";
+        held = result === "later" ? "The email service asked us to slow down. Continue in a few minutes." : "The email service refused this shop's emails. Check Email senders, then continue.";
         if (result === "stop") refused.add(from.id);
         return result === "stop";
       }

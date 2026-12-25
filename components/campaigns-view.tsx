@@ -165,7 +165,7 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
         <p>{sending.ready.length
           ? <><strong>{unready.map((brand) => brand.name).join(", ")}</strong> can&apos;t send yet: each shop&apos;s emails go out from its own domain. People who signed up there are left out until you set one up.</>
           : <><strong>Your campaigns go out from your own domain.</strong> Set up a sending address to send a test or a campaign. You can write and save drafts meanwhile.</>}{" "}
-          <Link href="/admin/email-sender">Open Email sender</Link></p>
+          <Link href="/admin/email-sender">Open Email senders</Link></p>
       </div>
     )}
 
