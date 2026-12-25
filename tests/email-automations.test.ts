@@ -293,6 +293,14 @@ describe("bounces and spam reports", () => {
     expect(state.email_enrolments[0].status).toBe("stopped");
     expect(state.subscribers[0]).toMatchObject({ marketing_consent: false });
   });
+  it("are accepted with a quoted setting, and a missing one is named without its value", async () => {
+    vi.stubEnv("SES_EVENTS_TOPIC_ARN", ` "${TOPIC}" `);
+    expect((await sns({})).status).toBe(200);
+    vi.stubEnv("SES_EVENTS_TOPIC_ARN", "AKIASECRET");
+    expect((await sns({})).status).toBe(403);
+    expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).toContain("SES_EVENTS_TOPIC_ARN is not an SNS topic address");
+    expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain("AKIASECRET");
+  });
   it("ignore temporary bounces", async () => {
     const { front } = await running(), ana = person("ana@example.com", front);
     await enrolSignup(STORE_ID, front.id, ana.id); await runEmailAutomations();

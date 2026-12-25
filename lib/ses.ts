@@ -22,9 +22,21 @@ export class SesError extends Error {
   get recipientOnly() { return this.code === "MessageRejected" || this.code === "BadRequestException"; }
 }
 
+/** A setting as it was meant: pasted spaces and quotes around it don't count. */
+const setting = (value: string | undefined) => value?.trim().replace(/^(["'])(.*)\1$/, "$2").trim() || undefined;
+const TOPIC = /^arn:aws:sns:([a-z0-9-]+):(\d{12}):[A-Za-z0-9_-]+$/;
+
+/** Which settings stop SES from being on, by name only: never any part of a value. */
+export function sesSettingsProblem(): string | null {
+  const key = setting(process.env.SES_ACCESS_KEY_ID), secret = setting(process.env.SES_SECRET_ACCESS_KEY), topic = setting(process.env.SES_EVENTS_TOPIC_ARN);
+  const problems = [!key && "SES_ACCESS_KEY_ID is empty", !secret && "SES_SECRET_ACCESS_KEY is empty",
+    !topic ? "SES_EVENTS_TOPIC_ARN is empty" : !TOPIC.test(topic) && "SES_EVENTS_TOPIC_ARN is not an SNS topic address"].filter(Boolean);
+  return problems.length ? problems.join("; ") : null;
+}
+
 export function sesConfig() {
-  const accessKeyId = process.env.SES_ACCESS_KEY_ID?.trim(), secretAccessKey = process.env.SES_SECRET_ACCESS_KEY?.trim(), topicArn = process.env.SES_EVENTS_TOPIC_ARN?.trim();
-  const topic = /^arn:aws:sns:([a-z0-9-]+):(\d{12}):[A-Za-z0-9_-]+$/.exec(topicArn ?? "");
+  const accessKeyId = setting(process.env.SES_ACCESS_KEY_ID), secretAccessKey = setting(process.env.SES_SECRET_ACCESS_KEY), topicArn = setting(process.env.SES_EVENTS_TOPIC_ARN);
+  const topic = TOPIC.exec(topicArn ?? "");
   return accessKeyId && secretAccessKey && topic ? { accessKeyId, secretAccessKey, topicArn: topicArn!, region: topic[1], account: topic[2] } : null;
 }
 

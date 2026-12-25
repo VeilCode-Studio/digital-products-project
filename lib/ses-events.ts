@@ -1,7 +1,7 @@
 import "server-only";
 import { createVerify } from "node:crypto";
 import { getSupabase } from "./supabase";
-import { sesConfig } from "./ses";
+import { sesConfig, sesSettingsProblem } from "./ses";
 import { guardReputation } from "./email-senders";
 import type { EmailSend } from "./email-automations-shared";
 
@@ -21,7 +21,9 @@ const awsUrl = (raw: string | undefined, region: string) => {
 /** Whether a message really came from our own SNS topic. */
 export async function verifySns(message: SnsMessage): Promise<boolean> {
   const config = sesConfig();
-  if (!config || message.TopicArn !== config.topicArn || !["1", "2"].includes(message.SignatureVersion)) return false;
+  if (!config) { console.warn("Amazon SES event refused:", sesSettingsProblem()); return false; }
+  if (message.TopicArn !== config.topicArn) { console.warn("Amazon SES event refused: it is from a topic other than SES_EVENTS_TOPIC_ARN"); return false; }
+  if (!["1", "2"].includes(message.SignatureVersion)) return false;
   const cert = awsUrl(message.SigningCertURL, config.region);
   if (!cert || !/^\/SimpleNotificationService-[A-Za-z0-9]+\.pem$/.test(cert.pathname) || cert.search) return false;
   const keys = message.Type === "Notification" ? ["Message", "MessageId", "Subject", "Timestamp", "TopicArn", "Type"] as const
