@@ -18,6 +18,10 @@ export type EmailSender = {
   status: SenderStatus; pause_reason: PauseReason | null; records: SenderRecord[]; auto_dns: boolean; tenant: string;
   checked_at: string | null; verified_at: string | null; paused_at: string | null; created_at: string; updated_at: string;
 };
+/** Where a shop stands on the Email senders page. */
+export type SenderStage = "domain" | "setup" | "verify" | "paused" | "ready";
+export const senderStage = (sender: Pick<EmailSender, "status"> | null, hasDomain: boolean): SenderStage =>
+  !sender ? (hasDomain ? "setup" : "domain") : sender.status === "verified" ? "ready" : sender.status === "paused" ? "paused" : "verify";
 export type EmailAutomation = {
   id: string; store_id: string; storefront_id: string | null; trigger: "signup"; enabled: boolean; stop_on_purchase: boolean;
   created_at: string; updated_at: string;

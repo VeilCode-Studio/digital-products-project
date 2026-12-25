@@ -151,7 +151,7 @@ export function AutomationsView({ data }: { data: AutomationsData }) {
       <span><AtSign size={18} aria-hidden="true" /></span>
       {ready ? <p>Sent from <strong>{data.sender!.address}</strong>. <Link href="/admin/email-sender">Change sender details</Link></p>
         : data.sender ? <p><strong>{data.sender.status === "paused" ? "Sending is paused for this shop." : "This shop's domain isn't verified yet."}</strong> You can write your emails now. <Link href="/admin/email-sender">{data.sender.status === "paused" ? "See why" : "Finish set-up"}</Link></p>
-          : <p><strong>{shopName} needs its own domain to send emails.</strong> Shoppers then recognise the sender, and your reputation stays your own. You can write your emails now and switch them on later. <Link href={data.hasDomain ? "/admin/email-sender" : "/admin/domains"}>{data.hasDomain ? "Set up Email sender" : "Open Domains"}</Link></p>}
+          : <p><strong>{shopName} needs its own domain to send emails.</strong> Shoppers then recognise the sender, and your reputation stays your own. You can write your emails now and switch them on later. <Link href={data.hasDomain ? "/admin/email-sender" : "/admin/domains"}>{data.hasDomain ? "Set up Email senders" : "Open Domains"}</Link></p>}
     </div>
     {data.service !== "live" && <p className="ea-note" role="status">Sending is still being approved for PodStore. Write and save your series now, and switch it on as soon as that&apos;s done.</p>}
 

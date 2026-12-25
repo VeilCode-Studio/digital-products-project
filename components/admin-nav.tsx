@@ -82,7 +82,7 @@ export const ADMIN_GROUPS = [
       { href: "/admin/subscribers", label: "Subscribers", Icon: Mail },
       { href: "/admin/campaigns", label: "Email campaigns", Icon: Send },
       { href: "/admin/automations", label: "Email automations", Icon: Workflow },
-      { href: "/admin/email-sender", label: "Email sender", Icon: AtSign },
+      { href: "/admin/email-sender", label: "Email senders", Icon: AtSign },
       { href: "/admin/popups", label: "Pop-ups", Icon: AppWindow },
       { href: "/admin/affiliates", label: "Affiliates", Icon: UsersRound },
       { href: "/admin/gift-cards", label: "Gift cards", Icon: Gift },

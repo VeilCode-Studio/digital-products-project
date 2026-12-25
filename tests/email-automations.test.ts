@@ -16,7 +16,7 @@ import { GET as fileRoute } from "../app/api/email-file/route";
 import { GET as cron } from "../app/api/cron/email-automations/route";
 import { enrolSignup, nextStep, runEmailAutomations } from "../lib/email-automations";
 import { checkSender, reputationBad } from "../lib/email-senders";
-import { dailyLimit, describeDelay, joinDelay, splitDelay, type AutomationStep, type EmailSender } from "../lib/email-automations-shared";
+import { dailyLimit, describeDelay, joinDelay, senderStage, splitDelay, type AutomationStep, type EmailSender } from "../lib/email-automations-shared";
 import { forgetMarketingState } from "../lib/ses";
 import { confirmNewsletter, unsubscribe } from "../lib/subscribers";
 import { hashToken } from "../lib/tokens";
@@ -364,4 +364,12 @@ it("reads delays and limits the way they are shown", () => {
   const steps = [{ id: "a", position: 0 }, { id: "b", position: 1 }, { id: "c", position: 2 }] as AutomationStep[];
   expect(nextStep(steps, new Set(["b"]))?.id).toBe("c");
   expect(nextStep(steps, new Set(["gone"]))?.id).toBe("a");
+});
+
+it("says where each shop stands on the Email senders page", () => {
+  expect(senderStage(null, false)).toBe("domain");
+  expect(senderStage(null, true)).toBe("setup");
+  expect(senderStage({ status: "pending" }, true)).toBe("verify");
+  expect(senderStage({ status: "paused" }, false)).toBe("paused");
+  expect(senderStage({ status: "verified" }, true)).toBe("ready");
 });
