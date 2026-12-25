@@ -28,6 +28,16 @@ export async function listDomains(storeId = STORE_ID) {
   return data;
 }
 
+/** Which of the workspace's addresses were registered through PodStore. */
+export async function boughtDomains(storeId: string): Promise<string[]> {
+  const { data } = await getSupabase()
+    .from("domain_purchases")
+    .select("hostname")
+    .eq("store_id", storeId)
+    .eq("status", "registered");
+  return (data ?? []).map((row) => row.hostname);
+}
+
 export async function domainProduct(host: string) {
   if (!domainsEnabled()) return null;
   const hostname = normalizeDomain(host);

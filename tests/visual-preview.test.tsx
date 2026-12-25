@@ -143,7 +143,7 @@ it("renders real store and owner pages with an isolated catalog for browser revi
   const views = {
     "settings.html": <AdminShell active="/admin/settings"><div className="settings-page"><div className="admin-page-heading settings-heading"><div><span className="eyebrow">MAKE YOURSELF AT HOME</span><h1>Store settings</h1><p>A few details that make this space yours.</p></div></div><SettingsForm store={state.stores[0]} /><PaymentSettings enabled configured livemode={false} connection={{ accountId: "acct_exampleStore", status: "connected", country: "GB", requirementsCount: 0 }} /></div></AdminShell>,
     "connections.html": <AdminShell active="/admin/connections"><div className="admin-page-heading conn-heading"><div className="conn-heading-copy"><span className="eyebrow">YOUR ASSISTANTS</span><h1>Connections</h1><p>Let Claude, ChatGPT, Gemini and their command-line tools read the store, research products and build drafts.</p></div><AssistantCluster /></div><ConnectionsView endpoint="https://delivery.example.com/api/mcp" initialConnections={[]} activity={[]} /></AdminShell>,
-    "domains.html": <AdminShell active="/admin/domains"><div className="admin-page-heading"><div><span className="eyebrow">AN ADDRESS OF YOUR OWN</span><h1>Store domains</h1><p>Connect a memorable address to each product or physical store.</p></div></div><DomainsView domains={[]} products={[{ id: physical.id, name: physical.name, kind: "physical", status: "published" }]} ready purchasePreview purchaseMode="live" /></AdminShell>,
+    "domains.html": <AdminShell active="/admin/domains"><DomainsView now={0} domains={[]} products={[{ id: physical.id, name: physical.name, kind: "physical", status: "published" }]} ready purchasePreview purchaseMode="live" /></AdminShell>,
     "store-editor.html": <AdminShell active="/admin/stores">{await EditProduct({ params: Promise.resolve({ id: physical.id }), searchParams: Promise.resolve({}) })}</AdminShell>,
     "index.html": await Home({ searchParams: Promise.resolve({ "landing-theme": "classic" }) }),
     "dashboard.html": <AdminShell>{await Dashboard({ searchParams: Promise.resolve({}) })}</AdminShell>,
@@ -155,7 +155,7 @@ it("renders real store and owner pages with an isolated catalog for browser revi
     "payments-setup.html": <AdminShell active="/admin/settings"><div className="admin-page-heading"><h1>Store settings</h1></div><PaymentSettings enabled={false} configured={false} livemode={false} connection={null} /></AdminShell>,
   };
   const css = await readFile(join(process.cwd(), "app/globals.css"), "utf8");
-  const domainCss = (await Promise.all(["admin-theme.css", "admin/domains.css"].map((name) => readFile(join(process.cwd(), "app", name), "utf8")))).join("\n");
+  const domainCss = (await Promise.all(["admin-theme.css", "admin/(workspace)/email-tools.css", "admin/domains.css"].map((name) => readFile(join(process.cwd(), "app", name), "utf8")))).join("\n");
   const editorCss = (await Promise.all(["admin-theme.css", "admin/store-editor.css"].map((name) => readFile(join(process.cwd(), "app", name), "utf8")))).join("\n");
   const connectionCss = (await Promise.all(["admin-theme.css", "admin/connections.css"].map((name) => readFile(join(process.cwd(), "app", name), "utf8")))).join("\n");
   const settingsCss = (await Promise.all(["admin-theme.css", "admin/settings.css"].map((name) => readFile(join(process.cwd(), "app", name), "utf8")))).join("\n");

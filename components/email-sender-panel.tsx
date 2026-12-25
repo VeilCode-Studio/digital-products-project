@@ -24,7 +24,7 @@ export function senderForm(shop: SenderShopView): SenderForm {
   };
 }
 
-function CopyValue({ value, label }: { value: string; label: string }) {
+export function CopyValue({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <span className="es-copy">

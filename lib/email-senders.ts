@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { resolveCname, resolveMx, resolveTxt } from "node:dns/promises";
+import { resolve4, resolveCname, resolveMx, resolveTxt } from "node:dns/promises";
 import { Resend } from "resend";
 import { getSupabase } from "./supabase";
 import { getDeployment, getEnv } from "./env";
@@ -115,6 +115,7 @@ export async function recordsFound(records: SenderRecord[]): Promise<boolean[]> 
   const same = (a: string, b: string) => a.replace(/\.$/, "").toLowerCase() === b.toLowerCase();
   return Promise.all(records.map(async (record) => {
     if (record.type === "CNAME") return !!(await lookup(resolveCname(record.name)))?.some((value) => same(value, record.value));
+    if (record.type === "A") return !!(await lookup(resolve4(record.name)))?.includes(record.value);
     if (record.type === "MX") return !!(await lookup(resolveMx(record.name)))?.some((mx) => same(mx.exchange, record.value));
     return !!(await lookup(resolveTxt(record.name)))?.some((txt) => txt.join("") === record.value);
   }));

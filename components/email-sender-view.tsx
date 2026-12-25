@@ -53,12 +53,16 @@ const removed = (shop: SenderShopView) => shop.sender?.pause_reason === "domain_
 const domainsHref = (shop: SenderShopView) => (shop.id === OWN_SHOP ? "/admin/domains" : `/admin/domains?product=storefront:${shop.id}`);
 
 /** /admin/email-sender: the address each shop's marketing emails come from. */
-export function EmailSenderView({ shops: saved, service }: { shops: SenderShopView[]; service: "off" | "waiting" | "live" }) {
+export function EmailSenderView({ shops: saved, service, selected }: { shops: SenderShopView[]; service: "off" | "waiting" | "live"; selected?: string }) {
   const router = useRouter(), dock = useRef<HTMLDivElement>(null);
   const docked = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches, () => true);
   const [results, setResults] = useState<Record<string, Result>>({});
   const [drafts, setDrafts] = useState<Record<string, SenderForm>>({});
-  const [panel, setPanel] = useState<{ id: string; step: PanelStep; open: boolean }>({ id: "", step: 1, open: false });
+  const [panel, setPanel] = useState<{ id: string; step: PanelStep; open: boolean }>(() => {
+    // A link from Domains opens that shop, once it has something to set up.
+    const shop = saved.find((s) => s.id === selected && (s.domains.length > 0 || s.sender)), stage = shop && senderStage(shop.sender, shop.domains.length > 0);
+    return { id: shop?.id ?? "", step: stage === "verify" || (stage === "paused" && !removed(shop!)) ? 2 : 1, open: !!shop && (stage !== "paused" || !removed(shop) || shop.domains.length > 0) };
+  });
   const [pending, setPending] = useState<"save" | "check" | null>(null), [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("all"), [text, setText] = useState(""), [status, setStatus] = useState("all"), [sort, setSort] = useState("az");
   const [size, setSize] = useState(25), [asked, setAsked] = useState(1);

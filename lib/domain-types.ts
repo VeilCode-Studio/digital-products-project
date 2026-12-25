@@ -10,6 +10,11 @@ export type StoreDomain = {
   checked_at: string | null;
   created_at: string;
 };
+/** `dns`: the records are in place, even if HTTPS isn't ready. `bought`: registered through PodStore. */
+export type DomainRow = StoreDomain & { dns: boolean; bought: boolean };
+export type DomainStage = "connected" | "verifying" | "dns";
+/** What a domain can open: a whole storefront ("storefront:<id>"), or one product's own page or store. */
+export type DomainTarget = { id: string; name: string; kind: string; status: string };
 export type DomainQuote = {
   /** null means the provider could not verify availability, not that the name is taken. */
   domain: string;

@@ -303,10 +303,8 @@ export async function checkDomain(
         value: preferred.value,
       });
   }
-  let secure = false;
-  if (assigned.verified && config.misconfigured === false) {
-    secure = await opensSecurely(row.hostname, signal);
-  }
+  const dns = assigned.verified && config.misconfigured === false;
+  const secure = dns && (await opensSecurely(row.hostname, signal));
   const update = {
     status: secure ? ("active" as const) : ("pending" as const),
     verification: records,
@@ -321,7 +319,7 @@ export async function checkDomain(
     .single();
   if (error || !data)
     throw new HttpError(503, "Could not save the domain status.");
-  return data;
+  return { ...data, dns };
 }
 
 export async function removeDomain(id: unknown, storeId = STORE_ID) {
