@@ -14,7 +14,8 @@ import "../email-tools.css";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Email senders" };
 
-export default async function EmailSenderPage() {
+export default async function EmailSenderPage({ searchParams }: { searchParams: Promise<{ shop?: string }> }) {
+  const { shop: selected } = await searchParams;
   const owner = await ownerPage();
   const { storeId } = await workspaceForUser(owner.id);
   let data: { shops: SenderShopView[]; service: "off" | "waiting" | "live" } | null = null;
@@ -30,7 +31,7 @@ export default async function EmailSenderPage() {
     };
   } catch (error) { console.error("Email sender unavailable", error instanceof Error ? error.message.slice(0, 200) : ""); }
   return <><NavSection href="/admin/email-sender" />
-    {data ? <EmailSenderView {...data} />
+    {data ? <EmailSenderView {...data} selected={selected} />
       : <section className="workspace-panel workspace-error" role="alert"><span className="eyebrow">TRY AGAIN SHORTLY</span><h1>Email senders couldn&apos;t load.</h1><p>Reload the page in a moment.</p></section>}
   </>;
 }

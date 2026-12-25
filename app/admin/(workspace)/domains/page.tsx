@@ -3,7 +3,8 @@ import { listStorefronts } from "@/lib/storefronts";
 import { ownerPage } from "@/lib/auth";
 import { workspaceForUser } from "@/lib/workspace";
 import { listProducts } from "@/lib/catalog";
-import { listDomains, domainsEnabled } from "@/lib/domains";
+import { boughtDomains, listDomains, domainsEnabled } from "@/lib/domains";
+import { recordsFound } from "@/lib/email-senders";
 import { domainServiceState } from "@/lib/domain-provider";
 import { domainPurchasePreview } from "@/lib/domain-rules";
 import { domainTestPaymentsEnabled } from "@/lib/domain-rules";
@@ -27,10 +28,12 @@ import {
   type DomainPurchaseSummary,
 } from "@/lib/domain-purchase-status";
 import { NavSection } from "@/components/admin-nav";
-import type { StoreDomain } from "@/lib/domain-types";
+import type { DomainRow } from "@/lib/domain-types";
+import "../email-tools.css";
 import "../../domains.css";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Domains" };
 export default async function DomainsPage({
   searchParams,
 }: {
@@ -95,23 +98,31 @@ export default async function DomainsPage({
     listProducts(false, undefined, storeId),
     domainServiceState(),
   ]);
-  let domains: StoreDomain[] = [];
+  let domains: DomainRow[] = [];
   let unavailable = false;
   try {
-    domains = await listDomains(storeId);
+    const [added, bought] = await Promise.all([
+      listDomains(storeId),
+      boughtDomains(storeId),
+    ]);
+    // Only domains still being set up are looked up, so a connected list loads at once.
+    domains = await Promise.all(
+      added.map(async (domain) => ({
+        ...domain,
+        bought: bought.some(
+          (zone) => domain.hostname === zone || domain.hostname.endsWith(`.${zone}`),
+        ),
+        dns:
+          domain.status === "active" ||
+          (domain.verification.length > 0 &&
+            (await recordsFound(domain.verification)).every(Boolean)),
+      })),
+    );
   } catch {
     unavailable = true;
   }
-  return (
+  const notice = (
     <>
-      <NavSection href="/admin/domains" />
-      <div className="admin-page-heading">
-        <div>
-          <span className="eyebrow">AN ADDRESS OF YOUR OWN</span>
-          <h1>Store domains</h1>
-          <p>Connect a memorable address to each product or physical store.</p>
-        </div>
-      </div>
       {paymentTest &&
         (sessionId || query.domain_payment_return === "cancelled") && (
           <DomainPaymentResult
@@ -136,14 +147,19 @@ export default async function DomainsPage({
           connecting a domain.
         </p>
       )}
+    </>
+  );
+  const returning = paymentTest && (sessionId || query.domain_payment_return === "cancelled");
+  return (
+    <>
+      <NavSection href="/admin/domains" />
       <DomainsView
         domains={domains}
         products={[
           ...storefronts.map((s) => ({
             id: "storefront:" + s.id,
             name:
-              (s.site_draft?.name ?? s.site_published?.name ?? "Storefront") +
-              " · Entire storefront",
+              s.site_draft?.name ?? s.site_published?.name ?? "Storefront",
             kind: "site",
             status: s.site_published ? "published" : "draft",
           })),
@@ -162,6 +178,8 @@ export default async function DomainsPage({
         selectedProduct={query.product}
         paymentTest={paymentTest}
         purchaseMode={purchaseMode}
+        now={new Date().getTime()}
+        notice={returning || purchaseId || unavailable ? notice : null}
       />
     </>
   );

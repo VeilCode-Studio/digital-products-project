@@ -7,6 +7,7 @@ import { normalizeDomain, domainPurchasePreview, domainPath } from "../lib/domai
 import { domainProduct, shopperOrigin, publicProductUrl } from "../lib/domains";
 import { connectDomain, checkDomain, removeDomain, searchDomain, rehearsePurchase, domainServiceState } from "../lib/domain-provider";
 import { startCheckout } from "../lib/checkout";
+import { domainStage } from "../components/domain-panel";
 import { proxy } from "../proxy";
 
 beforeEach(() => {
@@ -192,6 +193,7 @@ describe("domain provider verification", () => {
     const { domain } = seedDomain("pending");
     respond(assigned); respond(configured); vi.mocked(fetch).mockRejectedValueOnce(new TypeError("certificate not ready"));
     const pending = await checkDomain(domain.id);
+    expect(domainStage({ ...pending, bought: false })).toBe("verifying");
     expect(pending.status).toBe("pending");
     expect(pending.verification).toContainEqual({ type: "A", name: "mybrand.com", value: "192.0.2.20" });
     respond(assigned); respond(configured); respond({}, 404);
@@ -204,7 +206,9 @@ describe("domain provider verification", () => {
   it("deactivates when DNS is no longer configured", async () => {
     const { domain } = seedDomain();
     respond(assigned); respond({ ...configured, misconfigured: true });
-    expect((await checkDomain(domain.id)).status).toBe("pending");
+    const broken = await checkDomain(domain.id);
+    expect(broken.status).toBe("pending");
+    expect(domainStage({ ...broken, bought: false })).toBe("dns");
   });
   it("refuses cross-environment verification and assigns staging domains to the staging branch", async () => {
     stubDevelopment({ DOMAIN_PREVIEW_BRANCH: "staging" });

@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Domains: one list with a details panel", area: "Setup", added: "2026-12-25", href: "/admin/domains",
+    summary: "Domains now lists every address in your workspace with its store and status, with tabs, search and filters. A side panel shows whether DNS and HTTPS are working, the records to add, a link to that store's email sender and what you can do next, and it is also where you connect or buy a domain. Domains still being set up now tell you whether they are waiting for your DNS records or for HTTPS." },
   { name: "Email automations", area: "Grow", added: "2026-12-25", href: "/admin/automations",
     summary: "A new app that welcomes each new subscriber with a series of emails you write once. Add up to 10 emails per shop, choose the wait between them, include a product, a discount code or a private file link, preview them in the shop's look, send yourself a test and switch the series on. Nobody gets an email twice or starts a series again, and it can stop when they buy." },
   { name: "Send from your own domain", area: "Grow", added: "2026-12-25", href: "/admin/email-sender",

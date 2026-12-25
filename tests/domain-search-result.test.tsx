@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
-import { DomainSearchResult } from "../components/domains-view";
+import { DomainSearchResult } from "../components/domain-panel";
 import type { DomainQuote } from "../lib/domain-types";
 
 const render = (quote: DomainQuote) => renderToStaticMarkup(<DomainSearchResult quote={quote} pending={false} />);
