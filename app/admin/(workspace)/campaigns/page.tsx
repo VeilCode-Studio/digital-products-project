@@ -1,6 +1,6 @@
 import { ownerPage } from "@/lib/auth";
 import { workspaceForUser } from "@/lib/workspace";
-import { audienceSummary, listCampaigns, type EmailCampaign } from "@/lib/campaigns";
+import { audienceSummary, campaignSending, listCampaigns, type EmailCampaign } from "@/lib/campaigns";
 import type { AudienceSummary } from "@/lib/audience-lists";
 import { NavSection } from "@/components/admin-nav";
 import { CampaignsView, type PickableProduct } from "@/components/campaigns-view";
@@ -12,11 +12,11 @@ export const metadata = { title: "Email campaigns" };
 export default async function CampaignsPage() {
   const owner = await ownerPage();
   const { storeId } = await workspaceForUser(owner.id);
-  let data: { campaigns: EmailCampaign[]; audience: AudienceSummary; products: PickableProduct[] } | null = null;
+  let data: { campaigns: EmailCampaign[]; audience: AudienceSummary; products: PickableProduct[]; sending: { live: boolean; ready: string[] } } | null = null;
   try {
-    const [campaigns, audience, live] = await Promise.all([listCampaigns(storeId), audienceSummary(storeId), siteProducts(storeId, true).catch(() => [])]);
+    const [campaigns, audience, live, sending] = await Promise.all([listCampaigns(storeId), audienceSummary(storeId), siteProducts(storeId, true).catch(() => []), campaignSending(storeId).catch(() => ({ live: false, ready: [] }))]);
     const products = live.filter((p) => !p.draft).map((p) => ({ id: p.id, name: p.name, price: p.price, currency: p.currency, image: p.image, kind: p.kind, brand: p.storefrontId ?? "standalone" }));
-    data = { campaigns, audience, products };
+    data = { campaigns, audience, products, sending };
   } catch (error) {
     console.error("Email campaigns unavailable", error instanceof Error ? error.message.slice(0, 200) : "");
   }
@@ -24,7 +24,7 @@ export default async function CampaignsPage() {
     <div className="admin-page-heading">
       <div><span className="eyebrow">SELL TO PEOPLE WHO ASKED</span><h1>Email campaigns</h1><p>Write one email and send it to everyone on your list who said yes to hearing from you.</p></div>
     </div>
-    {data ? <CampaignsView campaigns={data.campaigns} audience={data.audience} ownerEmail={owner.email ?? null} products={data.products} />
+    {data ? <CampaignsView campaigns={data.campaigns} audience={data.audience} ownerEmail={owner.email ?? null} products={data.products} sending={data.sending} />
       : <section className="workspace-panel workspace-error" role="alert"><span className="eyebrow">TRY AGAIN SHORTLY</span><h1>Email campaigns couldn&apos;t load.</h1><p>Reload the page in a moment.</p></section>}
   </>;
 }

@@ -87,6 +87,12 @@ export const state = {
   reviews: [] as Row[],
   email_campaigns: [] as Row[],
   email_campaign_sends: [] as Row[],
+  email_senders: [] as Row[],
+  email_automations: [] as Row[],
+  email_automation_steps: [] as Row[],
+  email_enrolments: [] as Row[],
+  email_sends: [] as Row[],
+  email_suppressions: [] as Row[],
   affiliates: [] as Row[],
   gift_cards: [] as Row[],
   gift_card_redemptions: [] as Row[],
@@ -264,6 +270,12 @@ function rows(table: string): Row[] {
       "reviews",
       "email_campaigns",
       "email_campaign_sends",
+      "email_senders",
+      "email_automations",
+      "email_automation_steps",
+      "email_enrolments",
+      "email_sends",
+      "email_suppressions",
       "affiliates",
       "gift_cards",
       "gift_card_redemptions",
@@ -293,6 +305,8 @@ class Query implements PromiseLike<Result> {
   greater: [string, unknown][] = [];
   atLeast: [string, unknown][] = [];
   less: [string, unknown][] = [];
+  different: [string, unknown][] = [];
+  alike: [string, string][] = [];
   nulls: [string, unknown][] = [];
   offset = 0;
   counting = false;
@@ -337,6 +351,14 @@ class Query implements PromiseLike<Result> {
   // Like Postgres: a column that was never set is null.
   is(key: string, value: unknown) {
     this.nulls.push([key, value]);
+    return this;
+  }
+  neq(key: string, value: unknown) {
+    this.different.push([key, value]);
+    return this;
+  }
+  ilike(key: string, value: string) {
+    this.alike.push([key, value.replace(/\\/g, "").toLowerCase()]);
     return this;
   }
   gt(key: string, value: unknown) {
@@ -391,6 +413,11 @@ class Query implements PromiseLike<Result> {
         if (existing) { if (!this.ignoreDuplicates) Object.assign(existing, value); }
         else tableRows.push({ sent_at: new Date().toISOString(), ...value });
       }
+      return { data: null, error: null };
+    }
+    if (this.operation === "upsert" && this.table === "email_suppressions") {
+      const existing = tableRows.find((row) => row.store_id === this.values.store_id && row.email === this.values.email);
+      if (existing) Object.assign(existing, this.values); else tableRows.push({ created_at: new Date().toISOString(), ...this.values });
       return { data: null, error: null };
     }
     if (this.operation === "upsert" && this.table === "subscriber_storefronts") {
@@ -464,6 +491,10 @@ class Query implements PromiseLike<Result> {
             (this.table === "subscribers" &&
               row.store_id === this.values.store_id &&
               row.email === this.values.email) ||
+            (this.table === "email_senders" && row.domain === this.values.domain) ||
+            (this.table === "email_enrolments" && row.automation_id === this.values.automation_id && row.subscriber_id === this.values.subscriber_id) ||
+            (this.table === "email_sends" && row.subscriber_id === this.values.subscriber_id &&
+              ((this.values.step_id != null && row.step_id === this.values.step_id) || (this.values.campaign_id != null && row.campaign_id === this.values.campaign_id))) ||
             (this.table === "reviews" && row.order_id === this.values.order_id) ||
             (this.table === "stock_alerts" && row.variant_id === this.values.variant_id && row.email === this.values.email),
         )
@@ -626,6 +657,8 @@ class Query implements PromiseLike<Result> {
     let matches = tableRows.filter(
       (row) =>
         this.filters.every(([key, value]) => row[key] === value) &&
+        this.different.every(([key, value]) => row[key] !== value) &&
+        this.alike.every(([key, value]) => String(row[key] ?? "").toLowerCase() === value) &&
         this.greater.every(
           ([key, value]) => String(row[key]) > String(value),
         ) &&
@@ -1131,6 +1164,34 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
     ];
     return { data: product.revision, error: null };
   }
+  if (name === "save_email_automation") {
+    const automation = state.email_automations.find((row) => row.id === args.p_automation_id && row.store_id === args.p_store_id);
+    if (!automation) return { data: null, error: { code: "P0002", message: "Automation not found" } };
+    automation.stop_on_purchase = args.p_stop_on_purchase;
+    state.email_automation_steps = [
+      ...state.email_automation_steps.filter((row) => row.automation_id !== automation.id),
+      ...(args.p_steps as Row[]).map((step, position) => ({ ...step, position, store_id: args.p_store_id, automation_id: automation.id })),
+    ];
+    for (const row of state.email_enrolments) if (row.automation_id === automation.id && row.status === "active") row.next_send_at = new Date().toISOString();
+    return { data: null, error: null };
+  }
+  if (name === "claim_email_enrolments") {
+    const now = new Date().toISOString();
+    const claimed = state.email_enrolments.filter((row) => {
+      const automation = state.email_automations.find((a) => a.id === row.automation_id && a.enabled);
+      return automation && row.status === "active" && String(row.next_send_at) <= now && (!row.claimed_until || String(row.claimed_until) < now)
+        && state.email_senders.some((s) => s.store_id === automation.store_id && (s.storefront_id ?? null) === (automation.storefront_id ?? null) && s.status === "verified")
+        && state.workspace_apps.some((a) => a.store_id === automation.store_id && a.app_key === "email_automations");
+    }).slice(0, Number(args.p_limit));
+    claimed.forEach((row) => { row.claimed_until = new Date(Date.now() + Number(args.p_lease_seconds) * 1000).toISOString(); });
+    return { data: claimed.map((row) => ({ ...row })), error: null };
+  }
+  if (name === "consume_email_file") {
+    const row = state.email_sends.find((s) => s.file_token_hash === args.p_token_hash && Number(s.file_downloads ?? 0) < Number(args.p_max) && Date.parse(String(s.file_expires_at)) > Date.now());
+    if (!row) return { data: [], error: null };
+    row.file_downloads = Number(row.file_downloads ?? 0) + 1;
+    return { data: [{ store_id: row.store_id, product_id: row.file_product_id }], error: null };
+  }
   throw new Error(`Unexpected RPC: ${name}`);
 });
 export const signUp = vi.fn();
@@ -1297,6 +1358,12 @@ export function resetFakes() {
   state.reviews = [];
   state.email_campaigns = [];
   state.email_campaign_sends = [];
+  state.email_senders = [];
+  state.email_automations = [];
+  state.email_automation_steps = [];
+  state.email_enrolments = [];
+  state.email_sends = [];
+  state.email_suppressions = [];
   state.affiliates = [];
   state.gift_cards = [];
   state.gift_card_redemptions = [];

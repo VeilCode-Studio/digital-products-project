@@ -14,6 +14,10 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Email automations", area: "Grow", added: "2026-12-25", href: "/admin/automations",
+    summary: "A new app that welcomes each new subscriber with a series of emails you write once. Add up to 10 emails per shop, choose the wait between them, include a product, a discount code or a private file link, preview them in the shop's look, send yourself a test and switch the series on. Nobody gets an email twice or starts a series again, and it can stop when they buy." },
+  { name: "Send from your own domain", area: "Grow", added: "2026-12-25", href: "/admin/email-sender",
+    summary: "Email sender gives each shop its own marketing address on its own domain, with your sender name, reply-to inbox and postal address. Domains bought through PodStore are set up for you; for others you copy the records and PodStore checks them. Sending pauses and you get an email if the domain stops working, and bounces and spam reports are handled for you." },
   { name: "One shopper, several of your shops", area: "Grow", added: "2026-12-23", href: "/admin/subscribers",
     summary: "Someone already subscribed to one of your storefronts can now subscribe to another: that shop sends its own confirmation, and campaigns to either one reach them under the right name. Digital order emails, review requests, the review page and expired download links also carry the shop the product was bought from." },
   { name: "Subscription emails in each shop's own brand", area: "Grow", added: "2026-12-23", href: "/admin/subscribers",

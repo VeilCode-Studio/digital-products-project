@@ -35,6 +35,7 @@ export const EXTRA_PAGES: readonly SearchPage[] = [
   { href: "/admin/site", title: "New storefront", hint: "Another branded storefront", keywords: "create add brand site catalog", group: "actions" },
   { href: "/admin/discounts", title: "New discount code", hint: "Percent or fixed amount", keywords: "create add coupon promo", group: "actions" },
   { href: "/admin/campaigns", title: "New email campaign", hint: "Write to your subscribers", keywords: "create newsletter send broadcast", group: "actions" },
+  { href: "/admin/email-sender", title: "Sending domain and address", hint: "Email sender", keywords: "email from address dkim spf dns sender reply postal", group: "pages" },
   { href: "/admin/connections", title: "Payments and Stripe", hint: "Connections", keywords: "stripe payout payments card checkout connect account", group: "pages" },
   { href: "/admin/connections", title: "Suppliers and CJ", hint: "Connections", keywords: "cj dropshipping supplier wallet api key", group: "pages" },
   { href: "/admin/connections", title: "Assistants and MCP", hint: "Connections", keywords: "claude chatgpt mcp assistant connector token", group: "pages" },

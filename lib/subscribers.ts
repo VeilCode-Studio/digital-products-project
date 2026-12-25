@@ -213,7 +213,9 @@ export async function consumeGiftDownload(token: string): Promise<CatalogProduct
   if (!giftId) return null;
   const { data: product } = await getSupabase().from("products").select("*").eq("store_id", grant!.store_id).eq("id", giftId).maybeSingle();
   const gift = product as CatalogProduct | null;
-  return gift?.storage_path ? gift : null;
+  if (!gift?.storage_path) return null;
+  await startSeriesAfterDownload(hashToken(token)).catch(() => {});
+  return gift;
 }
 
 const TOKEN_SHAPE = /^[A-Za-z0-9_-]{32,64}$/;
@@ -382,6 +384,7 @@ export async function confirmNewsletter(token: unknown): Promise<string | null> 
       confirmed_at: now, consent_text: NEWSLETTER_CONSENT, confirm_token_hash: null, confirm_expires_at: null,
     }).eq("subscriber_id", subscriber.id).eq("storefront_id", storefrontId);
     if (error) throw new HttpError(500, "Something went wrong. Please try again.");
+    await startSeries(subscriber, storefrontId);
     return storefrontId;
   }
   const { error } = await getSupabase().from("subscribers").update({
@@ -389,5 +392,28 @@ export async function confirmNewsletter(token: unknown): Promise<string | null> 
     confirm_token_hash: null, confirm_expires_at: null, updated_at: now,
   }).eq("id", subscriber.id);
   if (error) throw new HttpError(500, "Something went wrong. Please try again.");
+  await startSeries(subscriber, subscriber.storefront_id ?? null);
   return subscriber.storefront_id ?? subscriber.store_id;
+}
+
+/** The shop's welcome emails, when it has the Email Automations app and switched them on. */
+async function startSeries(subscriber: Pick<Subscriber, "id" | "store_id">, storefrontId: string | null) {
+  const { enrolSignup } = await import("./email-automations");
+  await enrolSignup(subscriber.store_id, storefrontId, subscriber.id);
+}
+
+/**
+ * Asking for the free download with the marketing box ticked is a sign-up too, but the address is only known
+ * to be real once its link is used. Starts the series of the shop they ticked it on.
+ */
+async function startSeriesAfterDownload(tokenHash: string) {
+  const db = getSupabase();
+  const { data } = await db.from("subscribers").select("*").eq("download_token_hash", tokenHash).maybeSingle();
+  const person = data as Subscriber | null;
+  if (!person?.marketing_consent || person.download_count !== 1 || !person.last_sent_at) return;
+  const asked = Date.parse(person.last_sent_at), same = (at: string | null) => !!at && Date.parse(at) === asked;
+  const { data: joined } = await db.from("subscriber_storefronts").select("*").eq("subscriber_id", person.id).not("confirmed_at", "is", null);
+  const other = ((joined ?? []) as SubscriberStorefront[]).find((row) => same(row.confirmed_at));
+  if (other) await startSeries(person, other.storefront_id);
+  else if (same(person.consented_at)) await startSeries(person, person.storefront_id ?? null);
 }

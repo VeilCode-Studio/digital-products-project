@@ -11,6 +11,10 @@ import { siteProducts } from "./site-products";
 import { publicProductUrl } from "./domains";
 import { emailImageUrl } from "./email-images";
 import { emailButton } from "./email-button";
+import { listSenders, ownDomainSending, senderReady } from "./email-senders";
+import { allowanceLeft, deliver, deliverTest, paced } from "./marketing-send";
+import { marketingState } from "./ses";
+import type { EmailSender } from "./email-automations-shared";
 import type { EmailCampaign, Order } from "./database.types";
 import type { Checkout } from "./catalog.types";
 import { inAudience, parseAudience, segmentKey, STANDALONE, type AudienceSummary, type Brand, type Segment } from "./audience-lists";
@@ -105,29 +109,37 @@ export function tagCampaignLinks<T extends Pick<EmailCampaign, "subject" | "butt
   };
 }
 
+/** A product inside an email: photo, name, price and a button. */
+export const productCard = (p: ShowcaseProduct, color?: string) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;border:1px solid #e5e5e5;border-radius:12px;border-collapse:separate">
+<tr>${p.image ? `<td width="164" style="padding:12px;vertical-align:top"><a href="${escape(p.url)}"><img src="${escape(p.image)}" alt="${escape(p.name)}" width="140" style="display:block;width:140px;max-width:140px;height:auto;border-radius:8px;border:0;outline:none"></a></td>` : ""}
+<td style="padding:14px 16px;vertical-align:top"><p style="margin:0;font-size:16px;font-weight:700">${escape(p.name)}</p>${p.tagline ? `<p style="margin:4px 0 0;font-size:14px;color:#525252">${escape(p.tagline)}</p>` : ""}${p.price != null ? `<p style="margin:8px 0 0;font-size:15px;font-weight:700">${escape(money(p.price, p.currency))}</p>` : ""}
+${emailButton("Shop now", p.url, { size: "small", margin: "12px 0 0", color })}</td></tr></table>`;
+/** The same product in the plain-text version. */
+export const productLine = (p: ShowcaseProduct) =>
+  `${p.name}${p.price != null ? ` (${money(p.price, p.currency)})` : ""}${p.tagline ? `\n${p.tagline}` : ""}\nShop now: ${p.url}`;
+
 /** The email itself: paragraphs from blank lines, an optional button, and the unsubscribe footer. */
 export function buildCampaignEmail(
   campaign: Pick<EmailCampaign, "subject" | "body" | "button_label" | "button_url">,
   storeName: string,
   unsubscribe: string,
   products: ShowcaseProduct[] = [],
+  postalAddress: string | null = null,
 ) {
+  const address = postalAddress?.split("\n").join(", ");
   const paragraphs = campaign.body.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
   // Tables, not flexbox: email apps (Outlook especially) only lay out tables reliably.
-  const showcase = products.map((p) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;border:1px solid #e5e5e5;border-radius:12px;border-collapse:separate">
-<tr>${p.image ? `<td width="164" style="padding:12px;vertical-align:top"><a href="${escape(p.url)}"><img src="${escape(p.image)}" alt="${escape(p.name)}" width="140" style="display:block;width:140px;max-width:140px;height:auto;border-radius:8px;border:0;outline:none"></a></td>` : ""}
-<td style="padding:14px 16px;vertical-align:top"><p style="margin:0;font-size:16px;font-weight:700">${escape(p.name)}</p>${p.tagline ? `<p style="margin:4px 0 0;font-size:14px;color:#525252">${escape(p.tagline)}</p>` : ""}${p.price != null ? `<p style="margin:8px 0 0;font-size:15px;font-weight:700">${escape(money(p.price, p.currency))}</p>` : ""}
-${emailButton("Shop now", p.url, { size: "small", margin: "12px 0 0" })}</td></tr></table>`).join("\n");
+  const showcase = products.map((p) => productCard(p)).join("\n");
   const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#171717;max-width:560px">
 ${paragraphs.map((p) => `<p>${escape(p).replace(/\n/g, "<br>")}</p>`).join("\n")}
 ${showcase}
 ${campaign.button_label && campaign.button_url ? emailButton(campaign.button_label, campaign.button_url) : ""}
-<p style="font-size:12px;color:#737373;margin-top:32px">You're getting this because you asked to hear from ${escape(storeName)} about new products and offers. <a style="color:#737373" href="${escape(unsubscribe)}">Unsubscribe</a></p>
+<p style="font-size:12px;color:#737373;margin-top:32px">You're getting this because you asked to hear from ${escape(storeName)} about new products and offers. <a style="color:#737373" href="${escape(unsubscribe)}">Unsubscribe</a>${address ? `<br>${escape(storeName)}, ${escape(address)}` : ""}</p>
 </div>`;
-  const productText = products.map((p) => `\n\n${p.name}${p.price != null ? ` (${money(p.price, p.currency)})` : ""}${p.tagline ? `\n${p.tagline}` : ""}\nShop now: ${p.url}`).join("");
+  const productText = products.map((p) => `\n\n${productLine(p)}`).join("");
   const text = `${paragraphs.join("\n\n")}${productText}${campaign.button_label && campaign.button_url ? `\n\n${campaign.button_label}: ${campaign.button_url}` : ""}
 
-You're getting this because you asked to hear from ${storeName} about new products and offers. Unsubscribe: ${unsubscribe}`;
+You're getting this because you asked to hear from ${storeName} about new products and offers. Unsubscribe: ${unsubscribe}${address ? `\n${storeName}, ${address}` : ""}`;
   return { subject: campaign.subject, html, text };
 }
 
@@ -182,14 +194,17 @@ async function audience(storeId: string): Promise<Recipient[]> {
   const people = await everyRow<Person>((from, to) => db.from("subscribers").select("id, email, unsubscribe_token, source, gift_product_id, storefront_id")
     .eq("store_id", storeId).eq("marketing_consent", true).is("unsubscribed_at", null).order("created_at").range(from, to), "Your subscribers could not be loaded.");
   if (!people.length) return [];
-  const [products, orders, bags, joined] = await Promise.all([
+  const [products, orders, bags, joined, blocked] = await Promise.all([
     everyRow<{ id: string; kind: string; storefront_id: string | null }>((from, to) => db.from("products").select("id, kind, storefront_id").eq("store_id", storeId).order("created_at").range(from, to), "Your products could not be loaded."),
     everyRow<Pick<Order, "email" | "kind" | "product_id" | "cart_snapshot">>((from, to) => db.from("orders").select("email, kind, product_id, cart_snapshot").eq("store_id", storeId).order("created_at").range(from, to), "Your orders could not be loaded."),
     everyRow<Pick<Checkout, "reminder_email" | "recovery_email" | "kind" | "product_id" | "cart_snapshot">>((from, to) => db.from("checkouts").select("reminder_email, recovery_email, kind, product_id, cart_snapshot")
       .eq("store_id", storeId).not("reminder_email", "is", null).order("created_at").range(from, to), "Your shoppers' bags could not be loaded."),
     everyRow<{ subscriber_id: string; storefront_id: string }>((from, to) => db.from("subscriber_storefronts").select("subscriber_id, storefront_id")
       .eq("store_id", storeId).not("confirmed_at", "is", null).order("subscriber_id").order("storefront_id").range(from, to), "Your subscribers could not be loaded."),
+    // Addresses that bounced or reported an email as spam are never written to again.
+    everyRow<{ email: string }>((from, to) => db.from("email_suppressions").select("email").eq("store_id", storeId).order("email").range(from, to), "Your subscribers could not be loaded."),
   ]);
+  const unreachable = new Set(blocked.map((row) => row.email));
   const productKinds = new Map(products.map((p) => [p.id, p.kind]));
   const productBrand = new Map(products.map((p) => [p.id, p.storefront_id ?? STANDALONE]));
   const storefrontKinds = new Map<string, Kinds>();
@@ -214,7 +229,7 @@ async function audience(storeId: string): Promise<Recipient[]> {
   const alsoOn = new Map<string, string[]>();
   for (const row of joined) alsoOn.set(row.subscriber_id, [...(alsoOn.get(row.subscriber_id) ?? []), row.storefront_id]);
 
-  return people.map((person) => {
+  return people.filter((person) => !unreachable.has(person.email.toLowerCase())).map((person) => {
     // Every shop they said yes to, the first one first.
     const shops = [...(person.storefront_id ? [person.storefront_id] : []), ...(alsoOn.get(person.id) ?? [])];
     const kinds: Kinds = new Set();
@@ -270,6 +285,27 @@ async function senderFor(campaign: EmailCampaign, storeName: string, storeId: st
   };
 }
 
+/**
+ * Which address each of the workspace's shops sends from, once shops send from their own domains; null while
+ * campaigns still leave from PodStore's address. A shop without a working address gets nothing to send with:
+ * there is no shared one to fall back on.
+ */
+async function ownSenders(storeId: string) {
+  if (!(await ownDomainSending())) return null;
+  const [senders, brands] = await Promise.all([listSenders(storeId), workspaceBrands(storeId)]);
+  const ready = senders.filter(senderReady);
+  // People added by hand belong to no storefront; with a single one, that is plainly who they hear from.
+  return (shop: string | null): EmailSender | null =>
+    ready.find((sender) => sender.storefront_id === shop) ?? (shop === null && brands.length === 1 && ready.length === 1 ? ready[0] : null);
+}
+/** For the campaigns page: whether own-domain sending is on, and which shops (or "standalone") can send. */
+export async function campaignSending(storeId: string): Promise<{ live: boolean; ready: string[] }> {
+  const senders = await ownSenders(storeId);
+  if (!senders) return { live: false, ready: [] };
+  return { live: true, ready: (await listSenders(storeId)).filter(senderReady).map((sender) => sender.storefront_id ?? STANDALONE) };
+}
+const NO_SENDER = "Marketing emails go out from your shop's own domain. Set one up under Email sender, then send this campaign.";
+
 async function findCampaign(id: unknown, storeId: string) {
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(400, "Choose a campaign.");
   const { data, error } = await getSupabase().from("email_campaigns").select("*").eq("id", id).eq("store_id", storeId).maybeSingle();
@@ -318,6 +354,12 @@ export async function sendTestCampaign(id: unknown, to: unknown, storeId: string
   const store = await getStore(storeId);
   const { id: shop, name } = (await senderFor(campaign, store.name, storeId))();
   const linked = tagCampaignLinks(campaign, await showcaseProducts(campaign.product_ids ?? [], storeId));
+  const own = await ownSenders(storeId);
+  if (own) {
+    const from = own(shop);
+    if (!from) throw new HttpError(409, NO_SENDER);
+    return deliverTest(from, to.trim(), buildCampaignEmail(linked.campaign, name, unsubscribeUrl("test", shop), linked.products, from.postal_address));
+  }
   const message = buildCampaignEmail(linked.campaign, name, unsubscribeUrl("test", shop), linked.products);
   const { error } = await resend.emails.send({
     from: `${senderName(name)} <orders@mail.veilcode.studio>`, replyTo: store.support_email || "support@veilcode.studio", to: to.trim(),
@@ -343,20 +385,48 @@ export async function sendCampaign(id: unknown, storeId: string) {
   const people = everyone.filter((person) => inAudience(person.segment, campaign.audience ?? null));
   const { resend, deployment } = mailer();
   // Outside production, only addresses on the allowlist are ever emailed.
-  const eligible = people.filter((p) => deployment.production || emailAllowed(p.email, deployment.emailAllowlist));
+  const reachable = people.filter((p) => deployment.production || emailAllowed(p.email, deployment.emailAllowlist));
+  const store = await getStore(storeId);
+  const sender = await senderFor(campaign, store.name, storeId);
+  const own = await ownSenders(storeId);
+  const eligible = own ? reachable.filter((p) => done.has(p.id) || own(sender(p.shops).id)) : reachable;
+  if (own && reachable.length && !eligible.length) throw new HttpError(409, NO_SENDER);
   const waiting = eligible.filter((p) => !done.has(p.id));
   if (!waiting.length && !done.size)
     throw new HttpError(409, campaign.audience
       ? "Nobody on the lists you chose can receive this yet. Choose another list, or wait for subscribers to confirm."
       : "Nobody can receive this yet. Subscribers appear here once they confirm they want your emails.");
   await db.from("email_campaigns").update({ status: "sending", recipients: eligible.length, updated_at: new Date().toISOString() }).eq("id", campaign.id).eq("store_id", storeId);
-  const [store, showcase] = await Promise.all([getStore(storeId), showcaseProducts(campaign.product_ids ?? [], storeId)]);
+  const showcase = await showcaseProducts(campaign.product_ids ?? [], storeId);
   const linked = tagCampaignLinks(campaign, showcase);
   const products = linked.products;
-  const sender = await senderFor(campaign, store.name, storeId);
   const app = getEnv().APP_URL;
   let sentNow = 0;
-  for (let start = 0; start < Math.min(waiting.length, PER_REQUEST); start += BATCH) {
+  /** Why some people are still waiting, when it is more than the time one press has. */
+  let held: string | undefined;
+  if (own) {
+    const allowance = new Map<string, number>(), refused = new Set<string>();
+    for (const from of new Set(waiting.flatMap((p) => own(sender(p.shops).id) ?? []))) allowance.set(from.id, await allowanceLeft(from));
+    await paced(waiting.slice(0, PER_REQUEST), (await marketingState()).perSecond, Date.now() + 45_000, async (person) => {
+      const { id: shop, name } = sender(person.shops), from = own(shop)!;
+      if (refused.has(from.id)) return true;
+      const left = allowance.get(from.id) ?? 0;
+      if (left <= 0) { held = "This shop has reached its sending limit for today. New domains start small so inboxes learn to trust them. Continue tomorrow."; return true; }
+      allowance.set(from.id, left - 1);
+      const message = buildCampaignEmail(linked.campaign, name, unsubscribeUrl(person.unsubscribe_token, shop), products, from.postal_address);
+      const result = await deliver(from, person, message, { campaign_id: campaign.id });
+      if (result === "later" || result === "stop") {
+        allowance.set(from.id, left);
+        held = result === "later" ? "The email service asked us to slow down. Continue in a few minutes." : "The email service refused this shop's emails. Check Email sender, then continue.";
+        if (result === "stop") refused.add(from.id);
+        return result === "stop";
+      }
+      // If this fails, email_sends still keeps a second copy from going out.
+      await db.from("email_campaign_sends").upsert([{ campaign_id: campaign.id, subscriber_id: person.id }], { onConflict: "campaign_id,subscriber_id", ignoreDuplicates: true });
+      sentNow++;
+      return true;
+    });
+  } else for (let start = 0; start < Math.min(waiting.length, PER_REQUEST); start += BATCH) {
     const group = waiting.slice(start, Math.min(start + BATCH, PER_REQUEST));
     const { error } = await resend.batch.send(group.map((person) => {
       const { id: shop, name } = sender(person.shops);
@@ -383,5 +453,5 @@ export async function sendCampaign(id: unknown, storeId: string) {
     status: remaining ? "sending" : "sent", sent_count: total, recipients: eligible.length,
     ...(remaining ? {} : { sent_at: new Date().toISOString() }), updated_at: new Date().toISOString(),
   }).eq("id", campaign.id).eq("store_id", storeId);
-  return { sentNow, total, remaining };
+  return { sentNow, total, remaining, ...(remaining && held ? { held } : {}) };
 }

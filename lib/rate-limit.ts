@@ -22,6 +22,7 @@ export const LIMITS = {
   "supplier-lookup": { limit: 60, windowSeconds: 60 },
   "pinterest-research": { limit: 40, windowSeconds: 60 },
   "pinterest-publish": { limit: 20, windowSeconds: 60 },
+  "email-test": { limit: 20, windowSeconds: 3600 },
 } as const;
 export type LimitName = keyof typeof LIMITS;
 
