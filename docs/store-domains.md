@@ -41,7 +41,7 @@ Search first uses the combined Registrar search endpoint. Its negative result ca
 1. Choose the product and enter a hostname without a URL scheme or path.
 2. The server reserves a unique hostname/product mapping before adding it to Vercel. Preview assignments explicitly target the staging branch; existing assignments are never forcibly moved.
 3. Add the DNS values displayed by the provider. Preserve existing email/DNS records.
-4. Check connection. Activation requires provider ownership verification, correct DNS, and an unexpired matching certificate in the Vercel team. If certificate discovery is unavailable the domain stays pending.
+4. Check connection. Activation requires provider ownership verification, correct DNS, and a successful HTTPS connection to the address, which only works with a valid certificate. Until then the domain stays pending. The check needs no account-wide access, so a token limited to this project can connect domains; buying domains and adding DNS records automatically act on the whole team and need a team token.
 5. Published products resolve at the domain root. Drafts remain private on the platform. A domain change does not reconfigure transactional email, webhooks, OAuth, or owner login.
 
 If provisioning times out, the pending row is retained for reconciliation. Check connection before retrying. A failed initial add can be removed and retried; removing a pending row with no provider assignment is safe. Removal disables routing first, removes only the matching environment's project assignment, and then removes the mapping. It never cancels registration or changes the customer's DNS zone.

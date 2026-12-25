@@ -190,12 +190,16 @@ describe("domain provider verification", () => {
   });
   it("does not activate until a valid certificate exists and shows provider DNS values", async () => {
     const { domain } = seedDomain("pending");
-    respond(assigned); respond(configured); respond({ certs: [] });
+    respond(assigned); respond(configured); vi.mocked(fetch).mockRejectedValueOnce(new TypeError("certificate not ready"));
     const pending = await checkDomain(domain.id);
     expect(pending.status).toBe("pending");
     expect(pending.verification).toContainEqual({ type: "A", name: "mybrand.com", value: "192.0.2.20" });
-    respond(assigned); respond(configured); respond({ certs: [{ cns: ["mybrand.com"], expiresAt: Date.now() + 86400_000 }] });
+    respond(assigned); respond(configured); respond({}, 404);
     expect((await checkDomain(domain.id)).status).toBe("active");
+    expect(vi.mocked(fetch).mock.calls.at(-1)).toMatchObject(["https://mybrand.com/", { method: "HEAD", redirect: "manual" }]);
+    // Only this project's own endpoints are used, and the token never goes to the shop's address.
+    expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes("/certs"))).toBe(false);
+    expect(vi.mocked(fetch).mock.calls.at(-1)?.[1]).not.toHaveProperty("headers");
   });
   it("deactivates when DNS is no longer configured", async () => {
     const { domain } = seedDomain();
@@ -208,7 +212,7 @@ describe("domain provider verification", () => {
     respond(assigned);
     await expect(checkDomain(domain.id)).rejects.toMatchObject({ status: 409 });
     state.store_domains = [];
-    respond({ id: "project-test" }); respond({ ...assigned, gitBranch: "staging" }); respond({ ...assigned, gitBranch: "staging" }); respond(configured); respond({ certs: [] });
+    respond({ id: "project-test" }); respond({ ...assigned, gitBranch: "staging" }); respond({ ...assigned, gitBranch: "staging" }); respond(configured); vi.mocked(fetch).mockRejectedValueOnce(new TypeError("certificate not ready"));
     await connectDomain(product.id, "mybrand.com");
     const options = vi.mocked(fetch).mock.calls[2][1];
     expect(JSON.parse(options?.body as string)).toEqual({ name: "mybrand.com", gitBranch: "staging" });
