@@ -1168,6 +1168,7 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
     const automation = state.email_automations.find((row) => row.id === args.p_automation_id && row.store_id === args.p_store_id);
     if (!automation) return { data: null, error: { code: "P0002", message: "Automation not found" } };
     automation.stop_on_purchase = args.p_stop_on_purchase;
+    automation.updated_at = new Date().toISOString();
     state.email_automation_steps = [
       ...state.email_automation_steps.filter((row) => row.automation_id !== automation.id),
       ...(args.p_steps as Row[]).map((step, position) => ({ ...step, position, store_id: args.p_store_id, automation_id: automation.id })),
