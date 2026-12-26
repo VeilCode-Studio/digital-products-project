@@ -13,6 +13,7 @@ import { emailButton } from "./email-button";
 import { bounceDomain, createIdentity, deleteIdentity, getIdentity, marketingState, sesConfig, SesError, type SesIdentity } from "./ses";
 import { OWN_SHOP, PAUSE_TEXT, type EmailSender, type PauseReason, type SenderRecord } from "./email-automations-shared";
 import type { StoreDomain } from "./domain-types";
+import { ORDERS_EMAIL } from "./platform-email";
 
 // Each shop's own sending address (/admin/email-sender). Marketing emails only ever leave from a verified
 // subdomain of a domain the shop has connected: hello@mail.brand.com for brand.com. A subdomain keeps clear
@@ -313,7 +314,7 @@ async function tellOwner(sender: EmailSender, reason: PauseReason) {
   const link = new URL("/admin/email-sender", env.APP_URL).toString(), address = senderAddress(sender);
   const subject = `Marketing emails from ${sender.from_name} are paused`;
   await new Resend(env.RESEND_API_KEY).emails.send({
-    from: "PodStore <orders@mail.veilcode.studio>", to: email,
+    from: `PodStore <${ORDERS_EMAIL}>`, to: email,
     subject: deployment.production ? subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${subject}`,
     text: `We paused marketing emails from ${address}.\n\n${PAUSE_TEXT[reason]}\n\nNobody misses anything: automations carry on from where they stopped. Order emails are not affected.\n\n${link}`,
     html: `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#171717;max-width:560px"><p>We paused marketing emails from <strong>${escape(address)}</strong>.</p><p>${escape(PAUSE_TEXT[reason])}</p><p>Automations carry on from where they stopped once sending is back on. Order emails are not affected.</p>${emailButton("Open Email senders", link)}</div>`,

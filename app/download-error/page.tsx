@@ -3,6 +3,7 @@ import { cache } from "react";
 import { Clock } from "lucide-react";
 import { ShopMailPage } from "@/components/shop-mail-page";
 import { shopFromLink, shopPageMetadata } from "@/lib/shop-identity";
+import { SUPPORT_EMAIL } from "@/lib/platform-email";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,6 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   return shopPageMetadata(await shopFor(searchParams), "Download link unavailable");
 }
 
-const PODSTORE_SUPPORT = "support@veilcode.studio";
 
 /** Where a used-up or expired download link leads, dressed as the shop it was bought from. */
 export default async function DownloadError({ searchParams }: Props) {
@@ -22,7 +22,7 @@ export default async function DownloadError({ searchParams }: Props) {
     <main className="delivery-page">
       <p className="studio">PodStore</p>
       <h1>This link has expired or reached its download limit.</h1>
-      <p>Email <a href={`mailto:${PODSTORE_SUPPORT}`}>{PODSTORE_SUPPORT}</a> with your purchase email and we&apos;ll send a fresh one.</p>
+      <p>Email <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with your purchase email and we&apos;ll send a fresh one.</p>
     </main>
   );
   return (

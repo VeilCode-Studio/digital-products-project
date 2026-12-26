@@ -8,6 +8,7 @@ import { getDeployment, getEnv } from "./env";
 import { emailAllowed } from "./deployment-rules";
 import type { Product } from "./products";
 import { MAX_DOWNLOADS, TOKEN_LIFETIME_DAYS } from "./tokens";
+import { ORDERS_EMAIL, SUPPORT_EMAIL } from "./platform-email";
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => ({
@@ -73,8 +74,8 @@ export async function sendDeliveryEmail(input: {
   const message = buildDeliveryEmail(input.product, input.token, shop);
   const resend = new Resend(env.RESEND_API_KEY);
   const { data, error } = await resend.emails.send({
-    from: `${shop ? senderName(shop.name) : "PodStore"} <orders@mail.veilcode.studio>`,
-    replyTo: shop?.supportEmail || "support@veilcode.studio",
+    from: `${shop ? senderName(shop.name) : "PodStore"} <${ORDERS_EMAIL}>`,
+    replyTo: shop?.supportEmail || SUPPORT_EMAIL,
     to: input.email,
     ...message,
     subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,

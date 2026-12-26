@@ -8,11 +8,12 @@ import type { CatalogProduct, Store } from "@/lib/catalog.types";
 import { formatMoney } from "@/lib/store-config";
 import { LEGAL_KINDS, LEGAL_TITLES } from "@/lib/site-legal";
 import { Monogram } from "./monogram";
+import { SUPPORT_EMAIL } from "@/lib/platform-email";
 
 // The studio's shared page furniture: header, footer and product tile, used by the homepage and product pages.
 // Styles live in app/studio.css under the .vc root.
 
-export const SUPPORT_FALLBACK = "support@veilcode.studio";
+export const SUPPORT_FALLBACK = SUPPORT_EMAIL;
 
 /** Cover served through next/image at a versioned path, so it is resized and converted for each screen. */
 export const coverSrc = (product: CatalogProduct) => `/api/products/${encodeURIComponent(product.id)}/cover/${product.revision}`;

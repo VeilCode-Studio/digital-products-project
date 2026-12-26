@@ -13,6 +13,7 @@ import { emailButton } from "./email-button";
 import { shopEmail } from "./shop-email";
 import { ownStorefront, shopIdentity, type ShopIdentity } from "./shop-identity";
 import { buildConfirmEmail } from "./subscription-email";
+import { ORDERS_EMAIL, SUPPORT_EMAIL } from "./platform-email";
 
 // The email list. A visitor leaves an email for a free download the owner picks (stores.gift_product_id);
 // the download link arrives by email, so every address on the list is real. Marketing emails are a
@@ -131,7 +132,7 @@ async function sendGiftEmail(subscriber: Subscriber, gift: Gift, token: string, 
   const oneClick = new URL("/api/unsubscribe", env.APP_URL);
   oneClick.searchParams.set("token", subscriber.unsubscribe_token);
   const { data, error } = await new Resend(env.RESEND_API_KEY).emails.send({
-    from: `${shop ? senderName(shop.name) : "PodStore"} <orders@mail.veilcode.studio>`, replyTo: shop?.supportEmail || "support@veilcode.studio", to: subscriber.email,
+    from: `${shop ? senderName(shop.name) : "PodStore"} <${ORDERS_EMAIL}>`, replyTo: shop?.supportEmail || SUPPORT_EMAIL, to: subscriber.email,
     ...message,
     subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,
     // One-click unsubscribe (RFC 8058), which Gmail and Yahoo expect from senders of marketing mail.
@@ -278,7 +279,7 @@ async function sendConfirmEmail(subscriber: Subscriber, token: string, storefron
   confirm.searchParams.set("shop", shop.id);
   const message = buildConfirmEmail(shop, subscriber.email, confirm.toString(), CONFIRM_LIFETIME_DAYS);
   const { data, error } = await new Resend(env.RESEND_API_KEY).emails.send({
-    from: `${senderName(shop.name)} <orders@mail.veilcode.studio>`, replyTo: shop.supportEmail || "support@veilcode.studio", to: subscriber.email,
+    from: `${senderName(shop.name)} <${ORDERS_EMAIL}>`, replyTo: shop.supportEmail || SUPPORT_EMAIL, to: subscriber.email,
     ...message,
     subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,
   }, { idempotencyKey: `newsletter-${subscriber.id}-${hashToken(token).slice(0, 16)}`, signal: AbortSignal.timeout(15_000) });
