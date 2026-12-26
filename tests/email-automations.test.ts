@@ -268,6 +268,33 @@ describe("a welcome series", () => {
     expect((await automations({ action: "save", shop: front.id, steps: [step({ previewText: "x".repeat(151) })] })).status).toBe(400);
   });
 
+  it("answers a draft saving itself with only what changed, and still names what is wrong", async () => {
+    const { front } = shop();
+    const whole = step(), gone = step({ discountCode: "NOPE" }), file = step({ fileProductId: "prod_missing" });
+    await automations({ action: "save", shop: front.id, steps: [whole] });
+    const { status, body } = await automations({ action: "save", shop: front.id, steps: [{ ...whole, subject: "New subject" }, gone, file], quiet: true });
+    expect(status).toBe(200);
+    expect(body.automation).toBeUndefined();
+    expect(body.saved).toMatchObject({ enabled: false, problems: { [whole.id]: null, [gone.id]: "The code NOPE no longer exists.", [file.id]: "The file it sends is no longer available." } });
+    expect(Date.parse(body.saved.updatedAt)).toBeGreaterThan(0);
+    // The full read agrees with what was stored.
+    const again = await automations({ action: "save", shop: front.id, steps: [{ ...whole, subject: "New subject" }, gone, file] });
+    expect(again.body.automation.steps.map((s: { subject: string; problem: string | null }) => [s.subject, s.problem])[0]).toEqual(["New subject", null]);
+    expect(again.body.automation.steps[1].problem).toBe("The code NOPE no longer exists.");
+  });
+
+  it("caps runaway saves and previews without stopping normal work", async () => {
+    const { front } = shop(), steps = [step()];
+    for (const [action, limit] of [["save", 120], ["preview", 240]] as const) {
+      const ask = () => automations({ action, shop: front.id, steps, step: steps[0], quiet: true });
+      state.rateLimitHits.clear();
+      expect((await ask()).status).toBe(200);
+      for (const key of state.rateLimitHits.keys()) state.rateLimitHits.set(key, limit - 1);
+      expect((await ask()).status).toBe(200);
+      expect((await ask()).status).toBe(429);
+    }
+  });
+
   it("reads typed marks back as they were typed", () => {
     for (const typed of ["2 * 3 * 4", "my_shop_name", "C++ and ++", "a ~~ b", "\\ [x](https://a.example)", "- not a list", "1. not a list", "## no"]) {
       const kept = literalLine(literal(typed));

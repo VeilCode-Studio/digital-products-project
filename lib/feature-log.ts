@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Lighter auto-save and previews for email automations", area: "Platform", added: "2026-12-26", href: "/admin/automations",
+    summary: "Drafts save themselves two seconds after the last change and previews refresh after a short pause, each with far fewer database lookups. A generous limit per workspace stops a faulty browser tab from flooding the system." },
   { name: "Marketing menu in the sidebar", area: "Grow", added: "2026-12-26", href: "/admin/campaigns",
     summary: "Campaigns, Subscribers, Automations and Email senders now sit together under one Marketing heading that opens and folds. Email previews show an outline while they load and switch instantly afterwards, and scrollbars across the dashboard are slimmer and fainter." },
   { name: "Email automations: sequence, editor and preview side by side", area: "Grow", added: "2026-12-26", href: "/admin/automations",

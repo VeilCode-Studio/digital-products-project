@@ -23,6 +23,9 @@ export const LIMITS = {
   "pinterest-research": { limit: 40, windowSeconds: 60 },
   "pinterest-publish": { limit: 20, windowSeconds: 60 },
   "email-test": { limit: 20, windowSeconds: 3600 },
+  // Per workspace, and far above what a team writing at full speed uses: these stop a runaway tab.
+  "email-save": { limit: 120, windowSeconds: 60 },
+  "email-preview": { limit: 240, windowSeconds: 60 },
 } as const;
 export type LimitName = keyof typeof LIMITS;
 

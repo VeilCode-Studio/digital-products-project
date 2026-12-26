@@ -35,11 +35,14 @@ export type Ingredients = {
   codes: Map<string, { usable: boolean; label: string }>;
 };
 
-export async function ingredients(storeId: string, productIds: string[]): Promise<Ingredients> {
+/** Only what these emails mention is looked up, so a plain email costs nothing. */
+export async function ingredients(storeId: string, steps: Pick<StepContent, "product_id" | "discount_code" | "file_product_id">[]): Promise<Ingredients> {
+  const chosen = (key: "product_id" | "file_product_id") => [...new Set(steps.flatMap((s) => s[key] ?? []))];
+  const products = chosen("product_id"), files = chosen("file_product_id");
   const [live, digital, codes] = await Promise.all([
-    showcaseProducts(productIds, storeId),
-    getSupabase().from("products").select("*").eq("store_id", storeId).eq("kind", "digital").not("storage_path", "is", null).is("deleted_at", null),
-    listDiscountCodes(storeId),
+    products.length ? showcaseProducts(products, storeId) : [],
+    files.length ? getSupabase().from("products").select("*").eq("store_id", storeId).eq("kind", "digital").in("id", files).not("storage_path", "is", null).is("deleted_at", null) : { data: [], error: null },
+    steps.some((s) => s.discount_code) ? listDiscountCodes(storeId) : [],
   ]);
   if (digital.error) throw new HttpError(503, "Your products could not be loaded.");
   return {
@@ -109,7 +112,6 @@ async function stepsOf(automationId: string): Promise<AutomationStep[]> {
   if (error) throw new HttpError(503, "Your automations could not be loaded.");
   return (data ?? []) as AutomationStep[];
 }
-const productIdsOf = (steps: Pick<AutomationStep, "product_id">[]) => [...new Set(steps.flatMap((s) => (s.product_id ? [s.product_id] : [])))];
 
 /** A shop's welcome series for the admin page, or null when it has none yet. */
 export async function automationView(storeId: string, storefrontId: string | null): Promise<AutomationView | null> {
@@ -119,7 +121,7 @@ export async function automationView(storeId: string, storefrontId: string | nul
   const people = async (status: EmailEnrolment["status"]) =>
     (await db.from("email_enrolments").select("id", { count: "exact", head: true }).eq("automation_id", automation.id).eq("status", status)).count ?? 0;
   const [has, active, finished, sent] = await Promise.all([
-    ingredients(storeId, productIdsOf(steps)), people("active"), people("finished"),
+    ingredients(storeId, steps), people("active"), people("finished"),
     Promise.all(steps.map(async (step) => (await db.from("email_sends").select("id", { count: "exact", head: true }).eq("step_id", step.id).neq("status", "failed")).count ?? 0)),
   ]);
   return {
@@ -171,7 +173,7 @@ export async function saveAutomation(body: Record<string, unknown>, storeId: str
   let automation = await findAutomation(storeId, storefrontId);
   if (automation?.enabled) {
     if (!steps.length) throw new HttpError(409, "Switch the series off before removing its last email.");
-    const has = await ingredients(storeId, productIdsOf(steps));
+    const has = await ingredients(storeId, steps);
     steps.forEach((step, i) => { const problem = stepProblem(step, has); if (problem) throw new HttpError(409, `Email ${i + 1}: ${problem}`); });
   }
   if (!automation) {
@@ -182,6 +184,15 @@ export async function saveAutomation(body: Record<string, unknown>, storeId: str
   }
   const { error } = await getSupabase().rpc("save_email_automation", { p_store_id: storeId, p_automation_id: automation.id, p_stop_on_purchase: body.stopOnPurchase === true, p_steps: steps });
   if (error) throw new HttpError(503, "The series could not be saved.");
+  return { automation, steps };
+}
+
+/** What a draft that saves itself needs to hear back; the page already has the rest, such as the counts. */
+export async function savedSummary({ automation, steps }: Awaited<ReturnType<typeof saveAutomation>>, storeId: string) {
+  const [has, now] = await Promise.all([ingredients(storeId, steps), getSupabase().from("email_automations").select("enabled, updated_at").eq("id", automation.id).eq("store_id", storeId).maybeSingle()]);
+  const row = now.data as Pick<EmailAutomation, "enabled" | "updated_at"> | null;
+  if (now.error || !row) throw new HttpError(503, "Your automations could not be loaded.");
+  return { enabled: row.enabled, updatedAt: row.updated_at, problems: Object.fromEntries(steps.map((s) => [s.id, stepProblem(s, has)])) };
 }
 
 export async function switchAutomation(body: Record<string, unknown>, storeId: string) {
@@ -195,19 +206,32 @@ export async function switchAutomation(body: Record<string, unknown>, storeId: s
     const paused = sender?.status === "paused";
     if (!senderReady(sender)) throw new HttpError(409, paused ? "Sending is paused for this shop. Open Email senders to see why." : "This shop needs its own verified domain before it can send. Set it up under Email senders.");
     if (!steps.length) throw new HttpError(409, "Add at least one email first.");
-    const has = await ingredients(storeId, productIdsOf(steps));
+    const has = await ingredients(storeId, steps);
     steps.forEach((step, i) => { const problem = stepProblem(step, has); if (problem) throw new HttpError(409, `Email ${i + 1}: ${problem}`); });
   }
   const { error } = await getSupabase().from("email_automations").update({ enabled: body.enabled === true, updated_at: new Date().toISOString() }).eq("id", automation.id).eq("store_id", storeId);
   if (error) throw new HttpError(503, "The series could not be changed.");
 }
 
+// The live preview is drawn after every pause in typing, and a shop's name and logo hardly ever change.
+const SHOP_KEPT_MS = 30_000;
+const shops = new Map<string, { at: number; shop: ReturnType<typeof shopIdentity> }>();
+function rememberedShop(storeId: string, storefrontId: string | null) {
+  const key = `${storeId}:${storefrontId}`, kept = shops.get(key);
+  if (kept && Date.now() - kept.at < SHOP_KEPT_MS) return kept.shop;
+  if (shops.size >= 500) shops.clear();
+  const shop = shopIdentity(storeId, storefrontId);
+  shops.set(key, { at: Date.now(), shop });
+  shop.catch(() => shops.delete(key));
+  return shop;
+}
+
 /** The email being edited as its subscribers would see it. The links are examples. */
-export async function previewStep(body: Record<string, unknown>, storeId: string): Promise<Message> {
+export async function previewStep(body: Record<string, unknown>, storeId: string, shopOf: (storeId: string, storefrontId: string | null) => ReturnType<typeof shopIdentity> = rememberedShop): Promise<Message> {
   await requireApp(storeId, "email_automations");
   const storefrontId = await ownShop(body.shop, storeId);
   const step = parseStep(body.step, "This email", true);
-  const [shop, sender, has] = await Promise.all([shopIdentity(storeId, storefrontId), findSender(storeId, storefrontId), ingredients(storeId, productIdsOf([step]))]);
+  const [shop, sender, has] = await Promise.all([shopOf(storeId, storefrontId), findSender(storeId, storefrontId), ingredients(storeId, [step])]);
   return buildAutomationEmail(step, shop, has, {
     unsubscribe: unsubscribeUrl("test", shop.id), postalAddress: sender?.postal_address ?? "Your postal address appears here",
     fileUrl: step.file_product_id ? shop.url ?? getEnv().APP_URL : null,
@@ -221,7 +245,7 @@ export async function testStep(body: Record<string, unknown>, to: string | undef
   const storefrontId = await ownShop(body.shop, storeId);
   const sender = await findSender(storeId, storefrontId);
   if (!senderReady(sender)) throw new HttpError(409, "Tests are sent from this shop's own domain too, so set that up under Email senders first.");
-  await deliverTest(sender, to, await previewStep(body, storeId));
+  await deliverTest(sender, to, await previewStep(body, storeId, shopIdentity));
   return step;
 }
 
@@ -273,7 +297,7 @@ async function loadSeries(automationId: string, allowances: Map<string, { left: 
   const sender = await findSender(automation.store_id, automation.storefront_id);
   if (!senderReady(sender)) return null;
   const steps = await stepsOf(automation.id);
-  const [shop, has] = await Promise.all([shopIdentity(automation.store_id, automation.storefront_id), ingredients(automation.store_id, productIdsOf(steps))]);
+  const [shop, has] = await Promise.all([shopIdentity(automation.store_id, automation.storefront_id), ingredients(automation.store_id, steps)]);
   if (!allowances.has(sender.id)) allowances.set(sender.id, { left: await allowanceLeft(sender) });
   return { automation, steps, sender, shop, has, allowance: allowances.get(sender.id)! };
 }

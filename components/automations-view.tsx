@@ -112,7 +112,7 @@ function Preview({ shop, step, others, senderHref, addressMissing }: { shop: str
         setDrawn((all) => ({ ...Object.fromEntries(Object.entries(all).slice(-30)), [next]: drawing }));
         setLast((all) => ({ ...all, [step.id]: drawing }));
       } catch { if (!control.signal.aborted) setFailed((all) => [...all, next]); }
-    }, typing || next !== key ? 450 : 0);
+    }, typing ? 900 : next !== key ? 450 : 0);
     return () => { control.abort(); clearTimeout(timer); };
   }, [shop, next, key, typing]);
   return (
@@ -162,6 +162,7 @@ export function AutomationsView({ data }: { data: AutomationsData }) {
   const words = (text: string, step: StepDraft) => fillText(text, shopName, step.discountCode);
   const startsAt = (index: number) => steps.slice(0, index).reduce((sum, s) => sum + s.delayMinutes, 0);
   const problemOf = (id: string) => saved?.steps.find((v) => v.id === id)?.problem ?? null;
+  const sentCount = (id: string) => saved?.steps.find((v) => v.id === id)?.sent ?? 0;
 
   const requirements: Requirement[] = [
     { done: ready, label: sender?.status === "paused" ? "Get this shop sending again" : "Verify this shop's sending domain", detail: ready ? sender!.address : sender?.status === "paused" ? "Sending is paused for this shop." : sender ? `${sender.address} isn't verified yet.` : `${shopName} sends from its own domain, so shoppers recognise it.`, href: setupHref, action: sender?.status === "paused" ? "See why" : sender ? "Finish set-up" : data.hasDomain ? "Set up sender" : "Open Domains" },
@@ -175,15 +176,21 @@ export function AutomationsView({ data }: { data: AutomationsData }) {
   // Saving. A draft saves itself a moment after each change; a live series waits for Save changes, so nobody
   // is ever sent half a sentence.
   const busy = useRef<Promise<unknown>>(Promise.resolve());
-  const send = async () => {
-    const task = call({ action: "save", shop: data.shop, steps, stopOnPurchase });
+  const send = async (quiet = false) => {
+    // A draft saving itself only hears what may have changed; the first save, and any by hand, reads it all back.
+    const short = quiet && !!saved;
+    const task = call<{ automation: AutomationView; saved?: { enabled: boolean; updatedAt: string; problems: Record<string, string | null> } }>({ action: "save", shop: data.shop, steps, stopOnPurchase, quiet: short });
     busy.current = task.catch(() => null);
-    const { automation } = await task;
+    const done = await task;
+    const automation = done.saved ? {
+      ...saved!, enabled: done.saved.enabled, updatedAt: done.saved.updatedAt, stopOnPurchase,
+      steps: steps.map((s) => ({ ...s, sent: sentCount(s.id), problem: done.saved!.problems[s.id] ?? null })),
+    } : done.automation;
     recent.set(data.shop, automation); setSaved(automation); setSavedKey(key); setFailure(null);
   };
   const save = async (quiet = false) => {
     setPending("save");
-    try { await send(); if (!quiet) toast.success("Changes saved", { description: "Emails sent from now on use them." }); }
+    try { await send(quiet); if (!quiet) toast.success("Changes saved", { description: "Emails sent from now on use them." }); }
     catch (error) { const message = (error as Error).message; setFailure({ key, message }); if (!quiet) toast.error(message); }
     setPending(null);
   };
@@ -192,10 +199,10 @@ export function AutomationsView({ data }: { data: AutomationsData }) {
   const waiting = dirty && !enabled && !pending && failure?.key !== key;
   useEffect(() => {
     if (!waiting) return;
-    const timer = setTimeout(() => void autosave.current(true), 800);
+    const timer = setTimeout(() => void autosave.current(true), 2000);
     return () => clearTimeout(timer);
   }, [waiting, key]);
-  // Leaving for another page inside a second of the last change still saves it.
+  // Leaving for another page moments after the last change still saves it.
   useEffect(() => () => {
     const { dirty: unsaved, enabled: live, ...rest } = latest.current;
     if (!unsaved || live) return;
@@ -265,7 +272,6 @@ export function AutomationsView({ data }: { data: AutomationsData }) {
   const delay = open ? splitDelay(open.delayMinutes) : null, shownUnit = delay?.value ? delay.unit : unit;
   const hasExtras = !!(open && (open.productId || open.discountCode || open.fileProductId)), extrasOpen = !!open && (extras[open.id] ?? hasExtras);
   const failed = dirty && failure?.key === key ? failure.message : null;
-  const sentCount = (id: string) => saved?.steps.find((v) => v.id === id)?.sent ?? 0;
   const status = enabled ? (ready && data.service === "live" ? "Live" : "On hold") : "Draft";
   const banner = sender?.status === "paused" ? "Sending is paused for this shop. You can edit and save this series."
     : data.service !== "live" ? "Sending is awaiting platform approval. You can edit and save this series."
