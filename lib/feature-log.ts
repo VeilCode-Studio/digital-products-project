@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Email automations: sequence, editor and preview side by side", area: "Grow", added: "2026-12-26", href: "/admin/automations",
+    summary: "The welcome series now shows its sequence, the email you are writing and a live preview next to each other. Format the text with bold, headings, lists and links, choose the preview text inboxes show after the subject, and insert the shop name or discount code from a menu. Drafts save themselves; a series that is already on waits for Save changes. Before you activate, one list shows exactly what is still missing." },
   { name: "Email set-up keeps your shop online", area: "Grow", added: "2026-12-25", href: "/admin/email-sender",
     summary: "Some shops are only online through a catch-all DNS record, which stops working for them once email records are added. PodStore now spots this and adds the shop's own website record first, or shows it at the top of the list when you add records yourself." },
   { name: "Domains: one list with a details panel", area: "Setup", added: "2026-12-25", href: "/admin/domains",

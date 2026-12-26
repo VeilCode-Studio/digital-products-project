@@ -6,6 +6,7 @@ import { HttpError, validHttps } from "./http";
 import { requireApp, appInstalled } from "./workspace-apps";
 import { shopIdentity, type ShopIdentity } from "./shop-identity";
 import { EMAIL_SANS, escapeHtml, shopEmail } from "./shop-email";
+import { bodyEmailHtml, bodyText, parseBody } from "./email-rich-text";
 import { emailButton } from "./email-button";
 import { hashToken, issueToken, MAX_DOWNLOADS, TOKEN_LIFETIME_DAYS } from "./tokens";
 import { productCard, productLine, showcaseProducts, tagCampaignLinks, workspaceBrands, type ShowcaseProduct } from "./campaigns";
@@ -16,7 +17,7 @@ import { marketingState } from "./ses";
 import { allowanceLeft, deliver, deliverTest, mayEmail, paced, suppressedEmails, type Message } from "./marketing-send";
 import { STORE_UUID } from "./storefront-paths";
 import {
-  BODY_LIMIT, fillText, MAX_DELAY_MINUTES, MAX_STEPS, OWN_SHOP, SUBJECT_LIMIT,
+  BODY_LIMIT, fillText, MAX_DELAY_MINUTES, MAX_STEPS, OWN_SHOP, PREVIEW_LIMIT, SUBJECT_LIMIT,
   type AutomationStep, type EmailAutomation, type EmailEnrolment, type EmailSend, type EmailSender, type StepDraft,
 } from "./email-automations-shared";
 import type { CatalogProduct } from "./catalog.types";
@@ -27,7 +28,7 @@ import type { Order } from "./database.types";
 // minutes sends whatever has come due from the shop's own address. Nothing is sent to anyone who hasn't
 // agreed, has unsubscribed, bounced or complained, and nobody ever goes through a series twice.
 
-type StepContent = Pick<AutomationStep, "subject" | "body" | "button_label" | "button_url" | "product_id" | "discount_code" | "file_product_id">;
+type StepContent = Pick<AutomationStep, "subject" | "preview_text" | "body" | "button_label" | "button_url" | "product_id" | "discount_code" | "file_product_id">;
 /** What the emails of one workspace can use: live products, files to give away, codes that work. */
 export type Ingredients = {
   products: Map<string, ShowcaseProduct>; files: Map<string, string>;
@@ -55,9 +56,10 @@ export function stepProblem(step: StepContent, has: Ingredients): string | null 
     if (!code) return `The code ${step.discount_code} no longer exists.`;
     if (!code.usable) return `The code ${step.discount_code} has expired or is switched off.`;
   }
-  if (step.body.includes("{code}") || step.subject.includes("{code}")) { if (!step.discount_code) return "It mentions {code}, but no discount code is chosen."; }
+  if ([step.body, step.subject, step.preview_text].some((part) => part?.includes("{code}"))) { if (!step.discount_code) return "It mentions {code}, but no discount code is chosen."; }
   if (step.product_id && !has.products.has(step.product_id)) return "The product it shows isn't published any more.";
   if (step.file_product_id && !has.files.has(step.file_product_id)) return "The file it sends is no longer available.";
+  if (!step.button_label !== !step.button_url) return `The button needs ${step.button_label ? "a link" : "some text"}.`;
   if (/\[Write [^\]]*\]/.test(step.body)) return "It still has a [Write …] part for you to fill in.";
   return null;
 }
@@ -65,18 +67,19 @@ export function stepProblem(step: StepContent, has: Ingredients): string | null 
 /** One automation email in the shop's own look. `fileUrl` is the person's private link. */
 export function buildAutomationEmail(step: StepContent, shop: ShopIdentity, has: Ingredients, { unsubscribe, postalAddress, fileUrl }: { unsubscribe: string; postalAddress: string; fileUrl: string | null }): Message {
   const code = step.discount_code, offer = code ? has.codes.get(code) : null;
-  const subject = fillText(step.subject, shop.name, code), body = fillText(step.body, shop.name, code);
+  const fill = (text: string) => fillText(text, shop.name, code), subject = fill(step.subject);
+  const blocks = parseBody(step.body), paragraphs = bodyText(blocks, fill);
   const picked = step.product_id ? has.products.get(step.product_id) : undefined;
   const linked = tagCampaignLinks({ subject, button_url: step.button_url }, picked ? [picked] : []);
   const product = linked.products[0], buttonUrl = linked.campaign.button_url;
-  const paragraphs = body.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
   const file = step.file_product_id ? has.files.get(step.file_product_id) : null;
   const address = postalAddress.split("\n").join(", ");
   const why = `You're getting this because you signed up to hear from ${shop.name}.`;
   const html = shopEmail(shop, {
-    title: subject, heading: subject, preheader: (paragraphs.find((p) => p.length > 12) ?? paragraphs[0] ?? "").replace(/\s+/g, " ").slice(0, 120),
+    title: subject, heading: subject, whole: true,
+    preheader: step.preview_text ? fill(step.preview_text) : (paragraphs.find((p) => p.length > 12) ?? paragraphs[0] ?? "").replace(/\s+/g, " ").slice(0, 120),
     body: [
-      ...paragraphs.map((p) => `<p style="margin:0 0 16px">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`),
+      bodyEmailHtml(blocks, fill),
       code ? `<table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0" style="margin:8px 0 20px"><tr><td align="center" bgcolor="#fafaf9" style="background-color:#fafaf9;border:1px dashed #a8a29e;border-radius:12px;padding:18px 16px;font-family:${EMAIL_SANS};text-align:center">${offer ? `<span style="display:block;font-size:14px;line-height:20px;color:#525252">${escapeHtml(offer.label)} with code</span>` : ""}<strong style="font-size:22px;line-height:30px;letter-spacing:1px;color:#171717">${escapeHtml(code)}</strong></td></tr></table>` : "",
       file && fileUrl ? `${emailButton("Download it now", fileUrl, { color: shop.accent })}<p style="margin:0 0 16px;font-size:14px;line-height:22px">${escapeHtml(file)}. This link works for ${TOKEN_LIFETIME_DAYS} days and up to ${MAX_DOWNLOADS} downloads.</p>` : "",
       product ? productCard(product, shop.accent) : "",
@@ -93,7 +96,7 @@ export function buildAutomationEmail(step: StepContent, shop: ShopIdentity, has:
 }
 
 export type StepView = StepDraft & { sent: number; problem: string | null };
-export type AutomationView = { enabled: boolean; stopOnPurchase: boolean; steps: StepView[]; active: number; finished: number };
+export type AutomationView = { enabled: boolean; stopOnPurchase: boolean; steps: StepView[]; active: number; finished: number; updatedAt: string };
 
 async function findAutomation(storeId: string, storefrontId: string | null): Promise<EmailAutomation | null> {
   const query = getSupabase().from("email_automations").select("*").eq("store_id", storeId).eq("trigger", "signup");
@@ -120,9 +123,9 @@ export async function automationView(storeId: string, storefrontId: string | nul
     Promise.all(steps.map(async (step) => (await db.from("email_sends").select("id", { count: "exact", head: true }).eq("step_id", step.id).neq("status", "failed")).count ?? 0)),
   ]);
   return {
-    enabled: automation.enabled, stopOnPurchase: automation.stop_on_purchase, active, finished,
+    enabled: automation.enabled, stopOnPurchase: automation.stop_on_purchase, active, finished, updatedAt: automation.updated_at,
     steps: steps.map((s, i) => ({
-      id: s.id, delayMinutes: s.delay_minutes, subject: s.subject, body: s.body, buttonLabel: s.button_label ?? "", buttonUrl: s.button_url ?? "",
+      id: s.id, delayMinutes: s.delay_minutes, subject: s.subject, previewText: s.preview_text ?? "", body: s.body, buttonLabel: s.button_label ?? "", buttonUrl: s.button_url ?? "",
       productId: s.product_id ?? "", discountCode: s.discount_code ?? "", fileProductId: s.file_product_id ?? "", sent: sent[i], problem: stepProblem(s, has),
     })),
   };
@@ -136,13 +139,14 @@ export function parseStep(raw: unknown, label: string, loose = false): ParsedSte
   const step = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
   const fail = (message: string) => { if (!loose) throw new HttpError(400, `${label}: ${message}`); };
   const subject = text(step.subject).replace(/\s+/g, " "), body = text(step.body), button_label = text(step.buttonLabel);
+  const preview_text = text(step.previewText).replace(/\s+/g, " ");
   let button_url = text(step.buttonUrl);
   const delay = Number(step.delayMinutes ?? 0);
   if (typeof step.id !== "string" || !STORE_UUID.test(step.id)) fail("reload the page and try again.");
   if (!Number.isInteger(delay) || delay < 0 || delay > MAX_DELAY_MINUTES) fail("choose a wait of up to 90 days.");
   if (!subject || subject.length > SUBJECT_LIMIT) fail(`add a subject of up to ${SUBJECT_LIMIT} characters.`);
   if (!body || body.length > BODY_LIMIT) fail("write the email, up to 10,000 characters.");
-  if (!!button_label !== !!button_url) fail("a button needs both a label and a link.");
+  if (preview_text.length > PREVIEW_LIMIT) fail(`keep the preview text to ${PREVIEW_LIMIT} characters or fewer.`);
   if (button_label.length > 40) fail("keep the button label to 40 characters or fewer.");
   if (button_url) {
     try { validHttps(button_url, "The button link"); if (button_url.length > 500) throw new Error(); }
@@ -150,8 +154,9 @@ export function parseStep(raw: unknown, label: string, loose = false): ParsedSte
   }
   const id = (value: unknown) => (typeof value === "string" && /^[A-Za-z0-9_-]{1,100}$/.test(value) ? value : null);
   return {
-    id: String(step.id), delay_minutes: delay, subject: subject.slice(0, SUBJECT_LIMIT) || "Your subject line", body: body.slice(0, BODY_LIMIT),
-    button_label: button_url ? button_label || null : null, button_url: button_label ? button_url || null : null,
+    id: String(step.id), delay_minutes: delay, subject: subject.slice(0, SUBJECT_LIMIT) || "Your subject line", preview_text: preview_text.slice(0, PREVIEW_LIMIT) || null, body: body.slice(0, BODY_LIMIT),
+    // A half-written button can be saved; stepProblem keeps the email from going out until it is whole.
+    button_label: button_label || null, button_url: button_url || null,
     product_id: id(step.productId), discount_code: id(step.discountCode), file_product_id: id(step.fileProductId),
   };
 }

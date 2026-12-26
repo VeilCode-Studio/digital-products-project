@@ -7,6 +7,7 @@ export const OWN_SHOP = "standalone";
 export const MAX_STEPS = 10;
 export const MAX_DELAY_MINUTES = 90 * 1440;
 export const SUBJECT_LIMIT = 150;
+export const PREVIEW_LIMIT = 150;
 export const BODY_LIMIT = 10_000;
 
 export type SenderStatus = "pending" | "verified" | "paused";
@@ -28,7 +29,7 @@ export type EmailAutomation = {
   created_at: string; updated_at: string;
 };
 export type AutomationStep = {
-  id: string; store_id: string; automation_id: string; position: number; delay_minutes: number; subject: string; body: string;
+  id: string; store_id: string; automation_id: string; position: number; delay_minutes: number; subject: string; preview_text: string | null; body: string;
   button_label: string | null; button_url: string | null; product_id: string | null; discount_code: string | null; file_product_id: string | null;
   created_at: string; updated_at: string;
 };
@@ -44,7 +45,7 @@ export type EmailSend = {
 
 /** One email as the editor holds it. */
 export type StepDraft = {
-  id: string; delayMinutes: number; subject: string; body: string; buttonLabel: string; buttonUrl: string;
+  id: string; delayMinutes: number; subject: string; previewText: string; body: string; buttonLabel: string; buttonUrl: string;
   productId: string; discountCode: string; fileProductId: string;
 };
 export type DelayUnit = "minutes" | "hours" | "days";
@@ -60,6 +61,12 @@ export function describeDelay(minutes: number, first: boolean) {
   if (!minutes) return first ? "Right after they confirm" : "Straight after the previous email";
   const { value, unit } = splitDelay(minutes);
   return `${value} ${value === 1 ? unit.slice(0, -1) : unit} after ${first ? "they confirm" : "the previous email"}`;
+}
+
+/** "Immediately · Day 0" as the sequence shows it: the wait, and the day it falls on counted from signing up. */
+export function describeWait(minutes: number, before: number) {
+  const { value, unit } = splitDelay(minutes), day = Math.floor((before + minutes) / 1440);
+  return { wait: minutes ? `Wait ${value} ${value === 1 ? unit.slice(0, -1) : unit}` : "Immediately", day };
 }
 
 /** {shop} and {code} in a subject or body become the shop's name and the email's discount code. */
@@ -82,7 +89,7 @@ export const STEP_TEMPLATES: Template[] = [
 ];
 export const templateStep = (key: string, id: string, delayMinutes: number): StepDraft => {
   const t = STEP_TEMPLATES.find((item) => item.key === key) ?? STEP_TEMPLATES[0];
-  return { id, delayMinutes, subject: t.subject, body: t.body, buttonLabel: "", buttonUrl: "", productId: "", discountCode: "", fileProductId: "" };
+  return { id, delayMinutes, subject: t.subject, previewText: "", body: t.body, buttonLabel: "", buttonUrl: "", productId: "", discountCode: "", fileProductId: "" };
 };
 /** The series a shop starts with; nothing is sent until the owner has read it and switched it on. */
 export const STARTER_SERIES: [string, number][] = [["welcome", 0], ["story", 2 * 1440], ["product", 3 * 1440]];

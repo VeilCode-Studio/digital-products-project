@@ -3,34 +3,49 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowDown, ArrowUp, AtSign, Clock, LoaderCircle, Mail, Monitor, Plus, Send, Smartphone, Trash2, TriangleAlert, UserPlus } from "lucide-react";
+import {
+  ArrowDown, ArrowUp, ArrowUpRight, Check, ChevronDown, CircleAlert, CircleCheck, Clock, Copy, Eye, FileText, LoaderCircle, Mail, Monitor, MoreHorizontal, Plus, Send, Settings, Smartphone, SquarePen, Store, Trash2,
+  TriangleAlert, UserPlus,
+} from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { EmailBodyEditor, type BodyEditorHandle, type Variable } from "@/components/email-body-editor";
 import {
-  describeDelay, joinDelay, MAX_STEPS, splitDelay, STARTER_SERIES, STEP_TEMPLATES, templateStep, type DelayUnit, type SenderStatus, type StepDraft,
+  describeDelay, describeWait, fillText, joinDelay, MAX_STEPS, PREVIEW_LIMIT, splitDelay, STARTER_SERIES, STEP_TEMPLATES, SUBJECT_LIMIT, templateStep, type DelayUnit, type SenderStatus, type StepDraft,
 } from "@/lib/email-automations-shared";
 import type { AutomationView, StepView } from "@/lib/email-automations";
 
 type Option = { value: string; label: string };
 export type AutomationsData = {
   shop: string; shops: { id: string; name: string }[]; automation: AutomationView | null;
-  sender: { address: string; status: SenderStatus } | null; hasDomain: boolean; service: "off" | "waiting" | "live";
+  sender: { name: string; address: string; replyTo: string; postalAddress: string; status: SenderStatus } | null; hasDomain: boolean; service: "off" | "waiting" | "live";
   ownerEmail: string | null; products: Option[]; codes: Option[]; files: Option[];
 };
+type Tab = "content" | "timing" | "settings" | "preview";
+type Requirement = { done: boolean; label: string; detail: string; href?: string; action?: string; step?: string };
 const NONE = "__none";
 
-async function call<T = { automation: AutomationView }>(body: Record<string, unknown>, signal?: AbortSignal): Promise<T> {
-  const response = await fetch("/api/admin/automations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+async function call<T = { automation: AutomationView }>(body: Record<string, unknown>, options: { signal?: AbortSignal; keepalive?: boolean } = {}): Promise<T> {
+  const response = await fetch("/api/admin/automations", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), ...options });
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || "Something went wrong. Please try again.");
   return data as T;
 }
 const drafts = (steps: StepView[] | undefined): StepDraft[] => (steps ?? []).map((s) => ({
-  id: s.id, delayMinutes: s.delayMinutes, subject: s.subject, body: s.body, buttonLabel: s.buttonLabel, buttonUrl: s.buttonUrl, productId: s.productId, discountCode: s.discountCode, fileProductId: s.fileProductId,
+  id: s.id, delayMinutes: s.delayMinutes, subject: s.subject, previewText: s.previewText, body: s.body, buttonLabel: s.buttonLabel, buttonUrl: s.buttonUrl, productId: s.productId, discountCode: s.discountCode, fileProductId: s.fileProductId,
 }));
+
+// Going back to this page can show it as it was first loaded; what was saved since then wins.
+const recent = new Map<string, AutomationView>();
+const newest = (shop: string, loaded: AutomationView | null) => {
+  const kept = recent.get(shop);
+  return kept && (!loaded || Date.parse(kept.updatedAt) > Date.parse(loaded.updatedAt)) ? kept : loaded;
+};
 
 function Choice({ label, hint, value, options, onChange, empty }: { label: string; hint?: string; value: string; options: Option[]; onChange: (v: string) => void; empty?: string }) {
   const id = useId();
@@ -38,68 +53,132 @@ function Choice({ label, hint, value, options, onChange, empty }: { label: strin
   const known = !value || options.some((o) => o.value === value) ? options : [...options, { value, label: `${value} (no longer available)` }];
   const items = empty === undefined ? known : [{ value: NONE, label: empty }, ...known];
   return (
-    <div className="sl-field">
-      <label className="sl-label" htmlFor={id}>{label}</label>
+    <div className="wa-field">
+      <label htmlFor={id}>{label}</label>
       <Select items={items} value={value || NONE} onValueChange={(v) => { if (v !== null) onChange(v === NONE ? "" : String(v)); }}>
-        <SelectTrigger id={id} className="ea-select"><SelectValue /></SelectTrigger>
+        <SelectTrigger id={id} className="wa-select"><SelectValue /></SelectTrigger>
         <SelectContent>{items.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent>
       </Select>
-      {hint && <small className="sl-hint">{hint}</small>}
+      {hint && <small>{hint}</small>}
     </div>
   );
 }
 
+function Fold({ title, note, icon, open, onToggle, className = "", children }: { title: string; note?: string; icon?: React.ReactNode; open: boolean; onToggle: () => void; className?: string; children: React.ReactNode }) {
+  const id = useId();
+  return (
+    <section className={`wa-fold ${className}`}>
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={onToggle}>
+        {icon}<span><strong>{title}</strong>{note && <small>{note}</small>}</span><ChevronDown size={17} aria-hidden="true" className="wa-chevron" />
+      </button>
+      <div id={id} hidden={!open} className="wa-fold-body">{children}</div>
+    </section>
+  );
+}
+
 /** The email as its readers get it, drawn by the server so it is exactly what is sent. */
-function Preview({ shop, step }: { shop: string; step: StepDraft }) {
+function Preview({ shop, step, senderHref, addressMissing }: { shop: string; step: StepDraft | undefined; senderHref: string; addressMissing: boolean }) {
   const [html, setHtml] = useState("");
   const [phone, setPhone] = useState(false);
-  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
-  const key = JSON.stringify(step);
-  const first = useRef(true);
+  const [failed, setFailed] = useState(false);
+  const key = step ? JSON.stringify(step) : "";
+  const shown = useRef("");
   useEffect(() => {
-    const control = new AbortController();
+    if (!key) return;
+    const control = new AbortController(), id = (JSON.parse(key) as StepDraft).id;
     const timer = setTimeout(async () => {
       try {
-        const data = await call<{ html: string }>({ action: "preview", shop, step: JSON.parse(key) }, control.signal);
-        setHtml(data.html); setState("ready");
-      } catch { if (!control.signal.aborted) setState("failed"); }
-    }, first.current ? 0 : 500);
-    first.current = false;
+        const data = await call<{ html: string }>({ action: "preview", shop, step: JSON.parse(key) }, { signal: control.signal });
+        setHtml(data.html.replace("</head>", "<style>html{scrollbar-width:thin;scrollbar-color:#c9ced8 transparent}</style></head>")); setFailed(false); shown.current = id;
+      } catch { if (!control.signal.aborted) setFailed(true); }
+    }, shown.current === id ? 450 : 0);
     return () => { control.abort(); clearTimeout(timer); };
   }, [shop, key]);
   return (
-    <div className="ea-preview">
-      <div className="ea-preview-bar">
-        <span>Preview</span>
+    <section className="wa-panel wa-preview" aria-labelledby="wa-preview-title">
+      <header>
+        <h2 id="wa-preview-title">Live preview</h2>
         <div role="group" aria-label="Preview size">
-          <button type="button" aria-pressed={!phone} aria-label="Computer" onClick={() => setPhone(false)}><Monitor size={16} /></button>
-          <button type="button" aria-pressed={phone} aria-label="Phone" onClick={() => setPhone(true)}><Smartphone size={16} /></button>
+          <button type="button" aria-pressed={!phone} aria-label="Computer" title="Computer" onClick={() => setPhone(false)}><Monitor size={18} /></button>
+          <button type="button" aria-pressed={phone} aria-label="Phone" title="Phone" onClick={() => setPhone(true)}><Smartphone size={18} /></button>
         </div>
+      </header>
+      <div className={`wa-frame${phone ? " is-phone" : ""}`}>
+        {step && html ? <iframe title="Email preview" sandbox="" srcDoc={html} />
+          : <p>{!step ? "Your email appears here as you write it." : failed ? "The preview couldn't load. Your work is safe; keep editing to try again." : "Loading preview…"}</p>}
       </div>
-      <div className={`ea-frame${phone ? " is-phone" : ""}`}>
-        {html ? <iframe title="Email preview" sandbox="" srcDoc={html} />
-          : <p className="muted">{state === "failed" ? "The preview couldn't load. Your work is safe; keep editing to try again." : "Loading preview…"}</p>}
-      </div>
-    </div>
+      {addressMissing && <Link href={senderHref} className="wa-address"><CircleAlert size={17} aria-hidden="true" />Store postal address required</Link>}
+    </section>
   );
 }
 
 export function AutomationsView({ data }: { data: AutomationsData }) {
   const router = useRouter();
-  const [saved, setSaved] = useState(data.automation);
-  const [steps, setSteps] = useState<StepDraft[]>(() => drafts(data.automation?.steps));
-  const [stopOnPurchase, setStopOnPurchase] = useState(data.automation?.stopOnPurchase ?? false);
-  const [openId, setOpenId] = useState<string | null>(data.automation?.steps[0]?.id ?? null);
-  const [adding, setAdding] = useState(false);
-  const [pending, setPending] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  const [ask, setAsk] = useState<{ kind: "remove"; id: string } | { kind: "leave"; shop: string } | { kind: "on" } | null>(null);
-  const enabled = saved?.enabled ?? false;
-  const dirty = JSON.stringify([steps, stopOnPurchase]) !== JSON.stringify([drafts(saved?.steps), saved?.stopOnPurchase ?? false]);
-  const at = steps.findIndex((s) => s.id === openId), open = steps[at];
-  const ready = data.sender?.status === "verified";
-  const shopName = (data.shops.find((s) => s.id === data.shop)?.name ?? "This shop").replace(/ \(single-product stores\)$/, "");
+  const [first] = useState(() => newest(data.shop, data.automation));
+  const [saved, setSaved] = useState(first);
+  const [steps, setSteps] = useState<StepDraft[]>(() => drafts(first?.steps));
+  const [stopOnPurchase, setStopOnPurchase] = useState(first?.stopOnPurchase ?? false);
+  const [openId, setOpenId] = useState<string | null>(first?.steps[0]?.id ?? null);
+  const [tab, setTab] = useState<Tab>("content");
+  const [folds, setFolds] = useState({ rules: false, button: true });
+  const [extras, setExtras] = useState<Record<string, boolean>>({});
+  const [pending, setPending] = useState<"save" | "switch" | "test" | null>(null);
+  const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
+  const [review, setReview] = useState(false);
+  const [ask, setAsk] = useState<{ kind: "remove"; id: string } | { kind: "leave"; shop: string } | { kind: "off" } | null>(null);
+  // "0 days" would read back as minutes; remember the unit someone picked while the number is zero.
+  const [unit, setUnit] = useState<DelayUnit>("days");
+  const key = JSON.stringify([steps, stopOnPurchase]);
+  const [savedKey, setSavedKey] = useState(key);
 
+  const enabled = saved?.enabled ?? false, dirty = key !== savedKey;
+  const at = steps.findIndex((s) => s.id === openId), open = at < 0 ? undefined : steps[at];
+  const { sender } = data, ready = sender?.status === "verified";
+  const shopName = (data.shops.find((s) => s.id === data.shop)?.name ?? "This shop").replace(/ \(single-product stores\)$/, "");
+  const senderHref = `/admin/email-sender?shop=${encodeURIComponent(data.shop)}`;
+  const setupHref = sender || data.hasDomain ? senderHref : "/admin/domains";
+  const words = (text: string, step: StepDraft) => fillText(text, shopName, step.discountCode);
+  const startsAt = (index: number) => steps.slice(0, index).reduce((sum, s) => sum + s.delayMinutes, 0);
+  const problemOf = (id: string) => saved?.steps.find((v) => v.id === id)?.problem ?? null;
+
+  const requirements: Requirement[] = [
+    { done: ready, label: sender?.status === "paused" ? "Get this shop sending again" : "Verify this shop's sending domain", detail: ready ? sender!.address : sender?.status === "paused" ? "Sending is paused for this shop." : sender ? `${sender.address} isn't verified yet.` : `${shopName} sends from its own domain, so shoppers recognise it.`, href: setupHref, action: sender?.status === "paused" ? "See why" : sender ? "Finish set-up" : data.hasDomain ? "Set up sender" : "Open Domains" },
+    { done: !!sender?.postalAddress, label: "Add the store's postal address", detail: sender?.postalAddress ? sender.postalAddress.split("\n").join(", ") : "Marketing emails must show one by law.", href: setupHref, action: "Add address" },
+    { done: data.service === "live", label: "Platform approval", detail: data.service === "live" ? "PodStore is approved to send." : "Our email provider is still approving PodStore. There's nothing for you to do." },
+    ...(steps.length ? steps.map((s, i) => { const problem = problemOf(s.id); return { done: !problem, label: `Email ${i + 1}: ${words(s.subject, s) || "No subject yet"}`, detail: problem ?? describeDelay(s.delayMinutes, i === 0), step: s.id }; })
+      : [{ done: false, label: "Write at least one email", detail: "Start with three you can edit." }]),
+  ];
+  const missing = requirements.filter((r) => !r.done).length;
+
+  // Saving. A draft saves itself a moment after each change; a live series waits for Save changes, so nobody
+  // is ever sent half a sentence.
+  const busy = useRef<Promise<unknown>>(Promise.resolve());
+  const send = async () => {
+    const task = call({ action: "save", shop: data.shop, steps, stopOnPurchase });
+    busy.current = task.catch(() => null);
+    const { automation } = await task;
+    recent.set(data.shop, automation); setSaved(automation); setSavedKey(key); setFailure(null);
+  };
+  const save = async (quiet = false) => {
+    setPending("save");
+    try { await send(); if (!quiet) toast.success("Changes saved", { description: "Emails sent from now on use them." }); }
+    catch (error) { const message = (error as Error).message; setFailure({ key, message }); if (!quiet) toast.error(message); }
+    setPending(null);
+  };
+  const autosave = useRef(save), latest = useRef({ dirty, enabled, steps, stopOnPurchase });
+  useEffect(() => { autosave.current = save; latest.current = { dirty, enabled, steps, stopOnPurchase }; });
+  const waiting = dirty && !enabled && !pending && failure?.key !== key;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => void autosave.current(true), 800);
+    return () => clearTimeout(timer);
+  }, [waiting, key]);
+  // Leaving for another page inside a second of the last change still saves it.
+  useEffect(() => () => {
+    const { dirty: unsaved, enabled: live, ...rest } = latest.current;
+    if (!unsaved || live) return;
+    void busy.current.then(() => call({ action: "save", shop: data.shop, ...rest }, { keepalive: true })).then(({ automation }) => recent.set(data.shop, automation)).catch(() => {});
+  }, [data.shop]);
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -107,152 +186,260 @@ export function AutomationsView({ data }: { data: AutomationsData }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
+  const toggle = async (on: boolean) => {
+    setPending("switch");
+    try {
+      if (on && dirty) await send();
+      const { automation } = await call({ action: "switch", shop: data.shop, enabled: on });
+      recent.set(data.shop, automation); setSaved(automation); setReview(false);
+      toast.success(on ? "The welcome series is live" : "The welcome series is off", { description: on ? "New subscribers get it from now on." : "Nobody gets another email until you activate it again." });
+    } catch (error) { toast.error((error as Error).message); }
+    setPending(null);
+  };
+  const test = async () => {
+    setPending("test");
+    try { await call({ action: "test", shop: data.shop, step: open }); toast.success("Test sent", { description: data.ownerEmail ? `Check ${data.ownerEmail}.` : undefined }); }
+    catch (error) { toast.error((error as Error).message); }
+    setPending(null);
+  };
+
+  // Editing
   const edit = (patch: Partial<StepDraft>) => setSteps((all) => all.map((s) => (s.id === openId ? { ...s, ...patch } : s)));
-  const add = (key: string) => {
-    const step = templateStep(key, crypto.randomUUID(), steps.length ? 2 * 1440 : 0);
-    setSteps((all) => [...all, step]); setOpenId(step.id); setAdding(false);
+  const show = (id: string, next: Tab = tab === "preview" ? "preview" : "content") => { setOpenId(id); setTab(next); };
+  const add = (name: string) => {
+    const step = templateStep(name, crypto.randomUUID(), steps.length ? 2 * 1440 : 0), needs = STEP_TEMPLATES.find((t) => t.key === name)?.needs;
+    setSteps((all) => [...all, step]); show(step.id, "content");
+    if (needs) setExtras((all) => ({ ...all, [step.id]: true }));
   };
   const start = () => {
-    const series = STARTER_SERIES.map(([key, delay]) => templateStep(key, crypto.randomUUID(), delay));
-    setSteps(series); setOpenId(series[0].id);
+    const series = STARTER_SERIES.map(([name, delay]) => templateStep(name, crypto.randomUUID(), delay));
+    setSteps(series); show(series[0].id, "content");
   };
-  const move = (index: number, by: -1 | 1) => setSteps((all) => { const next = [...all]; [next[index], next[index + by]] = [next[index + by], next[index]]; return next; });
+  const moveTo = (from: number, to: number) => setSteps((all) => { const next = [...all]; next.splice(to, 0, ...next.splice(from, 1)); return next; });
+  const duplicate = (index: number) => {
+    const copy = { ...steps[index], id: crypto.randomUUID(), delayMinutes: steps[index].delayMinutes || 1440 };
+    setSteps((all) => [...all.slice(0, index + 1), copy, ...all.slice(index + 1)]); show(copy.id);
+  };
   const remove = (id: string) => {
     const index = steps.findIndex((s) => s.id === id), rest = steps.filter((s) => s.id !== id);
     setSteps(rest);
     if (id === openId) setOpenId(rest[Math.min(index, rest.length - 1)]?.id ?? null);
   };
-  const accept = (view: AutomationView) => { setSaved(view); setSteps(drafts(view.steps)); setStopOnPurchase(view.stopOnPurchase); };
-  const run = async (name: string, task: () => Promise<void>) => {
-    setPending(name); setError("");
-    try { await task(); } catch (failure) { setError((failure as Error).message); toast.error((failure as Error).message); }
-    setPending(null);
-  };
-  const save = async () => accept((await call({ action: "save", shop: data.shop, steps, stopOnPurchase })).automation);
-  const toggle = (on: boolean) => run("switch", async () => {
-    if (on && dirty) await save();
-    const { automation } = await call({ action: "switch", shop: data.shop, enabled: on });
-    // Unsaved edits stay on screen when switching off.
-    if (on) accept(automation); else setSaved(automation);
-    toast.success(on ? "The welcome series is on" : "The welcome series is off", { description: on ? "New subscribers get it from now on." : "Nobody gets another email until you switch it back on." });
-  });
   const goTo = (shop: string) => router.push(`/admin/automations?shop=${encodeURIComponent(shop)}`);
-  const delay = open ? splitDelay(open.delayMinutes) : null;
-  // "0 days" would read back as minutes; remember the unit someone picked while the number is zero.
-  const [unit, setUnit] = useState<DelayUnit>("days");
-  const shownUnit = delay?.value ? delay.unit : unit;
 
-  return <>
-    {data.shops.length > 1 && (
-      <div className="ea-shop"><Choice label="Shop" value={data.shop} options={data.shops.map((s) => ({ value: s.id, label: s.name }))} onChange={(shop) => { if (shop !== data.shop) { if (dirty) setAsk({ kind: "leave", shop }); else goTo(shop); } }} /></div>
-    )}
+  // Insert variable puts its text wherever the cursor last was.
+  const subject = useRef<HTMLInputElement>(null), preheader = useRef<HTMLInputElement>(null), body = useRef<BodyEditorHandle>(null);
+  const target = useRef<"subject" | "previewText" | "body">("subject");
+  const insert = (token: string) => {
+    if (target.current === "body") { body.current?.insert(token); return; }
+    const field = target.current, input = (field === "subject" ? subject : preheader).current;
+    if (!input || !open) return;
+    const from = input.selectionStart ?? input.value.length, to = input.selectionEnd ?? from;
+    edit({ [field]: (input.value.slice(0, from) + token + input.value.slice(to)).slice(0, field === "subject" ? SUBJECT_LIMIT : PREVIEW_LIMIT) });
+    requestAnimationFrame(() => { input.focus(); input.setSelectionRange(from + token.length, from + token.length); });
+  };
+  const variables: Variable[] = [{ token: "{shop}", label: "Shop name", hint: shopName }, { token: "{code}", label: "Discount code", hint: open?.discountCode || "Choose a code for this email first" }];
 
-    <div className={`campaign-audience ea-sender${ready ? "" : " is-missing"}`}>
-      <span><AtSign size={18} aria-hidden="true" /></span>
-      {ready ? <p>Sent from <strong>{data.sender!.address}</strong>. <Link href="/admin/email-sender">Change sender details</Link></p>
-        : data.sender ? <p><strong>{data.sender.status === "paused" ? "Sending is paused for this shop." : "This shop's domain isn't verified yet."}</strong> You can write your emails now. <Link href="/admin/email-sender">{data.sender.status === "paused" ? "See why" : "Finish set-up"}</Link></p>
-          : <p><strong>{shopName} needs its own domain to send emails.</strong> Shoppers then recognise the sender, and your reputation stays your own. You can write your emails now and switch them on later. <Link href={data.hasDomain ? "/admin/email-sender" : "/admin/domains"}>{data.hasDomain ? "Set up Email senders" : "Open Domains"}</Link></p>}
-    </div>
-    {data.service !== "live" && <p className="ea-note" role="status">Sending is still being approved for PodStore. Write and save your series now, and switch it on as soon as that&apos;s done.</p>}
+  const delay = open ? splitDelay(open.delayMinutes) : null, shownUnit = delay?.value ? delay.unit : unit;
+  const hasExtras = !!(open && (open.productId || open.discountCode || open.fileProductId)), extrasOpen = !!open && (extras[open.id] ?? hasExtras);
+  const failed = dirty && failure?.key === key ? failure.message : null;
+  const sentCount = (id: string) => saved?.steps.find((v) => v.id === id)?.sent ?? 0;
+  const status = enabled ? (ready && data.service === "live" ? "Live" : "On hold") : "Draft";
+  const banner = sender?.status === "paused" ? "Sending is paused for this shop. You can edit and save this series."
+    : data.service !== "live" ? "Sending is awaiting platform approval. You can edit and save this series."
+      : !ready ? `${sender ? "This shop's domain isn't verified yet." : `${shopName} needs its own domain to send emails.`} You can edit and save this series.` : null;
+  const shownTab = tab === "preview" ? "content" : tab;
 
-    <section className="workspace-panel form-panel ea-series" aria-labelledby="ea-title">
-      <div className="ea-head">
-        <div>
-          <h2 id="ea-title">Welcome series</h2>
-          <p>Sent to each person once, starting when they confirm they want {shopName}&apos;s emails.</p>
-        </div>
-        <label className="ea-switch"><span>{enabled ? "On" : "Off"}</span>
-          <Switch checked={enabled} disabled={!!pending || (!enabled && !steps.length)} onCheckedChange={(on) => { if (on) setAsk({ kind: "on" }); else void toggle(false); }} aria-label="Welcome series" />
-        </label>
-      </div>
-      {saved && (saved.active > 0 || saved.finished > 0) && <p className="ea-stats"><strong>{saved.active}</strong> partway through <span aria-hidden="true">·</span> <strong>{saved.finished}</strong> finished</p>}
-
-      {!steps.length ? (
-        <div className="empty-state"><Mail size={28} aria-hidden="true" /><h3>Say hello to new subscribers.</h3><p>Start with three emails you can edit, or write your own from scratch.</p>
-          <div className="campaign-actions ea-start"><button type="button" className="button primary" onClick={start}>Start with three emails</button><button type="button" className="button secondary" onClick={() => add("welcome")}>Start with one</button></div>
-        </div>
-      ) : (
-        <div className="ea-grid">
-          <div>
-            <ol className="ea-timeline">
-              <li className="ea-trigger"><span className="ea-dot"><UserPlus size={15} aria-hidden="true" /></span><strong>Someone confirms their sign-up</strong></li>
-              {steps.map((s, i) => {
-                const info = saved?.steps.find((v) => v.id === s.id);
-                return (
-                  <li key={s.id}>
-                    <span className="ea-delay"><Clock size={13} aria-hidden="true" />{describeDelay(s.delayMinutes, i === 0)}</span>
-                    <div className={`ea-step${s.id === openId ? " is-open" : ""}`}>
-                      <button type="button" className="ea-step-main" aria-current={s.id === openId} onClick={() => setOpenId(s.id)}>
-                        <small>Email {i + 1}{info?.sent ? ` · ${info.sent} sent` : ""}</small>
-                        <strong>{(s.subject || "No subject yet").replaceAll("{shop}", shopName).replaceAll("{code}", s.discountCode)}</strong>
-                        {info?.problem && <span className="ea-problem"><TriangleAlert size={13} aria-hidden="true" />{info.problem}</span>}
-                      </button>
-                      <span className="ea-step-tools">
-                        <button type="button" className="sl-icon" aria-label={`Move email ${i + 1} up`} disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={15} /></button>
-                        <button type="button" className="sl-icon" aria-label={`Move email ${i + 1} down`} disabled={i === steps.length - 1} onClick={() => move(i, 1)}><ArrowDown size={15} /></button>
-                        <button type="button" className="sl-icon" aria-label={`Remove email ${i + 1}`} onClick={() => setAsk({ kind: "remove", id: s.id })}><Trash2 size={15} /></button>
-                      </span>
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-            {steps.length < MAX_STEPS && <button type="button" className="button secondary ea-add" aria-expanded={adding} onClick={() => setAdding((v) => !v)}><Plus size={15} />Add an email</button>}
-            {adding && steps.length < MAX_STEPS && <div className="ea-templates" role="group" aria-label="Start from">
-              {STEP_TEMPLATES.map((t) => <button key={t.key} type="button" onClick={() => add(t.key)}><strong>{t.name}</strong><small>{t.hint}</small></button>)}
-            </div>}
-            <label className="campaign-buyers"><input type="checkbox" checked={stopOnPurchase} onChange={(e) => setStopOnPurchase(e.target.checked)} /><span>Stop when someone buys from this shop</span></label>
+  return (
+    <div className="wa-page">
+      <div className="wa-top">
+        <nav className="wa-crumbs" aria-label="Breadcrumb"><span>Automations</span><i aria-hidden="true">/</i><span aria-current="page">Welcome series</span></nav>
+        <div className="wa-title">
+          <h1>Welcome series</h1>
+          <Select items={data.shops.map((s) => ({ value: s.id, label: s.name }))} value={data.shop} onValueChange={(shop) => {
+            if (!shop || shop === data.shop) return;
+            if (dirty && (enabled || failed)) setAsk({ kind: "leave", shop: String(shop) }); else goTo(String(shop));
+          }}>
+            <SelectTrigger className="wa-shop" aria-label="Store"><Store size={17} aria-hidden="true" /><SelectValue /></SelectTrigger>
+            <SelectContent>{data.shops.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+          </Select>
+          <span className={`wa-badge${status === "Live" ? " is-live" : status === "On hold" ? " is-hold" : ""}`}>{status}</span>
+          <div className="wa-actions">
+            {(saved || steps.length > 0) && <span className={`wa-saved${failed ? " is-failed" : ""}`} role="status">
+              {pending === "save" || waiting ? <><LoaderCircle className="spin" size={16} aria-hidden="true" />Saving…</> : failed ? <><CircleAlert size={16} aria-hidden="true" />Not saved</> : dirty ? "Unsaved changes" : <><Check size={17} aria-hidden="true" />Saved</>}
+            </span>}
+            <button type="button" className="button secondary" disabled={!!pending || !ready || !open} title={ready ? undefined : "Tests are sent from this shop's own domain too, so set that up first"} onClick={() => void test()}><Send size={16} aria-hidden="true" />{pending === "test" ? "Sending…" : "Send test"}</button>
+            {enabled ? <>
+              <button type="button" className="button secondary" disabled={!!pending} onClick={() => setAsk({ kind: "off" })}>Turn off</button>
+              <button type="button" className="button primary" disabled={!dirty || !!pending} onClick={() => void save()}>Save changes</button>
+            </> : <button type="button" className="button primary" disabled={missing > 0 || !!pending || !!failed} title={missing ? "Finish the activation requirements first" : undefined} onClick={() => setReview(true)}>Review and activate</button>}
           </div>
-
-          {open && delay && <div className="ea-editor">
-            <h3>Email {at + 1}</h3>
-            <div className="sl-grid">
-              <label className="sl-field"><span className="sl-label">Wait</span><input type="number" min={0} max={shownUnit === "days" ? 90 : 1000} value={delay.value} onChange={(e) => edit({ delayMinutes: joinDelay(Number(e.target.value) || 0, shownUnit) })} /></label>
-              <Choice label={at ? "After the previous email" : "After they confirm"} value={shownUnit} options={[{ value: "minutes", label: "Minutes" }, { value: "hours", label: "Hours" }, { value: "days", label: "Days" }]}
-                onChange={(v) => { setUnit(v as DelayUnit); edit({ delayMinutes: joinDelay(delay.value, v as DelayUnit) }); }} />
-              <label className="sl-field sl-wide"><span className="sl-label">Subject</span><input value={open.subject} maxLength={150} onChange={(e) => edit({ subject: e.target.value })} /></label>
-              <label className="sl-field sl-wide"><span className="sl-label">Email</span><textarea className="campaign-body" rows={9} maxLength={10000} value={open.body} onChange={(e) => edit({ body: e.target.value })} />
-                <small className="sl-hint">Leave a blank line between paragraphs. {"{shop}"} becomes your shop&apos;s name{open.discountCode && <> and {"{code}"} the discount code</>}.</small></label>
-              <Choice label="Discount code" value={open.discountCode} options={data.codes} empty="None" onChange={(discountCode) => edit({ discountCode })} hint={data.codes.length ? undefined : "Create one under Discount codes."} />
-              <Choice label="Product" value={open.productId} options={data.products} empty="None" onChange={(productId) => edit({ productId })} hint="Shown with its photo and price." />
-              <Choice label="File to download" value={open.fileProductId} options={data.files} empty="None" onChange={(fileProductId) => edit({ fileProductId })} hint={data.files.length ? "Free for these subscribers, through a private link." : "Upload a digital product to give its file away."} />
-              <span className="ea-gap" aria-hidden="true" />
-              <label className="sl-field"><span className="sl-label">Button text <span className="optional">optional</span></span><input value={open.buttonLabel} maxLength={40} placeholder="Visit the shop" onChange={(e) => edit({ buttonLabel: e.target.value })} /></label>
-              <label className="sl-field"><span className="sl-label">Button link <span className="optional">optional</span></span><input type="url" value={open.buttonUrl} maxLength={500} placeholder="https://" onChange={(e) => edit({ buttonUrl: e.target.value })} /></label>
-            </div>
-            <div className="campaign-actions"><button type="button" className="button secondary" disabled={!!pending || !ready} title={ready ? undefined : "Tests are sent from this shop's own domain too"} onClick={() => run("test", async () => {
-              await call({ action: "test", shop: data.shop, step: open });
-              toast.success("Test sent", { description: data.ownerEmail ? `Check ${data.ownerEmail}.` : undefined });
-            })}><Send size={15} />{pending === "test" ? "Sending test…" : "Send me a test"}</button></div>
-            <Preview key={open.id} shop={data.shop} step={open} />
-          </div>}
         </div>
-      )}
-      {error && <p className="form-error" role="alert">{error}</p>}
-      {(steps.length > 0 || saved) && <div className="ea-save">
-        <span aria-live="polite">{dirty ? "Unsaved changes" : "All changes saved"}</span>
-        <button type="button" className="button primary" disabled={!dirty || !!pending} onClick={() => run("save", async () => { await save(); toast.success("Series saved"); })}>{pending === "save" && <LoaderCircle className="spin" size={15} />}{pending === "save" ? "Saving…" : "Save series"}</button>
-      </div>}
-    </section>
+        {banner && <div className="wa-banner" role="status"><CircleAlert size={18} aria-hidden="true" /><span>{banner}</span><button type="button" onClick={() => setReview(true)}>View requirements</button></div>}
+        <p className="wa-from">
+          {sender ? <>From <strong>{sender.name}</strong><i aria-hidden="true">·</i><span>{sender.address}</span><Link href={senderHref}>Edit</Link></> : <>No sending address yet<Link href={setupHref}>{data.hasDomain ? "Set up" : "Connect a domain"}</Link></>}
+          {saved && saved.active + saved.finished > 0 && <span className="wa-people">{saved.active} partway through<i aria-hidden="true">·</i>{saved.finished} finished</span>}
+        </p>
+        {failed && <p className="wa-failed" role="alert"><TriangleAlert size={16} aria-hidden="true" /><span>{failed}</span><button type="button" onClick={() => setFailure(null)}>Try again</button></p>}
+      </div>
 
-    <AlertDialog open={!!ask} onOpenChange={(isOpen) => !isOpen && setAsk(null)}>
-      <AlertDialogContent className="confirm-dialog">
-        <AlertDialogHeader>
-          <AlertDialogTitle>{ask?.kind === "remove" ? "Remove this email?" : ask?.kind === "leave" ? "Leave without saving?" : "Switch the welcome series on?"}</AlertDialogTitle>
-          <AlertDialogDescription>{ask?.kind === "remove" ? "It goes when you save the series. People who already had it aren't affected."
-            : ask?.kind === "leave" ? `Your changes to ${shopName}'s series haven't been saved.`
-              : `${steps.length === 1 ? "The email goes" : `These ${steps.length} emails go`} to everyone who signs up from now on. People already on your list don't get ${steps.length === 1 ? "it" : "them"}.`}</AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel className="button secondary">Cancel</AlertDialogCancel>
-          <AlertDialogAction className={`button ${ask?.kind === "on" ? "primary" : "danger"}`} onClick={() => {
-            if (ask?.kind === "remove") remove(ask.id);
-            if (ask?.kind === "leave") goTo(ask.shop);
-            if (ask?.kind === "on") void toggle(true);
-            setAsk(null);
-          }}>{ask?.kind === "remove" ? "Remove email" : ask?.kind === "leave" ? "Leave" : dirty ? "Save and switch on" : "Switch on"}</AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
-  </>;
+      <div className="wa-grid" data-tab={tab}>
+        <section className="wa-panel wa-sequence" aria-labelledby="wa-sequence-title">
+          <h2 id="wa-sequence-title">Sequence</h2>
+          <ol>
+            <li className="wa-trigger"><UserPlus size={21} aria-hidden="true" /><span><strong>Subscriber confirms signup</strong><small>Once per subscriber</small></span></li>
+            {steps.map((s, i) => {
+              const { wait, day } = describeWait(s.delayMinutes, startsAt(i)), problem = problemOf(s.id), sent = sentCount(s.id);
+              return (
+                <li key={s.id} className={`wa-step${s.id === openId ? " is-open" : ""}`}>
+                  <button type="button" className="wa-step-main" aria-current={s.id === openId ? "true" : undefined} onClick={() => { show(s.id); if (window.matchMedia("(max-width: 820px)").matches) document.getElementById("wa-editor")?.scrollIntoView({ behavior: "smooth" }); }}>
+                    <Mail size={19} aria-hidden="true" />
+                    <span>
+                      <small>Email {i + 1}{sent ? ` · ${sent} sent` : ""}</small>
+                      <strong>{words(s.subject, s) || "No subject yet"}</strong>
+                      <span className="wa-when"><Clock size={14} aria-hidden="true" />{wait}{day > 0 && ` · Day ${day}`}</span>
+                      {problem && <span className="wa-problem"><TriangleAlert size={13} aria-hidden="true" />{problem}</span>}
+                    </span>
+                  </button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger className="wa-more" aria-label={`Options for email ${i + 1}`}><MoreHorizontal size={18} aria-hidden="true" /></DropdownMenuTrigger>
+                    <DropdownMenuContent className="wa-menu" align="end">
+                      <DropdownMenuItem disabled={i === 0} onClick={() => moveTo(i, i - 1)}><ArrowUp />Move up</DropdownMenuItem>
+                      <DropdownMenuItem disabled={i === steps.length - 1} onClick={() => moveTo(i, i + 1)}><ArrowDown />Move down</DropdownMenuItem>
+                      <DropdownMenuItem disabled={steps.length >= MAX_STEPS} onClick={() => duplicate(i)}><Copy />Duplicate</DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem variant="destructive" onClick={() => setAsk({ kind: "remove", id: s.id })}><Trash2 />Remove</DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </li>
+              );
+            })}
+            <li className="wa-add">
+              <DropdownMenu>
+                <DropdownMenuTrigger disabled={steps.length >= MAX_STEPS}><Plus size={17} aria-hidden="true" />{steps.length >= MAX_STEPS ? `Up to ${MAX_STEPS} emails` : "Add email"}</DropdownMenuTrigger>
+                <DropdownMenuContent className="wa-menu is-wide">
+                  {STEP_TEMPLATES.map((t) => <DropdownMenuItem key={t.key} onClick={() => add(t.key)}><span><strong>{t.name}</strong><small>{t.hint}</small></span></DropdownMenuItem>)}
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </li>
+          </ol>
+          <Fold className="wa-rules" title="Enrollment and exit rules" note={`Exit on unsubscribe; ${stopOnPurchase ? "exit on purchase" : "purchase rule optional"}`} open={folds.rules} onToggle={() => setFolds((f) => ({ ...f, rules: !f.rules }))}>
+            <ul>
+              <li>People join once, when they confirm they want {shopName}&apos;s emails. Signing up again doesn&apos;t start it over.</li>
+              <li>They leave as soon as they unsubscribe, an email bounces, or they report one as spam.</li>
+            </ul>
+            <label><span>Exit when they buy from this store</span><Switch checked={stopOnPurchase} onCheckedChange={setStopOnPurchase} aria-label="Exit when they buy from this store" /></label>
+          </Fold>
+        </section>
+
+        <section id="wa-editor" className="wa-panel wa-editor" aria-label={open ? `Email ${at + 1}` : "Email editor"}>
+          {!open || !delay ? (
+            <div className="wa-empty"><Mail size={26} aria-hidden="true" /><h2>Say hello to new subscribers</h2><p>Start with three emails you can edit, or write your own from scratch.</p>
+              <div><button type="button" className="button primary" onClick={start}>Start with three emails</button><button type="button" className="button secondary" onClick={() => add("welcome")}>Start with one</button></div>
+            </div>
+          ) : <>
+            <div className="wa-tabs" role="group" aria-label="Email settings">
+              {([["content", "Content", SquarePen], ["timing", "Timing", Clock], ["settings", "Settings", Settings], ["preview", "Preview", Eye]] as const).map(([name, label, Icon]) =>
+                <button key={name} type="button" data-name={name} aria-pressed={tab === name} onClick={() => setTab(name)}><Icon size={17} aria-hidden="true" />{label}</button>)}
+            </div>
+            <div className="wa-scroll" key={open.id}>
+              <h2>Email {at + 1}</h2>
+              <div hidden={shownTab !== "content"} className="wa-form">
+                <div className="wa-field">
+                  <div className="wa-label"><label htmlFor="wa-subject">Subject</label>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger className="wa-insert">Insert variable<ChevronDown size={14} aria-hidden="true" /></DropdownMenuTrigger>
+                      <DropdownMenuContent className="wa-menu" align="end" finalFocus={() => document.getElementById({ subject: "wa-subject", previewText: "wa-preheader", body: "wa-body" }[target.current])}>{variables.map((v) => <DropdownMenuItem key={v.token} onClick={() => insert(v.token)}><span><strong>{v.label}</strong><small>{v.hint}</small></span></DropdownMenuItem>)}</DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                  <input ref={subject} id="wa-subject" value={open.subject} maxLength={SUBJECT_LIMIT} onFocus={() => { target.current = "subject"; }} onChange={(e) => edit({ subject: e.target.value })} />
+                </div>
+                <div className="wa-field"><label htmlFor="wa-preheader">Preview text</label>
+                  <input ref={preheader} id="wa-preheader" value={open.previewText} maxLength={PREVIEW_LIMIT} placeholder="Shown after the subject in the inbox" onFocus={() => { target.current = "previewText"; }} onChange={(e) => edit({ previewText: e.target.value })} /></div>
+                <div className="wa-field"><span className="wa-label-text" id="wa-body-label">Body</span>
+                  <EmailBodyEditor ref={body} value={open.body} onChange={(text) => edit({ body: text })} onFocus={() => { target.current = "body"; }} variables={variables} labelledBy="wa-body-label" /></div>
+                <Fold className="wa-button" title="Button" open={folds.button} onToggle={() => setFolds((f) => ({ ...f, button: !f.button }))}>
+                  <div className="wa-pair">
+                    <div className="wa-field"><label htmlFor="wa-button-text">Button text</label><input id="wa-button-text" value={open.buttonLabel} maxLength={40} placeholder="Visit the shop" onChange={(e) => edit({ buttonLabel: e.target.value })} /></div>
+                    <div className="wa-field"><label htmlFor="wa-button-link">Link</label><input id="wa-button-link" type="url" value={open.buttonUrl} maxLength={500} placeholder="https://" onChange={(e) => edit({ buttonUrl: e.target.value })} /></div>
+                  </div>
+                </Fold>
+                <Fold className="wa-extras" title="Add product, discount or download" icon={<Plus size={17} aria-hidden="true" />} open={extrasOpen} onToggle={() => setExtras((all) => ({ ...all, [open.id]: !extrasOpen }))}>
+                  <Choice label="Product" value={open.productId} options={data.products} empty="None" onChange={(productId) => edit({ productId })} hint="Shown with its photo and price." />
+                  <Choice label="Discount code" value={open.discountCode} options={data.codes} empty="None" onChange={(discountCode) => edit({ discountCode })} hint={data.codes.length ? undefined : "Create one under Discount codes."} />
+                  <Choice label="File to download" value={open.fileProductId} options={data.files} empty="None" onChange={(fileProductId) => edit({ fileProductId })} hint={data.files.length ? "Free for these subscribers, through a private link." : "Upload a digital product to give its file away."} />
+                </Fold>
+              </div>
+              {shownTab === "timing" && <div className="wa-form">
+                <div className="wa-field"><span className="wa-label-text">{at ? `Wait after Email ${at}` : "Wait after they confirm"}</span>
+                  <div className="wa-quick" role="group" aria-label="Common waits">
+                    {([[0, "Immediately"], [60, "1 hour"], [1440, "1 day"], [2880, "2 days"], [4320, "3 days"], [10080, "1 week"]] as const).map(([minutes, label]) =>
+                      <button key={minutes} type="button" aria-pressed={open.delayMinutes === minutes} onClick={() => edit({ delayMinutes: minutes })}>{label}</button>)}
+                  </div></div>
+                <div className="wa-pair is-even">
+                  <div className="wa-field"><label htmlFor="wa-wait">Or choose your own</label><input id="wa-wait" type="number" min={0} max={shownUnit === "days" ? 90 : 1000} value={delay.value} onChange={(e) => edit({ delayMinutes: joinDelay(Number(e.target.value) || 0, shownUnit) })} /></div>
+                  <Choice label="Unit" value={shownUnit} options={[{ value: "minutes", label: "Minutes" }, { value: "hours", label: "Hours" }, { value: "days", label: "Days" }]}
+                    onChange={(v) => { setUnit(v as DelayUnit); edit({ delayMinutes: joinDelay(delay.value, v as DelayUnit) }); }} />
+                </div>
+                <p className="wa-summary"><Clock size={17} aria-hidden="true" /><span><strong>{describeDelay(open.delayMinutes, at === 0)}</strong>{describeWait(open.delayMinutes, startsAt(at)).day > 0 ? `Goes out on day ${describeWait(open.delayMinutes, startsAt(at)).day} for each subscriber, counted from when they confirmed.` : "Goes out the same day they confirm. Emails leave within a few minutes of their time."}</span></p>
+              </div>}
+              {shownTab === "settings" && <div className="wa-form">
+                <Choice label="Position in the series" value={String(at)} options={steps.map((_, i) => ({ value: String(i), label: i === 0 ? "First" : i === steps.length - 1 ? `Last (email ${i + 1})` : `Email ${i + 1}` }))} onChange={(v) => moveTo(at, Number(v))} />
+                <div className="wa-field"><div className="wa-label"><span className="wa-label-text">Sender</span><Link href={setupHref}>{sender ? "Edit sender" : "Set up sender"}</Link></div>
+                  <dl><dt>From</dt><dd>{sender ? `${sender.name} <${sender.address}>` : "Not set up yet"}</dd><dt>Replies go to</dt><dd>{sender?.replyTo ?? "Not set up yet"}</dd><dt>Postal address</dt><dd>{sender?.postalAddress ?? "Not set up yet"}</dd><dt>Sent so far</dt><dd>{sentCount(open.id)}</dd></dl>
+                  <small>The sender applies to every email from this store.</small></div>
+                <div className="wa-manage"><button type="button" className="button secondary" disabled={steps.length >= MAX_STEPS} onClick={() => duplicate(at)}><Copy size={15} aria-hidden="true" />Duplicate email</button><button type="button" className="button secondary app-remove" onClick={() => setAsk({ kind: "remove", id: open.id })}><Trash2 size={15} aria-hidden="true" />Remove email</button></div>
+              </div>}
+            </div>
+          </>}
+        </section>
+
+        <Preview shop={data.shop} step={open} senderHref={setupHref} addressMissing={!sender?.postalAddress} />
+      </div>
+
+      <footer className="wa-foot">
+        <span><FileText size={18} aria-hidden="true" />{enabled ? "This series is on, so changes only take effect when you save them" : "Draft changes save automatically"}</span>
+        {missing ? <button type="button" onClick={() => setReview(true)}>{missing} activation {missing === 1 ? "requirement" : "requirements"}<ArrowUpRight size={17} aria-hidden="true" /></button>
+          : !enabled && <span className="is-ready"><CircleCheck size={18} aria-hidden="true" />Ready to activate</span>}
+      </footer>
+
+      <Dialog open={review} onOpenChange={setReview}>
+        <DialogContent className="wa-review">
+          <DialogTitle>{missing ? "Before this series can go out" : "Review and activate"}</DialogTitle>
+          <DialogDescription>{missing ? `${missing} of ${requirements.length} still to do. Everything you write is kept in the meantime.` : `${steps.length === 1 ? "This email goes" : `These ${steps.length} emails go`} to everyone who confirms their signup from now on. People already on your list don't get ${steps.length === 1 ? "it" : "them"}.`}</DialogDescription>
+          <ul>{requirements.map((r) => (
+            <li key={r.step ?? r.label} className={r.done ? "is-done" : ""}>
+              {r.done ? <CircleCheck size={19} aria-label="Done" /> : <CircleAlert size={19} aria-label="To do" />}
+              <span><strong>{r.label}</strong><small>{r.detail}</small></span>
+              {!r.done && r.href && <Link href={r.href}>{r.action}</Link>}
+              {!r.done && r.step && <button type="button" onClick={() => { show(r.step!, "content"); setReview(false); }}>Fix</button>}
+            </li>
+          ))}</ul>
+          <div className="wa-review-foot">
+            <button type="button" className="button secondary" onClick={() => setReview(false)}>{missing ? "Close" : "Not yet"}</button>
+            {!missing && !enabled && <button type="button" className="button primary" disabled={!!pending} onClick={() => void toggle(true)}>{pending === "switch" ? "Activating…" : "Activate series"}</button>}
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={!!ask} onOpenChange={(isOpen) => !isOpen && setAsk(null)}>
+        <AlertDialogContent className="confirm-dialog">
+          <AlertDialogHeader>
+            <AlertDialogTitle>{ask?.kind === "remove" ? "Remove this email?" : ask?.kind === "leave" ? "Leave without saving?" : "Turn the welcome series off?"}</AlertDialogTitle>
+            <AlertDialogDescription>{ask?.kind === "remove" ? `${enabled ? "It goes when you save your changes." : "Its text can't be brought back."} People who already had it aren't affected.`
+              : ask?.kind === "leave" ? `Your changes to ${shopName}'s series haven't been saved.` : "Nobody gets another email until you activate it again. Anyone partway through carries on from where they were."}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="button secondary">Cancel</AlertDialogCancel>
+            <AlertDialogAction className="button danger" onClick={() => {
+              if (ask?.kind === "remove") remove(ask.id);
+              if (ask?.kind === "leave") goTo(ask.shop);
+              if (ask?.kind === "off") void toggle(false);
+              setAsk(null);
+            }}>{ask?.kind === "remove" ? "Remove email" : ask?.kind === "leave" ? "Leave" : "Turn off"}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
 }
