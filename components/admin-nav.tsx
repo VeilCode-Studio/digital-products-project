@@ -1,5 +1,5 @@
 "use client";
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -38,6 +38,7 @@ import {
   Crosshair,
   Landmark,
   Users,
+  ChevronDown,
 } from "lucide-react";
 
 // The sidebar, grouped in the order the work flows: find and build, sell and ship, grow, then setup.
@@ -79,8 +80,8 @@ export const ADMIN_GROUPS = [
         label: "Discount codes",
         Icon: TicketPercent,
       },
-      { href: "/admin/subscribers", label: "Subscribers", Icon: Mail },
       { href: "/admin/campaigns", label: "Email campaigns", Icon: Send },
+      { href: "/admin/subscribers", label: "Subscribers", Icon: Mail },
       { href: "/admin/automations", label: "Email automations", Icon: Workflow },
       { href: "/admin/email-sender", label: "Email senders", Icon: AtSign },
       { href: "/admin/popups", label: "Pop-ups", Icon: AppWindow },
@@ -112,6 +113,14 @@ export const ADMIN_LINKS: readonly (typeof ADMIN_GROUPS)[number]["links"][number
     (group): readonly (typeof ADMIN_GROUPS)[number]["links"][number][] =>
       group.links,
   );
+
+/** Email pages sit together under one Marketing heading that folds, with shorter names. Keep them next to each other above. */
+const MARKETING: Record<string, string> = {
+  "/admin/campaigns": "Campaigns",
+  "/admin/subscribers": "Subscribers",
+  "/admin/automations": "Automations",
+  "/admin/email-sender": "Email senders",
+};
 
 /** The platform owner's own pages. Kept out of ADMIN_LINKS so search never offers them to merchants. */
 const OWNER_LINKS = [
@@ -163,6 +172,31 @@ export function NavSection({ href }: { href: string }) {
 /** Pages only PodStore's own workspace has: its checklist covers CJ and the platform's hosting. */
 const PLATFORM_WORKSPACE_ONLY = new Set(["/admin/go-live"]);
 
+/** Open while one of its pages is showing, unless folded by hand; the icon-only and phone menus always list everything. */
+function MarketingLinks({ current, children }: { current: boolean; children: React.ReactNode }) {
+  const id = useId();
+  // A choice lasts until the owner enters or leaves these pages.
+  const [state, setState] = useState({ open: current, current });
+  if (state.current !== current) setState({ open: current, current });
+  const { open } = state;
+  return (
+    <>
+      <button
+        type="button"
+        className={`nav-sub-toggle${current ? " is-current" : ""}`}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setState({ open: !open, current })}
+      >
+        <Send size={18} aria-hidden="true" />
+        <span>Marketing</span>
+        <ChevronDown size={16} aria-hidden="true" className="nav-sub-chevron" />
+      </button>
+      <div id={id} className="nav-sub" data-open={open}>{children}</div>
+    </>
+  );
+}
+
 export function AdminNav({
   featureFlags,
   apps,
@@ -190,8 +224,30 @@ export function AdminNav({
   }, [active]);
   return (
     <nav ref={navRef} aria-label="Studio navigation">
-      {ADMIN_GROUPS.map((group) => (
-        <div
+      {ADMIN_GROUPS.map((group) => {
+        const links = (group.label === "Sell" && platformAdmin ? [group.links[0], ...OWNER_LINKS, ...group.links.slice(1)] : [...group.links])
+          .filter(
+            ({ href }) =>
+              (platformWorkspace || !PLATFORM_WORKSPACE_ONLY.has(href)) &&
+              (!FEATURE_NAV[href] ||
+                featureFlags?.[FEATURE_NAV[href]!] !== false) &&
+              // An app's page is listed once it's installed; until apps load, keep the link.
+              (!APP_NAV[href] || !apps || apps.includes(APP_NAV[href]!)),
+          );
+        const marketing = links.filter(({ href }) => MARKETING[href]);
+        const item = ({ href, label, Icon }: (typeof links)[number]) => (
+          <Link
+            key={href}
+            href={href}
+            className={active === href ? "active" : ""}
+            aria-current={active === href ? "page" : undefined}
+            title={label}
+          >
+            <Icon size={18} />
+            {MARKETING[href] ?? label}
+          </Link>
+        );
+        return <div
           key={group.label ?? "home"}
           className="nav-group"
           role="group"
@@ -202,29 +258,15 @@ export function AdminNav({
               {group.label}
             </span>
           )}
-          {(group.label === "Sell" && platformAdmin ? [group.links[0], ...OWNER_LINKS, ...group.links.slice(1)] : [...group.links])
-            .filter(
-              ({ href }) =>
-                (platformWorkspace || !PLATFORM_WORKSPACE_ONLY.has(href)) &&
-                (!FEATURE_NAV[href] ||
-                  featureFlags?.[FEATURE_NAV[href]!] !== false) &&
-                // An app's page is listed once it's installed; until apps load, keep the link.
-                (!APP_NAV[href] || !apps || apps.includes(APP_NAV[href]!)),
-            )
-            .map(({ href, label, Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                className={active === href ? "active" : ""}
-                aria-current={active === href ? "page" : undefined}
-                title={label}
-              >
-                <Icon size={18} />
-                {label}
-              </Link>
-            ))}
-        </div>
-      ))}
+          {links.map((link) =>
+            !MARKETING[link.href] ? item(link)
+              : link === marketing[0] ? (
+                <MarketingLinks key="marketing" current={marketing.some(({ href }) => href === active)}>
+                  {marketing.map(item)}
+                </MarketingLinks>
+              ) : null)}
+        </div>;
+      })}
     </nav>
   );
 }

@@ -348,13 +348,21 @@
 .admin-shell .wa-frame.is-phone { padding: 14px 14px 0; }
 .admin-shell .wa-frame.is-phone iframe { box-sizing: border-box; width: min(100%, 300px); height: 100%; margin: 0 auto; border: 7px solid #20232b; border-bottom: 0; border-radius: 28px 28px 0 0; }
 .admin-shell .wa-page .wa-frame > p { padding: 56px 26px; color: #545b6b; font-size: 13.5px; line-height: 1.6; text-align: center; }
+/* The email's outline while a preview is on its way. */
+.admin-shell .wa-skeleton { box-sizing: border-box; display: grid; justify-items: start; gap: 11px; margin: 16px 14px; padding: 21px 26px 26px; border: 1px solid #e7e5e4; border-radius: 16px; background: #fff; }
+.admin-shell .wa-frame.is-phone .wa-skeleton { max-width: 300px; margin: 2px auto; }
+.admin-shell .wa-skeleton .sk { height: 13px; border-radius: 6px; }
+.admin-shell .wa-skeleton .sk.is-icon { justify-self: center; width: 56px; height: 56px; border-radius: 14px; }
+.admin-shell .wa-skeleton .sk.is-name { justify-self: center; width: 46%; height: 18px; margin-bottom: 22px; }
+.admin-shell .wa-skeleton .sk.is-title { height: 25px; }
+.admin-shell .wa-skeleton .sk.is-gap { margin-top: 9px; }
+.admin-shell .wa-skeleton .sk.is-button { width: 58%; height: 46px; margin-top: 12px; border-radius: 8px; }
 .admin-shell .wa-address { display: flex; flex: none; align-items: center; gap: 9px; padding: 10px 16px 13px; color: #a35200; font-size: 13px; font-weight: 500; }
 .admin-shell .wa-foot { position: sticky; bottom: 0; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 8px 20px; min-height: 46px; padding: 6px 22px; border-top: 1px solid #e4e7ee; background: #fff; color: #3b404c; font-size: 13.5px; line-height: 1.4; }
 .admin-shell .wa-foot span { display: inline-flex; align-items: center; gap: 11px; }
 .admin-shell .wa-foot svg { flex: none; }
 .admin-shell .wa-foot .is-ready { color: #17693a; font-weight: 550; }
 
-@supports (scrollbar-width: thin) { .admin-shell .wa-page :is(.wa-sequence, .wa-scroll, .wa-text) { scrollbar-width: thin; scrollbar-color: #c9ced8 transparent; } }
 @media (min-width: 1160px) and (max-width: 1439.98px) {
   .admin-shell .wa-grid { grid-template-columns: minmax(0, 34fr) minmax(0, 54fr) minmax(0, 42fr); gap: 10px; }
   .admin-shell .wa-sequence { padding-left: 11px; }
