@@ -1,7 +1,7 @@
 "use client";
-import { createContext, useContext, useEffect, useId, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
   FEATURE_NAV,
   type PlatformFeatureFlags,
@@ -147,13 +147,34 @@ function sectionFor(pathname: string | null) {
 const SectionContext = createContext<{
   override: string | null;
   setOverride: (href: string | null) => void;
-}>({ override: null, setOverride: () => {} });
+  /** The page being opened, from the click until it (or its loading state) is on screen. */
+  opening: string | null;
+  /** Opens a workspace page. The frame answers at once instead of waiting for the page's data. */
+  open: (href: string) => void;
+}>({ override: null, setOverride: () => {}, opening: null, open: () => {} });
+
+export function useAdminNavigation() {
+  const { opening, open } = useContext(SectionContext);
+  return { opening, open };
+}
+
+const pathOf = (href: string) => href.split(/[?#]/)[0];
 
 /** Holds a page's own section, for URLs that can't say it (a physical store's editor is under /admin/products). */
 export function AdminNavProvider({ children }: { children: React.ReactNode }) {
   const [override, setOverride] = useState<string | null>(null);
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+  const [target, setTarget] = useState<string | null>(null);
+  const open = useCallback((href: string) => {
+    // A new query on the page already showing (a tab, one order) keeps that page on screen.
+    const leaving = pathOf(href) !== window.location.pathname;
+    setTarget(leaving ? pathOf(href) : null);
+    if (leaving) window.scrollTo({ top: 0, behavior: "instant" });
+    startTransition(() => router.push(href));
+  }, [router]);
   return (
-    <SectionContext.Provider value={{ override, setOverride }}>
+    <SectionContext.Provider value={{ override, setOverride, opening: pending ? target : null, open }}>
       {children}
     </SectionContext.Provider>
   );
@@ -204,11 +225,11 @@ export function AdminNav({
   platformAdmin = false,
 }: { featureFlags?: PlatformFeatureFlags; apps?: readonly AppKey[]; platformWorkspace?: boolean; platformAdmin?: boolean } = {}) {
   const pathname = usePathname();
-  const { override } = useContext(SectionContext);
-  const fromUrl = sectionFor(pathname);
+  const { override, opening, open } = useContext(SectionContext);
+  const fromUrl = sectionFor(opening ?? pathname);
   // The override belongs to the page that set it; while another page loads, the URL decides.
   const active =
-    override && (fromUrl === "/admin/products" || fromUrl === "/admin/stores" || fromUrl === override)
+    !opening && override && (fromUrl === "/admin/products" || fromUrl === "/admin/stores" || fromUrl === override)
       ? override
       : fromUrl;
   const navRef = useRef<HTMLElement>(null);
@@ -242,6 +263,7 @@ export function AdminNav({
             className={active === href ? "active" : ""}
             aria-current={active === href ? "page" : undefined}
             title={label}
+            onNavigate={(event) => { event.preventDefault(); open(href); }}
           >
             <Icon size={18} />
             {MARKETING[href] ?? label}

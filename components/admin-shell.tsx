@@ -6,6 +6,7 @@ import type { AppKey } from "@/lib/apps";
 import { Brand } from "./store";
 import { AdminProfileMenu, SignOutButton } from "./admin-account-menu";
 import { AdminNav, AdminNavProvider } from "./admin-nav";
+import { AdminContent } from "./admin-content";
 import { ownerProfile } from "@/lib/owner-profile";
 import { PlanProgressChip } from "./plan-progress-chip";
 import type { PlanProgress } from "@/lib/plan-progress";
@@ -86,7 +87,7 @@ export function AdminShell({
               <AdminProfileMenu profile={profile} storeName={storeName} />
             </div>
           </header>
-          <main className="admin-content">{children}</main>
+          <AdminContent>{children}</AdminContent>
         </div>
       </div>
     </AdminNavProvider>
