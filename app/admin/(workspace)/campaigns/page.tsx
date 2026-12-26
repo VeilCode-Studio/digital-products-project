@@ -4,7 +4,7 @@ import { audienceSummary, campaignSending, listCampaigns, type EmailCampaign } f
 import type { AudienceSummary } from "@/lib/audience-lists";
 import { NavSection } from "@/components/admin-nav";
 import { CampaignsView, type PickableProduct } from "@/components/campaigns-view";
-import { siteProducts } from "@/lib/site-products";
+import { liveProducts } from "@/lib/site-products";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Email campaigns" };
@@ -14,8 +14,8 @@ export default async function CampaignsPage() {
   const { storeId } = await workspaceForUser(owner.id);
   let data: { campaigns: EmailCampaign[]; audience: AudienceSummary; products: PickableProduct[]; sending: { live: boolean; ready: string[] } } | null = null;
   try {
-    const [campaigns, audience, live, sending] = await Promise.all([listCampaigns(storeId), audienceSummary(storeId), siteProducts(storeId, true).catch(() => []), campaignSending(storeId).catch(() => ({ live: false, ready: [] }))]);
-    const products = live.filter((p) => !p.draft).map((p) => ({ id: p.id, name: p.name, price: p.price, currency: p.currency, image: p.image, kind: p.kind, brand: p.storefrontId ?? "standalone" }));
+    const [campaigns, audience, live, sending] = await Promise.all([listCampaigns(storeId), audienceSummary(storeId), liveProducts(storeId).catch(() => []), campaignSending(storeId).catch(() => ({ live: false, ready: [] }))]);
+    const products = live.map((p) => ({ id: p.id, name: p.name, price: p.price, currency: p.currency, image: p.image, kind: p.kind, brand: p.storefrontId ?? "standalone" }));
     data = { campaigns, audience, products, sending };
   } catch (error) {
     console.error("Email campaigns unavailable", error instanceof Error ? error.message.slice(0, 200) : "");

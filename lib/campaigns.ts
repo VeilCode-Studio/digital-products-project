@@ -7,7 +7,7 @@ import { getDeployment, getEnv } from "./env";
 import { emailAllowed } from "./deployment-rules";
 import { HttpError } from "./http";
 import { unsubscribeUrl, validEmail } from "./subscribers";
-import { siteProducts } from "./site-products";
+import { liveProducts } from "./site-products";
 import { publicProductUrl } from "./domains";
 import { emailImageUrl } from "./email-images";
 import { emailButton } from "./email-button";
@@ -76,8 +76,8 @@ const money = (amount: number, currency: string) =>
 export async function showcaseProducts(ids: string[], storeId: string): Promise<ShowcaseProduct[]> {
   if (!ids.length) return [];
   const app = getEnv().APP_URL;
-  const all = await siteProducts(storeId, true);
-  const picked = ids.flatMap((id) => all.filter((p) => p.id === id && !p.draft));
+  const all = await liveProducts(storeId);
+  const picked = ids.flatMap((id) => all.filter((p) => p.id === id));
   return Promise.all(picked.map(async (p) => ({
     id: p.id, name: p.name, tagline: p.tagline, price: p.price, currency: p.currency,
     // A small JPEG made for inboxes, never the original upload (lib/email-images.ts).
