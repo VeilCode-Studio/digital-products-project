@@ -63,7 +63,18 @@
 }
 /* Shorter windows: tighten first, then drop the footnote; the links scroll rather than push Sign out away.
    The phone layout (max-width: 600px) is a top bar and keeps its own spacing. */
-@supports (scrollbar-width: thin) { .admin-shell .admin-sidebar nav { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .12) transparent; } html:has(.admin-shell) { scrollbar-width: thin; scrollbar-color: #c9ced8 transparent; } }
+/* Slim, faint scrollbars that firm up under the pointer. Setting scrollbar-color or -width would switch these off in
+   Chrome, Edge and Safari, so only browsers without ::-webkit-scrollbar (Firefox) get those. */
+html:has(.admin-shell)::-webkit-scrollbar, html:has(.admin-shell) ::-webkit-scrollbar { width: 5px; height: 5px; }
+html:has(.admin-shell)::-webkit-scrollbar-track, html:has(.admin-shell) ::-webkit-scrollbar-track { background: transparent; }
+html:has(.admin-shell)::-webkit-scrollbar-thumb, html:has(.admin-shell) ::-webkit-scrollbar-thumb { border-radius: 99px; background: rgb(32 40 60 / .16); }
+html:has(.admin-shell)::-webkit-scrollbar-thumb:hover, html:has(.admin-shell) ::-webkit-scrollbar-thumb:hover { background: rgb(32 40 60 / .36); }
+html:has(.admin-shell) .admin-sidebar nav::-webkit-scrollbar-thumb { background: rgb(255 255 255 / .1); }
+html:has(.admin-shell) .admin-sidebar nav::-webkit-scrollbar-thumb:hover { background: rgb(255 255 255 / .28); }
+@supports (scrollbar-width: thin) and (not selector(::-webkit-scrollbar)) {
+  html:has(.admin-shell) { scrollbar-width: thin; scrollbar-color: rgb(32 40 60 / .16) transparent; }
+  .admin-shell .admin-sidebar nav { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .1) transparent; }
+}
 @supports (mask-image: linear-gradient(#000, transparent)) { .admin-shell .admin-sidebar nav { mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent); } }
 @media (min-width: 601px) and (max-height: 820px) {
   .admin-shell .admin-sidebar { padding-block: 20px 16px; }
@@ -681,6 +692,27 @@
   .admin-shell[data-sidebar="collapsed"] .sidebar-bottom > a, .admin-shell[data-sidebar="collapsed"] .sidebar-bottom button { font-size: 0; justify-content: center; }
   .admin-shell[data-sidebar="collapsed"] .sidebar-footnote { display: none; }
 }
+/* Marketing folds in the full sidebar only; as icons, and in the phone menu, its pages are listed like any other. */
+.nav-sub-toggle { display: none; }
+.nav-sub { display: contents; }
+@media (min-width: 851px) {
+  .admin-shell:not([data-sidebar="collapsed"]) .nav-sub-toggle {
+    display: flex; align-items: center; gap: 11px; width: 100%; margin: 0; padding: 9px 12px; border: 1px solid transparent; border-radius: 11px;
+    background: none; color: #adb1bb; font: inherit; font-size: 13px; font-weight: 500; text-align: left; cursor: pointer; transition: background .2s ease, color .2s ease;
+  }
+  .admin-shell .nav-sub-toggle > span { flex: 1; }
+  .admin-shell .nav-sub-toggle svg { flex: none; }
+  .admin-shell .nav-sub-chevron { transition: transform .2s ease; }
+  .admin-shell .nav-sub-toggle[aria-expanded="false"] .nav-sub-chevron { transform: rotate(-90deg); }
+  .admin-shell .nav-sub-toggle:hover { background: rgba(255, 255, 255, .06); color: #fff; }
+  .admin-shell .nav-sub-toggle.is-current { border-color: #ffffff0d; background: #ffffff12; color: #fff; font-weight: 600; }
+  .admin-shell .nav-sub-toggle:focus-visible { outline: 2px solid #9db2ff; outline-offset: 2px; }
+  .admin-shell:not([data-sidebar="collapsed"]) .nav-sub { display: grid; gap: 2px; padding: 2px 0 4px 22px; }
+  .admin-shell:not([data-sidebar="collapsed"]) .nav-sub[data-open="false"] { display: none; }
+  .admin-shell:not([data-sidebar="collapsed"]) .nav-sub a:not(.active) > svg { display: none; }
+}
+@media (min-width: 851px) and (max-height: 820px) { .admin-shell:not([data-sidebar="collapsed"]) .nav-sub-toggle { padding-block: 8px; } }
+@media (min-width: 851px) and (max-height: 700px) { .admin-shell:not([data-sidebar="collapsed"]) .nav-sub-toggle { padding-block: 7px; } }
 @media (max-width: 850px) { .admin-shell .sidebar-toggle { display: none; } }
 @media (prefers-reduced-motion: reduce) { .admin-shell { transition: none; } }
 

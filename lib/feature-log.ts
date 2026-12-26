@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Marketing menu in the sidebar", area: "Grow", added: "2026-12-26", href: "/admin/campaigns",
+    summary: "Campaigns, Subscribers, Automations and Email senders now sit together under one Marketing heading that opens and folds. Email previews show an outline while they load and switch instantly afterwards, and scrollbars across the dashboard are slimmer and fainter." },
   { name: "Email automations: sequence, editor and preview side by side", area: "Grow", added: "2026-12-26", href: "/admin/automations",
     summary: "The welcome series now shows its sequence, the email you are writing and a live preview next to each other. Format the text with bold, headings, lists and links, choose the preview text inboxes show after the subject, and insert the shop name or discount code from a menu. Drafts save themselves; a series that is already on waits for Save changes. Before you activate, one list shows exactly what is still missing." },
   { name: "Email set-up keeps your shop online", area: "Grow", added: "2026-12-25", href: "/admin/email-sender",

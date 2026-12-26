@@ -76,24 +76,45 @@ function Fold({ title, note, icon, open, onToggle, className = "", children }: {
   );
 }
 
+const SCROLLBAR = "<style>::-webkit-scrollbar{width:5px;height:5px}::-webkit-scrollbar-thumb{border-radius:99px;background:rgb(32 40 60/.16)}::-webkit-scrollbar-thumb:hover{background:rgb(32 40 60/.36)}</style></head>";
+/** The email's outline, for the moment before its preview arrives. */
+const Skeleton = () => (
+  <div className="wa-skeleton" role="status" aria-label="Loading preview">
+    <span className="sk is-icon" /><span className="sk is-name" />
+    <span className="sk is-title" style={{ width: "92%" }} /><span className="sk is-title" style={{ width: "56%" }} />
+    <span className="sk is-gap" style={{ width: "14%" }} />
+    <span className="sk is-gap" style={{ width: "96%" }} /><span className="sk" style={{ width: "70%" }} />
+    <span className="sk is-gap" style={{ width: "92%" }} /><span className="sk" style={{ width: "82%" }} />
+    <span className="sk is-button" />
+  </div>
+);
+
 /** The email as its readers get it, drawn by the server so it is exactly what is sent. */
-function Preview({ shop, step, senderHref, addressMissing }: { shop: string; step: StepDraft | undefined; senderHref: string; addressMissing: boolean }) {
-  const [html, setHtml] = useState("");
+function Preview({ shop, step, others, senderHref, addressMissing }: { shop: string; step: StepDraft | undefined; others: StepDraft[]; senderHref: string; addressMissing: boolean }) {
+  // Every preview drawn on this visit, by the email's exact content, so going back to one is instant.
+  const [drawn, setDrawn] = useState<Record<string, string>>({});
+  const [last, setLast] = useState<Record<string, string>>({});
   const [phone, setPhone] = useState(false);
-  const [failed, setFailed] = useState(false);
-  const key = step ? JSON.stringify(step) : "";
-  const shown = useRef("");
+  const [failed, setFailed] = useState<string[]>([]);
+  const key = step ? JSON.stringify(step) : "", ready = drawn[key];
+  // While typing, the previous version of the same email stays up; another email's never does.
+  const html = ready ?? (step && last[step.id]) ?? "";
+  const typing = !ready && !!html;
+  // Once the open email is showing, the others are fetched one at a time, ready for when they're opened.
+  const next = ready ? others.map((s) => JSON.stringify(s)).find((k) => !failed.includes(k) && drawn[k] === undefined) ?? "" : key;
   useEffect(() => {
-    if (!key) return;
-    const control = new AbortController(), id = (JSON.parse(key) as StepDraft).id;
+    if (!next) return;
+    const control = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const data = await call<{ html: string }>({ action: "preview", shop, step: JSON.parse(key) }, { signal: control.signal });
-        setHtml(data.html.replace("</head>", "<style>html{scrollbar-width:thin;scrollbar-color:#c9ced8 transparent}</style></head>")); setFailed(false); shown.current = id;
-      } catch { if (!control.signal.aborted) setFailed(true); }
-    }, shown.current === id ? 450 : 0);
+        const step = JSON.parse(next) as StepDraft, data = await call<{ html: string }>({ action: "preview", shop, step }, { signal: control.signal });
+        const drawing = data.html.replace("</head>", SCROLLBAR);
+        setDrawn((all) => ({ ...Object.fromEntries(Object.entries(all).slice(-30)), [next]: drawing }));
+        setLast((all) => ({ ...all, [step.id]: drawing }));
+      } catch { if (!control.signal.aborted) setFailed((all) => [...all, next]); }
+    }, typing || next !== key ? 450 : 0);
     return () => { control.abort(); clearTimeout(timer); };
-  }, [shop, key]);
+  }, [shop, next, key, typing]);
   return (
     <section className="wa-panel wa-preview" aria-labelledby="wa-preview-title">
       <header>
@@ -105,7 +126,8 @@ function Preview({ shop, step, senderHref, addressMissing }: { shop: string; ste
       </header>
       <div className={`wa-frame${phone ? " is-phone" : ""}`}>
         {step && html ? <iframe title="Email preview" sandbox="" srcDoc={html} />
-          : <p>{!step ? "Your email appears here as you write it." : failed ? "The preview couldn't load. Your work is safe; keep editing to try again." : "Loading preview…"}</p>}
+          : step && !failed.includes(key) ? <Skeleton />
+            : <p>{step ? "The preview couldn't load. Your work is safe; keep editing to try again." : "Your email appears here as you write it."}</p>}
       </div>
       {addressMissing && <Link href={senderHref} className="wa-address"><CircleAlert size={17} aria-hidden="true" />Store postal address required</Link>}
     </section>
@@ -394,7 +416,7 @@ export function AutomationsView({ data }: { data: AutomationsData }) {
           </>}
         </section>
 
-        <Preview shop={data.shop} step={open} senderHref={setupHref} addressMissing={!sender?.postalAddress} />
+        <Preview shop={data.shop} step={open} others={steps} senderHref={setupHref} addressMissing={!sender?.postalAddress} />
       </div>
 
       <footer className="wa-foot">
