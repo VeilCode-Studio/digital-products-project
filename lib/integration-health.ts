@@ -5,6 +5,7 @@ import { getDeployment, getEnv } from "./env";
 import { getOwnerId } from "./auth";
 import { emailAllowed } from "./deployment-rules";
 import { HttpError } from "./http";
+import { ORDERS_EMAIL } from "./platform-email";
 
 // Platform-wide integrations (one key for every workspace) can stop working without any page breaking:
 // CJ disabling API access only shows up as daily-job failures in the logs. Calls report what they see here,
@@ -94,7 +95,7 @@ async function emailOwner(provider: IntegrationProvider, kind: "failing" | "reco
   if (!email || (!deployment.production && !emailAllowed(email, deployment.emailAllowlist))) return false;
   const body = buildIntegrationEmail({ provider, kind, message, since, link: new URL(provider === "cj_wallet" ? "/admin/platform#cj-wallet" : "/admin/platform#integrations", env.APP_URL).toString() });
   const { error } = await new Resend(env.RESEND_API_KEY).emails.send({
-    from: "PodStore <orders@mail.veilcode.studio>", to: email, ...body,
+    from: `PodStore <${ORDERS_EMAIL}>`, to: email, ...body,
     subject: deployment.production ? body.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${body.subject}`,
   }, { signal: AbortSignal.timeout(15_000) }).catch(() => ({ error: true }));
   return !error;

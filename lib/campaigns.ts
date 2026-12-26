@@ -18,6 +18,7 @@ import type { EmailSender } from "./email-automations-shared";
 import type { EmailCampaign, Order } from "./database.types";
 import type { Checkout } from "./catalog.types";
 import { inAudience, parseAudience, segmentKey, STANDALONE, type AudienceSummary, type Brand, type Segment } from "./audience-lists";
+import { ORDERS_EMAIL, SUPPORT_EMAIL } from "./platform-email";
 
 // Email campaigns (/admin/campaigns): the owner writes one email and sends it to every subscriber who
 // agreed to marketing emails and hasn't unsubscribed. Each email carries that person's own unsubscribe
@@ -362,7 +363,7 @@ export async function sendTestCampaign(id: unknown, to: unknown, storeId: string
   }
   const message = buildCampaignEmail(linked.campaign, name, unsubscribeUrl("test", shop), linked.products);
   const { error } = await resend.emails.send({
-    from: `${senderName(name)} <orders@mail.veilcode.studio>`, replyTo: store.support_email || "support@veilcode.studio", to: to.trim(),
+    from: `${senderName(name)} <${ORDERS_EMAIL}>`, replyTo: store.support_email || SUPPORT_EMAIL, to: to.trim(),
     ...message, subject: tag(`[Test] ${message.subject}`, deployment),
   }, { signal: AbortSignal.timeout(15_000) });
   if (error) throw new HttpError(502, "The test email couldn't be sent. Please try again in a minute.");
@@ -434,7 +435,7 @@ export async function sendCampaign(id: unknown, storeId: string) {
       const oneClick = new URL("/api/unsubscribe", app);
       oneClick.searchParams.set("token", person.unsubscribe_token);
       return {
-        from: `${senderName(name)} <orders@mail.veilcode.studio>`, to: person.email, replyTo: store.support_email || "support@veilcode.studio", ...message, subject: tag(message.subject, deployment),
+        from: `${senderName(name)} <${ORDERS_EMAIL}>`, to: person.email, replyTo: store.support_email || SUPPORT_EMAIL, ...message, subject: tag(message.subject, deployment),
         headers: { "List-Unsubscribe": `<${oneClick.toString()}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
       };
     }), { idempotencyKey: `campaign-${campaign.id}-${group[0].id}-${group.length}` });

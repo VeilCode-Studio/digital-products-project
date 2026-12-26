@@ -18,6 +18,7 @@ import { STORE_UUID } from "./storefront-paths";
 import { validEmail } from "./subscribers";
 import type { PaymentConnection } from "./payment.types";
 import { emailButton } from "./email-button";
+import { ORDERS_EMAIL, SUPPORT_EMAIL } from "./platform-email";
 
 // Gift cards. Each live card is a single-use Stripe promotion code worth the card's balance, in the
 // account that takes the store's payments, so shoppers type it at the normal checkout like any code.
@@ -94,7 +95,7 @@ Type the code in the promotion code box at checkout. Whatever you don't spend st
 
 Start shopping: ${shopUrl}`;
   const { error } = await new Resend(getEnv().RESEND_API_KEY).emails.send({
-    from: `${senderName(storeName)} <orders@mail.veilcode.studio>`, replyTo: supportEmail || "support@veilcode.studio", to,
+    from: `${senderName(storeName)} <${ORDERS_EMAIL}>`, replyTo: supportEmail || SUPPORT_EMAIL, to,
     subject: deployment.production ? subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${subject}`, html, text,
   }, { idempotencyKey: `gift-card-${card.id}`, signal: AbortSignal.timeout(15_000) });
   if (error) throw new Error("Gift card email could not be sent");

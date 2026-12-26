@@ -12,6 +12,7 @@ import { STORE_UUID } from "./storefront-paths";
 import type { Checkout } from "./catalog.types";
 import type { CartSelection } from "./cart-types";
 import { emailButton } from "./email-button";
+import { ORDERS_EMAIL, SUPPORT_EMAIL } from "./platform-email";
 
 // Bag reminders: in a storefront's bag, a shopper can leave their email for one reminder if they don't
 // finish checking out. Stripe tells us when an unpaid checkout expires (24 hours after it opened); we
@@ -105,8 +106,8 @@ export async function handleExpiredCart(session: Stripe.Checkout.Session, storeI
   if (!claimed) return true;
   const message = buildReminderEmail(checkout, link);
   const { error: sendError } = await new Resend(getEnv().RESEND_API_KEY).emails.send({
-    from: `${senderName(checkout.cart_snapshot.brand)} <orders@mail.veilcode.studio>`,
-    replyTo: checkout.cart_snapshot.supportEmail || "support@veilcode.studio",
+    from: `${senderName(checkout.cart_snapshot.brand)} <${ORDERS_EMAIL}>`,
+    replyTo: checkout.cart_snapshot.supportEmail || SUPPORT_EMAIL,
     to: checkout.reminder_email,
     ...message,
     subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,

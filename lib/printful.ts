@@ -19,6 +19,7 @@ import {
   type DesignPlacement, type Mockup, type PrintArea,
 } from "./printful-shared";
 import { QUOTE_STATE, type ShipCountry } from "./shipping-countries";
+import { ORDERS_EMAIL, SUPPORT_EMAIL } from "./platform-email";
 
 // Printful print-on-demand (developers.printful.com, API v2). Each workspace connects its own Printful store
 // over OAuth (PRINTFUL_CLIENT_ID / PRINTFUL_SECRET_KEY); access tokens last an hour and are refreshed with
@@ -736,7 +737,7 @@ async function alertOwner(order: PrintfulOrderRow, message: string) {
   const subject = `${deployment.production ? "" : "[Preview] "}An order couldn't be sent to Printful`;
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   await new Resend(env.RESEND_API_KEY).emails.send({
-    from: "PodStore <orders@mail.veilcode.studio>", replyTo: "support@veilcode.studio", to: email, subject,
+    from: `PodStore <${ORDERS_EMAIL}>`, replyTo: SUPPORT_EMAIL, to: email, subject,
     text: `An order in ${store?.name ?? "your store"} (${order.customer_name ?? order.email}) couldn't be sent to Printful.\n\nPrintful said: ${message}\n\nFix it and press Retry: ${link}\n\nPodStore retries automatically once a day.`,
     html: `<p>An order in <strong>${esc(store?.name ?? "your store")}</strong> (${esc(order.customer_name ?? order.email)}) couldn't be sent to Printful.</p><p>Printful said: <em>${esc(message)}</em></p><p><a href="${link}">Fix it and press Retry</a>. PodStore also retries automatically once a day.</p>`,
   }, { idempotencyKey: `printful-alert-${order.id}`, signal: AbortSignal.timeout(15_000) });

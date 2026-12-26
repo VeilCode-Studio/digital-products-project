@@ -5,6 +5,7 @@ import { getDeployment, getEnv } from "./env";
 import { getOwnerId } from "./auth";
 import { emailAllowed } from "./deployment-rules";
 import { billingConfig, billingMode } from "./billing-access";
+import { ORDERS_EMAIL, SUPPORT_EMAIL } from "./platform-email";
 
 const DAY = 86_400_000;
 export type ExpiryKind = "soon" | "final" | "expired";
@@ -86,7 +87,7 @@ export async function sendExpiryNotices(now = Date.now()) {
     if (claim.error) { skipped += 1; continue; }
     const message = buildExpiryEmail({ kind, storeName: store.name, end: c.end, trial: c.trial, link: new URL("/admin/billing", env.APP_URL).toString() });
     const { error } = await resend.emails.send({
-      from: "PodStore <orders@mail.veilcode.studio>", replyTo: "support@veilcode.studio", to: email, ...message,
+      from: `PodStore <${ORDERS_EMAIL}>`, replyTo: SUPPORT_EMAIL, to: email, ...message,
       subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,
     }, { idempotencyKey: `expiry-${c.storeId}-${kind}-${period}`, signal: AbortSignal.timeout(15_000) }).catch(() => ({ error: true }));
     if (error) {

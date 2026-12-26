@@ -14,6 +14,7 @@ import { soldOut } from "./stock";
 import { variantLabel } from "./storefront";
 import { getStore } from "./catalog";
 import type { ProductVariant } from "./catalog.types";
+import { ORDERS_EMAIL, SUPPORT_EMAIL } from "./platform-email";
 
 // The Back-in-stock alerts app (lib/apps.ts). On a sold-out option (lib/stock.ts) a shopper can leave
 // their email; when the owner adds stock and saves, each shopper waiting on that option gets one email
@@ -133,7 +134,7 @@ export async function sendStockAlerts(productId: string, storeId: string) {
         return {
           id: row.id,
           email: {
-            from: `${senderName(brand)} <orders@mail.veilcode.studio>`, replyTo: store.support_email || "support@veilcode.studio", to: row.email,
+            from: `${senderName(brand)} <${ORDERS_EMAIL}>`, replyTo: store.support_email || SUPPORT_EMAIL, to: row.email,
             ...message,
             subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,
           },

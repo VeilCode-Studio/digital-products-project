@@ -12,6 +12,7 @@ import { STORE_ID } from "./store-config";
 import { hashToken, issueToken } from "./tokens";
 import type { Order } from "./database.types";
 import type { CatalogProduct } from "./catalog.types";
+import { ORDERS_EMAIL, SUPPORT_EMAIL } from "./platform-email";
 
 // Customer reviews. A few days after an order arrives, the buyer gets exactly one email asking for a
 // rating (sendReviewRequests, run daily by /api/cron/daily). The link is tied to that paid order, so
@@ -113,7 +114,7 @@ export async function sendReviewRequests(now = Date.now()) {
     if (shop) link.searchParams.set("shop", shop.id);
     const message = buildReviewEmail(productNameFor(order, products), link.toString(), shop);
     const { error: sendError } = await resend.emails.send({
-      from: `${shop ? senderName(shop.name) : "PodStore"} <orders@mail.veilcode.studio>`, replyTo: shop?.supportEmail || "support@veilcode.studio", to: order.email, ...message,
+      from: `${shop ? senderName(shop.name) : "PodStore"} <${ORDERS_EMAIL}>`, replyTo: shop?.supportEmail || SUPPORT_EMAIL, to: order.email, ...message,
       subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,
     }, { idempotencyKey: `review-${order.id}`, signal: AbortSignal.timeout(15_000) }).catch(() => ({ error: true }));
     if (sendError) {

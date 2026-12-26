@@ -1,6 +1,7 @@
 import Link from "next/link";
 import "../admin-ui.css";
 import "../admin/billing.css";
+import { SUPPORT_EMAIL } from "@/lib/platform-email";
 export const metadata = {
   title: { absolute: "Workspace subscription terms | PodStore" },
 };
@@ -75,7 +76,7 @@ export default function SubscriptionTerms() {
         <h2>Questions and refunds</h2>
         <p>
           For subscription support or a refund request, contact{" "}
-          <a href="mailto:support@veilcode.studio">support@veilcode.studio</a>.
+          <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>.
           Include your workspace and invoice reference, without sending card
           details. Refund requests are reviewed individually. These terms do not
           limit any rights you have under applicable consumer law.

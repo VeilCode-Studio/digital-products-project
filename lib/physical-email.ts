@@ -5,11 +5,11 @@ import { getDeployment, getEnv } from "./env";
 import { emailAllowed } from "./deployment-rules";
 import type { Order } from "./orders";
 import { emailButton } from "./email-button";
+import { ORDERS_EMAIL, SUPPORT_EMAIL } from "./platform-email";
 
 // Order confirmation for physical stores. Each store sends under its own brand name, from the
 // platform's verified domain, with replies going to the brand's support address.
 
-const FALLBACK_REPLY_TO = "support@veilcode.studio";
 
 function escapeHtml(value: string) {
   return value.replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]!);
@@ -136,8 +136,8 @@ async function sendToCustomer(order: Order, message: { subject: string; html: st
   }
   const brand = order.physical_snapshot!.brand;
   const { data, error } = await new Resend(env.RESEND_API_KEY).emails.send({
-    from: `${senderName(brand.name)} <orders@mail.veilcode.studio>`,
-    replyTo: brand.supportEmail ?? FALLBACK_REPLY_TO,
+    from: `${senderName(brand.name)} <${ORDERS_EMAIL}>`,
+    replyTo: brand.supportEmail ?? SUPPORT_EMAIL,
     to: order.email,
     ...message,
     subject: deployment.production ? message.subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${message.subject}`,
@@ -262,7 +262,7 @@ export async function sendOwnerCancellationAlert(order: Order, ownerEmail: strin
   const lines = [`${snapshot.brand.name}: the customer cancelled order ${reference} using the link in their delay notice, and was refunded ${amount}.`, supplier];
   const subject = `Order ${reference} cancelled by the customer`;
   const { data, error } = await new Resend(env.RESEND_API_KEY).emails.send({
-    from: "PodStore <orders@mail.veilcode.studio>",
+    from: `PodStore <${ORDERS_EMAIL}>`,
     to: ownerEmail,
     subject: deployment.production ? subject : `[${deployment.env === "preview" ? "Preview" : "Dev"}] ${subject}`,
     html: `<div style="${WRAP}">${lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}${emailButton("Open Fulfilment", link)}</div>`,

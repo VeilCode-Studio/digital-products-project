@@ -23,6 +23,7 @@ import { emailAllowed } from "./deployment-rules";
 import { assertDownloadAvailable } from "./product-files";
 import type { PaymentConnection } from "./payment.types";
 import type { ShippingAddress } from "./catalog.types";
+import { ORDERS_EMAIL } from "./platform-email";
 
 const escape = (s: string) =>
   s.replace(
@@ -108,7 +109,7 @@ export async function deliverCartOrder(
     const html = `<div style="font-family:system-ui,sans-serif;max-width:560px;color:#222;line-height:1.7"><h1 style="font-size:24px">Thank you for your order.</h1><p>${escape(cart.brand)}</p><ul>${cart.lines.map((l) => `<li>${escape(`${l.quantity} × ${l.name}${l.label ? ` (${l.label})` : ""}`)}</li>`).join("")}</ul><p><strong>Total paid: ${escape(amount)}</strong></p>${addressText ? `<h2 style="font-size:18px">Shipping to</h2><p>${escape(addressText).replace(/\n/g, "<br>")}</p><p>We’ll email tracking details when your physical items ship.</p>` : ""}${links.length ? `<h2 style="font-size:18px">Your downloads</h2><p>Each link lasts 14 days and includes 5 downloads.</p>${links.map((l) => `<p><a href="${escape(l.url)}">Download ${escape(l.name)}</a></p>`).join("")}` : ""}<p>Questions? Reply to this email.</p></div>`;
     const { data, error } = await new Resend(env.RESEND_API_KEY).emails.send(
       {
-        from: `${senderName(cart.brand)} <orders@mail.veilcode.studio>`,
+        from: `${senderName(cart.brand)} <${ORDERS_EMAIL}>`,
         replyTo: cart.supportEmail,
         to: recipient,
         subject: deployment.production ? subject : `[Preview] ${subject}`,
