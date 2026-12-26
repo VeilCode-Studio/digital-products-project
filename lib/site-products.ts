@@ -89,3 +89,19 @@ export async function siteProducts(
       };
     });
 }
+
+/**
+ * Everything shoppers can buy in this workspace right now, across all its shops. `siteProducts` without a
+ * storefront leaves out products that belong to one, so use this wherever a workspace picks from its products.
+ */
+export async function liveProducts(storeId: string): Promise<SiteProduct[]> {
+  const published = (await siteProducts(storeId, false)).filter((p) => !p.draft);
+  const { publishedSite } = await import("./storefronts");
+  const ids = [...new Set(published.flatMap((p) => (p.storefrontId ? [p.storefrontId] : [])))];
+  const sites = new Map(await Promise.all(ids.map(async (id) => [id, await publishedSite(storeId, id)] as const)));
+  return published.filter((p) => {
+    if (!p.storefrontId) return true;
+    const site = sites.get(p.storefrontId);
+    return !!site?.productIds.includes(p.id) && (site.mode !== "spotlight" || site.heroProductId === p.id);
+  });
+}

@@ -22,6 +22,7 @@ import { forgetMarketingState } from "../lib/ses";
 import { confirmNewsletter, unsubscribe } from "../lib/subscribers";
 import { hashToken } from "../lib/tokens";
 import { starterSite } from "../lib/store-site";
+import { liveProducts } from "../lib/site-products";
 import { STORE_ID } from "../lib/store-config";
 
 const ORIGIN = "https://delivery.example.com", TOPIC = "arn:aws:sns:eu-north-1:123456789012:podstore-email-events";
@@ -174,6 +175,23 @@ describe("a welcome series", () => {
     // The email they had is now last, so there is nothing after it.
     expect(outbox).toHaveLength(0);
     expect(state.email_enrolments[0]).toMatchObject({ status: "finished" });
+  });
+
+  it("shows a product that belongs to the shop, and holds the email once the shop stops selling it", async () => {
+    const bag = seedProduct({ name: "Corduroy Bag", slug: "bag" });
+    const site = { ...starterSite("Morrow", "catalog"), productIds: [bag.id] }, front = seedStorefront(site, STORE_ID, true);
+    Object.assign(bag, { storefront_id: front.id });
+    const domain = { id: randomUUID(), store_id: STORE_ID, storefront_id: front.id, product_id: null, hostname: "morrow.example", status: "active", verification: [], checked_at: null, created_at: new Date().toISOString() };
+    state.store_domains.push(domain as never);
+    sender(front, domain);
+    const saved = await automations({ action: "save", shop: front.id, steps: [step({ productId: bag.id })] });
+    expect(saved.body.automation.steps[0].problem).toBeNull();
+    expect((await automations({ action: "preview", shop: front.id, step: step({ productId: bag.id }) })).body.html).toContain("Corduroy Bag");
+    expect((await automations({ action: "switch", shop: front.id, enabled: true })).status).toBe(200);
+    expect((await liveProducts(STORE_ID)).map((p) => p.id)).toContain(bag.id);
+    front.site_published = { ...front.site_published!, productIds: [] };
+    expect((await liveProducts(STORE_ID)).map((p) => p.id)).not.toContain(bag.id);
+    expect((await automations({ action: "save", shop: front.id, steps: [step({ productId: bag.id })] })).status).toBe(409);
   });
 
   it("holds an email whose discount code has died instead of sending it broken", async () => {
