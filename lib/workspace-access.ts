@@ -9,8 +9,8 @@ export async function isSuspended(storeId: string) {
   return !!data?.suspended_at;
 }
 export async function workspaceAccess(storeId: string) {
-  if (await isSuspended(storeId)) return { allowed: false, trialEnd: null };
-  const config = await billingConfig();
+  const [suspended, config] = await Promise.all([isSuspended(storeId), billingConfig()]);
+  if (suspended) return { allowed: false, trialEnd: null };
   if (!config.enabled) return { allowed: true, trialEnd: null };
   const [{ data, error }, billing] = await Promise.all([
     getSupabase()
