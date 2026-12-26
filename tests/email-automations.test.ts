@@ -16,6 +16,7 @@ import { POST as webhook } from "../app/api/webhooks/ses/route";
 import { GET as fileRoute } from "../app/api/email-file/route";
 import { GET as cron } from "../app/api/cron/email-automations/route";
 import { enrolSignup, nextStep, runEmailAutomations } from "../lib/email-automations";
+import { bodyEditorHtml, bodyText, literal, literalLine, parseBody } from "../lib/email-rich-text";
 import { checkSender, recordsFound, reputationBad, websiteRecords } from "../lib/email-senders";
 import { dailyLimit, describeDelay, joinDelay, senderStage, splitDelay, type AutomationStep, type EmailSender, type SenderRecord } from "../lib/email-automations-shared";
 import { forgetMarketingState } from "../lib/ses";
@@ -78,7 +79,7 @@ function person(email: string, front: { id: string } | null, overrides: Record<s
   state.subscribers.push(row);
   return row;
 }
-const step = (overrides: Record<string, unknown> = {}) => ({ id: randomUUID(), delayMinutes: 0, subject: "Welcome to {shop}", body: "Hello there", buttonLabel: "", buttonUrl: "", productId: "", discountCode: "", fileProductId: "", ...overrides });
+const step = (overrides: Record<string, unknown> = {}) => ({ id: randomUUID(), delayMinutes: 0, subject: "Welcome to {shop}", previewText: "", body: "Hello there", buttonLabel: "", buttonUrl: "", productId: "", discountCode: "", fileProductId: "", ...overrides });
 /** A shop with a verified sender and a switched-on series. */
 async function running(steps = [step(), step({ subject: "Second", delayMinutes: 1440 })], extra: Record<string, unknown> = {}) {
   const { front, domain } = shop(), from = sender(front, domain);
@@ -250,6 +251,29 @@ describe("a welcome series", () => {
     const { body } = await automations({ action: "preview", shop: front.id, step: step({ body: "<script>x</script>", subject: "" }) });
     expect(body.html).toContain("&lt;script&gt;");
     expect((await automations({ action: "save", shop: front.id, steps: [step({ buttonLabel: "Go", buttonUrl: "javascript:alert(1)" })] })).status).toBe(400);
+  });
+
+  it("keeps formatting, preview text and half-written buttons, but only sends what is whole", async () => {
+    const { front, domain } = shop();
+    sender(front, domain);
+    const rich = step({ previewText: "News from {shop}", body: "## Hello\n\n**Bold** and _soft_ at {shop} <b>x</b>\n\n- one\n- [two](https://morrow.example/a?b=1&c=2)\n\n[bad](javascript:alert)", buttonLabel: "Shop" });
+    const saved = await automations({ action: "save", shop: front.id, steps: [rich] });
+    expect(saved.body.automation.steps[0]).toMatchObject({ previewText: "News from {shop}", body: rich.body, buttonLabel: "Shop", problem: "The button needs a link." });
+    expect((await automations({ action: "switch", shop: front.id, enabled: true })).status).toBe(409);
+    const { html } = (await automations({ action: "preview", shop: front.id, step: rich })).body;
+    expect(html).toContain("News from Morrow</div>");
+    expect(html).toMatch(/<h2[^>]*>Hello<\/h2>/); expect(html).toContain("<b>Bold</b> and <i>soft</i> at Morrow &lt;b&gt;x&lt;/b&gt;");
+    expect(html).toMatch(/<li[^>]*><a href="https:\/\/morrow.example\/a\?b=1&amp;c=2"/);
+    expect(html).not.toContain('href="javascript');
+    expect((await automations({ action: "save", shop: front.id, steps: [step({ previewText: "x".repeat(151) })] })).status).toBe(400);
+  });
+
+  it("reads typed marks back as they were typed", () => {
+    for (const typed of ["2 * 3 * 4", "my_shop_name", "C++ and ++", "a ~~ b", "\\ [x](https://a.example)", "- not a list", "1. not a list", "## no"]) {
+      const kept = literalLine(literal(typed));
+      expect(bodyText(parseBody(kept), (t) => t)).toEqual([typed]);
+    }
+    expect(bodyEditorHtml("1. a\n2. b\n\ntext\nmore")).toBe("<ol><li>a</li><li>b</li></ol><p>text<br>more</p>");
   });
 
   it("has a job that only the scheduler can run", async () => {

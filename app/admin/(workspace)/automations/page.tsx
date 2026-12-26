@@ -34,14 +34,14 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
       listProducts(false, undefined, storeId), listDiscountCodes(storeId).catch(() => []),
     ]);
     data = {
-      shop, shops, automation, sender: sender && { address: senderAddress(sender), status: sender.status }, hasDomain: !!domains[shop]?.length, service: service.state, ownerEmail: owner.email ?? null,
+      shop, shops, automation, sender: sender && { name: sender.from_name, address: senderAddress(sender), replyTo: sender.reply_to, postalAddress: sender.postal_address, status: sender.status }, hasDomain: !!domains[shop]?.length, service: service.state, ownerEmail: owner.email ?? null,
       // A shop's emails show its own products.
       products: products.filter((p) => p.status === "published" && (p.storefront_id ?? null) === storefrontId).map((p) => ({ value: p.id, label: p.name })),
       files: products.filter((p) => p.kind === "digital" && p.storage_path && (p.storefront_id ?? null) === storefrontId).map((p) => ({ value: p.id, label: p.name })),
       codes: codes.filter((c) => c.usable).map((c) => ({ value: c.code, label: `${c.code} · ${describeDiscount(c)}` })),
     };
   } catch (error) { console.error("Email automations unavailable", error instanceof Error ? error.message.slice(0, 200) : ""); }
-  return <><NavSection href="/admin/automations" />{heading}
+  return <><NavSection href="/admin/automations" />
     {data ? <AutomationsView key={data.shop} data={data} />
       : <section className="workspace-panel workspace-error" role="alert"><span className="eyebrow">TRY AGAIN SHORTLY</span><h1>Email automations couldn&apos;t load.</h1><p>Reload the page in a moment.</p></section>}
   </>;
