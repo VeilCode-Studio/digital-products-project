@@ -23,10 +23,14 @@ export async function siteDomain(host: string) {
   if (error)
     throw new HttpError(503, "Store domains are temporarily unavailable.");
   if (!data) return null;
+  // The address of a deleted storefront stays with the workspace, but has nothing to show.
   const record = await resolveStorefront(
     data.store_id,
     data.storefront_id ?? undefined,
-  );
+  ).catch((error) => {
+    if (error instanceof HttpError && error.status === 404) return null;
+    throw error;
+  });
   if (!record) return null;
   const site = await publishedSite(data.store_id, record.id);
   return site

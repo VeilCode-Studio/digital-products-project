@@ -6,6 +6,7 @@ import {
   CreateStorefrontButton,
   PreviewStorefrontButton,
 } from "@/components/catalog/storefront-actions";
+import { DeleteStoreButton } from "@/components/delete-store-button";
 import { Store, ArrowUpRight, Paintbrush } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import "../../site-builder.css";
@@ -61,6 +62,9 @@ export default async function Storefronts() {
                   Open studio
                 </Button>
                 <PreviewStorefrontButton storefrontId={row.id} />
+                <div className="single-store-manage">
+                  <DeleteStoreButton name={site.name} revision={row.revision} storefront storefrontId={row.id} />
+                </div>
                 {row.site_published && (
                   <Link href={`/sites/${row.id}`} target="_blank">
                     Visit live storefront <ArrowUpRight size={14} />

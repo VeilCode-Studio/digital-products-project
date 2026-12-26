@@ -4,7 +4,7 @@ import { getSupabase } from "./supabase";
 import { getEnv } from "./env";
 import { HttpError, validHttps } from "./http";
 import { requireApp, appInstalled } from "./workspace-apps";
-import { shopIdentity, type ShopIdentity } from "./shop-identity";
+import { ownStorefront, shopIdentity, type ShopIdentity } from "./shop-identity";
 import { EMAIL_SANS, escapeHtml, shopEmail } from "./shop-email";
 import { bodyEmailHtml, bodyText, parseBody } from "./email-rich-text";
 import { emailButton } from "./email-button";
@@ -294,6 +294,8 @@ async function loadSeries(automationId: string, allowances: Map<string, { left: 
   const { data } = await getSupabase().from("email_automations").select("*").eq("id", automationId).maybeSingle();
   const automation = data as EmailAutomation | null;
   if (!automation?.enabled) return null;
+  // A deleted shop never writes to anyone again.
+  if (automation.storefront_id && !(await ownStorefront(automation.storefront_id, automation.store_id))) return null;
   const sender = await findSender(automation.store_id, automation.storefront_id);
   if (!senderReady(sender)) return null;
   const steps = await stepsOf(automation.id);

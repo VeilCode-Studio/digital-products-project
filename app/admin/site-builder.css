@@ -1239,6 +1239,9 @@
   border-radius: 12px;
   font-size: 13px;
 }
+.single-store-manage > :only-child {
+  grid-column: 1 / -1;
+}
 .single-store-manage .store-delete-button {
   border: 1px solid #f1dfe0;
   background: #fff8f8;

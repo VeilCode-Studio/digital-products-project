@@ -63,6 +63,13 @@ it("never activates an unpublished site or pending domain", async () => {
   state.store_domains[0].status = "pending";
   expect(await siteDomain("claystudio.com")).toBeNull();
 });
+it("says the store isn't there once its storefront is deleted, rather than failing", async () => {
+  state.storefronts[0].deleted_at = new Date().toISOString();
+  expect(await siteDomain("claystudio.com")).toBeNull();
+  const response = await proxy(new NextRequest("https://claystudio.com/"));
+  expect(response.status).toBe(404);
+  expect(await response.text()).toBe("Store not found");
+});
 it("accepts shopper actions only for products owned by the domain's store", async () => {
   const own = seedProduct({ storefront_id: STORE_ID }),
     foreign = seedProduct({ store_id: randomUUID() });

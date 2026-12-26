@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -31,13 +32,15 @@ export function DeleteStoreButton({
     [confirmation, setConfirmation] = useState(""),
     [pending, setPending] = useState(false),
     [error, setError] = useState("");
-  const router = useRouter();
+  const router = useRouter(),
+    label = storefront ? "Delete storefront" : "Delete";
   return (
     <>
       <Button
         type="button"
         variant="ghost"
         className="store-delete-button"
+        aria-label={`${label}: ${name}`}
         onClick={() => {
           setConfirmation("");
           setError("");
@@ -45,7 +48,7 @@ export function DeleteStoreButton({
         }}
       >
         <Trash2 size={15} />
-        {storefront ? "Delete storefront" : "Delete"}
+        {label}
       </Button>
       <AlertDialog
         open={open}
@@ -63,7 +66,7 @@ export function DeleteStoreButton({
             </AlertDialogTitle>
             <AlertDialogDescription>
               {storefront
-                ? "This takes the storefront and its catalog offline. Product records and past orders are retained; catalog items will not become standalone stores."
+                ? "This takes the storefront and its product pages offline and stops its automated emails. Past orders and purchased downloads are kept. Products made for this storefront go with it, and a connected domain stays in Domains for you to reuse or remove."
                 : "This removes the store from your products and takes its product page offline. Past orders and purchased downloads are kept."}{" "}
               This cannot be undone from the app.
             </AlertDialogDescription>
@@ -114,6 +117,7 @@ export function DeleteStoreButton({
                   if (!r.ok)
                     throw Error(result.error || "Could not delete this store.");
                   setOpen(false);
+                  toast.success(storefront ? "Storefront deleted" : "Store deleted", { description: `${name} is offline. Past orders are kept.` });
                   if (storefront) router.push("/admin/site");
                   router.refresh();
                 } catch (e) {

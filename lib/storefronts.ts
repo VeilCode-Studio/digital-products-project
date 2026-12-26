@@ -380,6 +380,11 @@ export async function manageStoreSite(
       409,
       "This storefront changed. Reload before continuing.",
     );
+  // Its emails stop with it. If this fails, the sending job still skips a deleted shop.
+  if (body.action === "delete") {
+    const { error: emails } = await getSupabase().from("email_automations").update({ enabled: false, updated_at: new Date().toISOString() }).eq("store_id", storeId).eq("storefront_id", row.id);
+    if (emails) console.error("Could not switch off a deleted storefront's emails", emails.message.slice(0, 160));
+  }
   return {
     id: row.id,
     revision: data.revision,
