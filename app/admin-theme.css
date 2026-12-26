@@ -277,15 +277,14 @@ html:has(.admin-shell) .admin-sidebar nav::-webkit-scrollbar-thumb:hover { backg
   .login-footnote { display: none; }
 }
 
-/* Arrival: the page settles in, top to bottom */
+/* Arrival: a short settle, so a page that is ready reads as ready */
 @media (prefers-reduced-motion: no-preference) {
-  .admin-shell .admin-content > *, .admin-shell .dash > * { animation: ad-rise .7s var(--ad-ease) both; }
-  .admin-shell .admin-content > :nth-child(2), .admin-shell .dash > :nth-child(2) { animation-delay: .06s; }
-  .admin-shell .admin-content > :nth-child(3), .admin-shell .dash > :nth-child(3) { animation-delay: .12s; }
-  .admin-shell .admin-content > :nth-child(n + 4), .admin-shell .dash > :nth-child(n + 4) { animation-delay: .18s; }
+  .admin-shell .admin-content > * { animation: ad-rise .2s var(--ad-ease) both; }
+  /* Loading outlines are there the moment a link is clicked. */
+  .admin-shell .admin-content > .sk-page { animation: none; }
   .dash-bar { animation: ad-grow .9s var(--ad-ease) .25s both; }
 }
-@keyframes ad-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes ad-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes ad-grow { from { transform: scaleY(0); } to { transform: none; } }
 
 @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {

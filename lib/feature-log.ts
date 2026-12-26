@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Faster moves between pages", area: "Platform", added: "2026-12-27", href: "/admin",
+    summary: "Clicking a menu link or a search result now opens the next page's outline straight away while its data loads, and pages no longer fade in slowly. The site also runs in the same region as its database, so pages and shops spend much less time waiting." },
   { name: "Delete a storefront from its card", area: "Build", added: "2026-12-27", href: "/admin/site",
     summary: "Each card on Storefronts now has a Delete button, like single-product stores. Type the storefront's name to confirm: its pages go offline, its automated emails stop, and past orders are kept." },
   { name: "Lighter auto-save and previews for email automations", area: "Platform", added: "2026-12-26", href: "/admin/automations",

@@ -1,10 +1,9 @@
 "use client";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { ArrowRight, Clock, CornerDownLeft, Loader2, Search, SearchX } from "lucide-react";
-import { ADMIN_LINKS } from "./admin-nav";
+import { ADMIN_LINKS, useAdminNavigation } from "./admin-nav";
 import { FEATURE_NAV, type PlatformFeatureFlags } from "@/lib/platform-feature-definitions";
 import { APP_NAV, type AppKey } from "@/lib/apps";
 import {
@@ -31,7 +30,7 @@ function remember(hit: SearchHit) {
 
 /** Search across the whole workspace: pages and shortcuts instantly, records (products, orders, codes...) from the server. */
 export function GlobalSearch({ featureFlags, apps, platformWorkspace = false }: { featureFlags?: PlatformFeatureFlags; apps?: readonly AppKey[]; platformWorkspace?: boolean }) {
-  const router = useRouter();
+  const { open: openPage } = useAdminNavigation();
   const listId = useId();
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
@@ -109,7 +108,7 @@ export function GlobalSearch({ featureFlags, apps, platformWorkspace = false }: 
     listRef.current?.querySelector<HTMLElement>('[data-active="true"]')?.scrollIntoView({ block: "nearest" });
   }, [current, flat.length, open]);
 
-  function go(hit: SearchHit) { remember(hit); closePalette(); router.push(hit.href); }
+  function go(hit: SearchHit) { remember(hit); closePalette(); openPage(hit.href); }
   function onInputKey(event: React.KeyboardEvent) {
     if (event.key === "ArrowDown") { event.preventDefault(); setActive((flat.length ? (current + 1) % flat.length : 0)); }
     else if (event.key === "ArrowUp") { event.preventDefault(); setActive(flat.length ? (current - 1 + flat.length) % flat.length : 0); }

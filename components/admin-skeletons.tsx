@@ -207,3 +207,30 @@ export function SkGeneric() {
     <section className="workspace-panel"><div className="panel-heading"><Bone w={160} h={16} /><Bone w={80} h={12} /></div><SkCatalogRows rows={4} /></section>
   </Busy>;
 }
+
+/** The outline for a page that is being opened. Kept in step with the loading.tsx files; pages not listed get the plain one. */
+const OUTLINES: Record<string, () => React.ReactNode> = {
+  "/admin": SkDashboard,
+  "/admin/affiliates": SkDiscounts,
+  "/admin/analytics": SkAnalytics,
+  "/admin/campaigns": SkDiscounts,
+  "/admin/connections": SkConnections,
+  "/admin/discounts": SkDiscounts,
+  "/admin/fulfillment": SkFulfilment,
+  "/admin/gift-cards": SkDiscounts,
+  "/admin/links": SkLinks,
+  "/admin/margins": SkMargins,
+  "/admin/orders": SkOrders,
+  "/admin/pinterest": SkDiscounts,
+  "/admin/popups": SkDiscounts,
+  "/admin/printful": SkDiscounts,
+  "/admin/products": SkCatalog,
+  "/admin/research": SkResearch,
+  "/admin/reviews": SkReviews,
+  "/admin/settings": SkSettings,
+  "/admin/subscribers": SkSubscribers,
+};
+export function SkPage({ path }: { path: string }) {
+  const Outline = OUTLINES[path] ?? (path.startsWith("/admin/products/") ? SkEditor : SkGeneric);
+  return <Outline />;
+}
