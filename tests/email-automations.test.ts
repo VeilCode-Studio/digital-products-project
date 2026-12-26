@@ -1,6 +1,6 @@
 import { generateKeyPairSync, createSign, randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetFakes, seedOrder, seedProduct, seedStorefront, sendBatch, sendEmail, signUrl, state } from "./fakes";
+import { OWNER_ID, resetFakes, seedOrder, seedProduct, seedStorefront, sendBatch, sendEmail, signUrl, state } from "./fakes";
 
 const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), after: (task: () => unknown) => { void task(); } }));
@@ -23,6 +23,7 @@ import { forgetMarketingState } from "../lib/ses";
 import { confirmNewsletter, unsubscribe } from "../lib/subscribers";
 import { hashToken } from "../lib/tokens";
 import { starterSite } from "../lib/store-site";
+import { manageStoreSite } from "../lib/storefronts";
 import { liveProducts } from "../lib/site-products";
 import { STORE_ID } from "../lib/store-config";
 
@@ -281,6 +282,16 @@ describe("a welcome series", () => {
     const again = await automations({ action: "save", shop: front.id, steps: [{ ...whole, subject: "New subject" }, gone, file] });
     expect(again.body.automation.steps.map((s: { subject: string; problem: string | null }) => [s.subject, s.problem])[0]).toEqual(["New subject", null]);
     expect(again.body.automation.steps[1].problem).toBe("The code NOPE no longer exists.");
+  });
+
+  it("stops for good when its storefront is deleted, even if the series is still marked as on", async () => {
+    const { front } = await running();
+    await enrolSignup(STORE_ID, front.id, person("ana@example.com", front).id);
+    await manageStoreSite(STORE_ID, OWNER_ID, { action: "delete", storefrontId: front.id, revision: front.revision, confirm_name: "Morrow" });
+    expect(state.email_automations[0].enabled).toBe(false);
+    state.email_automations[0].enabled = true;
+    await runEmailAutomations();
+    expect(outbox).toHaveLength(0);
   });
 
   it("caps runaway saves and previews without stopping normal work", async () => {
