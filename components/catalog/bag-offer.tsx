@@ -14,16 +14,21 @@ import { money } from "./store-cart";
 
 const named = (name: string) => `${/^[aeiou]/i.test(name) ? "an" : "a"} ${name.toLowerCase()}`;
 
-/** A colour gets a dot only when the dot says which one it is; the rest are written out. */
-function swatches(group: OptionGroup) {
-  const fills = group.values.map((value) => (/^colou?r$/i.test(group.name) ? swatch(value) : null));
-  return fills.map((fill) => (fill && fills.filter((other) => other === fill).length === 1 ? fill : null));
-}
+type Choice = { value: string; fill?: string; photo?: string };
 
-/** One group is shown as buttons while it fits in about two rows; longer lists open from a selector. */
-function fitsOnCard(group: OptionGroup) {
-  const fills = swatches(group);
-  return group.values.reduce((width, value, i) => width + (fills[i] ? 42 : 36 + value.length * 7.5), 0) <= 620;
+/**
+ * How one group is shown on the card, in about two rows: colour dots when every colour has its own, the
+ * names when they fit, else a photo of each. Null when none of these works, and a selector is used.
+ */
+function cardChoices(group: OptionGroup, variants: SiteProduct["variants"]): Choice[] | null {
+  const distinct = (list: (string | null | undefined)[]): list is string[] => list.every(Boolean) && new Set(list).size === list.length;
+  const { values } = group;
+  const fills = values.map((value) => (/^colou?r$/i.test(group.name) ? swatch(value) : null));
+  if (values.length <= 14 && distinct(fills)) return values.map((value, i) => ({ value, fill: fills[i]! }));
+  if (values.reduce((width, value) => width + 34 + value.length * 7.5, 0) <= 560) return values.map((value) => ({ value }));
+  const photos = values.map((value) => variants.find((v) => (v.options?.[group.name] ?? v.label) === value && v.image)?.image);
+  if (values.length <= 12 && distinct(photos)) return values.map((value, i) => ({ value, photo: photos[i]! }));
+  return null;
 }
 
 export function BagOffer({ product, headline, storeId, storefrontId, demo, full, onAdd }: {
@@ -55,7 +60,7 @@ export function BagOffer({ product, headline, storeId, storefrontId, demo, full,
   const look = pickedLook(product, groups, picks);
   const known = latest && latest.variantId === (variant?.id ?? null) ? latest.price : null;
   const price = known ?? (product.kind === "digital" ? product.price : variant?.price ?? look.low);
-  const direct = groups.length === 1 && fitsOnCard(groups[0]);
+  const direct = useMemo(() => (groups.length === 1 ? cardChoices(groups[0], product.variants) : null), [groups, product]);
 
   function choose(name: string, value: string) {
     const next = pick(product.variants, groups, picks, name, value);
@@ -134,7 +139,7 @@ export function BagOffer({ product, headline, storeId, storefrontId, demo, full,
               open: (value: string) => canPick(product.variants, groups, picks, group.name, value),
               onChoose: (value: string) => choose(group.name, value),
             };
-            return direct ? <Buttons key={group.name} {...shared} /> : <Selector key={group.name} {...shared} />;
+            return direct ? <Buttons key={group.name} {...shared} choices={direct} demo={demo} /> : <Selector key={group.name} {...shared} />;
           })}
         </div>
       )}
@@ -155,19 +160,20 @@ type GroupProps = {
   onChoose: (value: string) => void;
 };
 
-function Buttons({ group, index, id, note, invalid, value, busy, open, onChoose }: GroupProps) {
-  const fills = swatches(group);
+function Buttons({ group, index, id, note, invalid, value, busy, open, onChoose, choices, demo }: GroupProps & { choices: Choice[]; demo: boolean }) {
   return (
     <fieldset className="catalog-bump-group" data-group={index} aria-describedby={`${id}-note`} disabled={busy}>
       <legend>{group.name}{value && <>: <b>{value}</b></>}</legend>
       <div className="catalog-bump-choices">
-        {group.values.map((option, i) => {
+        {choices.map(({ value: option, fill, photo }) => {
           const available = open(option);
           return (
-            <label key={option} className={fills[i] ? "catalog-bump-swatch" : "catalog-bump-chip"} title={available ? option : `${option}, sold out`}>
+            <label key={option} className={photo ? "catalog-bump-photo" : fill ? "catalog-bump-swatch" : "catalog-bump-chip"} title={available ? option : `${option}, sold out`}>
               <input type="radio" name={id} value={option} checked={value === option} disabled={!available}
                 aria-describedby={invalid ? `${id}-note` : undefined} onChange={() => onChoose(option)} />
-              {fills[i] ? <span style={{ background: fills[i]! }}><span className="catalog-sr">{option}</span></span> : <span>{option}</span>}
+              {photo ? <span><Image src={photo} alt="" width={40} height={40} unoptimized={demo} /><span className="catalog-sr">{option}</span></span>
+                : fill ? <span style={{ background: fill }}><span className="catalog-sr">{option}</span></span>
+                  : <span>{option}</span>}
               {!available && <span className="catalog-sr">, sold out</span>}
             </label>
           );
