@@ -112,13 +112,13 @@ export function BagOffer({ product, headline, storeId, storefrontId, demo, full,
   }
 
   return (
-    <aside className="catalog-bump" aria-labelledby={`${id}-title`} ref={card}>
+    <aside className="catalog-bump" aria-labelledby={`${id}-heading ${id}-title`} ref={card}>
       <div className="catalog-bump-top">
         <span className="catalog-cart-thumb">
           {look.image ? <Image src={look.image} alt="" width={88} height={110} unoptimized={demo} /> : <ShoppingBag size={22} />}
         </span>
         <div className="catalog-bump-copy">
-          <small className="catalog-bump-kicker">Add to your order</small>
+          <small className="catalog-bump-kicker" id={`${id}-heading`}>Add to your order</small>
           <strong id={`${id}-title`}>{product.name}</strong>
           {headline && <p>{headline}</p>}
           <div className="catalog-bump-row">

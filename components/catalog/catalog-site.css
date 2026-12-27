@@ -1076,9 +1076,41 @@ body:has(.environment-banner) .catalog-header {
   }
 }
 @media (max-height: 600px) {
-  .catalog-bag-drawer.has-offer .catalog-bump-copy > p,
-  .catalog-bag-drawer.has-offer .catalog-bump-kicker {
+  /* The heading always stays: without it the offer reads as something already in the bag. */
+  .catalog-bag-drawer.has-offer .catalog-bump-copy > p {
     display: none;
+  }
+  .catalog-bag-drawer.has-offer .catalog-cart-lines > li {
+    padding: 8px 0;
+  }
+  .catalog-bag-drawer.has-offer .catalog-bump {
+    gap: 6px;
+    margin-bottom: 6px;
+    padding: 8px 10px;
+  }
+  .catalog-bag-drawer.has-offer .catalog-bump-top {
+    grid-template-columns: 48px minmax(0, 1fr);
+    gap: 12px;
+  }
+  .catalog-bag-drawer.has-offer .catalog-bump .catalog-cart-thumb {
+    width: 48px;
+    height: 58px;
+  }
+  .catalog-bag-drawer.has-offer .catalog-bump-kicker {
+    margin-bottom: 0;
+  }
+  .catalog-bag-drawer.has-offer .catalog-bump-row {
+    padding-top: 2px;
+  }
+  .catalog-bag-drawer.has-offer .catalog-bump-add {
+    min-height: 32px;
+  }
+  .catalog-bag-drawer.has-offer .catalog-bump-group > legend,
+  .catalog-bag-drawer.has-offer .catalog-bump-label {
+    margin-bottom: 4px;
+  }
+  .catalog-bag-drawer.has-offer .catalog-bump .catalog-bump-trigger {
+    height: 36px;
   }
   .catalog-bag-drawer.has-offer .catalog-bump-choices {
     gap: 6px;
