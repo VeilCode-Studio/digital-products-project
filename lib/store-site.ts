@@ -51,6 +51,8 @@ export type SiteLook = {
   text: string;
   muted: string;
   accent: string;
+  /** A second accent, for value columns and chosen italic words; absent stores use the accent for both. */
+  accent2?: string;
   font: (typeof SITE_FONTS)[number];
   bodyFont: (typeof SITE_BODY_FONTS)[number];
   radius: number;
@@ -67,6 +69,12 @@ export type SiteLook = {
   headerLayout?: (typeof HEADER_LAYOUTS)[number];
   /** False lets the header scroll away with the page; absent keeps it pinned. */
   stickyHeader?: false;
+  /** Underlines the menu link of the page a shopper is on. */
+  menuLine?: true;
+  /** Sets the announcement bar in italic. */
+  announcementItalic?: true;
+  /** False leaves the small arrow off buttons; absent keeps it. */
+  buttonArrows?: false;
   footerLayout?: (typeof FOOTER_LAYOUTS)[number];
   /** The collection buttons (All, Tops, ...): absent wraps them onto as many lines as they need. */
   pills?: Exclude<(typeof PILL_LAYOUTS)[number], "wrap">;
@@ -183,7 +191,7 @@ export type SiteSection = {
   /** Positions of the heading's words set in italic, counting from 0 (see headingWords). */
   italicWords?: number[];
   /** Italic words take the accent colour unless they should match the rest of the heading. */
-  italicColor?: "text";
+  italicColor?: "text" | "second";
   /** The newsletter block's small print, or a smaller paragraph under a photo-with-text block's words. */
   note?: string;
   /** A photo for blocks that show one (story, banner, feature). */
@@ -415,7 +423,7 @@ function parseSection(entry: unknown, { media, target, product, member }: Sectio
     title,
     text: text(s.text, 1800, "Section text"),
     ...(label ? { label } : {}),
-    ...(italicWords.length ? { italicWords, ...(s.italicColor === "text" ? { italicColor: "text" as const } : {}) } : {}),
+    ...(italicWords.length ? { italicWords, ...(s.italicColor === "text" || s.italicColor === "second" ? { italicColor: s.italicColor as "text" | "second" } : {}) } : {}),
     ...(noteMax && typeof s.note === "string" && s.note.trim() ? { note: text(s.note, noteMax, "Small print") } : {}),
     ...(s.imagePath != null ? { imagePath: media(s.imagePath) } : {}),
     ...(videoPath ? { videoPath } : {}),
@@ -487,16 +495,17 @@ export function adaptSection(section: SiteSection, site: StoreSite, newId: strin
 }
 export function parseSiteLook(value: unknown): SiteLook {
   const r = object(value),
-    color = (key: string) =>
+    color = (key: string, name = key) =>
       typeof r[key] === "string" && /^#[0-9a-f]{6}$/i.test(r[key] as string)
         ? (r[key] as string).toLowerCase()
-        : fail(`Choose a valid ${key} color.`);
+        : fail(`Choose a valid ${name} color.`);
   const look = {
     background: color("background"),
     surface: color("surface"),
     text: color("text"),
     muted: color("muted"),
     accent: color("accent"),
+    ...(r.accent2 != null && { accent2: color("accent2", "second accent") }),
     font: r.font,
     bodyFont: r.bodyFont,
     radius: r.radius,
@@ -509,6 +518,9 @@ export function parseSiteLook(value: unknown): SiteLook {
     ...(r.headingCase !== undefined && { headingCase: r.headingCase }),
     ...(r.headerLayout !== undefined && r.headerLayout !== "classic" && { headerLayout: r.headerLayout }),
     ...(r.stickyHeader === false && { stickyHeader: false as const }),
+    ...(r.menuLine === true && { menuLine: true as const }),
+    ...(r.announcementItalic === true && { announcementItalic: true as const }),
+    ...(r.buttonArrows === false && { buttonArrows: false as const }),
     ...(r.footerLayout !== undefined && r.footerLayout !== "columns" && { footerLayout: r.footerLayout }),
     ...(r.pills !== undefined && r.pills !== "wrap" && { pills: r.pills }),
   };
@@ -528,7 +540,7 @@ export function parseSiteLook(value: unknown): SiteLook {
     (r.headerLayout !== undefined && !HEADER_LAYOUTS.includes(r.headerLayout as never)) ||
     (r.footerLayout !== undefined && !FOOTER_LAYOUTS.includes(r.footerLayout as never)) ||
     (r.pills !== undefined && !PILL_LAYOUTS.includes(r.pills as never)) ||
-    (r.stickyHeader !== undefined && typeof r.stickyHeader !== "boolean")
+    [r.stickyHeader, r.menuLine, r.announcementItalic, r.buttonArrows].some((on) => on !== undefined && typeof on !== "boolean")
   )
     fail("Choose valid type, layout and corner settings.");
   if (
@@ -910,6 +922,7 @@ export function siteVariables(look: SiteLook): Record<string, string> {
     "--site-muted": look.muted,
     "--site-accent": look.accent,
     "--site-on-accent": onAccent(look.accent),
+    ...(look.accent2 ? { "--site-accent-2": look.accent2 } : {}),
     "--site-radius": `${look.radius}px`,
     "--site-font": `var(--font-${look.font})`,
     // The heading font's real italic where it has one (app/s/[slug]/fonts.ts); others are slanted by the browser.

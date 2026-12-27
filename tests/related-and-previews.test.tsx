@@ -7,7 +7,7 @@ vi.mock("next/headers", () => ({
   cookies: async () => ({ get: () => undefined, set: vi.fn(), delete: vi.fn() }),
   headers: async () => new Headers({ host: "delivery.example.com", ...(request.storefrontId ? { "x-veilcode-storefront-id": request.storefrontId } : {}) }),
 }));
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", () => ({ usePathname: () => "/",
   notFound: () => {
     throw Error("Not found");
   },

@@ -13,7 +13,7 @@ import { SiteHome } from "../components/catalog/site-view";
 import { SiteContentPage } from "../components/catalog/content-page";
 import { publicSiteMediaUrls } from "../lib/site-media";
 
-vi.mock("next/navigation", () => ({ notFound: () => { throw Error("Not found"); }, useRouter: () => ({ push() {}, refresh() {} }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/", notFound: () => { throw Error("Not found"); }, useRouter: () => ({ push() {}, refresh() {} }) }));
 
 const homepagePhotos = (theme: (typeof COMPLETE_THEMES)[number]) =>
   theme.homepage.flatMap((block) => [...(block.photo ? [block.photo] : []), ...(block.items ?? []).flatMap((item) => (item.photo ? [item.photo] : []))]);

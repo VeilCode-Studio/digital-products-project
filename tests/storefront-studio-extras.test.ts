@@ -10,7 +10,7 @@ vi.mock("next/headers", () => ({
 
 import { DELETE as deleteSaved, GET as listSaved, POST as saveSaved } from "../app/api/admin/site/sections/route";
 import { POST as videoRoute } from "../app/api/admin/site/video/route";
-import { adaptSection, parseSavedSection, parseStoreSite, socialUrl, starterSite, type StoreSite } from "../lib/store-site";
+import { adaptSection, parseSavedSection, parseStoreSite, siteVariables, socialUrl, starterSite, type StoreSite } from "../lib/store-site";
 import { siteImagePaths } from "../lib/storefronts";
 import { STORE_ID } from "../lib/store-config";
 import { pageSections, pageText, sectionsFromPage } from "../lib/page-sections";
@@ -101,6 +101,19 @@ describe("custom pages built with blocks", () => {
 });
 
 describe("header, footer and social links", () => {
+  it("keeps the optional finishing touches only when they are turned on", () => {
+    const base = starterSite("Hearth", "catalog", "");
+    const on = { accent2: "#4B1F3A", menuLine: true, announcementItalic: true, buttonArrows: false };
+    const parsed = parseStoreSite({ ...base, look: { ...base.look, ...on } });
+    expect(parsed.look).toMatchObject({ ...on, accent2: "#4b1f3a" });
+    expect(siteVariables(parsed.look)["--site-accent-2"]).toBe("#4b1f3a");
+    const off = parseStoreSite({ ...base, look: { ...base.look, menuLine: false, announcementItalic: false, buttonArrows: true } });
+    expect(off.look).toEqual(parseStoreSite(base).look);
+    expect(siteVariables(off.look)).not.toHaveProperty("--site-accent-2");
+    expect(() => parseStoreSite({ ...base, look: { ...base.look, accent2: "plum" } })).toThrow(/second accent/);
+    expect(() => parseStoreSite({ ...base, look: { ...base.look, menuLine: "yes" } })).toThrow();
+  });
+
   it("stores only layouts that differ from the default and rejects unknown ones", () => {
     const base = starterSite("Hearth", "catalog", "");
     const parsed = parseStoreSite({ ...base, look: { ...base.look, headerLayout: "centered", footerLayout: "statement", stickyHeader: false } });

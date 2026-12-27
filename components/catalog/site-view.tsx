@@ -1,5 +1,6 @@
 "use client";
-import { Fragment, useState, createContext, useContext, useMemo, useEffect, useId, useRef } from "react";
+import { usePathname } from "next/navigation";
+import { Fragment, useState, useSyncExternalStore, createContext, useContext, useMemo, useEffect, useId, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -64,6 +65,7 @@ import {
 // (colours, fonts, corners), so it renders the same on the live site, in previews and in the builder.
 
 const BrowsePreview = createContext(false);
+const noChanges = () => () => {};
 const HELP_LINKS = Object.entries(POLICY_PAGES);
 
 export function SiteFrame({
@@ -73,15 +75,21 @@ export function SiteFrame({
   preview = false,
   mediaUrls = {},
   browsePreview = false,
+  current,
 }: {
   site: StoreSite;
   base: string;
+  /** The page the studio is showing. Everywhere else it comes from the address. */
+  current?: string;
   children: React.ReactNode;
   preview?: boolean;
   mediaUrls?: Record<string, string>;
   browsePreview?: boolean;
 }) {
   const [menu, setMenu] = useState(false);
+  // Read after loading: a shop on its own domain is built under a different address than shoppers see.
+  const path = usePathname(), loaded = useSyncExternalStore(noChanges, () => true, () => false);
+  const here = current ?? (loaded ? path : null);
   // An offer for US orders isn't shown to someone who chose another country to deliver to.
   const shop = useShop(), delivery = useStoreCart()?.delivery ?? US_ONLY;
   const shipTo = useShipTo(shop?.storeId ?? "", preview ? US_ONLY : delivery);
@@ -105,6 +113,9 @@ export function SiteFrame({
         data-sticky={site.look.stickyHeader === false ? "off" : undefined}
         data-footer={site.look.footerLayout ?? "columns"}
         data-pills={site.look.pills ?? "wrap"}
+        data-menu-line={site.look.menuLine ? "on" : undefined}
+        data-announcement={site.look.announcementItalic ? "italic" : undefined}
+        data-arrows={site.look.buttonArrows === false ? "off" : undefined}
         style={siteVariables(site.look) as React.CSSProperties}
       >
         {announcement && (
@@ -133,7 +144,7 @@ export function SiteFrame({
             </Link>
             <nav aria-label="Store navigation">
               {site.navigation.map((n, i) => (
-                <Link key={i} href={siteLink(n.target, site, base)}>
+                <Link key={i} href={siteLink(n.target, site, base)} aria-current={siteLink(n.target, site, base) === here ? "page" : undefined}>
                   {n.label}
                 </Link>
               ))}
@@ -150,9 +161,9 @@ export function SiteFrame({
           </div>
         </header>
         <Drawer open={menu} onClose={() => setMenu(false)} title={site.name} side="left">
-          <nav className="catalog-menu" aria-label="Menu">
+          <nav className={`catalog-menu${site.look.menuLine ? " marks-current" : ""}`} aria-label="Menu">
             {site.navigation.map((n, i) => (
-              <Link key={i} href={siteLink(n.target, site, base)} onClick={() => setMenu(false)}>
+              <Link key={i} href={siteLink(n.target, site, base)} aria-current={siteLink(n.target, site, base) === here ? "page" : undefined} onClick={() => setMenu(false)}>
                 {n.label}
                 <ArrowRight size={18} />
               </Link>

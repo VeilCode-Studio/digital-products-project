@@ -34,7 +34,7 @@ import {
 import { SiteShop } from "../components/catalog/site-view";
 import SharedPreview from "../app/preview/storefront/[token]/[[...path]]/page";
 import { proxy } from "../proxy";
-vi.mock("next/navigation", () => ({
+vi.mock("next/navigation", () => ({ usePathname: () => "/",
   notFound: () => {
     throw Error("Not found");
   },
