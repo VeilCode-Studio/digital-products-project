@@ -78,8 +78,8 @@ export const APPS = {
   order_bump: {
     name: "Order bump",
     category: "Sell more",
-    tagline: "Offer one more product at the bottom of the bag, added in one tap.",
-    adds: ["A product suggestion in the storefront bag with an Add button"],
+    tagline: "Offer one more product in the bag, added without leaving it.",
+    adds: ["A product suggestion in the storefront bag with an Add button", "Colours and sizes picked right inside the offer"],
     setup: { label: "Choose the product in the storefront studio, Products step", href: "/admin/site" },
     stops: "Takes the offer out of the bag.",
     keeps: "The product and line you chose are kept.",

@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Pick options in the bag offer", area: "Sell", added: "2026-12-27", href: "/admin/site",
+    summary: "A bag offer with colours or sizes can now be added without leaving the bag: shoppers choose in the offer itself, the photo and price follow their choice, and sold-out options can't be picked. The bag is tighter in stores with an offer, so the offer and the Check out button are seen together. Sold-out offers hide themselves." },
   { name: "Choose how store search opens", area: "Build", added: "2026-12-27", href: "/admin/site",
     summary: "The search icon can now open a pop-up, a panel from the top or a panel from the side, or become a search box in the header. Matching products and collections show as shoppers type, and “See all results” opens the shop page with the search filled in. Stores that don't choose one keep opening the shop page. Search also finds options and collections, in any word order." },
   { name: "Finishing touches for storefronts", area: "Build", added: "2026-12-27", href: "/admin/site",

@@ -37,6 +37,7 @@ export async function siteProducts(
           id: v.id,
           label: variantLabel(v.options) || "Standard",
           price: v.price_amount,
+          ...(!published || p.id === site?.bagOffer?.productId ? { options: v.options ?? {} } : {}),
           ...(soldOut(v) ? { soldOut: true } : {}),
           image: v.image_path?.startsWith(`${storeId}/${p.id}/`)
             ? mediaBase + v.image_path

@@ -289,6 +289,8 @@ export type SiteProduct = {
     price: number;
     image: string | null;
     soldOut?: boolean;
+    /** Colour, size and so on by name. On live pages only the bag offer carries them, to keep pages light. */
+    options?: Record<string, string>;
   }[];
 };
 
