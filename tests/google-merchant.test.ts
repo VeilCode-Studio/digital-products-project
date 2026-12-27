@@ -88,6 +88,16 @@ describe("connecting", () => {
     expect(connection().status).toBe("connected");
     log.mockRestore();
   });
+  it("keeps the connection when Google renews the approval but still refuses the request", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    await connect();
+    answer = (call) => call.url.includes("oauth2") ? { body: { access_token: "NEXT", expires_in: 3599 } } : google(401, "Request had invalid authentication credentials.");
+    await expect(merchantAccounts(STORE_ID)).rejects.toThrow("Your approval is fine");
+    expect(calls).toHaveLength(3);
+    expect(connection().status).toBe("connected");
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/secret|NEXT/);
+    log.mockRestore();
+  });
   it("doesn't mistake PodStore's missing registration for an ended approval", async () => {
     await connect();
     answer = () => google(401, "GCP project with id x is not registered with the merchant account.");

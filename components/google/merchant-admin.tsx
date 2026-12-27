@@ -52,6 +52,11 @@ export function GoogleMerchantAdmin({ initial, initialListings, notice, initialT
   const attention = listings?.filter((row) => row.state === "live" && row.problems.length).length ?? 0;
   const ask = (next: Dialog) => { setOption(false); setDialog(next); };
 
+  // Google may have just ended the approval: show Reconnect without a reload.
+  const failed = useCallback((message: string) => {
+    if (/approval has ended/.test(message)) setData((now) => ({ ...now, connection: now.connection && { ...now.connection, status: "reconnect", lastError: message } }));
+  }, []);
+
   async function act(action: string, body: Record<string, unknown> = {}, success?: string): Promise<Reply | null> {
     setBusy(action);
     try {
@@ -63,8 +68,7 @@ export function GoogleMerchantAdmin({ initial, initialListings, notice, initialT
       return reply;
     } catch (error) {
       toast.error((error as Error).message);
-      // Google may have just ended the approval: show Reconnect without a reload.
-      if (/approval has ended/.test((error as Error).message)) setData((now) => ({ ...now, connection: now.connection && { ...now.connection, status: "reconnect", lastError: (error as Error).message } }));
+      failed((error as Error).message);
       return null;
     } finally { setBusy(null); }
   }
@@ -99,7 +103,7 @@ export function GoogleMerchantAdmin({ initial, initialListings, notice, initialT
   const ours = data.storefronts.some((entry) => entry.dataSource?.ours);
   return (
     <div className="gm">
-      {notice && <p className={`gm-notice ${notice.ok ? "is-ok" : "is-bad"}`} role="status">{notice.ok ? <Check size={15} aria-hidden /> : <CircleAlert size={15} aria-hidden />}{notice.message}</p>}
+      {notice && (live || !notice.ok) && <p className={`gm-notice ${notice.ok ? "is-ok" : "is-bad"}`} role="status">{notice.ok ? <Check size={15} aria-hidden /> : <CircleAlert size={15} aria-hidden />}{notice.message}</p>}
       <section className={`gm-bar ${live ? "is-ok" : connection ? "is-warn" : ""}`}>
         <span className="gm-bar-icon"><Store size={20} aria-hidden /></span>
         <div>
@@ -135,7 +139,7 @@ export function GoogleMerchantAdmin({ initial, initialListings, notice, initialT
             {data.storefronts.length > 1 && <div className="gm-shops" role="group" aria-label="Storefront">
               {data.storefronts.map((entry) => <button key={entry.id} type="button" aria-pressed={entry.id === front.id} onClick={() => setChosen(entry.id)}>{entry.name}{entry.dataSource && <Check size={14} aria-label="set up" />}</button>)}
             </div>}
-            <StorefrontCard key={front.id} front={front} live={live} connected={!!connection} autoVerify={data.autoVerify} busy={busy} act={act} ask={ask} goToProducts={() => setTab("products")} missing={listings?.filter((row) => row.shopId === front.id && row.state === "live" && row.problems.length).length ?? 0} />
+            <StorefrontCard key={front.id} front={front} live={live} connected={!!connection} autoVerify={data.autoVerify} busy={busy} act={act} failed={failed} ask={ask} goToProducts={() => setTab("products")} missing={listings?.filter((row) => row.shopId === front.id && row.state === "live" && row.problems.length).length ?? 0} />
           </>}
 
       {data.platformOwner && live && tab === "connection" && <Registration ask={ask} />}
@@ -157,8 +161,8 @@ export function GoogleMerchantAdmin({ initial, initialListings, notice, initialT
 type Act = (action: string, body?: Record<string, unknown>, success?: string) => Promise<Reply | null>;
 const STEPS = ["Account", "Website", "Products", "Google's review"] as const;
 
-function StorefrontCard({ front, live, connected, autoVerify, busy, act, ask, goToProducts, missing }: {
-  front: MerchantStorefront; live: boolean; connected: boolean; autoVerify: boolean; busy: string | null; act: Act; ask: (dialog: Dialog) => void; goToProducts: () => void; missing: number;
+function StorefrontCard({ front, live, connected, autoVerify, busy, act, failed, ask, goToProducts, missing }: {
+  front: MerchantStorefront; live: boolean; connected: boolean; autoVerify: boolean; busy: string | null; act: Act; failed: (message: string) => void; ask: (dialog: Dialog) => void; goToProducts: () => void; missing: number;
 }) {
   const done = [!!front.account, front.claimed, !!front.dataSource, false];
   const next = !front.account ? 0 : front.dataSource ? 3 : front.claimed ? 2 : 1;
@@ -191,24 +195,24 @@ function StorefrontCard({ front, live, connected, autoVerify, busy, act, ask, go
       </ol>
       <div className="gm-body">
         {!live ? <div className="gm-lead"><h3>{connected ? "Reconnect Google to carry on" : "Connect Google to start"}</h3><p>{connected ? "Everything you set up is still here." : "You sign in on Google's own page and choose what to allow. PodStore asks to manage your Merchant Center products and to verify your website."}</p><a className="action-btn is-primary" href={CONNECT}><Plug aria-hidden />{connected ? "Reconnect" : "Connect Google"}</a></div>
-          : step === 0 ? <AccountStep front={front} busy={busy} go={go} />
+          : step === 0 ? <AccountStep front={front} busy={busy} go={go} failed={failed} />
             : step === 1 ? <WebsiteStep front={front} autoVerify={autoVerify} busy={busy} go={go} />
               : step === 2 ? <ProductsStep front={front} busy={busy} go={go} missing={missing} goToProducts={goToProducts} />
-                : <ReviewStep front={front} busy={busy} act={act} />}
+                : <ReviewStep front={front} busy={busy} act={act} failed={failed} />}
       </div>
     </section>
   );
 }
 
-function AccountStep({ front, busy, go }: { front: MerchantStorefront; busy: string | null; go: Act }) {
+function AccountStep({ front, busy, go, failed }: { front: MerchantStorefront; busy: string | null; go: Act; failed: (message: string) => void }) {
   const [accounts, setAccounts] = useState<MerchantAccount[] | null>(null);
   const [error, setError] = useState("");
   const [asked, setAsked] = useState(0);
   useEffect(() => {
     let current = true;
-    callMerchant<{ accounts: MerchantAccount[] }>("accounts").then((reply) => { if (current) setAccounts(reply.accounts); }, (failure: Error) => { if (current) setError(failure.message); });
+    callMerchant<{ accounts: MerchantAccount[] }>("accounts").then((reply) => { if (current) setAccounts(reply.accounts); }, (failure: Error) => { if (current) { setError(failure.message); failed(failure.message); } });
     return () => { current = false; };
-  }, [asked]);
+  }, [asked, failed]);
   const again = () => { setAccounts(null); setError(""); setAsked((n) => n + 1); };
   if (error) return <div className="gm-lead"><h3>Your accounts couldn&apos;t be loaded</h3><p role="alert">{error}</p><button type="button" className="action-btn is-neutral" onClick={again}><RefreshCw aria-hidden />Try again</button></div>;
   if (!accounts) return <p className="gm-wait" role="status"><LoaderCircle size={16} className="gc-spin" aria-hidden />Asking Google for your accounts…</p>;
@@ -284,13 +288,13 @@ function ProductsStep({ front, busy, go, missing, goToProducts }: { front: Merch
 }
 
 const SEVERITY = { stops: "Not shown", limits: "Shown less", note: "Note" } as const;
-function ReviewStep({ front, busy, act }: { front: MerchantStorefront; busy: string | null; act: Act }) {
+function ReviewStep({ front, busy, act, failed }: { front: MerchantStorefront; busy: string | null; act: Act; failed: (message: string) => void }) {
   const [status, setStatus] = useState<MerchantStatus | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const [shown, setShown] = useState(8);
   const load = useCallback(() => callMerchant<{ status: MerchantStatus }>("status", { storefrontId: front.id })
-    .then((reply) => { setStatus(reply.status); setError(""); }, (failure: Error) => setError(failure.message)).finally(() => setLoading(false)), [front.id]);
+    .then((reply) => { setStatus(reply.status); setError(""); }, (failure: Error) => { setError(failure.message); failed(failure.message); }).finally(() => setLoading(false)), [front.id, failed]);
   useEffect(() => { void load(); }, [load]);
   const check = () => { setLoading(true); void load(); };
   const fetched = status?.fetch;
@@ -337,17 +341,18 @@ function ReviewStep({ front, busy, act }: { front: MerchantStorefront; busy: str
 function Registration({ ask }: { ask: (dialog: Dialog) => void }) {
   const [account, setAccount] = useState<string | null | undefined>(undefined);
   const [form, setForm] = useState({ accountId: "", email: "" });
+  const [fresh, setFresh] = useState(false);
   const [busy, setBusy] = useState(false);
   const run = async (action: string, body?: Record<string, unknown>) => {
     setBusy(true);
-    try { setAccount((await callMerchant<{ accountId: string | null }>(action, body)).accountId); if (action === "register") toast.success("PodStore is registered. Google can take about five minutes to apply it."); }
+    try { setAccount((await callMerchant<{ accountId: string | null }>(action, body)).accountId); if (action === "register") setFresh(true); }
     catch (error) { toast.error((error as Error).message); }
     finally { setBusy(false); }
   };
   return (
     <section className="workspace-panel gm-register">
       <div className="gm-lead"><span className="eyebrow">ONLY YOU SEE THIS</span><h3>Register PodStore with Google, once</h3><p>Google&apos;s Merchant API works for merchants only after PodStore&apos;s own Google project is registered on PodStore&apos;s own Merchant Center account. Never use a merchant&apos;s account here.</p></div>
-      {account ? <p className="gm-notice is-ok" role="status"><Check size={15} aria-hidden />Registered with account {account}. Nothing more to do.</p>
+      {account ? <p className="gm-notice is-ok" role="status"><Check size={15} aria-hidden />Registered with account {account}. {fresh ? "Google can take about five minutes to apply it; until then, loading your accounts may fail." : "Nothing more to do."}</p>
         : account === undefined ? <button type="button" className="action-btn is-neutral" disabled={busy} onClick={() => void run("registration")}>{busy ? <LoaderCircle className="spin" aria-hidden /> : <RefreshCw aria-hidden />}Check registration</button>
           : <form className="gm-register-form" onSubmit={(event) => { event.preventDefault(); ask({ title: `Register PodStore on account ${form.accountId}?`, confirm: "Register PodStore", text: "This links PodStore's Google Cloud project to that Merchant Center account for every merchant. Only go ahead if the account belongs to PodStore.", run: () => void run("register", form) }); }}>
             <label><span>PodStore&apos;s Merchant Center account number</span><input inputMode="numeric" required value={form.accountId} onChange={(event) => setForm({ ...form, accountId: event.target.value })} placeholder="1234567890" /></label>

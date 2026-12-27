@@ -152,7 +152,7 @@ async function accessToken(storeId: string, force = false): Promise<string> {
 
 // ---------- API ----------
 
-type Problem = "auth" | "unregistered" | "permission" | "missing" | "busy" | "invalid" | "unavailable";
+type Problem = "auth" | "refused" | "unregistered" | "permission" | "missing" | "busy" | "invalid" | "unavailable";
 class GoogleApiError extends HttpError {
   constructor(status: number, message: string, readonly problem: Problem, readonly said: string) { super(status, message); }
 }
@@ -180,8 +180,10 @@ async function google<T>(storeId: string, method: "GET" | "POST" | "PATCH" | "DE
   const problem = classify(response.status, json);
   if (problem.problem === "auth") {
     if (!retried) return google<T>(storeId, method, url, body, true);
-    const row = await loadConnection(storeId);
-    if (row) await markReconnect(storeId, row.refresh_token);
+    // Google renewed the token a moment ago, so the approval is good: an ended one fails in accessToken instead.
+    // Seen for some minutes after PodStore's registration, so the connection is kept.
+    console.error("Google Merchant refused a renewed token", response.status, problem.said);
+    throw new GoogleApiError(503, `Google isn't letting PodStore in yet. Your approval is fine. This is normal for a few minutes after PodStore is registered, so wait five minutes and try again.${problem.said ? ` (Google: ${problem.said})` : ""}`, "refused", problem.said);
   }
   throw problem;
 }
