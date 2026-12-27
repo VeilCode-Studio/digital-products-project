@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Supplier shipping costs refresh every day", area: "Sell", added: "2026-12-28", href: "/admin/margins",
+    summary: "What CJ and Printful charge to ship each option of your published products to the US is now updated every morning, and filled in where it was missing, so Margins and your Google and Pinterest product feeds stay current. Unit costs and your prices don't change. A shipping cost you typed yourself is kept, unless your customers pay the supplier's live price." },
   { name: "One delivery price and time on product pages", area: "Sell", added: "2026-12-27", href: "/admin/settings",
     summary: "When your supplier prices US delivery live, product pages now leave out typed US shipping prices and delivery days, so they can't go stale or disagree with the bag. The live price and dates speak instead. Badges such as Secure checkout, return promises and free shipping over an amount stay, and your text is kept in the editor. Google and Pinterest product feeds now send each option's own supplier shipping cost instead of one saved rate." },
   { name: "Pick options in the bag offer", area: "Sell", added: "2026-12-27", href: "/admin/site",

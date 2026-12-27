@@ -266,8 +266,8 @@ export function ShoppingFeedSetup({ address, feedUrl, published, what = "storefr
           <small>
             {published ? "It" : `Once your ${what} is published, it`} lists every product option with its price, sale price,
             photos and US shipping, and keeps itself up to date. Ask Google to fetch it daily. If your supplier prices US
-            delivery live, it sends the shipping cost saved for each option in Margins. Options without one need US
-            shipping set in Merchant Center.
+            delivery live, it sends the shipping cost saved for each option in Margins, which CJ and Printful products
+            refresh every day. Options without one need US shipping set in Merchant Center.
           </small>
         </li>
         <li>

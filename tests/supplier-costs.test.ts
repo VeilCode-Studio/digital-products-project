@@ -14,7 +14,11 @@ vi.mock("../lib/cj", async (original) => ({
   cjShippingQuotes: async (...args: unknown[]) => cj.quotes(...args),
   cjVariantPrices: async () => (cj.variants as CjVariant[]).map(({ vid, sku, cost, stock }) => ({ vid, sku, cost, stock })),
 }));
+const printful = vi.hoisted(() => ({ rate: vi.fn() }));
+vi.mock("../lib/printful", async (original) => ({ ...(await original<typeof import("../lib/printful")>()), printfulShippingRate: (...args: unknown[]) => printful.rate(...args) }));
 import { POST } from "../app/api/admin/suppliers/route";
+import { GET as cron } from "../app/api/cron/supplier-shipping/route";
+import { refreshSupplierShipping } from "../lib/supplier-costs";
 import { checkCjPrices, listMarginRows } from "../lib/margins";
 
 const ORIGIN = "https://delivery.example.com", OTHER = "5e46ab45-1909-4087-81f2-1004d7c46689";
@@ -34,6 +38,51 @@ beforeEach(() => {
   state.product_variants.forEach((v, i) => Object.assign(v, { supplier_url: `https://cjdropshipping.com/product/dress-p-${pid}.html`, supplier_sku: ["SKU-black", "SKU-white"][i], unit_cost: null, supplier_shipping: null }));
   cj.variants = [option("black"), option("white", { cost: 700 })];
   cj.details.mockClear(); cj.quotes.mockReset().mockResolvedValue([{ name: "Post", cost: 800, minDays: 4, maxDays: 8 }]);
+});
+
+describe("the daily shipping refresh", () => {
+  it("runs only for the scheduler", async () => {
+    vi.stubEnv("CRON_SECRET", "s3cret");
+    const call = (auth?: string) => cron(new Request(`${ORIGIN}/api/cron/supplier-shipping`, { headers: auth ? { authorization: auth } : {} }));
+    expect((await call()).status).toBe(401);
+    expect((await call("Bearer wrong")).status).toBe(401);
+    expect(await (await call("Bearer s3cret")).json()).toEqual({ ok: true, products: 1, changed: 2, failed: 0, remaining: 0 });
+    vi.unstubAllEnvs();
+  });
+  it("updates shipping from CJ and Printful, and never a cost or a price", async () => {
+    const [black, white] = state.product_variants, prices = [black.price_amount, white.price_amount];
+    Object.assign(black, { unit_cost: 450, supplier_shipping: 700, cost_source: "cj" });
+    Object.assign(white, { supplier_url: null, supplier_sku: "printful:1320", unit_cost: 695, supplier_shipping: null, cost_source: "printful" });
+    printful.rate.mockReset().mockResolvedValue({ amount: 669 });
+    expect(await refreshSupplierShipping()).toMatchObject({ products: 1, changed: 2, failed: 0 });
+    expect(black).toMatchObject({ unit_cost: 450, supplier_shipping: 800, cost_source: "cj" });
+    expect(white).toMatchObject({ unit_cost: 695, supplier_shipping: 669, cost_source: "printful" });
+    expect([black.price_amount, white.price_amount]).toEqual(prices);
+    expect(await refreshSupplierShipping()).toMatchObject({ changed: 0, failed: 0 });
+  });
+  it("keeps a typed figure unless buyers pay the live price", async () => {
+    const [black] = state.product_variants;
+    Object.assign(black, { supplier_shipping: 123, cost_source: "manual" });
+    const store = state.stores.find((row) => row.id === OTHER)!;
+    store.shipping_settings = {};
+    await refreshSupplierShipping();
+    expect(black.supplier_shipping).toBe(123);
+    store.shipping_settings = { usLive: true };
+    await refreshSupplierShipping();
+    expect(black.supplier_shipping).toBe(800);
+  });
+  it("keeps the last figure when a supplier doesn't answer, and leaves drafts alone", async () => {
+    const [black, white] = state.product_variants;
+    Object.assign(black, { supplier_shipping: 700 }); Object.assign(white, { supplier_sku: "printful:1320", supplier_url: null, supplier_shipping: 600 });
+    cj.quotes.mockRejectedValue(new Error("down")); printful.rate.mockReset().mockRejectedValue(new Error("down"));
+    expect(await refreshSupplierShipping()).toMatchObject({ changed: 0, failed: 2 });
+    expect([black.supplier_shipping, white.supplier_shipping]).toEqual([700, 600]);
+    state.products[0].status = "draft";
+    expect(await refreshSupplierShipping()).toEqual({ products: 0, changed: 0, failed: 0, remaining: 0 });
+  });
+  it("says how many products it had no time for", async () => {
+    expect(await refreshSupplierShipping(-1)).toEqual({ products: 0, changed: 0, failed: 0, remaining: 1 });
+  });
 });
 
 describe("supplier details for any workspace", () => {

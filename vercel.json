@@ -3,6 +3,7 @@
   "regions": ["dub1"],
   "crons": [
     { "path": "/api/cron/daily", "schedule": "0 15 * * *" },
+    { "path": "/api/cron/supplier-shipping", "schedule": "20 4 * * *" },
     { "path": "/api/cron/email-automations", "schedule": "*/5 * * * *" }
   ],
   "functions": {
