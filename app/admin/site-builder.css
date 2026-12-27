@@ -297,6 +297,7 @@
   border-radius: 14px;
   padding: 15px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 15px;
 }
 .builder-edit-title {
@@ -360,7 +361,8 @@
   font-weight: 400;
   cursor: pointer;
 }
-.builder-product-picker > label > span:first-of-type {
+/* The checkbox is a span too, so the photo is counted from the end: photo, then name. */
+.builder-product-picker > label > span:nth-last-of-type(2) {
   width: 35px;
   height: 41px;
   flex: none;
@@ -2463,7 +2465,7 @@ a.template-place-row:hover {
   flex-shrink: 0;
   transition: transform 0.2s ease;
 }
-.builder-edit-card.is-open .builder-block-toggle svg {
+.builder-edit-card.is-open > .builder-edit-title .builder-block-toggle svg {
   transform: rotate(180deg);
 }
 .block-add-item {
@@ -3014,3 +3016,156 @@ a.template-place-row:hover {
 }
 .builder-edit-card .builder-check.builder-gift-toggle { justify-content: flex-start; font-size: 13px !important; }
 .builder-gift-toggle [data-slot="checkbox"] { flex: none; margin: 0; }
+
+/* ---------- Custom pages built with blocks (page-card.tsx, section-list.tsx) ---------- */
+.builder-edit-title .builder-page-toggle {
+  width: auto;
+  height: auto;
+  min-height: 32px;
+  gap: 8px;
+}
+.builder-page-toggle strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: #20232b;
+  font-size: 13px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* An open page gives its blocks the panel's full width, as on the homepage. */
+.builder-page-card.is-open {
+  padding: 0 0 18px;
+  border-width: 0 0 1px;
+  border-radius: 0;
+  background: transparent;
+}
+/* Every block fits in a short grid of names: a page can use all of them. */
+.builder-page-card .builder-add-blocks > div {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.builder-page-card .builder-add-blocks button {
+  align-items: center;
+  gap: 7px;
+  padding: 9px 10px;
+}
+.builder-page-card .builder-add-blocks small {
+  display: none;
+}
+.block-style .builder-product-picker strong {
+  font-size: 12px;
+}
+.block-style .builder-product-picker small {
+  font-size: 11px;
+}
+.block-style > label:not(.builder-check) {
+  display: grid;
+  gap: 7px;
+}
+.block-style > :not(summary) + * {
+  margin-top: 14px;
+}
+/* Heading words as buttons: pressed ones are set in italic */
+.block-words {
+  display: grid;
+  gap: 8px;
+}
+.block-words > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #4d5669;
+}
+.block-words > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.block-words button {
+  max-width: 100%;
+  min-height: 30px;
+  padding: 4px 10px;
+  overflow-wrap: anywhere;
+  border: 1px solid #e3e7ef;
+  border-radius: 8px;
+  background: #fff;
+  color: #3b4252;
+  font-size: 13px;
+  cursor: pointer;
+}
+.block-words button:hover {
+  border-color: #b8c3dd;
+}
+.block-words button[aria-pressed="true"] {
+  border-color: #4261e5;
+  background: #f5f7ff;
+  color: #3153d8;
+  font-style: italic;
+}
+.mini-footer[data-mini="row"] {
+  grid-template-columns: 16px 2px 1fr 24px;
+  align-items: center;
+}
+.mini-footer[data-mini="row"] u {
+  display: block !important;
+  grid-row: 1;
+  grid-column: 2;
+  width: 1px;
+  height: 14px;
+  background: #9aa7c4;
+}
+.mini-footer[data-mini="row"] em {
+  grid-row: 1;
+  grid-column: 3;
+  height: 3px;
+}
+.mini-footer[data-mini="row"] b {
+  grid-row: 1;
+  grid-column: 4;
+  height: 9px;
+}
+
+/* Sized by the preview, not by the window around it */
+.builder-preview-stage .catalog-side-hero-copy :is(h1, h2) {
+  font-size: clamp(34px, 5.4cqi, 76px);
+}
+
+/* The phone preview: the same arrangement phones get (catalog-site.css), by the preview's own width */
+@container (max-width: 760px) {
+  .builder-preview-stage .catalog-side-hero,
+  .builder-preview-stage .catalog-side-hero.photo-left,
+  .builder-preview-stage .catalog-value-columns ul[data-columns] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .builder-preview-stage .catalog-side-hero.photo-left .catalog-side-hero-photo {
+    order: 0;
+  }
+  .builder-preview-stage .catalog-value-columns ul[data-columns] {
+    row-gap: 0;
+  }
+  .builder-preview-stage .catalog-value-columns ul[data-columns] > li:nth-child(n) {
+    padding: 20px 0;
+    border-left: 0;
+    border-top: 1px solid color-mix(in srgb, var(--site-text) 22%, transparent);
+  }
+  .builder-preview-stage .catalog-value-columns ul[data-columns] > li:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+  .builder-preview-stage .catalog-simple-products {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .builder-preview-stage .catalog-footer-row-inner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .builder-preview-stage .catalog-footer-row p {
+    flex: none;
+    padding: 0;
+    border-left: 0;
+  }
+  .builder-preview-stage .catalog-footer-row-links {
+    max-width: none;
+    margin-left: 0;
+  }
+}

@@ -75,7 +75,7 @@ export const SITE_HEADERS = ["bar", "floating"] as const;
 export const SITE_HEROES = ["split", "full", "framed"] as const;
 export const SITE_CASES = ["normal", "lower", "upper"] as const;
 export const HEADER_LAYOUTS = ["classic", "left", "centered", "minimal"] as const;
-export const FOOTER_LAYOUTS = ["columns", "centered", "minimal", "statement"] as const;
+export const FOOTER_LAYOUTS = ["columns", "centered", "minimal", "statement", "row"] as const;
 /** One line that swipes sideways, wrapping onto more lines on phones only, or wrapping on every screen. */
 export const PILL_LAYOUTS = ["scroll", "wrap-phone", "wrap"] as const;
 /** Social profiles a store can link from its footer and menu, with the web addresses each accepts. */
@@ -129,9 +129,27 @@ export const BLOCK_ALIGN = ["left", "center"] as const;
 export const BLOCK_SHOW = ["desktop", "mobile"] as const;
 /** Blocks that can play a silent looping video in place of their photo. */
 export const VIDEO_BLOCKS: readonly (typeof SECTION_TYPES)[number][] = ["hero", "banner", "feature"];
-/** Layouts a block can choose: photo side for "feature", tile pattern for "gallery", the arched-photo style for "story". */
-export const BLOCK_LAYOUTS = ["left", "right", "grid", "mosaic", "editorial"] as const;
+/**
+ * Layouts a block can choose: photo side for "feature" and "hero" (without one the hero follows the store's
+ * own style), tile pattern for "gallery", the arched-photo style for "story", divided columns for "values",
+ * and photo, name and link without prices for "products".
+ */
+export const BLOCK_LAYOUTS = ["left", "right", "grid", "mosaic", "editorial", "columns", "simple"] as const;
 export const MAX_BLOCK_ITEMS = 12;
+/** Blocks whose title is a heading, so it can have a small label above it and words set in italic. */
+export const HEADING_BLOCKS: readonly (typeof SECTION_TYPES)[number][] = SECTION_TYPES.filter((t) => t !== "quote" && t !== "spotlight");
+/** Blocks that can show a text link next to (or instead of) their button. */
+export const LINK_BLOCKS: readonly (typeof SECTION_TYPES)[number][] = ["hero", "feature", "story", "banner"];
+/** The help and policy pages every storefront has, which any button or link can open. */
+export const POLICY_PAGES = {
+  support: "Contact us",
+  refunds: "Shipping & returns",
+  privacy: "Privacy policy",
+  terms: "Terms of sale",
+} as const;
+const POLICY_TARGETS = Object.keys(POLICY_PAGES).map((page) => `policy:${page}`);
+/** A heading's words, as italicWords counts them. */
+export const headingWords = (title: string) => title.split(/\s+/).filter(Boolean);
 export type SiteCollection = {
   id: string;
   slug: string;
@@ -148,6 +166,10 @@ export type SitePage = {
   slug: string;
   title: string;
   body: string;
+  /** Section blocks, the same ones as the homepage; when present they show instead of the body. */
+  sections?: SiteSection[];
+  /** The owner went back to the plain text: the blocks are kept but not shown. */
+  plain?: true;
   seo?: SeoSettings;
 };
 export type SiteSection = {
@@ -156,7 +178,13 @@ export type SiteSection = {
   enabled: boolean;
   title: string;
   text: string;
-  /** The newsletter block's small print, shown under its form. */
+  /** A small label above the heading; without one, hero and story blocks keep their own. */
+  label?: string;
+  /** Positions of the heading's words set in italic, counting from 0 (see headingWords). */
+  italicWords?: number[];
+  /** Italic words take the accent colour unless they should match the rest of the heading. */
+  italicColor?: "text";
+  /** The newsletter block's small print, or a smaller paragraph under a photo-with-text block's words. */
   note?: string;
   /** A photo for blocks that show one (story, banner, feature). */
   imagePath?: string | null;
@@ -167,8 +195,15 @@ export type SiteSection = {
   spacing?: (typeof BLOCK_SPACING)[number];
   align?: (typeof BLOCK_ALIGN)[number];
   layout?: (typeof BLOCK_LAYOUTS)[number];
-  /** A call to action; target is a menu target (home, shop, collection:, page:) or product:<id>. */
+  /**
+   * A call to action; target is a menu target (home, shop, collection:, page:), product:<id>,
+   * policy:<page>, or section:<id> to scroll to another block on the same page.
+   */
   button?: { label: string; target: string } | null;
+  /** A second action shown as an underlined text link. */
+  link?: { label: string; target: string } | null;
+  /** The products a products block shows, in order; without any it shows the featured ones. */
+  productIds?: string[];
   /** The product a spotlight block shows. */
   productId?: string | null;
   /** Repeating content: gallery tiles, customer quotes, questions, numbers. */
@@ -317,10 +352,28 @@ type SectionRules = {
   media: (v: unknown) => string | null;
   target: (v: unknown) => string | null;
   product: (v: unknown) => string;
+  /** Whether a product may be picked for a products block; others are left out. */
+  member: (id: string) => boolean;
 };
+/** Italic words as positions. Words written out ("wear than to say") are found in the heading, in order. */
+function parseItalicWords(value: unknown, title: string): number[] {
+  const words = headingWords(title);
+  const found = new Set<number>();
+  let from = 0;
+  for (const entry of list(value, 40, "Italic words")) {
+    if (typeof entry === "string") {
+      const phrase = headingWords(entry);
+      const at = phrase.length ? words.findIndex((_, i) => i >= from && phrase.every((word, j) => words[i + j] === word)) : -1;
+      if (at < 0) continue;
+      phrase.forEach((_, j) => found.add(at + j));
+      from = at + phrase.length;
+    } else if (Number.isInteger(entry) && (entry as number) >= 0 && (entry as number) < words.length) found.add(entry as number);
+  }
+  return [...found].sort((a, b) => a - b);
+}
 const pick = <T extends readonly string[]>(v: unknown, options: T, label: string): T[number] | undefined =>
   v == null ? undefined : options.includes(v as string) ? (v as T[number]) : fail(`Choose a valid ${label}.`);
-function parseSection(entry: unknown, { media, target, product }: SectionRules): SiteSection {
+function parseSection(entry: unknown, { media, target, product, member }: SectionRules): SiteSection {
   const s = object(entry);
   if (!SECTION_TYPES.includes(s.type as never) || typeof s.enabled !== "boolean") fail("A homepage section is invalid.");
   const type = s.type as SiteSection["type"];
@@ -329,10 +382,22 @@ function parseSection(entry: unknown, { media, target, product }: SectionRules):
   const align = pick(s.align, BLOCK_ALIGN, "block alignment");
   const layout = pick(s.layout, BLOCK_LAYOUTS, "block layout");
   if (layout === "editorial" && type !== "story") fail("Only the story block has the editorial style.");
+  if (layout === "columns" && type !== "values") fail("Only the promises block can show columns.");
+  if (layout === "simple" && type !== "products") fail("Only the products block has the simple style.");
   const show = pick(s.show, BLOCK_SHOW, "screen setting");
   const videoPath = s.videoPath == null ? null : VIDEO_BLOCKS.includes(type) ? siteVideo(s.videoPath) : fail("Only the welcome banner, colour banner and photo with text blocks can play a video.");
   const b = s.button == null ? null : object(s.button);
   const button = b && text(b.label, 40, "Button label").trim() ? { label: text(b.label, 40, "Button label"), target: target(b.target) ?? "shop" } : null;
+  const l = s.link == null || !LINK_BLOCKS.includes(type) ? null : object(s.link);
+  const link = l && text(l.label, 60, "Link text").trim() ? { label: text(l.label, 60, "Link text"), target: target(l.target) ?? "shop" } : null;
+  const title = text(s.title, 160, "Section title");
+  const heading = HEADING_BLOCKS.includes(type);
+  const label = heading && s.label != null ? text(s.label, 60, "Small label") : "";
+  const italicWords = heading && s.italicWords != null ? parseItalicWords(s.italicWords, title) : [];
+  const productIds = type === "products" && s.productIds != null
+    ? [...new Set(list(s.productIds, 12, "Chosen products").map(id))].filter(member)
+    : [];
+  const noteMax = type === "newsletter" ? 160 : type === "feature" ? 400 : 0;
   const productId = s.productId == null || s.productId === "" ? null : product(s.productId);
   const items = s.items == null ? undefined : list(s.items, MAX_BLOCK_ITEMS, "Block items").map((entry) => {
     const item = object(entry);
@@ -347,9 +412,11 @@ function parseSection(entry: unknown, { media, target, product }: SectionRules):
     id: id(s.id),
     type,
     enabled: s.enabled as boolean,
-    title: text(s.title, 160, "Section title"),
+    title,
     text: text(s.text, 1800, "Section text"),
-    ...(type === "newsletter" && typeof s.note === "string" && s.note.trim() ? { note: text(s.note, 160, "Small print") } : {}),
+    ...(label ? { label } : {}),
+    ...(italicWords.length ? { italicWords, ...(s.italicColor === "text" ? { italicColor: "text" as const } : {}) } : {}),
+    ...(noteMax && typeof s.note === "string" && s.note.trim() ? { note: text(s.note, noteMax, "Small print") } : {}),
     ...(s.imagePath != null ? { imagePath: media(s.imagePath) } : {}),
     ...(videoPath ? { videoPath } : {}),
     ...(show ? { show } : {}),
@@ -358,11 +425,13 @@ function parseSection(entry: unknown, { media, target, product }: SectionRules):
     ...(align && align !== "left" ? { align } : {}),
     ...(layout ? { layout } : {}),
     ...(button ? { button } : {}),
+    ...(link ? { link } : {}),
     ...(productId ? { productId } : {}),
+    ...(productIds.length ? { productIds } : {}),
     ...(items ? { items } : {}),
   };
 }
-const SAVED_TARGET = /^(home|shop|gift-card|(collection|page|product):[a-z0-9][a-z0-9-]{0,99})$/i;
+const SAVED_TARGET = /^(home|shop|gift-card|(collection|page|product|section|policy):[a-z0-9][a-z0-9-]{0,99})$/i;
 /**
  * A block saved to the workspace's library (lib/saved-sections.ts). Its links are only checked for shape,
  * since they're re-checked against each storefront it's added to; its photos must be this workspace's.
@@ -376,6 +445,7 @@ export function parseSavedSection(value: unknown, storeId: string): SiteSection 
     media: own,
     target: (v) => (v == null || v === "" ? null : typeof v === "string" && SAVED_TARGET.test(v) ? v : fail("A block's link is invalid.")),
     product: id,
+    member: () => true,
   });
   if (section.videoPath && !section.videoPath.startsWith(`${storeId}/`)) fail("Choose a video uploaded to this store.");
   return section;
@@ -392,14 +462,19 @@ export function adaptSection(section: SiteSection, site: StoreSite, newId: strin
     ...site.collections.map((c) => `collection:${c.id}`),
     ...site.pages.map((p) => `page:${p.id}`),
     ...site.productIds.map((p) => `product:${p}`),
+    ...POLICY_TARGETS,
   ]);
-  const { productId, button, items, ...rest } = section;
+  const { productId, productIds, button, link, items, ...rest } = section;
+  const chosen = productIds?.filter((p) => site.productIds.includes(p));
   return {
     ...rest,
     id: newId,
     enabled: true,
     ...(button ? { button: { label: button.label, target: valid.has(button.target) ? button.target : "shop" } } : {}),
+    // A text link to somewhere this storefront doesn't have (another page's block, say) is left out.
+    ...(link && valid.has(link.target) ? { link } : {}),
     ...(productId && site.productIds.includes(productId) ? { productId } : {}),
+    ...(chosen?.length ? { productIds: chosen } : {}),
     ...(items
       ? {
           items: items.map(({ target, ...item }) => ({
@@ -495,8 +570,9 @@ export function parseStoreSite(value: unknown): StoreSite {
     "Collection addresses",
   );
   unique(collections, (x) => x.id, "Collection identifiers");
-  const pages = unique(
-    list(r.pages, 12, "Pages").map((entry) => {
+  const rawPages = list(r.pages, 12, "Pages");
+  const textPages = unique(
+    rawPages.map((entry) => {
       const p = object(entry);
       return {
         id: id(p.id),
@@ -509,13 +585,13 @@ export function parseStoreSite(value: unknown): StoreSite {
     (x) => x.slug,
     "Page addresses",
   );
-  unique(pages, (x) => x.id, "Page identifiers");
+  unique(textPages, (x) => x.id, "Page identifiers");
   const targets = [
     "home",
     "shop",
     "gift-card",
     ...collections.map((c) => `collection:${c.id}`),
-    ...pages.map((p) => `page:${p.id}`),
+    ...textPages.map((p) => `page:${p.id}`),
   ];
   const navigation = list(r.navigation, 10, "Navigation").map((entry) => {
     const n = object(entry);
@@ -527,21 +603,36 @@ export function parseStoreSite(value: unknown): StoreSite {
     };
   });
   const productTargets = new Set(ids(r.productIds).map((p) => `product:${p}`));
-  const target = (v: unknown) => {
+  /** Links may also scroll to another block, but only one in the same list. */
+  const target = (blocks: Set<string>) => (v: unknown) => {
     if (v == null || v === "") return null;
     const t = String(v);
-    return targets.includes(t) || productTargets.has(t) ? t : fail("A block's link points to a missing page, collection or product.");
+    if (blocks.has(t)) return t;
+    if (t.startsWith("section:")) fail("A link points to a block that isn't on the same page.");
+    return targets.includes(t) || productTargets.has(t) || POLICY_TARGETS.includes(t) ? t : fail("A block's link points to a missing page, collection or product.");
   };
-  const rules: SectionRules = {
+  const rules: Omit<SectionRules, "target"> = {
     media,
-    target,
+    member: (p) => productTargets.has(`product:${p}`),
     product: (v) => (productTargets.has(`product:${v}`) ? String(v) : fail("A spotlight block shows a product that isn't in this storefront.")),
   };
-  const sections = unique(
-    list(r.sections, MAX_SECTIONS, "Homepage sections").map((entry) => parseSection(entry, rules)),
-    (s) => s.id,
-    "Section identifiers",
-  );
+  const parseSections = (value: unknown, label: string) => {
+    const entries = list(value, MAX_SECTIONS, label);
+    const blocks = new Set(entries.map((entry) => `section:${object(entry).id}`));
+    return unique(entries.map((entry) => parseSection(entry, { ...rules, target: target(blocks) })), (s) => s.id, "Section identifiers");
+  };
+  const sections = parseSections(r.sections, "Homepage sections");
+  const pages = textPages.map((page, i): SitePage => {
+    const raw = object(rawPages[i]);
+    if (raw.sections == null) return page;
+    try {
+      return { ...page, sections: parseSections(raw.sections, "Page sections"), ...(raw.plain === true ? { plain: true as const } : {}) };
+    } catch (error) {
+      // Several pages can have blocks, so say which one needs fixing.
+      if (error instanceof SiteError) fail(`${page.title}: ${error.message}`);
+      throw error;
+    }
+  });
   // A profile row left blank is simply dropped.
   const social = (r.social == null ? [] : list(r.social, 8, "Social links")).flatMap((entry) => {
     const link = object(entry);
@@ -821,6 +912,8 @@ export function siteVariables(look: SiteLook): Record<string, string> {
     "--site-on-accent": onAccent(look.accent),
     "--site-radius": `${look.radius}px`,
     "--site-font": `var(--font-${look.font})`,
+    // The heading font's real italic where it has one (app/s/[slug]/fonts.ts); others are slanted by the browser.
+    "--site-font-italic": `var(--font-${look.font}-italic, var(--font-${look.font}))`,
     "--site-body": `var(--font-${look.bodyFont})`,
     "--site-columns": String(look.columns),
     "--site-footer": look.footer ?? look.surface,
@@ -849,6 +942,7 @@ export function siteLink(target: string, site: StoreSite, base: string) {
       ? `${base || "/"}#products`
       : `${base}/shop`;
   const [kind, id] = target.split(":");
+  if (kind === "policy") return `${base}/${id}`;
   const entry =
     kind === "collection"
       ? site.collections.find((c) => c.id === id)

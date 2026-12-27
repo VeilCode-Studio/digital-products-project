@@ -2,6 +2,7 @@ import { createRoot } from "react-dom/client";
 import { useState } from "react";
 import { App } from "@modelcontextprotocol/ext-apps";
 import { SiteFrame, SiteHome, SiteShop } from "../catalog/site-view";
+import { SiteContentPage } from "../catalog/content-page";
 import { setPreviewImages, default as PreviewImage } from "./preview-image";
 import type { StoreSite, SiteProduct } from "../../lib/store-site";
 import { Button } from "../ui/button";
@@ -115,10 +116,7 @@ function View({ data }: { data: Preview }) {
       >
         <SiteFrame key={path} site={site} base="" preview>
           {page ? (
-            <main className="catalog-page-copy">
-              <h1>{page.title}</h1>
-              <p>{page.body}</p>
-            </main>
+            <SiteContentPage site={site} page={page} products={products} base="" preview />
           ) : product ? (
             <main className="mcp-preview-product">
               <Button variant="outline" onClick={() => setPath("/shop")}>

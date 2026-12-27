@@ -1,12 +1,12 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronDown, Pause, Play, Quote, ShoppingBag } from "lucide-react";
-import { siteLink, siteMediaSrc, type SiteProduct, type SiteSection, type StoreSite } from "@/lib/store-site";
+import { headingWords, siteLink, siteMediaSrc, type SiteProduct, type SiteSection, type StoreSite } from "@/lib/store-site";
 import { money, useStoreCart } from "./store-cart";
 
-// Homepage blocks added for richer storefronts: photo with text, gallery, product spotlight, customer
+// The pieces every section block shares (heading, links, frame), and the blocks added for richer storefronts: photo with text, gallery, product spotlight, customer
 // quotes, questions and numbers. Each one renders inside BlockFrame, which applies the block's own
 // background, spacing and alignment. Blocks with nothing to show stay hidden on the live store and
 // show a prompt in the studio preview.
@@ -20,14 +20,71 @@ type Context = {
   base: string;
   preview: boolean;
   mediaUrls: Record<string, string>;
+  /** The blocks on the same page, which links may scroll to. */
+  sections: SiteSection[];
 };
 
-export function blockHref(target: string | null | undefined, { site, products, base }: Pick<Context, "site" | "products" | "base">) {
+/** The id a block is scrolled to by. */
+export const blockAnchor = (id: string) => `s-${id}`;
+export function blockHref(target: string | null | undefined, { site, products, base, sections }: Pick<Context, "site" | "products" | "base" | "sections">) {
   if (!target) return null;
+  // A link to a block that's switched off has nowhere to go.
+  if (target.startsWith("section:")) return sections.some((s) => s.enabled && `section:${s.id}` === target) ? `#${blockAnchor(target.slice(8))}` : null;
   if (target.startsWith("product:")) return products.find((p) => `product:${p.id}` === target)?.href ?? `${base}/shop`;
   return siteLink(target, site, base);
 }
-const photo = (path: string, mediaUrls: Record<string, string>) => mediaUrls[siteMediaSrc(path)] ?? siteMediaSrc(path);
+
+/** A block's link. One to a block on the same page scrolls there, smoothly unless the visitor asked for less motion. */
+export function BlockLink({ href, className, children }: { href: string; className: string; children: React.ReactNode }) {
+  if (!href.startsWith("#")) return <Link className={className} href={href}>{children}</Link>;
+  return (
+    <a
+      className={className}
+      href={href}
+      onClick={(event) => {
+        const target = document.getElementById(href.slice(1));
+        if (!target || event.defaultPrevented || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        target.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        // Keyboard and screen reader users carry on from the block, not from the link they pressed.
+        target.focus({ preventScroll: true });
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+/** The second action of a block: an underlined text link. */
+export function BlockTextLink({ section, ctx }: { section: SiteSection; ctx: Pick<Context, "site" | "products" | "base" | "sections"> }) {
+  const href = blockHref(section.link?.target, ctx);
+  return section.link && href ? <BlockLink className="catalog-text-link" href={href}>{section.link.label}</BlockLink> : null;
+}
+
+/** The small label above a block's heading: the owner's, or the one the block has always had. */
+export function BlockLabel({ section, fallback }: { section: SiteSection; fallback?: string }) {
+  if (section.label) return <span className="catalog-eyebrow catalog-block-label">{section.label}</span>;
+  return fallback ? <span className="catalog-eyebrow">{fallback}</span> : null;
+}
+
+/** A block's heading text, with the owner's chosen words in italic. */
+export function headingText({ title, italicWords, italicColor }: SiteSection): React.ReactNode {
+  if (!italicWords?.length) return title;
+  const words = headingWords(title);
+  const runs: { italic: boolean; text: string }[] = [];
+  words.forEach((word, i) => {
+    const italic = italicWords.includes(i), last = runs.at(-1);
+    if (last?.italic === italic) last.text += ` ${word}`;
+    else runs.push({ italic, text: word });
+  });
+  return runs.map((run, i) => (
+    <Fragment key={i}>
+      {i > 0 && " "}
+      {run.italic ? <em className={`catalog-italic${italicColor === "text" ? " is-text" : ""}`}>{run.text}</em> : run.text}
+    </Fragment>
+  ));
+}
+export const photo = (path: string, mediaUrls: Record<string, string>) => mediaUrls[siteMediaSrc(path)] ?? siteMediaSrc(path);
 
 /**
  * A silent looping video with a pause button. It only starts by itself for visitors who haven't asked
@@ -96,11 +153,12 @@ export function BlockFrame({ section, children }: { section: SiteSection; childr
 }
 
 function Heading({ section }: { section: SiteSection }) {
-  if (!section.title && !section.text) return null;
+  if (!section.title && !section.text && !section.label) return null;
   return (
     <div className="catalog-section-title">
       <div>
-        {section.title && <h2>{section.title}</h2>}
+        <BlockLabel section={section} />
+        {section.title && <h2>{headingText(section)}</h2>}
         {section.text && <p>{section.text}</p>}
       </div>
     </div>
@@ -113,6 +171,97 @@ function Empty({ section, preview, message }: { section: SiteSection; preview: b
     <section className="catalog-section catalog-block-empty" data-edit={`section:${section.id}`}>
       <strong>{section.title || "New block"}</strong>
       <p>{message}</p>
+    </section>
+  );
+}
+
+/** A button and a text link side by side; a button on its own needs no wrapper. */
+function Actions({ children }: { children: [React.ReactNode, React.ReactNode] }) {
+  return children[1] ? <div className="catalog-actions">{children}</div> : <>{children[0]}</>;
+}
+
+/** The opening block with its photo on a chosen side, whatever the store's own hero style is. */
+export function SideHero({ section, ctx, label, image, first }: { section: SiteSection; ctx: Context; label?: string; image: string | null; first: boolean }) {
+  const href = blockHref(section.button?.target, ctx);
+  const Title = first ? "h1" : "h2";
+  return (
+    <section className={`catalog-side-hero photo-${section.layout === "left" ? "left" : "right"}${image || section.videoPath || ctx.preview ? "" : " no-photo"}`} data-edit={`section:${section.id}`}>
+      <div className="catalog-side-hero-copy">
+        <BlockLabel section={section} fallback={label} />
+        <Title>{headingText(section)}</Title>
+        {section.text && <p>{section.text}</p>}
+        <Actions>
+          {section.button && href && (
+            <BlockLink className="catalog-button" href={href}>
+              {section.button.label}
+              <ArrowRight size={18} />
+            </BlockLink>
+          )}
+          {section.link && <BlockTextLink section={section} ctx={ctx} />}
+        </Actions>
+      </div>
+      {(image || section.videoPath || ctx.preview) && (
+        <div className="catalog-side-hero-photo">
+          {section.videoPath ? (
+            <SiteVideo src={photo(section.videoPath, ctx.mediaUrls)} poster={image} />
+          ) : image ? (
+            <Image src={image} alt="" width={1200} height={1200} sizes="(max-width:760px) 92vw, 50vw" preload={first} unoptimized={ctx.preview} />
+          ) : (
+            <span className="catalog-feature-placeholder">Click to add a photo</span>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** A products block without prices: photo, name and a link, with an optional button underneath. */
+export function SimpleProducts({ products, preview }: { products: SiteProduct[]; preview: boolean }) {
+  const count = products.length;
+  const columns = count < 5 ? Math.max(count, 2) : count % 3 ? 4 : 3;
+  return (
+    <ul className="catalog-simple-products" style={{ "--simple-columns": columns } as React.CSSProperties}>
+      {products.map((product) => (
+        <li key={product.id}>
+          <Link href={product.href} aria-label={`View product: ${product.name}`}>
+            <span className="catalog-simple-photo">
+              {product.image ? (
+                <Image src={product.image} alt="" width={600} height={600} sizes="(max-width:760px) 48vw, 33vw" unoptimized={preview} />
+              ) : (
+                <ShoppingBag size={40} strokeWidth={1} aria-hidden="true" />
+              )}
+            </span>
+            <strong>{product.name}</strong>
+            <span className="catalog-text-link">View product</span>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Values as columns: a short word in italic with a line under it, divided by thin lines. */
+export function ValueColumns({ section, preview }: { section: SiteSection; preview: boolean }) {
+  const values = (section.items ?? []).filter((item) => item.title.trim() || item.text.trim());
+  if (!values.length) return <Empty section={section} preview={preview} message="Add two to four values, like “Care”, each with a short line. Hidden until you do." />;
+  return (
+    <section className="catalog-section catalog-value-columns" data-edit={`section:${section.id}`}>
+      {(section.title || section.label) && (
+        <div className="catalog-section-title">
+          <div>
+            <BlockLabel section={section} />
+            {section.title && <h2>{headingText(section)}</h2>}
+          </div>
+        </div>
+      )}
+      <ul data-columns={values.length > 4 ? 3 : values.length}>
+        {values.map((item, i) => (
+          <li key={i}>
+            {item.title && <h3>{item.title}</h3>}
+            {item.text && <p>{item.text}</p>}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }
@@ -131,14 +280,19 @@ function Feature({ section, ctx }: { section: SiteSection; ctx: Context }) {
         )}
       </div>
       <div className="catalog-feature-copy">
-        {section.title && <h2>{section.title}</h2>}
+        <BlockLabel section={section} />
+        {section.title && <h2>{headingText(section)}</h2>}
         {section.text && <p>{section.text}</p>}
-        {section.button && href && (
-          <Link className="catalog-button" href={href}>
-            {section.button.label}
-            <ArrowRight size={18} />
-          </Link>
-        )}
+        {section.note && <p className="catalog-feature-note">{section.note}</p>}
+        <Actions>
+          {section.button && href && (
+            <BlockLink className="catalog-button" href={href}>
+              {section.button.label}
+              <ArrowRight size={18} />
+            </BlockLink>
+          )}
+          {section.link && <BlockTextLink section={section} ctx={ctx} />}
+        </Actions>
       </div>
     </section>
   );
@@ -178,10 +332,10 @@ function Gallery({ section, ctx }: { section: SiteSection; ctx: Context }) {
       </div>
       {section.button && href && (
         <div className="catalog-block-actions">
-          <Link className="catalog-button" href={href}>
+          <BlockLink className="catalog-button" href={href}>
             {section.button.label}
             <ArrowRight size={18} />
-          </Link>
+          </BlockLink>
         </div>
       )}
     </section>

@@ -1,5 +1,5 @@
 "use client";
-import { useState, createContext, useContext, useMemo, useEffect, useId, useRef } from "react";
+import { Fragment, useState, createContext, useContext, useMemo, useEffect, useId, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -21,9 +21,11 @@ import {
   siteVariables,
   siteLink,
   siteMediaSrc,
+  POLICY_PAGES,
   SOCIAL_NETWORKS,
   type StoreSite,
   type SiteProduct,
+  type SiteSection,
   productsForSite,
 } from "@/lib/store-site";
 import {
@@ -41,18 +43,28 @@ import { useShipTo } from "@/components/storefront/delivery";
 import { US_ONLY } from "@/lib/shipping-countries";
 import { copyFor, destinationIn } from "@/lib/shipping-copy";
 import { Countdown } from "@/components/countdown";
-import { BlockFrame, blockHref, RICH_BLOCKS, SiteBlock, SiteVideo } from "./site-blocks";
+import {
+  BlockFrame,
+  blockAnchor,
+  blockHref,
+  BlockLabel,
+  BlockLink,
+  BlockTextLink,
+  headingText,
+  photo,
+  RICH_BLOCKS,
+  SideHero,
+  SimpleProducts,
+  SiteBlock,
+  SiteVideo,
+  ValueColumns,
+} from "./site-blocks";
 
 // Everything a shopper sees on a storefront. Styled only by catalog-site.css and the store's own look
 // (colours, fonts, corners), so it renders the same on the live site, in previews and in the builder.
 
 const BrowsePreview = createContext(false);
-const HELP_LINKS = [
-  ["support", "Contact us"],
-  ["refunds", "Shipping & returns"],
-  ["privacy", "Privacy policy"],
-  ["terms", "Terms of sale"],
-] as const;
+const HELP_LINKS = Object.entries(POLICY_PAGES);
 
 export function SiteFrame({
   site,
@@ -156,7 +168,7 @@ export function SiteFrame({
           <SocialLinks site={site} />
         </Drawer>
         <div className="catalog-content">{children}</div>
-        <footer className="catalog-footer" data-edit="basics">
+        {site.look.footerLayout === "row" ? <RowFooter site={site} base={base} brand={brand} /> : <footer className="catalog-footer" data-edit="basics">
           <div className="catalog-footer-inner">
             <div className="catalog-footer-brand">
               <strong>{site.name}</strong>
@@ -209,9 +221,37 @@ export function SiteFrame({
             </span>
             <span>Secure payments by Stripe</span>
           </div>
-        </footer>
+        </footer>}
       </div>
     </BrowsePreview.Provider>
+  );
+}
+
+/** The whole footer in one row: the logo, a thin line, the footer message, then the links. */
+function RowFooter({ site, base, brand }: { site: StoreSite; base: string; brand: React.ReactNode }) {
+  const message = site.footerNote || site.description;
+  const links = [
+    [site.mode === "catalog" ? `${base}/shop` : siteLink("shop", site, base), "Shop"],
+    ...site.pages.map((page) => [`${base}/pages/${page.slug}`, page.title]),
+    ...(site.giftCards?.enabled ? [[`${base}/gift-card`, "Gift cards"]] : []),
+    [`${base}/support`, "Contact"],
+    [`${base}/refunds`, "Shipping and returns"],
+    [`${base}/privacy`, "Privacy"],
+    [`${base}/terms`, "Terms"],
+  ];
+  return (
+    <footer className="catalog-footer catalog-footer-row" data-edit="basics">
+      <div className="catalog-footer-row-inner">
+        <Link href={base || "/"} className="catalog-brand">{brand}</Link>
+        {message && <p>{message}</p>}
+        <div className="catalog-footer-row-links">
+          <nav aria-label="Footer">
+            {links.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}
+          </nav>
+          <SocialLinks site={site} />
+        </div>
+      </div>
+    </footer>
   );
 }
 
@@ -351,19 +391,34 @@ export function ProductCard({
   );
 }
 
-export function SiteHome({
-  site,
-  products: suppliedProducts,
-  base,
-  preview = false,
-  mediaUrls = {},
-}: {
+type SectionsProps = {
   site: StoreSite;
   products: SiteProduct[];
   base: string;
   preview?: boolean;
   mediaUrls?: Record<string, string>;
-}) {
+};
+export function SiteHome(props: SectionsProps) {
+  return (
+    <main>
+      <SiteSections {...props} sections={props.site.sections} />
+    </main>
+  );
+}
+
+/**
+ * A stack of section blocks: the homepage's, or a custom page's own (`page`). On a custom page the blocks
+ * don't borrow the homepage's words, such as the store name above the hero or its automatic links.
+ */
+export function SiteSections({
+  site,
+  sections,
+  page = false,
+  products: suppliedProducts,
+  base,
+  preview = false,
+  mediaUrls = {},
+}: SectionsProps & { sections: SiteSection[]; page?: boolean }) {
   const products = productsForSite(site, suppliedProducts);
   const hero =
     products.find((p) => p.id === site.heroProductId) ??
@@ -377,14 +432,41 @@ export function SiteHome({
       : site.featuredIds.length
         ? site.featuredIds.flatMap((id) => products.filter((p) => p.id === id))
         : products;
+  const ctx = { site, products, featured, base, preview, mediaUrls, sections };
+  const shown = sections.filter((s) => s.enabled);
+  /** The products a block shows: the owner's picks that are still on sale here, or the featured ones. */
+  const shelf = (section: SiteSection) => {
+    const picked = (section.productIds ?? []).flatMap((id) => products.filter((p) => p.id === id));
+    return picked.length ? picked : section.layout === "simple" ? featured.slice(0, 3) : featured;
+  };
+  const storyLabel = page ? undefined : "Our story";
+  const firstHero = shown.find((s) => s.type === "hero");
+  // Only blocks that a link scrolls to get a marker, so every other page keeps its exact structure.
+  const scrolledTo = new Set(shown.flatMap((s) => [s.button?.target, s.link?.target, ...(s.items ?? []).map((item) => item.target)]));
   return (
-    <main>
-      {site.sections
-        .filter((s) => s.enabled)
-        .map((section) => (
-          <BlockFrame key={section.id} section={section}>
+    <>
+      {shown.map((section) => (
+          <Fragment key={section.id}>
+          {scrolledTo.has(`section:${section.id}`) && <span className="catalog-anchor" id={blockAnchor(section.id)} tabIndex={-1} />}
+          <BlockFrame section={section}>
           {RICH_BLOCKS.has(section.type) ? (
-            <SiteBlock section={section} ctx={{ site, products, featured, base, preview, mediaUrls }} />
+            <SiteBlock section={section} ctx={ctx} />
+          ) : section.type === "values" && section.layout === "columns" ? (
+            <ValueColumns section={section} preview={preview} />
+          ) : section.type === "hero" && (page || section.layout) ? (
+            <SideHero
+              section={section}
+              ctx={ctx}
+              label={page ? undefined : site.name}
+              image={
+                page && section.imagePath
+                  ? photo(section.imagePath, mediaUrls)
+                  : site.heroImagePath
+                    ? photo(site.heroImagePath, mediaUrls)
+                    : (hero?.image ?? null)
+              }
+              first={section === firstHero}
+            />
           ) : section.type === "hero" ? (
             <section
               className={`catalog-hero ${site.heroImagePath || hero?.image || section.videoPath ? "has-photo" : ""}`}
@@ -392,18 +474,18 @@ export function SiteHome({
               data-edit={`section:${section.id}`}
             >
               <div className="catalog-hero-copy">
-                <span className="catalog-eyebrow">{site.name}</span>
-                <h1>{section.title}</h1>
+                <BlockLabel section={section} fallback={site.name} />
+                <h1>{headingText(section)}</h1>
                 {section.text && <p>{section.text}</p>}
                 <div className="catalog-hero-actions">
-                  <Link
+                  <BlockLink
                     className="catalog-button"
-                    href={blockHref(section.button?.target, { site, products, base }) ?? (site.mode === "spotlight" && hero ? hero.href : `${base}/shop`)}
+                    href={blockHref(section.button?.target, ctx) ?? (site.mode === "spotlight" && hero ? hero.href : `${base}/shop`)}
                   >
                     {section.button?.label || (site.mode === "spotlight" ? "Shop now" : "Shop the collection")}
                     <ArrowRight size={18} />
-                  </Link>
-                  {site.mode === "catalog" && site.collections[0] && (
+                  </BlockLink>
+                  {section.link ? <BlockTextLink section={section} ctx={ctx} /> : site.mode === "catalog" && site.collections[0] && (
                     <Link className="catalog-link" href={`${base}/collections/${site.collections[0].slug}`}>
                       {site.collections[0].name}
                     </Link>
@@ -454,7 +536,8 @@ export function SiteHome({
               <section className="catalog-section" key={section.id} data-edit={`section:${section.id}`}>
                 <div className="catalog-section-title">
                   <div>
-                    <h2>{section.title}</h2>
+                    <BlockLabel section={section} />
+                    <h2>{headingText(section)}</h2>
                     {section.text && <p>{section.text}</p>}
                   </div>
                 </div>
@@ -492,26 +575,39 @@ export function SiteHome({
               </section>
             )
           ) : section.type === "products" ? (
-            <section className="catalog-section" key={section.id} id="products" data-edit={`section:${section.id}`}>
+            <section className="catalog-section" key={section.id} id={page ? undefined : "products"} data-edit={`section:${section.id}`}>
               <div className="catalog-section-title">
                 <div>
-                  <h2>{section.title}</h2>
+                  <BlockLabel section={section} />
+                  <h2>{headingText(section)}</h2>
                   {section.text && <p>{section.text}</p>}
                 </div>
-                {site.mode === "catalog" && (
+                {site.mode === "catalog" && !section.button && (
                   <Link className="catalog-link" href={`${base}/shop`}>
                     View all
                     <ArrowRight size={16} />
                   </Link>
                 )}
               </div>
+              {section.layout === "simple" ? (
+                <SimpleProducts products={shelf(section)} preview={preview} />
+              ) : (
               <div className="catalog-grid">
-                {featured
+                {shelf(section)
                   .slice(0, site.mode === "spotlight" ? 1 : 12)
                   .map((p) => (
                     <ProductCard key={p.id} product={p} preview={preview} />
                   ))}
               </div>
+              )}
+              {section.button && featured.length > 0 && (
+                <div className="catalog-block-actions">
+                  <BlockLink className="catalog-button" href={blockHref(section.button.target, ctx) ?? `${base}/shop`}>
+                    {section.button.label}
+                    <ArrowRight size={18} />
+                  </BlockLink>
+                </div>
+              )}
               {!featured.length && (
                 <div className="catalog-empty">
                   <Package size={34} />
@@ -522,7 +618,8 @@ export function SiteHome({
             </section>
           ) : section.type === "values" ? (
             <section className="catalog-values" key={section.id} data-edit={`section:${section.id}`}>
-              {section.title && <h2>{section.title}</h2>}
+              <BlockLabel section={section} />
+              {section.title && <h2>{headingText(section)}</h2>}
               <ul>
                 {section.text
                   .split("\n")
@@ -556,21 +653,24 @@ export function SiteHome({
                 />
               )}
               <div>
-                <h2>{section.title}</h2>
+                <BlockLabel section={section} />
+                <h2>{headingText(section)}</h2>
                 {section.text && <p>{section.text}</p>}
+                <BlockTextLink section={section} ctx={ctx} />
               </div>
-              <Link
+              <BlockLink
                 className="catalog-button"
-                href={blockHref(section.button?.target, { site, products, base }) ?? (site.mode === "spotlight" && hero ? hero.href : `${base}/shop`)}
+                href={blockHref(section.button?.target, ctx) ?? (site.mode === "spotlight" && hero ? hero.href : `${base}/shop`)}
               >
                 {section.button?.label || "Shop now"}
                 <ArrowRight size={18} />
-              </Link>
+              </BlockLink>
             </section>
           ) : section.type === "newsletter" ? (
             <section className="catalog-newsletter" key={section.id} data-edit={`section:${section.id}`}>
               <div>
-                <h2>{section.title || "Join our newsletter"}</h2>
+                <BlockLabel section={section} />
+                <h2>{section.title ? headingText(section) : "Join our newsletter"}</h2>
                 {section.text && <p>{section.text}</p>}
               </div>
               <NewsletterForm shopName={site.name} preview={preview} note={section.note} iconField={section.align === "center"} />
@@ -594,8 +694,8 @@ export function SiteHome({
           ) : !section.text.trim() ? (
             preview ? (
               <section className="catalog-story catalog-section is-empty" key={section.id} data-edit={`section:${section.id}`}>
-                <span className="catalog-eyebrow">Our story</span>
-                <h2>{section.title}</h2>
+                <BlockLabel section={section} fallback="Our story" />
+                <h2>{headingText(section)}</h2>
                 <p>Click here to write a few lines about who you are. This block stays hidden until you do.</p>
               </section>
             ) : null
@@ -603,17 +703,18 @@ export function SiteHome({
             <section className={`catalog-story catalog-section is-editorial${section.imagePath ? "" : " no-photo"}`} key={section.id} data-edit={`section:${section.id}`}>
               <div className="catalog-story-copy">
                 <div className="catalog-story-intro">
-                  <span className="catalog-eyebrow">Our story</span>
-                  {section.title && <h2>{section.title}</h2>}
+                  <BlockLabel section={section} fallback={storyLabel} />
+                  {section.title && <h2>{headingText(section)}</h2>}
                 </div>
                 <p>{section.text}</p>
                 {section.button && (
-                  <Link className="catalog-story-link" href={blockHref(section.button.target, { site, products, base }) ?? `${base}/shop`}>
+                  <BlockLink className="catalog-story-link" href={blockHref(section.button.target, ctx) ?? `${base}/shop`}>
                     {/* The arrow is drawn here, so one typed into the label isn't shown twice. */}
                     {section.button.label.replace(/\s*(→|->)\s*$/, "")}
                     <ArrowRight size={18} strokeWidth={1.75} aria-hidden="true" />
-                  </Link>
+                  </BlockLink>
                 )}
+                <BlockTextLink section={section} ctx={ctx} />
               </div>
               {section.imagePath && (
                 <div className="catalog-story-photo">
@@ -643,29 +744,32 @@ export function SiteHome({
                     />
                   </div>
                   <div className="catalog-story-copy">
-                    <span className="catalog-eyebrow">Our story</span>
-                    <h2>{section.title}</h2>
+                    <BlockLabel section={section} fallback={storyLabel} />
+                    <h2>{headingText(section)}</h2>
                     <p>{section.text}</p>
                     {section.button && (
-                      <Link className="catalog-button" href={blockHref(section.button.target, { site, products, base }) ?? `${base}/shop`}>
+                      <BlockLink className="catalog-button" href={blockHref(section.button.target, ctx) ?? `${base}/shop`}>
                         {section.button.label}
                         <ArrowRight size={18} />
-                      </Link>
+                      </BlockLink>
                     )}
+                    <BlockTextLink section={section} ctx={ctx} />
                   </div>
                 </>
               ) : (
                 <>
-                  <span className="catalog-eyebrow">Our story</span>
-                  <h2>{section.title}</h2>
+                  <BlockLabel section={section} fallback={storyLabel} />
+                  {(section.title || !page) && <h2>{headingText(section)}</h2>}
                   <p>{section.text}</p>
+                  <BlockTextLink section={section} ctx={ctx} />
                 </>
               )}
             </section>
           )}
           </BlockFrame>
+          </Fragment>
         ))}
-    </main>
+    </>
   );
 }
 
