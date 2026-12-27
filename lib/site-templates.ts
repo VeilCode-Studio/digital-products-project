@@ -5,6 +5,7 @@ import {
   type SiteSection,
   type StoreSite,
 } from "./store-site";
+import { pageText } from "./page-sections";
 
 // Ready-made storefront designs. Each one is a complete, tested starting point: a look that passes
 // the contrast rules, homepage blocks in a proven order, starter pages and plain-language tips for
@@ -825,7 +826,7 @@ export function siteQuality(
 ): QualityCheck[] {
   const members = products.filter((p) => site.productIds.includes(p.id));
   const on = (type: SiteSection["type"]) => site.sections.some((s) => s.enabled && s.type === type);
-  const words = site.pages.reduce((n, p) => n + p.body.split(/\s+/).filter(Boolean).length, 0);
+  const words = site.pages.reduce((n, p) => n + pageText(p).split(/\s+/).filter(Boolean).length, 0);
   const catalog = site.mode === "catalog";
   return [
     { id: "design", label: "Choose a design", hint: "Start from a template made for your kind of shop.", step: "design", done: !!site.template },
@@ -837,7 +838,7 @@ export function siteQuality(
       ? [{ id: "collections", label: "Group products into collections", hint: "Collections help shoppers find what they want.", step: "collections", done: site.collections.some((c) => c.productIds.length > 0) }]
       : []),
     { id: "hero", label: "Add a homepage photo", hint: "Your best photo, shown large at the top of your shop.", step: "home", done: !!site.heroImagePath || !!site.heroProductId },
-    { id: "about", label: "Tell your story", hint: "An About page of at least 80 words. Replace any starter text with your own.", step: "pages", done: words >= 80 && !site.pages.some((p) => /Describe|Explain|Tell (people|visitors|shoppers)|Say (where|which|here)|List (your|the)|Give the/.test(p.body)) },
+    { id: "about", label: "Tell your story", hint: "An About page of at least 80 words. Replace any starter text with your own.", step: "pages", done: words >= 80 && !site.pages.some((p) => /Describe|Explain|Tell (people|visitors|shoppers)|Say (where|which|here)|List (your|the)|Give the/.test(pageText(p))) },
     { id: "visible", label: "Show products on your homepage", hint: "Turn on a product block in Homepage.", step: "home", done: on("products") },
   ];
 }

@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  ArrowDown,
   ArrowUp,
   ArrowUpRight,
   Check,
@@ -25,7 +24,6 @@ import {
   Smartphone,
   Sparkles,
   Trash2,
-  ChevronDown,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -35,6 +33,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { SiteImagePicker } from "./site-image-picker";
 import { StoreModeChoice } from "./store-mode-choice";
 import { SiteFrame, SiteHome, SiteShop } from "./site-view";
+import { SiteContentPage } from "./content-page";
+import { PageCard } from "./page-card";
+import { SectionList } from "./section-list";
 import { StoreCartProvider } from "./store-cart";
 import { fromLocalInput, toLocalInput } from "@/lib/countdown-time";
 import { TemplateGallery } from "./template-gallery";
@@ -47,12 +48,9 @@ import {
   SITE_LAYOUTS,
   siteSlug,
   siteVariables,
-  adaptSection,
   socialUrl,
-  MAX_SECTIONS,
   SOCIAL_NETWORKS,
   type SocialNetwork,
-  type SiteSection,
   type SiteLook,
   type StoreSite,
 } from "@/lib/store-site";
@@ -61,8 +59,7 @@ import { APPS, withApps, type AppKey } from "@/lib/apps";
 import { InstallAppButton } from "@/components/apps-view";
 import { DeleteStoreButton } from "@/components/delete-store-button";
 import { Choice, LayoutPicker, Segmented } from "./builder-controls";
-import { SaveBlockButton, SavedBlockLibrary, SavedBlocksProvider } from "./saved-blocks";
-import { BlockOptions } from "./block-editor";
+import { SavedBlocksProvider } from "./saved-blocks";
 import { PreviewStorefrontButton } from "./storefront-actions";
 import { SearchChecklist, SearchConsoleSetup, SearchSettings, ShoppingFeedSetup } from "@/components/seo/search-settings";
 import { seoChecks, storefrontSeoPages, type SeoSettings } from "@/lib/seo-settings";
@@ -94,26 +91,6 @@ const fonts: Record<string, string> = {
   lora: "Bookish serif — Lora",
 };
 const uid = () => crypto.randomUUID();
-/** Plain-language names and help for each homepage block. */
-const BLOCKS: Record<
-  SiteSection["type"],
-  { name: string; help: string; title: string; text: string; rows?: number; removable?: boolean; example?: [string, string] }
-> = {
-  hero: { name: "Welcome banner", help: "The first thing visitors see: a short headline, one line about you and your best photo.", title: "Headline", text: "Short line under the headline" },
-  collections: { name: "Collections", help: "Picture tiles that open each collection. Shows once you have collections.", title: "Heading", text: "Supporting words (optional)" },
-  products: { name: "Products", help: "Your featured products. If you haven't chosen any, your newest products appear.", title: "Heading", text: "Supporting words (optional)" },
-  story: { name: "Your story", help: "A few warm lines about who you are. Hidden until you write something.", title: "Heading", text: "Your story", rows: 4, removable: true, example: ["Our story", ""] },
-  values: { name: "Promises", help: "Short reasons to buy from you, like “Free shipping” or “Handmade”. One per line, up to six.", title: "Heading (optional)", text: "Promises, one per line", rows: 4, removable: true, example: ["Why shop with us", "Free shipping\nEasy returns\nSecure checkout"] },
-  banner: { name: "Colour banner", help: "A bold block in your accent colour with a Shop now button. Great for offers and launches.", title: "Headline", text: "Supporting words", removable: true, example: ["New arrivals are here", "Be the first to try our latest products."] },
-  newsletter: { name: "Newsletter sign-up", help: "Lets visitors join your email list. They get an email to confirm first, and new subscribers show up under Subscribers.", title: "Heading", text: "Why join (optional)", removable: true, example: ["Join our newsletter", "Be the first to hear about new products and offers."] },
-  quote: { name: "Customer quote", help: "Real words from a real customer build trust. Only use quotes you have been given.", title: "The quote", text: "Who said it", rows: 3, removable: true, example: ["", "A happy customer"] },
-  feature: { name: "Photo with text", help: "A big photo beside a heading, a few lines and a button. Great for a hero product, a material or a promise.", title: "Heading", text: "Words beside the photo", rows: 4, removable: true, example: ["Made to last", "Tell shoppers what makes this special, in two or three sentences."] },
-  gallery: { name: "Photo gallery", help: "A grid or mosaic of photos, each with an optional caption and link. Use it as a lookbook or to show products in real life.", title: "Heading (optional)", text: "Supporting words (optional)", removable: true, example: ["Get the look", ""] },
-  spotlight: { name: "Product spotlight", help: "One product, big: its photos, price and an Add to bag button right on your homepage.", title: "Heading (optional)", text: "Why it's special (optional)", rows: 3, removable: true, example: ["Our best seller", ""] },
-  testimonials: { name: "Customer quotes", help: "Several real quotes side by side, with names and optional photos. Hidden until you add one.", title: "Heading", text: "Supporting words (optional)", removable: true, example: ["What customers say", ""] },
-  faq: { name: "Questions and answers", help: "Answer the questions people ask before buying: delivery, sizing, care. Answers open when tapped.", title: "Heading", text: "Supporting words (optional)", removable: true, example: ["Questions, answered", ""] },
-  stats: { name: "Numbers", help: "Three or four short facts in big type, like “12 years” or “Made in Lisbon”. Only use true ones.", title: "Heading (optional)", text: "Supporting words (optional)", removable: true, example: ["", ""] },
-};
 /** Gift card amounts an owner can offer, in the smallest currency unit. */
 const GIFT_AMOUNTS = [1000, 2500, 5000, 10000, 20000];
 const GENERIC_COLLECTIONS = ["New arrivals", "Best sellers", "Gifts", "Sale"];
@@ -140,6 +117,8 @@ export function SiteBuilder({
     [focusSection, setFocusSection] = useState(""),
     // The homepage block whose settings are open; the rest show as one row each.
     [openBlock, setOpenBlock] = useState<string | null>(null),
+    // The custom page being edited, which is also the one the preview shows.
+    [openPage, setOpenPage] = useState<string | null>(initial.site.pages.at(-1)?.id ?? null),
     [phone, setPhone] = useState(false),
     [pending, setPending] = useState(false),
     [uploads, setUploads] = useState(0),
@@ -159,6 +138,7 @@ export function SiteBuilder({
     hasApp = (key: AppKey) => apps.includes(key),
     // The preview shows what shoppers will see: settings of apps that aren't installed are left out.
     shown = withApps(site, apps);
+  const previewPage = shown.pages.find((p) => p.id === openPage) ?? shown.pages.at(-1);
   const template = findTemplate(site.template);
   const checks = siteQuality(site, products);
   const doneChecks = checks.filter((c) => c.done).length;
@@ -196,7 +176,9 @@ export function SiteBuilder({
     event.stopPropagation();
     const where = target.dataset.edit;
     if (where.startsWith("section:")) {
-      setStep("home");
+      // Blocks belong to the page being previewed, or else to the homepage.
+      const id = where.slice(8);
+      if (!(step === "pages" && previewPage?.sections?.some((s) => s.id === id))) setStep("home");
       setFocusSection(where.slice(8));
       setOpenBlock(where.slice(8));
     } else go(where);
@@ -210,8 +192,11 @@ export function SiteBuilder({
         </span>
       </p>
     );
-  const section = (id: string, update: Partial<SiteSection>) =>
-    change({ sections: site.sections.map((x) => (x.id === id ? { ...x, ...update } : x)) });
+  /** A block was just added: open its settings and scroll to it. */
+  const showBlock = (id: string) => {
+    setFocusSection(id);
+    setOpenBlock(id);
+  };
   // The newest edits, so ones made while a save is on its way still count as unsaved.
   const latestSite = useRef(site);
   useEffect(() => {
@@ -1026,79 +1011,44 @@ export function SiteBuilder({
               </>
             )}
             {step === "pages" && (
-              <>
+              <SavedBlocksProvider>
                 <span className="builder-kicker">
                   05 / Tell the whole story
                 </span>
                 <h2>More than a product grid.</h2>
                 <p>
-                  Add an About page, FAQs or care instructions. Use the
-                  navigation to guide your visitors.
-                </p>
-                <p className="builder-hint">
-                  Leave a blank line between paragraphs. Start a line with{" "}
-                  <code>## </code> for a heading or <code>- </code> for a bullet
-                  point. Replace any starter text with your own words.
+                  Add an About page, FAQs or care instructions, as plain text
+                  or designed with the same blocks as your homepage.
                 </p>
                 {tip(template?.tips.words)}
                 {site.pages.map((p) => (
-                  <div className="builder-edit-card" key={p.id}>
-                    <div className="builder-edit-title">
-                      <strong>{p.title}</strong>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={`Remove ${p.title}`}
-                        onClick={() =>
-                          change({
-                            pages: site.pages.filter((x) => x.id !== p.id),
-                            navigation: site.navigation.filter(
-                              (n) => n.target !== `page:${p.id}`,
-                            ),
-                          })
-                        }
-                      >
-                        <Trash2 size={15} />
-                      </Button>
-                    </div>
-                    <label>
-                      Page title
-                      <Input
-                        value={p.title}
-                        maxLength={80}
-                        onChange={(e) =>
-                          change({
-                            pages: site.pages.map((x) =>
-                              x.id === p.id
-                                ? {
-                                    ...x,
-                                    title: e.target.value,
-                                    slug: siteSlug(e.target.value),
-                                  }
-                                : x,
-                            ),
-                          })
-                        }
-                      />
-                    </label>
-                    <label>
-                      Page content
-                      <Textarea
-                        rows={6}
-                        value={p.body}
-                        maxLength={12000}
-                        onChange={(e) =>
-                          change({
-                            pages: site.pages.map((x) =>
-                              x.id === p.id
-                                ? { ...x, body: e.target.value }
-                                : x,
-                            ),
-                          })
-                        }
-                      />
-                    </label>
-                  </div>
+                  <PageCard
+                    key={p.id}
+                    page={p}
+                    open={openPage === p.id}
+                    onToggle={() => setOpenPage(openPage === p.id ? null : p.id)}
+                    onChange={(update) => change({ pages: site.pages.map((x) => (x.id === p.id ? { ...x, ...update } : x)) })}
+                    onRemove={() =>
+                      change({
+                        pages: site.pages.filter((x) => x.id !== p.id),
+                        navigation: site.navigation.filter((n) => n.target !== `page:${p.id}`),
+                      })
+                    }
+                    onError={setError}
+                  >
+                    <SectionList
+                      page
+                      sections={p.sections ?? []}
+                      onChange={(sections) => change({ pages: site.pages.map((x) => (x.id === p.id ? { ...x, sections } : x)) })}
+                      site={site}
+                      products={products}
+                      imageBusy={imageBusy}
+                      openBlock={openBlock}
+                      setOpenBlock={setOpenBlock}
+                      onAdded={showBlock}
+                      onError={setError}
+                    />
+                  </PageCard>
                 ))}
                 <Button
                   variant="outline"
@@ -1109,6 +1059,7 @@ export function SiteBuilder({
                       title = site.pages.length
                         ? `Page ${site.pages.length + 1}`
                         : "About us";
+                    setOpenPage(id);
                     change({
                       pages: [
                         ...site.pages,
@@ -1205,7 +1156,7 @@ export function SiteBuilder({
                       });
                   }}
                 />
-              </>
+              </SavedBlocksProvider>
             )}
             {step === "look" && (
               <>
@@ -1381,6 +1332,7 @@ export function SiteBuilder({
                     ["centered", "Centred"],
                     ["minimal", "One slim row"],
                     ["statement", "Your name, huge"],
+                    ["row", "Logo, message, links"],
                   ]}
                   onChange={(footerLayout) =>
                     look({ footerLayout: footerLayout === "columns" ? undefined : (footerLayout as SiteLook["footerLayout"]) })
@@ -1524,158 +1476,17 @@ export function SiteBuilder({
                   items={products.map((p) => ({ value: p.id, label: p.name }))}
                   onChange={(heroProductId) => change({ heroProductId })}
                 />
-                {site.sections.map((s, index) => (
-                  <div className={`builder-edit-card${openBlock === s.id ? " is-open" : ""}`} key={s.id} id={`builder-section-${s.id}`}>
-                    <div className="builder-edit-title">
-                      <label className="builder-check">
-                        <Checkbox
-                          checked={s.enabled}
-                          onCheckedChange={(enabled) =>
-                            change({
-                              sections: site.sections.map((x) =>
-                                x.id === s.id
-                                  ? { ...x, enabled: enabled === true }
-                                  : x,
-                              ),
-                            })
-                          }
-                        />
-                        <strong>{BLOCKS[s.type].name}</strong>
-                      </label>
-                      <button
-                        type="button"
-                        className="builder-block-toggle"
-                        aria-expanded={openBlock === s.id}
-                        onClick={() => setOpenBlock(openBlock === s.id ? null : s.id)}
-                      >
-                        <span>{openBlock === s.id ? "Close" : s.title || s.text.split(/\n/)[0] || "Edit"}</span>
-                        <ChevronDown size={15} aria-hidden="true" />
-                      </button>
-                      <span>
-                        {BLOCKS[s.type].removable && (
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            aria-label={`Remove the ${BLOCKS[s.type].name} block`}
-                            onClick={() => change({ sections: site.sections.filter((x) => x.id !== s.id) })}
-                          >
-                            <Trash2 size={14} />
-                          </Button>
-                        )}
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          aria-label={`Move ${BLOCKS[s.type].name} up`}
-                          disabled={!index}
-                          onClick={() =>
-                            change({ sections: move(site.sections, index, -1) })
-                          }
-                        >
-                          <ArrowUp size={14} />
-                        </Button>
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          aria-label={`Move ${BLOCKS[s.type].name} down`}
-                          disabled={index === site.sections.length - 1}
-                          onClick={() =>
-                            change({ sections: move(site.sections, index, 1) })
-                          }
-                        >
-                          <ArrowDown size={14} />
-                        </Button>
-                      </span>
-                    </div>
-                    {openBlock === s.id && <p className="builder-block-help">{BLOCKS[s.type].help}</p>}
-                    {s.enabled && openBlock === s.id && (
-                      <>
-                        <label>
-                          {BLOCKS[s.type].title}
-                          {s.type === "quote" ? (
-                            <Textarea
-                              maxLength={160}
-                              rows={3}
-                              value={s.title}
-                              placeholder="Paste a customer's own words"
-                              onChange={(e) => section(s.id, { title: e.target.value })}
-                            />
-                          ) : (
-                            <Input
-                              maxLength={160}
-                              value={s.title}
-                              onChange={(e) => section(s.id, { title: e.target.value })}
-                            />
-                          )}
-                        </label>
-                        {s.type === "hero" && s.title.length > 48 && (
-                          <p className="builder-warn">
-                            Short headlines look best. Try to keep it under 48 characters.
-                          </p>
-                        )}
-                        <label>
-                          {BLOCKS[s.type].text}
-                          <Textarea
-                            maxLength={1800}
-                            rows={BLOCKS[s.type].rows ?? 2}
-                            value={s.text}
-                            placeholder={s.type === "values" ? "Free shipping\nEasy returns" : undefined}
-                            onChange={(e) => section(s.id, { text: e.target.value })}
-                          />
-                        </label>
-                        <BlockOptions
-                          section={s}
-                          site={site}
-                          products={products}
-                          update={(update) => section(s.id, update)}
-                          imageBusy={imageBusy}
-                        />
-                        <SaveBlockButton section={s} defaultName={BLOCKS[s.type].name} />
-                      </>
-                    )}
-                  </div>
-                ))}
-                <SavedBlockLibrary
-                  names={Object.fromEntries(Object.entries(BLOCKS).map(([type, block]) => [type, block.name])) as Record<SiteSection["type"], string>}
-                  canAdd={site.sections.length < MAX_SECTIONS}
-                  onAdd={(saved) => {
-                    if (saved.type === "story" && site.sections.some((x) => x.type === "story")) {
-                      setError("This storefront already has a story block. Remove it first to add your saved one.");
-                      return;
-                    }
-                    const id = `${saved.type}-${uid().slice(0, 8)}`;
-                    change({ sections: [...site.sections, adaptSection(saved, site, id)] });
-                    setFocusSection(id);
-                    setOpenBlock(id);
-                  }}
+                <SectionList
+                  sections={site.sections}
+                  onChange={(sections) => change({ sections })}
+                  site={site}
+                  products={products}
+                  imageBusy={imageBusy}
+                  openBlock={openBlock}
+                  setOpenBlock={setOpenBlock}
+                  onAdded={showBlock}
+                  onError={setError}
                 />
-                {site.sections.length < MAX_SECTIONS && (
-                  <div className="builder-add-blocks">
-                    <h3>Add a block</h3>
-                    <div>
-                      {(["feature", "gallery", "spotlight", "testimonials", "faq", "stats", "values", "banner", "quote", "newsletter", "story"] as const)
-                        .filter((type) => type !== "story" || !site.sections.some((x) => x.type === "story"))
-                        .map((type) => (
-                          <Button
-                            key={type}
-                            variant="outline"
-                            onClick={() => {
-                              const id = `${type}-${uid().slice(0, 8)}`;
-                              const [title, text] = BLOCKS[type].example ?? ["", ""];
-                              change({ sections: [...site.sections, { id, type, enabled: true, title, text }] });
-                              setFocusSection(id);
-                              setOpenBlock(id);
-                            }}
-                          >
-                            <Plus size={15} />
-                            <span>
-                              <strong>{BLOCKS[type].name}</strong>
-                              <small>{BLOCKS[type].help}</small>
-                            </span>
-                          </Button>
-                        ))}
-                    </div>
-                  </div>
-                )}
               </SavedBlocksProvider>
             )}
             {step === "search" && (
@@ -1963,12 +1774,8 @@ export function SiteBuilder({
               demo
             >
             <SiteFrame site={shown} base={base} preview>
-              {step === "pages" && site.pages.length > 0 ? (
-                <main className="catalog-page-copy">
-                  <span className="catalog-eyebrow">{site.name}</span>
-                  <h1>{site.pages.at(-1)!.title}</h1>
-                  <p>{site.pages.at(-1)!.body}</p>
-                </main>
+              {step === "pages" && previewPage ? (
+                <SiteContentPage site={shown} page={previewPage} products={products} base={base} preview />
               ) : step === "products" ||
                 (step === "collections" && site.collections.length > 0) ? (
                 <SiteShop

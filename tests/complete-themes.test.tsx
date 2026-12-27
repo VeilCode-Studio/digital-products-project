@@ -10,6 +10,7 @@ import { parseStoreSite, starterSite, type SiteProduct } from "../lib/store-site
 import { installTheme } from "../lib/theme-install";
 import { siteProducts } from "../lib/site-products";
 import { SiteHome } from "../components/catalog/site-view";
+import { SiteContentPage } from "../components/catalog/content-page";
 import { publicSiteMediaUrls } from "../lib/site-media";
 
 vi.mock("next/navigation", () => ({ notFound: () => { throw Error("Not found"); }, useRouter: () => ({ push() {}, refresh() {} }) }));
@@ -266,5 +267,39 @@ describe("rich homepage blocks", () => {
     expect(wordsOnly).toContain("is-editorial no-photo");
     expect(wordsOnly).toContain("catalog-story-link");
     expect(() => site([{ ...story, type: "banner", layout: "editorial" }])).toThrow("Only the story block");
+  });
+});
+
+describe("a custom page built with blocks", () => {
+  const products = ["a", "b", "c", "d"].map((id) => ({ id: `00000000-0000-4000-8000-00000000000${id}`, slug: id, href: `/${id}`, name: `Product ${id}`, tagline: "", kind: "physical", image: null, price: 1234, currency: "usd", draft: false, variants: [] }) as SiteProduct);
+  const site = parseStoreSite({
+    ...starterSite("Hearth", "catalog", ""), productIds: products.map((p) => p.id),
+    pages: [{ id: "about", slug: "about", title: "About us", body: "Plain words.", sections: [
+      { id: "top", type: "hero", enabled: true, label: "Our story", title: "Room to be yourself.", italicWords: ["yourself."], text: "", link: { label: "Why", target: "section:why" } },
+      { id: "why", type: "story", enabled: true, title: "Why we exist", text: "Because." },
+      { id: "off", type: "story", enabled: false, title: "Hidden words", text: "Not shown." },
+      { id: "row", type: "products", enabled: true, title: "Keep close", text: "", layout: "simple", productIds: [products[2].id, products[0].id], button: { label: "Shop all reminders", target: "shop" } },
+    ] }],
+  });
+  const render = (page = site.pages[0]) => renderToStaticMarkup(<SiteContentPage site={site} page={page} products={products} base="" />);
+
+  it("shows its blocks with one main heading, the chosen products and no prices", () => {
+    const html = render();
+    expect(html.match(/<h1/g)).toHaveLength(1);
+    expect(html).toContain('<h1>Room to be <em class="catalog-italic">yourself.</em></h1>');
+    expect(html).toContain('href="#s-why"');
+    expect(html).toContain('id="s-why"');
+    expect(html).not.toContain("Hidden words");
+    expect(html.indexOf("Product c")).toBeLessThan(html.indexOf("Product a"));
+    expect(html).not.toContain("Product b");
+    expect(html).not.toContain("12.34");
+    expect(html).toContain("Shop all reminders");
+    expect(html).not.toContain("Plain words.");
+  });
+
+  it("still shows plain text pages as text", () => {
+    const html = render({ ...site.pages[0], plain: true });
+    expect(html).toContain("Plain words.");
+    expect(html).not.toContain("catalog-side-hero");
   });
 });

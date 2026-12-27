@@ -8,9 +8,11 @@ import {
   parseStoreSite,
   starterSite,
   SiteError,
+  type SiteSection,
   type StoreSite,
   type StoreMode,
 } from "./store-site";
+import { pageSections } from "./page-sections";
 import { siteProducts } from "./site-products";
 import { paymentContext } from "./payment-connections";
 import { publishStorefrontProducts, type HeldProduct } from "./storefront-publish";
@@ -172,13 +174,15 @@ export const publishedSite = cache(async function publishedSite(
   }
   return withApps(site, await shopperApps(storeId));
 });
+const sectionMedia = (sections: SiteSection[]) =>
+  sections.flatMap((s) => [s.imagePath, s.videoPath, ...(s.items ?? []).map((item) => item.imagePath)]);
 /** Every photo shoppers may load from this workspace's published storefronts: logos, heroes, blocks and collections. */
 export function siteImagePaths(site: StoreSite) {
   return [
     site.logoPath,
     site.faviconPath,
     site.heroImagePath,
-    ...site.sections.filter((s) => s.enabled).flatMap((s) => [s.imagePath, s.videoPath, ...(s.items ?? []).map((item) => item.imagePath)]),
+    ...[site.sections, ...site.pages.map((page) => pageSections(page) ?? [])].flatMap((sections) => sectionMedia(sections.filter((s) => s.enabled))),
     ...site.collections.map((c) => c.imagePath),
   ].filter((path): path is string => !!path);
 }
@@ -229,7 +233,7 @@ export async function saveStoreSite(
       site.logoPath,
       site.faviconPath,
       site.heroImagePath,
-      ...site.sections.map((section) => section.imagePath),
+      ...sectionMedia([site.sections, ...site.pages.map((page) => page.sections ?? [])].flat()),
       ...site.collections.map((collection) => collection.imagePath),
     ].some(
       (p) => p && !p.startsWith(`${storeId}/site/`),

@@ -13,6 +13,8 @@ import { POST as videoRoute } from "../app/api/admin/site/video/route";
 import { adaptSection, parseSavedSection, parseStoreSite, socialUrl, starterSite, type StoreSite } from "../lib/store-site";
 import { siteImagePaths } from "../lib/storefronts";
 import { STORE_ID } from "../lib/store-config";
+import { pageSections, pageText, sectionsFromPage } from "../lib/page-sections";
+import { keepItalicWords } from "../components/catalog/section-list";
 import { FEATURE_LOG } from "../lib/feature-log";
 
 // Video blocks, Show on, header and footer layouts, social links and the saved-block library.
@@ -46,6 +48,55 @@ describe("block videos and screens", () => {
     const parsed = parseStoreSite(site({ sections: [{ id: "f", type: "faq", enabled: true, title: "Q", text: "", show: "mobile" }] }));
     expect(parsed.sections[0].show).toBe("mobile");
     expect(() => parseStoreSite(site({ sections: [{ id: "f", type: "faq", enabled: true, title: "Q", text: "", show: "tv" }] }))).toThrow(/screen/);
+  });
+});
+
+describe("custom pages built with blocks", () => {
+  const page = (extra: Record<string, unknown> = {}) => ({ id: "about", slug: "about", title: "About", body: "Our words.", ...extra });
+  const block = (extra: Record<string, unknown>) => ({ id: "b", type: "feature", enabled: true, title: "", text: "", ...extra });
+  const parsePage = (extra: Record<string, unknown>, more: Record<string, unknown> = {}) => parseStoreSite(site({ pages: [page(extra)], ...more })).pages[0];
+
+  it("leaves plain text pages exactly as they were", () => {
+    const parsed = parsePage({});
+    expect(parsed).toEqual(page());
+    expect(pageSections(parsed)).toBeNull();
+    expect(pageText(parsed)).toBe("Our words.");
+  });
+
+  it("keeps the optional settings and reads italic words given as phrases", () => {
+    const parsed = parsePage({ sections: [
+      block({ id: "hero", type: "hero", label: "Our story", title: "A little more room to be yourself.", italicWords: ["yourself."], link: { label: "Why", target: "section:why" } }),
+      block({ id: "why", title: "Some words are easier", italicWords: [3], italicColor: "text", note: "Small print", link: { label: "Returns", target: "policy:refunds" } }),
+    ] });
+    const [hero, why] = parsed.sections!;
+    expect(hero).toMatchObject({ label: "Our story", italicWords: [6], link: { label: "Why", target: "section:why" } });
+    expect(why).toMatchObject({ italicWords: [3], italicColor: "text", note: "Small print", link: { target: "policy:refunds" } });
+    expect(pageSections(parsed)).toHaveLength(2);
+    expect(pageSections({ ...parsed, plain: true })).toBeNull();
+    // Saving what was read changes nothing.
+    expect(parsePage({ sections: parsed.sections }).sections).toEqual(parsed.sections);
+  });
+
+  it("refuses links to a block that isn't on the page, or to an unknown policy", () => {
+    expect(() => parsePage({ sections: [block({ link: { label: "Go", target: "section:gone" } })] })).toThrow(/About/);
+    expect(() => parsePage({ sections: [block({ link: { label: "Go", target: "policy:secrets" } })] })).toThrow();
+  });
+
+  it("counts a page's photos as in use, and turns page text into blocks without losing words", () => {
+    const path = photo();
+    expect(siteImagePaths(parseStoreSite(site({ pages: [page({ sections: [block({ title: "x", imagePath: path })] })] })))).toContain(path);
+    let n = 0;
+    const sections = sectionsFromPage({ title: "About", body: "Hello there.\n\n## Made slowly\nBy hand.\n\n- One\n- Two" }, (type) => `${type}-${n++}`, 16)!;
+    expect(sections.map((s) => s.type)).toEqual(["hero", "story", "products"]);
+    expect(sections[0].text).toBe("Hello there.");
+    expect(sections[1]).toMatchObject({ title: "Made slowly", text: "By hand.\n\n• One\n• Two" });
+    expect(() => parsePage({ sections })).not.toThrow();
+  });
+
+  it("keeps the same words italic while a heading is edited", () => {
+    expect(keepItalicWords("Be yourself today", "Always be yourself today", [1])).toEqual([2]);
+    expect(keepItalicWords("Be yourself", "Be you", [1])).toEqual([1]);
+    expect(keepItalicWords("Be yourself", "Be", [1])).toBeUndefined();
   });
 });
 

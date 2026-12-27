@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Custom pages built with blocks", area: "Build", added: "2026-12-27", href: "/admin/site",
+    summary: "About and other custom pages can now use the same section blocks as the homepage: add, reorder, edit and hide them, starting from the words already on the page. Blocks also gained optional extras: a small label above a heading, chosen words in italic, a text link that can scroll down the page or open a policy page, values in columns, a product row without prices with a button underneath, a hero photo on either side, and a one-row footer. Pages written as plain text stay as they are." },
   { name: "Faster moves between pages", area: "Platform", added: "2026-12-27", href: "/admin",
     summary: "Clicking a menu link or a search result now opens the next page's outline straight away while its data loads, and pages no longer fade in slowly. The site also runs in the same region as its database, so pages and shops spend much less time waiting." },
   { name: "Delete a storefront from its card", area: "Build", added: "2026-12-27", href: "/admin/site",

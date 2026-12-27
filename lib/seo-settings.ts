@@ -3,6 +3,7 @@
 // shows, and whether the page appears in search at all. Every field is optional: left empty, the page
 // uses the automatic text from its name, tagline and first photo (lib/storefront-seo.ts), so stores
 // are search-ready without touching any of this. The same checks run in the editors (seoChecks).
+import { pageText } from "./page-sections";
 import type { StoreSite } from "./store-site";
 
 export type SeoSettings = {
@@ -156,7 +157,7 @@ export function storefrontSeoPages(site: Pick<StoreSite, "name" | "description" 
     })),
     ...site.pages.map((p) => ({
       where: `page:${p.id}`, label: `Page “${p.title}”`, path: `/pages/${p.slug}`,
-      auto: { title: `${p.title} | ${site.name}`, description: snippet(p.body || site.description) },
+      auto: { title: `${p.title} | ${site.name}`, description: snippet(pageText(p) || site.description) },
       seo: p.seo,
     })),
   ];

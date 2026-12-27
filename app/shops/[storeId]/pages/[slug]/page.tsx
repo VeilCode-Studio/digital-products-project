@@ -5,6 +5,7 @@ import {
 } from "@/lib/storefront-request";
 import { siteBaseForRequest } from "@/lib/site-domains";
 import { SiteContentPage } from "@/components/catalog/site-pages";
+import { pageText } from "@/lib/page-sections";
 import { STORE_UUID } from "@/lib/storefront-paths";
 import { publicSiteMediaUrls } from "@/lib/site-media";
 import { storefrontMetadata, storefrontUrl } from "@/lib/storefront-seo";
@@ -22,7 +23,7 @@ export async function generateMetadata({
     : null;
   const page = site?.pages.find((p) => p.slug === slug);
   if (!site || !page) return { title: "Page" };
-  return storefrontMetadata(storeId, site, { path: `/pages/${page.slug}`, title: page.title, description: page.body, seo: page.seo });
+  return storefrontMetadata(storeId, site, { path: `/pages/${page.slug}`, title: page.title, description: pageText(page), seo: page.seo });
 }
 export default async function Content({
   params,

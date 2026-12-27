@@ -18,4 +18,12 @@ const outfit = Outfit({ subsets: ["latin"], display: "swap", preload: false, var
 const dmsans = DM_Sans({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-dmsans" });
 const lora = Lora({ subsets: ["latin"], display: "swap", preload: false, variable: "--font-lora" });
 
-export const storeFontVariables = [inter, space, fraunces, bricolage, manrope, jakarta, playfair, cormorant, dmserif, syne, outfit, dmsans, lora].map((font) => font.variable).join(" ");
+// Real italics of the serif fonts, for words an owner sets in italic (siteVariables' --site-font-italic).
+// Kept as their own families so text that was already slanted by a theme looks the same as before.
+const playfairItalic = Playfair_Display({ subsets: ["latin"], style: "italic", display: "swap", preload: false, variable: "--font-playfair-italic" });
+const frauncesItalic = Fraunces({ subsets: ["latin"], style: "italic", display: "swap", preload: false, variable: "--font-fraunces-italic" });
+const cormorantItalic = Cormorant_Garamond({ subsets: ["latin"], style: "italic", display: "swap", preload: false, variable: "--font-cormorant-italic", weight: ["500", "600", "700"] });
+const dmserifItalic = DM_Serif_Display({ subsets: ["latin"], style: "italic", display: "swap", preload: false, variable: "--font-dmserif-italic", weight: "400" });
+const loraItalic = Lora({ subsets: ["latin"], style: "italic", display: "swap", preload: false, variable: "--font-lora-italic" });
+
+export const storeFontVariables = [inter, space, fraunces, bricolage, manrope, jakarta, playfair, cormorant, dmserif, syne, outfit, dmsans, lora, playfairItalic, frauncesItalic, cormorantItalic, dmserifItalic, loraItalic].map((font) => font.variable).join(" ");
