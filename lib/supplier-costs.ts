@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { cjConfigured, cjPidFromUrl, cjProductDetails, cjShippingQuotes } from "./cj";
 import { findCjVariant, type CjProductDetails, type CjShippingQuote, type CjShippingQuotes, type CjVariant } from "./cj-options";
 import type { ProductVariant } from "./catalog.types";
@@ -72,6 +73,83 @@ export async function cjQuotes(storeId: string, rawPid: unknown, country: unknow
   const own = country === "US" && typeof productId === "string" ? await getCatalogProduct(productId, storeId) : null;
   const freeFrom = own ? (await freeShippingGoals(storeId, [own])).get(own.id) ?? null : null;
   return { quotes: result, freeFrom, paidBy: whoPays(parseShippingSettings((await getStore(storeId))?.shipping_settings), country) };
+}
+
+/** A new order each day, so when there's more than one run can do, every product still gets its turn. */
+const dailyTurn = (id: string, day: string) => createHash("sha256").update(`${day}:${id}`).digest("hex");
+
+/**
+ * The daily refresh, for every workspace: what CJ and Printful charge now to ship each option of the published
+ * products to the US. Margins and the Google and Pinterest feeds read it. Only shipping changes, never a unit
+ * cost or a price. A figure the owner typed stays, unless their buyers pay the supplier's live price anyway;
+ * and when a supplier doesn't answer, the last figure stays too.
+ */
+export async function refreshSupplierShipping(budgetMs = 240_000, now = new Date()) {
+  const db = getSupabase(), started = Date.now(), day = now.toISOString().slice(0, 10), PAGE = 1000, AT_ONCE = 10;
+  const late = () => Date.now() - started > budgetMs;
+  const products: { id: string; store_id: string }[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db.from("products").select("id,store_id").eq("kind", "physical").eq("status", "published").is("deleted_at", null).order("id").range(from, from + PAGE - 1);
+    if (error) throw new Error("Could not load products");
+    products.push(...((data ?? []) as typeof products));
+    if ((data ?? []).length < PAGE) break;
+  }
+  const queue = products.map((product) => ({ ...product, turn: dailyTurn(product.id, day) })).sort((a, b) => a.turn.localeCompare(b.turn));
+  const live = new Map<string, boolean>(), printfulRates = new Map<string, number | null>(), printfulDown = new Set<string>();
+  const result = { products: 0, changed: 0, failed: 0, remaining: 0 };
+  let cjFailures = cjConfigured() ? 0 : Infinity;
+
+  const printfulShipping = async (storeId: string, printed: number) => {
+    const key = `${storeId}:${printed}`;
+    if (!printfulRates.has(key)) {
+      if (printfulDown.has(storeId)) return null;
+      const rate = await printfulShippingRate(storeId, "US", [{ catalogVariantId: printed, quantity: 1 }]).catch((cause) => {
+        // Not connected any more, or too busy: the workspace's other options would only fail the same way.
+        if (!(cause instanceof HttpError) || cause.status !== 502) printfulDown.add(storeId);
+        return null;
+      });
+      printfulRates.set(key, rate?.amount ?? null);
+    }
+    return printfulRates.get(key) ?? null;
+  };
+  const cjShipping = async (pid: string, sku: string | null) => {
+    // CJ is down when several products in a row fail; the rest keep their figures until tomorrow.
+    if (cjFailures >= 3) return null;
+    try {
+      const match = findCjVariant((await cjDetails(pid)).variants, sku);
+      const quote = match ? await quoteOne(pid, match, "US") : null;
+      cjFailures = 0;
+      return quote?.amount ?? null;
+    } catch (cause) {
+      if (!(cause instanceof HttpError) || cause.status !== 404) cjFailures += 1;
+      return null;
+    }
+  };
+
+  for (let at = 0; at < queue.length; at += AT_ONCE) {
+    const group = queue.slice(at, at + AT_ONCE);
+    if (late()) { result.remaining += group.length; continue; }
+    const { data, error } = await db.from("product_variants").select("*").in("product_id", group.map((product) => product.id)).eq("active", true).order("position");
+    if (error) throw new Error("Could not load variants");
+    for (const product of group) {
+      if (late()) { result.remaining += 1; continue; }
+      const variants = ((data ?? []) as ProductVariant[]).filter((variant) => variant.product_id === product.id && variant.store_id === product.store_id);
+      if (!variants.some((variant) => printfulVariantId(variant.supplier_sku) || cjPidFromUrl(variant.supplier_url))) continue;
+      if (!live.has(product.store_id)) live.set(product.store_id, parseShippingSettings((await getStore(product.store_id))?.shipping_settings).usLive);
+      result.products += 1;
+      for (const variant of variants) {
+        const printed = printfulVariantId(variant.supplier_sku), pid = cjPidFromUrl(variant.supplier_url), saved = variant.supplier_shipping ?? null;
+        if ((!printed && !pid) || late()) continue;
+        if (variant.cost_source === "manual" && saved !== null && !live.get(product.store_id)) continue;
+        const amount = printed ? await printfulShipping(product.store_id, printed) : await cjShipping(pid!, variant.supplier_sku);
+        if (amount === null) { result.failed += 1; continue; }
+        if (amount === saved) continue;
+        const { error: failed } = await db.from("product_variants").update({ supplier_shipping: amount }).eq("id", variant.id).eq("store_id", product.store_id);
+        if (failed) result.failed += 1; else result.changed += 1;
+      }
+    }
+  }
+  return result;
 }
 
 /**
