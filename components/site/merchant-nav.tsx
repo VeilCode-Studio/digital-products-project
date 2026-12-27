@@ -41,6 +41,7 @@ export function MerchantFooter() {
       <nav aria-label="Footer">
         <Link href="/admin">Dashboard</Link>
         <Link href="/shop">Shop</Link>
+        <Link href="/terms">Terms</Link>
         <Link href="/subscription-terms">Subscription terms</Link>
         <Link href="/privacy">Privacy</Link>
         <Link href="/support">Support</Link>

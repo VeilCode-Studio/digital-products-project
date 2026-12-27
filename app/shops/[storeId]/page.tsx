@@ -81,7 +81,7 @@ export default async function Shop({
         store={store}
         products={products.filter((p) => p.kind === "digital")}
         support={store.support_email}
-        base={`/shops/${storeId}/`}
+        base={`/shops/${storeId}`}
       />
     </div>
   );

@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { STORE_ID } from "@/lib/store-config";
-import { storePath } from "@/lib/storefront-paths";
+import { legalPath, storePath } from "@/lib/storefront-paths";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { getStore, listProducts } from "@/lib/catalog";
 import type { Store } from "@/lib/catalog.types";
-import { LEGAL_KINDS, LEGAL_TITLES, LEGAL_UPDATED, legalDocument, merchantPrivacySection, type LegalKind } from "@/lib/site-legal";
+import { LEGAL_KINDS, LEGAL_TITLES, LEGAL_UPDATED, legalDocument, type LegalKind } from "@/lib/site-legal";
 import { storefrontLegalDocument, storefrontLegalTitles } from "@/lib/storefront-legal";
 import { storefrontGoods } from "@/lib/storefront-legal-data";
 import { monaSans } from "@/app/studio-fonts";
@@ -19,36 +19,35 @@ import { pinterestForStorefront } from "@/lib/pinterest";
 import { storefrontPixels } from "@/lib/storefront-pixels";
 import { AdChoices } from "@/components/storefront/tiktok";
 
-// One layout for /support, /privacy, /terms, /refunds and /data-deletion. Styles: app/studio.css (.vc-legal).
+// One layout for a shop's /support, /privacy, /terms, /refunds and /data-deletion. PodStore's own are in platform-legal-page.tsx. Styles: app/studio.css (.vc-legal).
 
 const FALLBACK_STORE: Store = { id: "", owner_user_id: null, name: "PodStore", tagline: "", bio: "", support_email: SUPPORT_FALLBACK, website_url: null };
 const ROOT_ID = "vc-legal-page";
 const dateFormat = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
 
-export function legalMetadata(kind: LegalKind): Metadata {
-  return { title: LEGAL_TITLES[kind], description: legalDocument(kind, SUPPORT_FALLBACK).intro };
-}
-
 /** Tab title and description for a shop's page, matching what that storefront sells. */
-export async function shopLegalMetadata(kind: LegalKind, storeId: string): Promise<Metadata> {
-  const site = await requestedPublishedSite(storeId).catch(() => null);
-  if (!site) return legalMetadata(kind);
+export async function shopLegalMetadata(kind: LegalKind, requested?: string): Promise<Metadata> {
+  const storeId = requested ?? STORE_ID;
+  const [site, store] = await Promise.all([requested ? requestedPublishedSite(storeId).catch(() => null) : null, getStore(storeId).catch(() => null)]);
+  if (!site) return {
+    title: store ? { absolute: `${LEGAL_TITLES[kind]} | ${store.name}` } : LEGAL_TITLES[kind],
+    description: legalDocument(kind, store?.support_email || SUPPORT_FALLBACK, store?.name).intro,
+    ...(requested ? {} : { alternates: { canonical: legalPath(kind) } }),
+  };
   const goods = await storefrontGoods(storeId, site);
-  const store = await getStore(storeId).catch(() => null);
   const doc = storefrontLegalDocument(kind, { store: site.name, support: store?.support_email || SUPPORT_FALLBACK, goods });
   return { title: doc.title, description: doc.intro };
 }
 
+/** With no `storeId` this is PodStore's first shop, whose policies sit under /shop. */
 export async function LegalPage({ kind, storeId: requested }: { kind: LegalKind; storeId?: string }) {
   const storeId = requested ?? STORE_ID;
   // These pages must load even if the database doesn't (Meta and Stripe check them), so both reads fall back.
   const [store, products] = await Promise.all([getStore(storeId).catch(() => null), listProducts(true, "digital", storeId).catch(() => [])]);
   if (!store && storeId !== STORE_ID) notFound();
-  const base = storePath(storeId);
+  const own = storeId === STORE_ID, home = own ? "/shop" : storePath(storeId);
   const support = store?.support_email || SUPPORT_FALLBACK;
   const doc = legalDocument(kind, support, store?.name);
-  // The platform's own policy (no store asked for) also covers the people who sign up to run a store.
-  if (kind === "privacy" && !requested) doc.sections.splice(1, 0, merchantPrivacySection());
   // Inside a published storefront the policies wear the store's own look (the storefront layout wraps this page).
   const site = requested && store ? await requestedPublishedSite(storeId).catch(() => null) : null;
   if (site) {
@@ -82,13 +81,13 @@ export async function LegalPage({ kind, storeId: requested }: { kind: LegalKind;
     <div id={ROOT_ID} className={`vc ${monaSans.variable}`}>
       <PageEffects rootId={ROOT_ID} />
       <span className="vc-sentinel" data-top-sentinel aria-hidden="true" />
-      <SiteHeader base={`${base}/`} store={store ?? undefined} cta={false} />
+      <SiteHeader base={home} store={own ? undefined : store ?? undefined} nav={own} cta={false} />
       <main className="vc-wrap vc-legal">
-        <Link className="vc-back" href={base || "/"}><ArrowLeft size={16} aria-hidden="true" /> {store?.name ?? "PodStore"}</Link>
+        <Link className="vc-back" href={home}><ArrowLeft size={16} aria-hidden="true" /> {store?.name ?? "PodStore"}</Link>
         <div className="vc-legal-grid">
           <nav className="vc-legal-nav" aria-label="Help and policies">
-            {LEGAL_KINDS.map((other) => (
-              <Link key={other} href={`${base}/${other}`} aria-current={other === kind ? "page" : undefined}>{LEGAL_TITLES[other]}</Link>
+            {LEGAL_KINDS.filter((other) => !own || other !== "data-deletion").map((other) => (
+              <Link key={other} href={legalPath(other, storeId)} aria-current={other === kind ? "page" : undefined}>{LEGAL_TITLES[other]}</Link>
             ))}
           </nav>
           <article className="vc-legal-doc">
@@ -104,7 +103,7 @@ export async function LegalPage({ kind, storeId: requested }: { kind: LegalKind;
           </article>
         </div>
       </main>
-      <SiteFooter store={store ?? FALLBACK_STORE} products={products} support={support} base={`${base}/`} />
+      <SiteFooter store={store ?? FALLBACK_STORE} products={products} support={support} base={home} />
     </div>
   );
 }

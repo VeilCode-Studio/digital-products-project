@@ -82,6 +82,7 @@ export default function SubscriptionTerms() {
           limit any rights you have under applicable consumer law.
         </p>
         <p>
+          <Link href="/terms">Terms of service ↗</Link>{" "}
           <Link href="/privacy">Privacy policy ↗</Link>
         </p>
       </article>

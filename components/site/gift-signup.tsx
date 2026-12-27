@@ -1,5 +1,5 @@
 "use client";
-import { storePath } from "@/lib/storefront-paths";
+import { legalPath } from "@/lib/storefront-paths";
 import { useId, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Gift } from "lucide-react";
@@ -54,7 +54,7 @@ export function GiftSignup({ name, tagline, storeId, storefrontId }: { name: str
         </label>
         {error && <p id={`${id}-error`} className="vc-gift-error" role="alert">{error}</p>}
         <button type="submit" className="vc-button" disabled={state === "sending" || !email.trim()}>{state === "sending" ? "Sending…" : <>Send it to me <ArrowRight size={18} aria-hidden="true" /></>}</button>
-        <p className="vc-gift-fine">We only use your email to send the download{marketing ? " and the occasional update" : ""}. See our <Link href={`${storePath(storeId)}/privacy`}>privacy policy</Link>.</p>
+        <p className="vc-gift-fine">We only use your email to send the download{marketing ? " and the occasional update" : ""}. See our <Link href={legalPath("privacy", storeId)}>privacy policy</Link>.</p>
       </form>}
     </div>
   </section>;

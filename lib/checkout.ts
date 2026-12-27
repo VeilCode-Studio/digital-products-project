@@ -1,7 +1,7 @@
 import "server-only";
 import { getSupabase } from "./supabase";
 import { getPublishedProductById, getStore, snapshotProduct } from "./catalog";
-import { storePath } from "./storefront-paths";
+import { legalPath, storePath } from "./storefront-paths";
 import { getStripe } from "./stripe";
 import { createBrandedSession, type CheckoutBrand } from "./checkout-branding";
 import { shopIconSource, siteIconSource } from "./site-icons";
@@ -86,6 +86,8 @@ export async function startCheckout(productId: string, checkoutId: string, linkS
     after_expiration: { recovery: { enabled: true, allow_promotion_codes: false } },
     // Shoppers can type a discount code (lib/discount-codes.ts); Stripe checks it is live and has uses left.
     allow_promotion_codes: true,
+    // PodStore's first shop links its own policies, which cover the licence, delivery and refunds.
+    ...(product.store_id === STORE_ID && !product.storefront_id ? { custom_text: { submit: { message: shopPoliciesLine() } } } : {}),
     client_reference_id: checkout.id,
     metadata: { app: "veilcode-store", checkout_id: checkout.id, product_id: checkout.product_id, store_id: storeId },
     // The checkout id lets the thank-you page suggest what pairs with this purchase (lib/thank-you-offers.ts).
@@ -97,6 +99,11 @@ export async function startCheckout(productId: string, checkoutId: string, linkS
   await bindCheckoutSession(checkout.id, session.id, storeId);
   return session.url;
 }
+
+const shopPoliciesLine = () => {
+  const at = (kind: string) => new URL(legalPath(kind), getEnv().APP_URL).toString();
+  return `The shop's [terms of sale](${at("terms")}), [refund policy](${at("refunds")}) and [privacy policy](${at("privacy")}) apply to this purchase.`;
+};
 
 /** The shop a digital product is sold in: its storefront, or the workspace's own shop. */
 async function shopBrand(storeId: string, storefrontId: string | null | undefined): Promise<CheckoutBrand> {

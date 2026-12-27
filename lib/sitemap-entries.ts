@@ -3,7 +3,7 @@ import type { MetadataRoute } from "next";
 import { getSupabase } from "./supabase";
 import { getEnv } from "./env";
 import { STORE_ID } from "./store-config";
-import { productPath } from "./storefront-paths";
+import { legalPath, productPath } from "./storefront-paths";
 import { LEGAL_KINDS } from "./site-legal";
 import { featureEnabled } from "./platform-features";
 import { domainsEnabled } from "./domains";
@@ -114,7 +114,8 @@ export async function platformSitemap(): Promise<Entry[]> {
     { url: at("/shop"), changeFrequency: "weekly", priority: 0.8 },
     ...standalone.map((p) => ({ url: at(productPath(p)), lastModified: date(p.updated_at), changeFrequency: "weekly" as const, priority: p.store_id === STORE_ID ? 0.9 : 0.8 })),
     ...sites,
-    ...LEGAL_KINDS.map((kind) => ({ url: at(`/${kind}`), changeFrequency: "yearly" as const, priority: 0.3 })),
+    ...[...LEGAL_KINDS.map((kind) => `/${kind}`), "/subscription-terms", ...LEGAL_KINDS.filter((kind) => kind !== "data-deletion").map((kind) => legalPath(kind))]
+      .map((path) => ({ url: at(path), changeFrequency: "yearly" as const, priority: 0.3 })),
   ];
 }
 

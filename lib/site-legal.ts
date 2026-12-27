@@ -1,11 +1,11 @@
-// The studio's own legal and help pages (/support, /privacy, /terms, /refunds, /data-deletion), for the digital collection and the
-// site as a whole. Physical product stores publish their own policies at /s/<slug>/policies (lib/store-policies.ts).
+// Legal and help pages for a shop that sells digital downloads. PodStore's own pages are in
+// lib/platform-legal.ts. Physical product stores publish their own policies at /s/<slug>/policies (lib/store-policies.ts).
 // Starting templates written to match how the site actually works, not legal advice.
 
 import { MAX_DOWNLOADS, TOKEN_LIFETIME_DAYS } from "./tokens";
 
 /** Change this when the wording changes, so the pages show the right date. */
-export const LEGAL_UPDATED = "2026-12-23";
+export const LEGAL_UPDATED = "2026-12-28";
 /** The person or business that sells. */
 export const SELLER = "PodStore";
 /** Where disputes are decided. */
@@ -21,15 +21,6 @@ export const LEGAL_TITLES: Record<LegalKind, string> = {
 
 export type LegalSection = { heading: string; paragraphs: string[]; table?: string[][] };
 export type LegalDocument = { title: string; intro: string; sections: LegalSection[] };
-
-/** Added to PodStore's own privacy policy: merchants sign up there, shoppers of a merchant's store do not. */
-export function merchantPrivacySection(): LegalSection {
-  return { heading: "If you create a store workspace", paragraphs: [
-    "When you sign up we keep your store name and email address, and your sign-in details are held by Supabase (your password only in scrambled form). If you choose Continue with Google, Google also sends us your name, email address and profile picture.",
-    "To see where people get stuck, we record four steps of signing up: opening the form, sending it, verifying the email and reaching the dashboard, and whether you used email or Google. The first two carry a random ID that your browser keeps only until you close the tab; the last two are linked to your account and deleted with it. We don't use this for advertising or share it for marketing.",
-    "If you picked a plan on the pricing page, we remember it so Billing can show it first. Nothing is charged until you confirm it.",
-  ] };
-}
 
 export function legalDocument(kind: LegalKind, support: string, seller = SELLER): LegalDocument {
   switch (kind) {
@@ -60,7 +51,7 @@ export function legalDocument(kind: LegalKind, support: string, seller = SELLER)
     case "privacy":
       return {
         title: LEGAL_TITLES.privacy,
-        intro: `This policy explains what personal information ${seller} collects on this site, why, and what you can do about it. It covers the digital collection and the site as a whole. Each physical product store has its own privacy policy, linked at the bottom of that store.`,
+        intro: `This policy explains what personal information ${seller} collects on this site, why, and what you can do about it. It covers this shop and its digital products. Each physical product store has its own privacy policy, linked at the bottom of that store.`,
         sections: [
           { heading: "What we collect", paragraphs: [
             "When you buy, we receive your name, email address, billing country and the details of your order. You enter card details on Stripe's secure checkout, and we never see or store them in full.",
@@ -77,7 +68,7 @@ export function legalDocument(kind: LegalKind, support: string, seller = SELLER)
             "We use Meta's Ad Library to research products. That tool reads public advertising data only. It doesn't receive anything about you, and this site has no Facebook login for visitors.",
           ] },
           { heading: "Cookies", paragraphs: [
-            "The pages of the digital collection don't use advertising or analytics cookies. If you arrive through one of our short links (for example from a video), we set a small cookie for 30 days that remembers which link it was, so we can tell which videos lead to sales. It holds only the link's name, nothing about you. The other cookies are only for people who run a store: one keeps them signed in to the admin area, and short-lived ones carry a Google sign-in through. If this changes, we'll update this policy first.",
+            "The pages of the digital collection don't use advertising or analytics cookies. If you arrive through one of our short links (for example from a video), we set a small cookie for 30 days that remembers which link it was, so we can tell which videos lead to sales. It holds only the link's name, nothing about you. If you arrive from an ad, an affiliate or another website, a similar cookie remembers that for up to 30 days. The other cookies are only for people who run a store: one keeps them signed in to the admin area, and short-lived ones carry a Google sign-in through. If this changes, we'll update this policy first.",
           ] },
           { heading: "How long we keep it", paragraphs: [
             "We keep order records for as long as we need them for delivery, refunds, accounting and legal obligations, typically up to seven years, and then delete them. Download links stop working after they expire.",

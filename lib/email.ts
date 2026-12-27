@@ -8,6 +8,7 @@ import { getDeployment, getEnv } from "./env";
 import { emailAllowed } from "./deployment-rules";
 import type { Product } from "./products";
 import { MAX_DOWNLOADS, TOKEN_LIFETIME_DAYS } from "./tokens";
+import { legalPath } from "./storefront-paths";
 import { ORDERS_EMAIL, SUPPORT_EMAIL } from "./platform-email";
 
 function escapeHtml(value: string) {
@@ -22,6 +23,9 @@ export function buildDeliveryEmail(product: Product, token: string, shop?: ShopI
   if (shop) url.searchParams.set("shop", shop.id);
   const downloadUrl = url.toString();
   const limit = `This link works for ${TOKEN_LIFETIME_DAYS} days and up to ${MAX_DOWNLOADS} downloads. Save your download somewhere safe.`;
+  // Only what PodStore's first shop sold arrives without a shop; its policies are at /shop.
+  const policies = ([["terms", "Terms of sale"], ["refunds", "Refund policy"], ["privacy", "Privacy policy"], ["support", "Support"]] as const)
+    .map(([kind, label]) => ({ label, url: new URL(legalPath(kind), getEnv().APP_URL).toString() }));
   const resourcesHtml = product.templatesUrl ? `<h2 style="font-size:18px">2. Get the editable templates</h2>
 <p><a style="color:#2B59FF" href="${escapeHtml(product.templatesUrl)}">Open the template folder</a></p>
 <p>Open any template and choose <strong>File &gt; Make a copy</strong> to save it to your own Google Drive.</p>
@@ -47,6 +51,7 @@ ${emailButton("Open the template folder", product.templatesUrl, { size: "small",
 ${resourcesHtml}
 <p>Questions or problems? Just reply to this email.</p>
 <p>Frank<br>PodStore</p>
+<p style="font-size:13px;color:#737373">${policies.map(({ label, url: page }) => `<a style="color:#737373" href="${escapeHtml(page)}">${label}</a>`).join(" &middot; ")}</p>
 </div>`,
     text: `Thanks for buying ${product.shortName}.
 
@@ -56,7 +61,7 @@ ${limit}${resourcesText}
 
 Questions or problems? Just reply to this email.
 
-${shop?.name || "Frank\nPodStore"}`,
+${shop?.name || `Frank\nPodStore\n\n${policies.map(({ label, url: page }) => `${label}: ${page}`).join("\n")}`}`,
   };
 }
 

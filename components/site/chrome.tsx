@@ -1,4 +1,4 @@
-import { productPath, storePath } from "@/lib/storefront-paths";
+import { legalPath, productPath, storePath } from "@/lib/storefront-paths";
 import Image from "next/image";
 import { Wordmark } from "./wordmark";
 import { STORE_ID } from "@/lib/store-config";
@@ -20,7 +20,7 @@ export const coverSrc = (product: CatalogProduct) => `/api/products/${encodeURIC
 export const shortName = (product: CatalogProduct) => product.name.split(":")[0].trim();
 
 /**
- * `base` is "" on the homepage (links jump within the page) and "/" elsewhere (links go back to its sections).
+ * `base` is "" on the shop's own page (links jump within the page) and its address elsewhere (links go back to its sections).
  * Product pages leave out the shop button so the buy button is the one call to action.
  */
 export function SiteHeader({ base = "", nav = true, cta = true, store }: { base?: string; store?: Store; nav?: boolean; cta?: boolean }) {
@@ -67,14 +67,15 @@ export function SiteFooter({ store, products, support, base = "" }: { store: Sto
               {listed.map((product) => <Link key={product.id} href={productPath(product)}>{shortName(product)}</Link>)}
             </div>
             <div>
-              <h3>Studio</h3>
+              <h3>{own ? "PodStore" : "Studio"}</h3>
+              {own && <Link href="/">Run your own store</Link>}
               {!own && store.website_url && <a href={store.website_url} target="_blank" rel="noopener noreferrer">{store.name}</a>}
               <a href={`mailto:${support}`}>Support</a>
-              <Link href="/admin">Studio login</Link>
+              <Link href="/admin">{own ? "Sign in" : "Studio login"}</Link>
             </div>
             <div>
               <h3>Legal</h3>
-              {LEGAL_KINDS.map((kind) => <Link key={kind} href={`${storePath(store.id || undefined)}/${kind}`}>{LEGAL_TITLES[kind]}</Link>)}
+              {LEGAL_KINDS.map((kind) => <Link key={kind} href={legalPath(kind, store.id || undefined)}>{LEGAL_TITLES[kind]}</Link>)}
             </div>
           </nav>
         </div>

@@ -8,6 +8,10 @@ export function storePath(storeId = STORE_ID) {
     throw new Error("Invalid storefront identifier");
   return storeId === STORE_ID ? "" : `/shops/${storeId}`;
 }
+/** A shop's own policy page. PodStore's first shop keeps its policies beside it, at /shop; /privacy and the rest are the platform's. */
+export function legalPath(kind: string, storeId = STORE_ID) {
+  return storeId === STORE_ID && kind !== "data-deletion" ? `/shop/${kind}` : `${storePath(storeId)}/${kind}`;
+}
 export function productPath(product: {
   store_id?: string;
   storefront_id?: string | null;
