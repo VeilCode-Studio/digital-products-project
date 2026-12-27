@@ -218,6 +218,7 @@ const OUTLINES: Record<string, () => React.ReactNode> = {
   "/admin/discounts": SkDiscounts,
   "/admin/fulfillment": SkFulfilment,
   "/admin/gift-cards": SkDiscounts,
+  "/admin/google-merchant": SkDiscounts,
   "/admin/links": SkLinks,
   "/admin/margins": SkMargins,
   "/admin/orders": SkOrders,

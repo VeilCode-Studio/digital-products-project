@@ -24,7 +24,7 @@ export type AppDefinition = {
   keeps: string;
   /** A plan note, when part of the app needs one. */
   planNote?: string;
-  icon: "gift" | "users" | "timer" | "shopping-bag" | "search" | "truck" | "bell" | "popup" | "printer" | "pin" | "workflow";
+  icon: "gift" | "users" | "timer" | "shopping-bag" | "search" | "truck" | "bell" | "popup" | "printer" | "pin" | "workflow" | "google";
   /** The date it became an app, YYYY-MM-DD. */
   added: string;
 };
@@ -197,6 +197,23 @@ export const APPS = {
     icon: "workflow",
     added: "2026-12-25",
   },
+  google_merchant: {
+    name: "Google Merchant Center",
+    category: "Marketing",
+    tagline: "List your products on Google: connect your Merchant Center account, send your products every day and see what Google approves.",
+    adds: [
+      "Connect your own Merchant Center account with Google's sign-in",
+      "Your storefront's website claimed in Merchant Center, with Google's check added for you",
+      "A product feed Google fetches every day, and again whenever you ask",
+      "Approved, pending and disapproved products, with what to fix and a link to fix it",
+      "Google categories, gender and age group on many products at once",
+    ],
+    setup: { label: "Connect Google", href: "/admin/google-merchant" },
+    stops: "Google can no longer fetch the product feed, and your storefronts stop showing Google's website check. Listings already in Merchant Center fade out within about 30 days.",
+    keeps: "Your connection, linked accounts and product details stay, ready for when you install it again.",
+    icon: "google",
+    added: "2026-12-28",
+  },
 } as const satisfies Record<string, AppDefinition>;
 
 export type AppKey = keyof typeof APPS;
@@ -212,6 +229,7 @@ export const APP_NAV: Partial<Record<string, AppKey>> = {
   "/admin/printful": "printful",
   "/admin/pinterest": "pinterest",
   "/admin/automations": "email_automations",
+  "/admin/google-merchant": "google_merchant",
 };
 
 /**

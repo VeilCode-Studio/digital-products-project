@@ -4,10 +4,11 @@ import { appInstalled } from "./workspace-apps";
 import { connectEnabled, currentStripeConnection } from "./payment-connections";
 import { printfulAccount, printfulConfigured } from "./printful";
 import { pinterestAccount, pinterestConfigured } from "./pinterest";
+import { googleMerchantAccount, googleMerchantConfigured } from "./google-merchant";
 import { cjConfigured } from "./cj";
 import { metaConfigured } from "./meta-ads";
 
-export type AccountKey = "stripe" | "printful" | "pinterest" | "cj" | "meta";
+export type AccountKey = "stripe" | "printful" | "pinterest" | "google_merchant" | "cj" | "meta";
 export type AccountState = "connected" | "attention" | "not_connected" | "not_installed" | "built_in";
 export type ConnectedAccount = {
   key: AccountKey; name: string; purpose: string; state: AccountState;
@@ -25,14 +26,16 @@ const since = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: 
  */
 export async function connectedAccounts(storeId: string): Promise<ConnectedAccount[]> {
   const platform = storeId === STORE_ID;
-  const [stripe, printfulApp, pinterestApp] = await Promise.all([
+  const [stripe, printfulApp, pinterestApp, googleApp] = await Promise.all([
     currentStripeConnection(storeId).then((c) => ({ ok: true as const, c }), () => ({ ok: false as const })),
     printfulConfigured() ? appInstalled(storeId, "printful").catch(() => false) : false,
     pinterestConfigured() ? appInstalled(storeId, "pinterest").catch(() => false) : false,
+    googleMerchantConfigured() ? appInstalled(storeId, "google_merchant").catch(() => false) : false,
   ]);
-  const [printful, pinterest] = await Promise.all([
+  const [printful, pinterest, google] = await Promise.all([
     printfulApp ? printfulAccount(storeId).then((a) => ({ ok: true as const, a }), () => ({ ok: false as const })) : null,
     pinterestApp ? pinterestAccount(storeId).then((a) => ({ ok: true as const, a }), () => ({ ok: false as const })) : null,
+    googleApp ? googleMerchantAccount(storeId).then((a) => ({ ok: true as const, a }), () => ({ ok: false as const })) : null,
   ]);
   const accounts: ConnectedAccount[] = [];
 
@@ -66,6 +69,17 @@ export async function connectedAccounts(storeId: string): Promise<ConnectedAccou
     else if (pinterest.a.status === "connected") accounts.push({ key: "pinterest", name: "Pinterest", purpose, state: "connected",
       detail: `@${pinterest.a.username} · ${pinterest.a.accountType === "BUSINESS" ? "business account" : "personal account"} · connected ${since(pinterest.a.connectedAt)}`, action: { label: "Manage", href: "/admin/pinterest" } });
     else accounts.push({ key: "pinterest", name: "Pinterest", purpose, state: "attention", detail: pinterest.a.lastError ?? "Pinterest stopped accepting the connection. Connect again.", action: { label: "Connect again", href: "/api/admin/pinterest/connect" } });
+  }
+
+  // Google Merchant Center: product listings on Google.
+  if (googleMerchantConfigured()) {
+    const base = { key: "google_merchant" as const, name: "Google Merchant Center", purpose: "Lists your products on Google and shows what it approves." };
+    const page = "/admin/google-merchant", connect = "/api/integrations/google-merchant/connect";
+    if (!google) accounts.push({ ...base, state: "not_installed", detail: "Install the Google Merchant Center app to connect your account.", action: { label: "Install the app", href: page } });
+    else if (!google.ok) accounts.push({ ...base, state: "attention", detail: "Your Google connection couldn't be read just now. Reload in a moment.", action: { label: "Open Google Merchant", href: page } });
+    else if (!google.a) accounts.push({ ...base, state: "not_connected", detail: "The app is installed. Connect Google to send it your products.", action: { label: "Connect Google", href: connect } });
+    else if (google.a.status === "connected") accounts.push({ ...base, state: "connected", detail: `Connected ${since(google.a.connectedAt)}`, action: { label: "Manage", href: page } });
+    else accounts.push({ ...base, state: "attention", detail: google.a.lastError ?? "Google's approval has ended.", action: { label: "Reconnect", href: connect } });
   }
 
   // CJ and Meta read with PodStore's own keys, so they exist only for the platform workspace for now.

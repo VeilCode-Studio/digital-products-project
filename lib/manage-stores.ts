@@ -605,6 +605,7 @@ export async function saveStore(
     if (brand.faviconPath)
       brand.faviconPath = storeImagePath(brand.faviconPath, storeId, product.id, "Tab icon");
     page = parseStorePage(raw.page, storeId, product.id);
+    if (page.google?.category) (await import("./google-listings")).requireGoogleCategory(page.google);
     variants = parseVariants(raw.variants, storeId, product.id);
     const submitted = raw.profiles ?? [];
     if (!Array.isArray(submitted) || submitted.length > MAX_PROFILES_PER_SAVE)

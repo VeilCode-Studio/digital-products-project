@@ -5,6 +5,7 @@
 import { FreeShippingError, parseFreeShipping, type FreeShipping } from "./free-shipping";
 import { parseGoogleVerification, parseSeo, SeoSettingsError, type SeoSettings } from "./seo-settings";
 import { parseCountdownEnd } from "./countdown-time";
+import { GoogleListingError, parseGoogleListing, type GoogleListing } from "./google-product";
 import { RELATED_MAX, RELATED_MIN, RELATED_SOURCES, type RelatedSource } from "./related-picks";
 
 export const STORE_PAGE_VERSION = 1;
@@ -70,6 +71,8 @@ export type StorePage = {
   googleVerification?: string;
   /** Free shipping once an order's goods reach a threshold (lib/free-shipping.ts), with the Free-shipping goal app. */
   freeShipping?: FreeShipping;
+  /** Google category, audience, colour and size labels for product feeds (lib/google-product.ts). Shoppers never see them. */
+  google?: GoogleListing;
 };
 
 export const SECTION_LABELS: Record<SectionType, string> = {
@@ -334,9 +337,16 @@ export function parseStorePage(value: unknown, storeId: string, productId: strin
     if (error instanceof FreeShippingError) fail("page.freeShipping", error.message);
     throw error;
   }
+  let google: GoogleListing | undefined;
+  try {
+    google = parseGoogleListing(raw.google);
+  } catch (error) {
+    if (error instanceof GoogleListingError) fail("page.google", error.message);
+    throw error;
+  }
   return {
     version: STORE_PAGE_VERSION, sections, ...(seo ? { seo } : {}), ...(googleVerification ? { googleVerification } : {}),
-    ...(freeShipping ? { freeShipping } : {}),
+    ...(freeShipping ? { freeShipping } : {}), ...(google ? { google } : {}),
   };
 }
 

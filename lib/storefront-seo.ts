@@ -2,6 +2,7 @@ import "server-only";
 import type { Metadata } from "next";
 import { publicSiteUrl } from "./site-domains";
 import { requestedStorefrontId } from "./storefront-request";
+import { merchantVerifyCode } from "./google-merchant-verify";
 import { siteMediaSrc, type StoreSite } from "./store-site";
 import { breadcrumbLd, snippet } from "./seo";
 import { GOOGLE_FILE, type SeoSettings } from "./seo-settings";
@@ -39,6 +40,10 @@ export async function storefrontMetadata(
 ): Promise<Metadata> {
   const base = await storefrontUrl(storeId);
   const canonical = `${base}${page.path}` || base;
+  // Google checks the home page only: Search Console's code, and the one from the Google Merchant Center app.
+  const storefrontId = page.path ? null : await requestedStorefrontId();
+  const merchantCode = storefrontId ? await merchantVerifyCode(storeId, storefrontId).catch(() => null) : null;
+  const googleCodes = [...new Set([site.googleVerification, merchantCode])].filter((code): code is string => !!code && !GOOGLE_FILE.test(code));
   const seo = page.seo;
   const title = seo?.title ? { absolute: seo.title } : page.title;
   const description = (seo?.description ?? snippet(page.description || site.description)) || undefined;
@@ -52,7 +57,7 @@ export async function storefrontMetadata(
     ...(seo?.hidden ? { robots: { index: false, follow: true } } : {}),
     // Search Console reads the tag to confirm the owner controls this address (the file kind is
     // answered by proxy.ts instead).
-    ...(site.googleVerification && !GOOGLE_FILE.test(site.googleVerification) ? { verification: { google: site.googleVerification } } : {}),
+    ...(googleCodes.length ? { verification: { google: googleCodes.length > 1 ? googleCodes : googleCodes[0] } } : {}),
     openGraph: {
       type: "website",
       siteName: site.name,

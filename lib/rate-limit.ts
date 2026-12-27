@@ -22,6 +22,7 @@ export const LIMITS = {
   "printful-drafts": { limit: 30, windowSeconds: 60 },
   "supplier-lookup": { limit: 60, windowSeconds: 60 },
   "pinterest-research": { limit: 40, windowSeconds: 60 },
+  "google-merchant": { limit: 60, windowSeconds: 60 },
   "pinterest-publish": { limit: 20, windowSeconds: 60 },
   "email-test": { limit: 20, windowSeconds: 3600 },
   // Per workspace, and far above what a team writing at full speed uses: these stop a runaway tab.

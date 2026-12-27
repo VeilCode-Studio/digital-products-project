@@ -72,7 +72,7 @@ export const PLATFORM_LEGAL: Record<LegalKind, PlatformDocument> = {
           "If you choose Continue with Google, Google sends us your name, email address, profile picture and Google account ID. We use them to create your account and sign you in. Supabase stores them with your account. Signing in gives us no access to your Gmail, Drive, contacts or any other Google service.",
         ] },
         { heading: "Connecting Google Merchant Center", paragraphs: [
-          "We're adding an optional connection to Google Merchant Center, for merchants who want their products on Google. It isn't switched on yet, so we receive none of this information today. Once it is, nothing is shared until you choose to connect and approve it on Google's own screen. We will then access only:",
+          "The Google Merchant Center app is optional, for merchants who want their products on Google. Nothing is shared until you choose to connect and approve it on Google's own screen. We then access only:",
         ], points: [
           "Your list of Merchant Center accounts, so you can choose the one that belongs to your store.",
           "Your website claim, so we can check that your store's address is claimed by that account and help you claim it.",
@@ -80,11 +80,11 @@ export const PLATFORM_LEGAL: Record<LegalKind, PlatformDocument> = {
           "Your product status, so you can see in PodStore which products Google has approved and what it says needs fixing.",
         ] },
         { heading: "How we store, protect and share it", paragraphs: [
-          "The access Google gives us to Merchant Center will be encrypted before it is stored, and used only on our servers. Information travels over encrypted connections.",
-          "We don't sell Google data, use it for advertising, or use it to train AI models. We share it only with the providers that host and store PodStore for us (Vercel and Supabase), with Google itself, or where the law requires it. People at PodStore will look at your Merchant Center data only if you ask us for help with it, or if it's needed for security or to comply with the law.",
+          "The access Google gives us to Merchant Center is encrypted before it is stored, and used only on our servers. We also store which account each storefront uses, the website you claimed and which product data source is yours. We read product statuses from Google each time you look and don't store them. Information travels over encrypted connections.",
+          "We don't sell Google data, use it for advertising, or use it to train AI models. We share it only with the providers that host and store PodStore for us (Vercel and Supabase), with Google itself, or where the law requires it. People at PodStore look at your Merchant Center data only if you ask us for help with it, or if it's needed for security or to comply with the law.",
         ] },
         { heading: "How to disconnect and delete it", paragraphs: [
-          `You will be able to disconnect Merchant Center in PodStore at any time. That will delete the stored access and the Merchant Center details we keep. You can also remove PodStore's access, for Merchant Center or for sign-in, on ${GOOGLE_ACCESS}. Products already sent to Google stay in your own Merchant Center account until you remove them there.`,
+          `You can disconnect Merchant Center in PodStore at any time. That deletes the stored access and the account, website and data source details we keep. If you added Google's verification tag, it stays on your storefront so your website stays verified; remove the app to take it off. You can also remove PodStore's access, for Merchant Center or for sign-in, on ${GOOGLE_ACCESS}. Products already sent to Google stay in your own Merchant Center account until you remove them there.`,
           "We keep your Google sign-in details for as long as you have an account. To have any Google data we hold deleted, follow the steps on the [data deletion page](/data-deletion).",
         ] },
         { heading: "Google's rules", paragraphs: [
@@ -228,12 +228,12 @@ export const PLATFORM_LEGAL: Record<LegalKind, PlatformDocument> = {
         `Email ${EMAIL} with the subject “Delete my data”, from the address you used to contact us, and we'll delete your messages. You can clear PodStore's cookies in your browser.`,
       ] },
       { heading: "Data from connected services", paragraphs: ["You don't have to close your account to remove a connection. In your dashboard you can disconnect:"], points: [
-        "Printful or Pinterest: this deletes the access they gave us.",
+        "Printful, Pinterest or Google Merchant Center: this deletes the access they gave us.",
         "An AI assistant: this ends its access straight away.",
         "Stripe: this stops new payments to that account through PodStore. We keep the account's ID so past orders can still be refunded, until your workspace is deleted.",
       ] },
       { heading: "Google", paragraphs: [
-        `Deleting your account also deletes the name, email address and profile picture Google gave us when you signed in. You can remove PodStore's access yourself on ${GOOGLE_ACCESS}. The [privacy policy](/privacy#google) also covers the Merchant Center connection we're adding.`,
+        `Deleting your account also deletes the name, email address and profile picture Google gave us when you signed in. You can remove PodStore's access yourself on ${GOOGLE_ACCESS}. The [privacy policy](/privacy#google) also covers the Merchant Center connection.`,
         "Disconnecting a service, or closing your account, doesn't delete what that service holds in your own account with it. Ask the service for that.",
       ] },
       { heading: "Facebook and Meta", paragraphs: [

@@ -8,7 +8,7 @@ const STATE_LABELS: Record<AccountState, string> = {
 };
 
 function AccountIcon({ account }: { account: ConnectedAccount }) {
-  if (account.key === "printful" || account.key === "pinterest") return <AppIcon app={account.key} size={22} />;
+  if (account.key === "printful" || account.key === "pinterest" || account.key === "google_merchant") return <AppIcon app={account.key} size={22} />;
   const Icon = account.key === "stripe" ? CreditCard : account.key === "cj" ? PackageSearch : Megaphone;
   return <span className={`conn-account-glyph is-${account.key}`}><Icon size={19} aria-hidden="true" /></span>;
 }

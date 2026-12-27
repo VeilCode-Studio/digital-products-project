@@ -11,6 +11,7 @@ import { soldOut } from "./stock";
 import { storefrontMediaBase, supplierShips, variantLabel } from "./storefront";
 import { getStore } from "./catalog";
 import { parseShippingSettings } from "./shipping-countries";
+import { googleListingOf, googleVariant } from "./google-product";
 import type { ProductVariant, ShippingRate } from "./catalog.types";
 
 // Google Merchant Center product feeds, with the Search & SEO app: one feed per storefront and one per
@@ -28,6 +29,8 @@ export type FeedItem = {
   id: string; groupId: string | null; title: string; description: string; link: string; image: string | null;
   extraImages: string[]; price: number; salePrice: number | null; currency: string; brand: string;
   color: string | null; size: string | null; shipping: number | null;
+  /** The merchant's own Google details (lib/google-product.ts), the same on every option; null when not set. */
+  category: number | null; gender: string | null; ageGroup: string | null;
   /** Counted stock ran out (lib/stock.ts). */
   soldOut: boolean;
 };
@@ -35,12 +38,24 @@ export type FeedItem = {
 const COLUMNS = "id,store_id,storefront_id,kind,slug,name,tagline,description,currency,page,brand,shipping_profile_id";
 const MAX_ITEMS = 5000;
 
+export type FeedApp = "seo" | "pinterest" | "google_merchant";
+
+/** Every option for sale of these products. Read in pages: the database returns at most 1,000 rows at a time. */
+export async function activeVariants(productIds: string[]): Promise<ProductVariant[]> {
+  const PAGE = 1000, all: ProductVariant[] = [];
+  for (let start = 0; start < productIds.length; start += 100)
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await getSupabase().from("product_variants").select("*").in("product_id", productIds.slice(start, start + 100)).eq("active", true)
+        .order("product_id").order("position").order("id").range(from, from + PAGE - 1);
+      if (error) throw new Error("Could not load products for the feed");
+      all.push(...((data ?? []) as ProductVariant[]));
+      if ((data ?? []).length < PAGE) break;
+    }
+  return all;
+}
+
 const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
 const plain = (text: string | null | undefined) => (text ?? "").replace(/\s+/g, " ").trim();
-const optionValue = (options: Record<string, string>, names: string[]) => {
-  const key = Object.keys(options).find((name) => names.includes(name.toLowerCase()));
-  return key ? plain(options[key]) || null : null;
-};
 
 /** One feed item per active variant of each product, in the shape Google's product data asks for. */
 async function itemsFor(products: ProductRow[], link: (product: ProductRow) => Promise<string>, brandName: (product: ProductRow) => string): Promise<FeedItem[]> {
@@ -49,19 +64,19 @@ async function itemsFor(products: ProductRow[], link: (product: ProductRow) => P
   const profiles = [...new Set(products.map((product) => product.shipping_profile_id).filter((id): id is string => !!id))];
   const db = getSupabase();
   const [variants, rates, workspace] = await Promise.all([
-    db.from("product_variants").select("*").in("product_id", ids).eq("active", true).order("position"),
+    activeVariants(ids),
     profiles.length
       ? db.from("shipping_rates").select("*").in("profile_id", profiles).eq("market", "US").eq("active", true)
       : Promise.resolve({ data: [] as ShippingRate[], error: null }),
     // Every feed lists one workspace's products.
     getStore(products[0].store_id),
   ]);
-  if (variants.error || rates.error) throw new Error("Could not load products for the feed");
+  if (rates.error) throw new Error("Could not load products for the feed");
   const usLive = parseShippingSettings(workspace?.shipping_settings).usLive;
   const mediaBase = storefrontMediaBase();
   const items: FeedItem[] = [];
   for (const product of products) {
-    const own = ((variants.data ?? []) as ProductVariant[]).filter((variant) => variant.product_id === product.id && variant.store_id === product.store_id);
+    const own = variants.filter((variant) => variant.product_id === product.id && variant.store_id === product.store_id);
     if (!own.length) continue;
     let photos: string[] = [];
     let subheadline = "";
@@ -78,6 +93,7 @@ async function itemsFor(products: ProductRow[], link: (product: ProductRow) => P
       .filter((rate) => rate.profile_id === product.shipping_profile_id && rate.store_id === product.store_id && rate.currency === product.currency)
       .reduce<number | null>((low, rate) => (low === null || rate.amount < low ? rate.amount : low), null);
     const base = await link(product);
+    const google = googleListingOf(product.page);
     const description = clip(plain(product.description) || plain(product.tagline) || plain(subheadline) || product.name, 5000);
     for (const variant of own) {
       const options = variant.options ?? {};
@@ -97,8 +113,10 @@ async function itemsFor(products: ProductRow[], link: (product: ProductRow) => P
         salePrice: onSale ? variant.price_amount : null,
         currency: product.currency.toUpperCase(),
         brand: clip(brandName(product), 70),
-        color: optionValue(options, ["color", "colour"]),
-        size: optionValue(options, ["size"]),
+        ...googleVariant(google, options),
+        category: google.category ?? null,
+        gender: google.gender ?? null,
+        ageGroup: google.ageGroup ?? null,
         // With live US prices the buyer pays the supplier's, so send the one saved for this option, or none at all:
         // the store's own rates don't apply, and a wrong price can get a product turned down.
         shipping: usLive && supplierShips(variant) ? variant.supplier_shipping ?? null : cheapest,
@@ -119,9 +137,10 @@ const hidden = (product: ProductRow) => {
 /**
  * A published storefront's feed. Null when there's no such storefront or its workspace hasn't the app.
  * Pinterest catalogues read the same Google-format RSS file, so /feeds/pinterest/<id>.xml is this feed
- * behind the Pinterest app instead of Search & SEO.
+ * behind the Pinterest app instead of Search & SEO, and /feeds/google/<id>.xml is it behind the Google
+ * Merchant Center app, for the data source PodStore sets up there.
  */
-export async function storefrontFeed(storefrontId: string, app: "seo" | "pinterest" = "seo") {
+export async function storefrontFeed(storefrontId: string, app: FeedApp = "seo") {
   const { data: row, error } = await getSupabase().from("storefronts").select("id,store_id").eq("id", storefrontId).is("deleted_at", null).maybeSingle();
   if (error) throw new Error("Could not load the storefront for its feed");
   if (!row || !(await shopperApps(row.store_id)).includes(app) || !(await storeOnline(row.store_id))) return null;
@@ -142,7 +161,7 @@ export async function storefrontFeed(storefrontId: string, app: "seo" | "pintere
  * A published single-product store's feed. Null when there's no such store or its workspace hasn't the app.
  * /feeds/pinterest/stores/<id>.xml is this feed behind the Pinterest app instead of Search & SEO.
  */
-export async function standaloneFeed(productId: string, app: "seo" | "pinterest" = "seo") {
+export async function standaloneFeed(productId: string, app: FeedApp = "seo") {
   const { data, error } = await getSupabase().from("products").select(COLUMNS)
     .eq("id", productId).eq("kind", "physical").eq("status", "published").is("storefront_id", null).is("deleted_at", null).maybeSingle();
   if (error) throw new Error("Could not load the store for its feed");
@@ -181,6 +200,9 @@ export function feedXml(feed: { title: string; link: string; items: FeedItem[] }
     ...tag("brand", item.brand),
     ...tag("identifier_exists", "no"),
     ...tag("item_group_id", item.groupId),
+    ...tag("google_product_category", item.category === null ? null : String(item.category)),
+    ...tag("gender", item.gender),
+    ...tag("age_group", item.ageGroup),
     ...tag("color", item.color),
     ...tag("size", item.size),
     ...(item.shipping === null ? [] : [

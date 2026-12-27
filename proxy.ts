@@ -10,6 +10,7 @@ import { domainPath, storefrontPath } from "@/lib/domain-rules";
 import { getEnv } from "@/lib/env";
 import { GOOGLE_FILE } from "@/lib/seo-settings";
 import { shopperApps } from "@/lib/workspace-apps";
+import { merchantVerifyCode } from "@/lib/google-merchant-verify";
 import { getSupabase } from "@/lib/supabase";
 import { STORE_ID } from "@/lib/store-config";
 import {
@@ -167,8 +168,9 @@ export async function proxy(request: NextRequest) {
     )
       return new NextResponse("Storefront not found", { status: 404 });
     // publishedSite (custom domains) leaves out the settings of uninstalled apps; this raw row doesn't.
-    if (GOOGLE_FILE.test(siteRoute[2]?.slice(1) ?? "") && (await shopperApps(data.store_id)).includes("seo")) {
-      const googleFile = googleFileAnswer(siteRoute[2], data.site_published);
+    if (GOOGLE_FILE.test(siteRoute[2]?.slice(1) ?? "")) {
+      const googleFile = ((await shopperApps(data.store_id)).includes("seo") ? googleFileAnswer(siteRoute[2], data.site_published) : null)
+        ?? googleFileAnswer(siteRoute[2], { googleVerification: await merchantVerifyCode(data.store_id, data.id).catch(() => null) });
       if (googleFile) return googleFile;
     }
     if (productWorkspace !== undefined && productWorkspace !== data.store_id)
@@ -226,7 +228,8 @@ export async function proxy(request: NextRequest) {
           if (path === "/favicon.ico")
             return favicon(request, `site/${wholeStore.storefrontId}`);
           if (GOOGLE_FILE.test(path.slice(1))) {
-            const answer = googleFileAnswer(path, await publishedSite(wholeStore.storeId, wholeStore.storefrontId).catch(() => null));
+            const answer = googleFileAnswer(path, await publishedSite(wholeStore.storeId, wholeStore.storefrontId).catch(() => null))
+              ?? googleFileAnswer(path, { googleVerification: await merchantVerifyCode(wholeStore.storeId, wholeStore.storefrontId).catch(() => null) });
             if (answer) return answer;
           }
           if (

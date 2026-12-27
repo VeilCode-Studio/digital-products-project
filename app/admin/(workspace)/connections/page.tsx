@@ -35,7 +35,7 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
           <span className="eyebrow">{tab === "accounts" ? "YOUR ACCOUNTS" : "YOUR ASSISTANTS"}</span>
           <h1>Connections</h1>
           <p>{tab === "accounts"
-            ? "Payments, print on demand, Pinterest and suppliers: every account PodStore works with, in one place."
+            ? "Payments, print on demand, Pinterest, Google and suppliers: every account PodStore works with, in one place."
             : "Let Claude, ChatGPT, Gemini and their command-line tools read the store, research products, build drafts and suggest changes for you to approve."}</p>
         </div>
         <AssistantCluster />

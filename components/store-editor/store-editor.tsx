@@ -52,6 +52,7 @@ import { BrandTab } from "./brand-tab";
 import { ShippingTab } from "./shipping-tab";
 import { PoliciesTab } from "./policies-tab";
 import { SearchTab } from "./search-tab";
+import { GoogleListingPanel } from "./google-listing";
 import {
   publishProblems,
   saveProblems,
@@ -267,9 +268,12 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
 
   // Open the tab named in the address (#page), and keep it there as tabs change.
   useEffect(() => {
-    const requested = window.location.hash.slice(1) as TabId;
+    const requested = window.location.hash.slice(1);
+    // #google opens the Google product details, which sit in the Search step (linked from the Google app's checks).
+    const target = requested === "google" ? "search" : requested;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- the hash is only readable after hydration
-    if (TABS.some((entry) => entry.id === requested)) setTab(requested);
+    if (TABS.some((entry) => entry.id === target)) setTab(target as TabId);
+    if (requested === "google") window.setTimeout(() => revealInEditor(document.getElementById("se-google")), 350);
   }, []);
   const choose = useCallback((next: TabId) => {
     setTab(next);
@@ -803,7 +807,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
                 previewBase={pagePath}
               />
             )}
-            {tab === "search" && (
+            {tab === "search" && (<>
               <SearchTab
                 draft={draft}
                 update={update}
@@ -823,7 +827,8 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
                     : undefined
                 }
               />
-            )}
+              <GoogleListingPanel draft={draft} update={update} />
+            </>)}
             {tab === "media" && (
               <section className="workspace-panel form-panel">
                 <div className="form-section-heading">
