@@ -24,7 +24,7 @@ export default async function ThankYou({ searchParams }: { searchParams: Promise
             <h1 id="thank-you-title">Thank you.<br />Here&apos;s to <em>good work.</em></h1>
             <p>Your next good idea has a starting point. We&apos;re glad to be a small part of it.</p>
             <p className="thank-you-delivery">Your download link is on its way to the email you used at checkout, usually within a minute.</p>
-            <Link className="button primary" href="/">Back to the collection <span aria-hidden="true">↗</span></Link>
+            <Link className="button primary" href="/shop">Back to the collection <span aria-hidden="true">↗</span></Link>
           </div>
           <div className="thank-you-note" aria-hidden="true">
             <div className="thank-you-note-top"><span>A GOOD THING, DELIVERED.</span><span>VC / 01</span></div>

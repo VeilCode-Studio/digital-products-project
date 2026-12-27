@@ -31,7 +31,8 @@ import { ProductReviews } from "@/components/site/product-reviews";
 import { digitalProductLd } from "@/lib/seo";
 import { publicProductUrl } from "@/lib/domains";
 import { productBreadcrumb } from "@/lib/storefront-seo";
-import { storePath } from "@/lib/storefront-paths";
+import { legalPath } from "@/lib/storefront-paths";
+import { LEGAL_TITLES } from "@/lib/site-legal";
 import { monaSans } from "@/app/studio-fonts";
 import "@/app/studio.css";
 
@@ -254,14 +255,13 @@ export async function DigitalProductView({
         <span>
           © {new Date().getFullYear()} {store.name}
         </span>
-        <Link
-          href={
-            privacyHref ??
-            `${product.storefront_id ? `/sites/${product.storefront_id}` : storePath(product.store_id)}/privacy`
-          }
-        >
-          Privacy policy
-        </Link>
+        <nav aria-label="Policies">
+          {(["terms", "refunds", "privacy"] as const).map((kind) => (
+            <Link key={kind} href={privacyHref ? privacyHref.replace(/privacy$/, kind) : product.storefront_id ? `/sites/${product.storefront_id}/${kind}` : legalPath(kind, product.store_id)}>
+              {LEGAL_TITLES[kind]}
+            </Link>
+          ))}
+        </nav>
       </footer>
       {!draft && !sharedPreview && (
         <StickyBuy targetId="buy">

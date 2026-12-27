@@ -695,3 +695,120 @@ body:has(.environment-banner) .ph-bar {
     transform: none;
   }
 }
+
+/* PodStore's policy pages (components/site/platform-legal-page.tsx) */
+#ph-home .ph-legal {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: clamp(40px, 6vw, 96px);
+  align-items: start;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 148px 24px 96px;
+}
+#ph-home .ph-legal-nav {
+  position: sticky;
+  top: 124px;
+  display: grid;
+  gap: 2px;
+}
+#ph-home .ph-legal-nav a {
+  padding: 9px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--soft);
+  text-decoration: none;
+  transition: background-color 0.2s, color 0.2s;
+}
+#ph-home .ph-legal-nav a:hover {
+  color: var(--ink);
+}
+#ph-home .ph-legal-nav a[aria-current="page"] {
+  background: var(--panel);
+  color: var(--ink);
+}
+#ph-home .ph-legal article {
+  max-width: 44em;
+}
+#ph-home .ph-legal h1 {
+  font-size: clamp(34px, 4.4vw, 50px);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+#ph-home .ph-legal .ph-legal-date {
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--soft);
+}
+#ph-home .ph-legal .ph-legal-intro {
+  margin-top: 28px;
+  font-size: 19px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+#ph-home .ph-legal section {
+  margin-top: 44px;
+  padding-top: 32px;
+  border-top: 1px solid var(--line);
+}
+#ph-home .ph-legal h2 {
+  font-size: 23px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+#ph-home .ph-legal h3 {
+  margin-top: 30px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+#ph-home .ph-legal :is(section p, li) {
+  font-size: 16px;
+  line-height: 1.7;
+  color: #b4bccd;
+}
+#ph-home .ph-legal section p {
+  margin-top: 14px;
+}
+#ph-home .ph-legal ul {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding-left: 20px;
+  list-style: disc;
+}
+#ph-home .ph-legal li::marker {
+  color: var(--soft);
+}
+#ph-home .ph-legal :is(p, li) a {
+  color: var(--sky);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 900px) {
+  #ph-home .ph-legal {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    padding: 108px 24px 64px;
+  }
+  #ph-home .ph-legal-nav {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #ph-home .ph-legal-nav a {
+    padding: 8px 14px;
+    background: var(--panel);
+  }
+  #ph-home .ph-legal-nav a[aria-current="page"] {
+    background: var(--ink);
+    color: var(--base);
+  }
+  #ph-home .ph-legal .ph-legal-intro {
+    font-size: 17px;
+  }
+}

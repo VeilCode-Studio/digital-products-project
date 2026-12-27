@@ -1,5 +1,6 @@
 import { domainToASCII } from "node:url";
-import { productPath, storePath } from "./storefront-paths";
+import { STORE_ID } from "./store-config";
+import { legalPath, productPath, storePath } from "./storefront-paths";
 
 /** Accept hostnames only: never paths, credentials, IPs, ports or local names. */
 export function normalizeDomain(input: unknown): string | null {
@@ -37,7 +38,9 @@ export function domainPath(path: string, product: { id?: string; store_id?: stri
   if (path === "/") return base;
   if (path === base || path.startsWith(`${base}/`)) return path;
   if (product.kind === "physical" && (/^\/policies\/(privacy|terms|shipping|returns|contact)$/.test(path) || ["/thank-you", "/cancel"].includes(path))) return base + path;
-  if (product.kind !== "physical" && ["/thank-you", "/privacy", "/terms", "/refunds", "/support", "/data-deletion"].includes(path)) return storePath(product.store_id) + path;
+  if (product.kind !== "physical" && ["/thank-you", "/privacy", "/terms", "/refunds", "/support", "/data-deletion"].includes(path)) return path === "/thank-you" ? storePath(product.store_id) + path : legalPath(path.slice(1), product.store_id);
+  // Links on the page itself to PodStore's first shop's policies.
+  if (product.kind !== "physical" && product.store_id === STORE_ID && /^\/shop\/(privacy|terms|refunds|support)$/.test(path)) return path;
   if (["/api/checkout", "/api/checkout/physical", "/api/cart/shipping", "/api/subscribe", "/api/via", "/api/csp-report"].includes(path) || product.kind === "physical" && path === "/api/orders/cancel") return path;
   if (product.id && path.startsWith(`/api/products/${encodeURIComponent(product.id)}/`)) return path;
   return null;

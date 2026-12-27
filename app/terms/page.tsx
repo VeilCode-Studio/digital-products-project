@@ -1,6 +1,6 @@
-import { LegalPage, legalMetadata } from "@/components/site/legal-page";
-import "../studio.css";
+import { PlatformLegalPage, platformLegalMetadata } from "@/components/site/platform-legal-page";
+import "../merchant-home.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = legalMetadata("terms");
-export default function Page() { return <LegalPage kind="terms" />; }
+export const metadata = platformLegalMetadata("terms");
+export default function Page() { return <PlatformLegalPage kind="terms" />; }

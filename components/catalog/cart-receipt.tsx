@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Check, LoaderCircle } from "lucide-react";
+import { legalPath } from "@/lib/storefront-paths";
 import { useStoreCart } from "./store-cart";
 export function CartReceipt({
   storeId,
@@ -77,7 +78,7 @@ export function CartReceipt({
       </Link>
       <p>
         <Link
-          href={`${storefrontId ? `/sites/${storefrontId}` : `/shops/${storeId}`}/support`}
+          href={storefrontId ? `/sites/${storefrontId}/support` : legalPath("support", storeId)}
         >
           Contact the store
         </Link>

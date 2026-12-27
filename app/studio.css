@@ -444,6 +444,7 @@
   font-size: 14px; color: var(--vc-muted);
 }
 .vc .vc-pd-foot a { font-weight: 550; color: var(--vc-ink-soft); text-decoration: underline; text-underline-offset: 4px; transition: color .2s ease; }
+.vc-pd-foot nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
 .vc .vc-pd-foot a:hover { color: var(--vc-cobalt); }
 .vc-related + .vc-pd-foot { margin-top: clamp(56px, 6vw, 88px); }
 
