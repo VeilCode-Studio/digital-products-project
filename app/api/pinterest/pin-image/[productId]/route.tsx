@@ -112,7 +112,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ productI
       <div style={{ position: "absolute", left: 0, right: 0, bottom: 0, display: "flex", flexDirection: "column", padding: "70px 60px 64px", gap: 12, background: "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.78) 45%)", color: "#fff" }}>
         <div style={{ fontSize: 64, fontWeight: 800, lineHeight: 1.05 }}>{name}</div>
         {line ? <div style={{ fontSize: 32, opacity: 0.9 }}>{line}</div> : null}
-        <div style={{ fontSize: 26, letterSpacing: 4, textTransform: "uppercase", opacity: 0.85, marginTop: 10 }}>{brand}{priceText ? `  ·  ${priceText}` : ""}</div>
+        <div style={{ fontSize: 26, letterSpacing: 4, textTransform: "uppercase", opacity: 0.85, marginTop: 10 }}>{[brand, priceText].filter(Boolean).join("  ·  ")}</div>
       </div>
     </div>
   );
