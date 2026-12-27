@@ -102,6 +102,9 @@ describe("search engines", () => {
       shippingDestination: { "@type": "DefinedRegion", addressCountry: "US" },
       deliveryTime: expect.objectContaining({ handlingTime: expect.objectContaining({ minValue: 1, maxValue: 2 }), transitTime: expect.objectContaining({ minValue: 3, maxValue: 5 }) }),
     })]);
+    const live = { ...store, delivery: { countries: ["US"], quoted: true, quotedUs: true, liveUs: true } } as Storefront;
+    expect(physicalProductLd(live, [])!.offers[0]).not.toHaveProperty("shippingDetails");
+    expect(physicalProductLd(live, [])!.offers[0]).toHaveProperty("hasMerchantReturnPolicy");
     expect(offer.hasMerchantReturnPolicy).toMatchObject({ merchantReturnDays: 30, returnFees: "https://schema.org/FreeReturn" });
     const noReturns = { ...store, policies: { ...store.policies!, returnWindowDays: 0 } } as Storefront;
     expect((physicalProductLd(noReturns, [])!.offers[0] as Record<string, unknown>).hasMerchantReturnPolicy).toMatchObject({ returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted" });

@@ -99,7 +99,8 @@ export function physicalProductLd(store: Storefront, images: string[], ratings?:
   if (!store.variants.length) return null;
   const url = canonical ?? absolute(`/s/${store.product.slug}`);
   const currency = store.product.currency.toUpperCase();
-  const shippingDetails = shippingDetailsLd(store.shipping ?? [], currency, store.policies ?? null);
+  // With live supplier prices the saved rates aren't what checkout charges, so Google isn't told them.
+  const shippingDetails = store.delivery?.liveUs ? undefined : shippingDetailsLd(store.shipping ?? [], currency, store.policies ?? null);
   const returns = returnPolicyLd(store.policies ?? null);
   return {
     "@context": "https://schema.org",

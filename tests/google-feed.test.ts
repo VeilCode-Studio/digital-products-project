@@ -53,6 +53,21 @@ describe("Google Shopping feeds", () => {
     expect(xml).toContain("<g:country>US</g:country>\n        <g:price>0.00 USD</g:price>");
   });
 
+  it("send each option's own supplier shipping where US delivery is priced live, and none when it isn't known", async () => {
+    seedPhysicalStore();
+    state.workspace_apps.push({ store_id: STORE_ID, app_key: "seo" });
+    const shipping = async () => (await (await ask(storeFeed, "glow-lamp.xml")).text()).match(/<g:shipping>[\s\S]*?<g:price>(.*?)<\/g:price>/g)?.map((entry) => entry.match(/<g:price>(.*?)</)![1]) ?? [];
+    Object.assign(state.product_variants[0], { supplier_sku: "printful:1320", supplier_shipping: 858 });
+    Object.assign(state.product_variants[1], { supplier_sku: "printful:1321", supplier_shipping: null });
+    expect(await shipping()).toEqual(["0.00 USD", "0.00 USD"]);
+    const store = state.stores.find((row) => row.id === STORE_ID)!;
+    store.shipping_settings = { usLive: true };
+    expect(await shipping()).toEqual(["8.58 USD"]);
+    // An item no supplier ships still uses the store's own rate.
+    Object.assign(state.product_variants[1], { supplier_sku: null, supplier_url: null });
+    expect(await shipping()).toEqual(["8.58 USD", "0.00 USD"]);
+  });
+
   it("leave out drafts, hidden stores, storefront products and unknown files", async () => {
     state.workspace_apps.push({ store_id: STORE_ID, app_key: "seo" });
     seedPhysicalStore({ status: "draft" });
