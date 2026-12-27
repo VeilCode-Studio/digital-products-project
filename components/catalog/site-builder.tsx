@@ -53,6 +53,7 @@ import {
   type SocialNetwork,
   type SiteLook,
   type StoreSite,
+  siteLink,
 } from "@/lib/store-site";
 import type { loadSiteEditor } from "@/lib/store-sites";
 import { APPS, withApps, type AppKey } from "@/lib/apps";
@@ -1232,6 +1233,13 @@ export function SiteBuilder({
                   />
                   Keep the header on screen while shoppers scroll
                 </label>
+                <label className="builder-check">
+                  <Checkbox
+                    checked={!!site.look.menuLine}
+                    onCheckedChange={(on) => look({ menuLine: on === true ? true : undefined })}
+                  />
+                  Underline the page shoppers are on in the menu
+                </label>
                 <p className="builder-hint">
                   On phones and tablets every layout becomes the compact header: a menu button, your name and the bag.
                 </p>
@@ -1293,6 +1301,37 @@ export function SiteBuilder({
                     </label>
                   ))}
                 </div>
+                <label className="builder-check">
+                  <Checkbox
+                    checked={site.look.accent2 !== undefined}
+                    onCheckedChange={(on) => look({ accent2: on ? site.look.accent : undefined })}
+                  />
+                  Add a second accent colour
+                </label>
+                {site.look.accent2 !== undefined && (
+                  <>
+                    <div className="builder-colors">
+                      <label>
+                        <Input
+                          type="color"
+                          aria-label="Second accent color"
+                          value={site.look.accent2}
+                          onChange={(e) => look({ accent2: e.target.value })}
+                        />
+                        <span>Second accent</span>
+                        <Input
+                          aria-label="Second accent hex value"
+                          value={site.look.accent2}
+                          maxLength={7}
+                          onChange={(e) => look({ accent2: e.target.value })}
+                        />
+                      </label>
+                    </div>
+                    <p className="builder-hint">
+                      Colours the headings of values shown in columns, and any italic words you set to “Second accent”.
+                    </p>
+                  </>
+                )}
                 <label className="builder-check">
                   <Checkbox
                     checked={!!site.look.footer}
@@ -1385,6 +1424,13 @@ export function SiteBuilder({
                     onChange={(e) => look({ radius: Number(e.target.value) })}
                   />
                 </label>
+                <label className="builder-check">
+                  <Checkbox
+                    checked={site.look.buttonArrows !== false}
+                    onCheckedChange={(on) => look({ buttonArrows: on === true ? undefined : false })}
+                  />
+                  Show a small arrow on buttons
+                </label>
                 <Choice
                   label="Products per row"
                   value={String(site.look.columns)}
@@ -1429,6 +1475,15 @@ export function SiteBuilder({
                     onChange={(e) => change({ announcement: e.target.value })}
                   />
                 </label>
+                {site.announcement && (
+                  <label className="builder-check">
+                    <Checkbox
+                      checked={!!site.look.announcementItalic}
+                      onCheckedChange={(on) => look({ announcementItalic: on === true ? true : undefined })}
+                    />
+                    Show the announcement in italic
+                  </label>
+                )}
                 {hasApp("countdown") ? (
                   <>
                 <label>
@@ -1773,7 +1828,12 @@ export function SiteBuilder({
               freeShipping={shown.freeShipping}
               demo
             >
-            <SiteFrame site={shown} base={base} preview>
+            <SiteFrame
+              site={shown}
+              base={base}
+              preview
+              current={siteLink(step === "pages" && previewPage ? `page:${previewPage.id}` : step === "products" ? "shop" : step === "collections" && site.collections.length ? `collection:${site.collections.at(-1)!.id}` : "home", shown, base)}
+            >
               {step === "pages" && previewPage ? (
                 <SiteContentPage site={shown} page={previewPage} products={products} base={base} preview />
               ) : step === "products" ||

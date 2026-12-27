@@ -40,7 +40,7 @@ function linkTargets(site: StoreSite, products: SiteProduct[], siblings: { id: s
 }
 
 /** The small label above a heading, and the words of it set in italic. Folded away until it's wanted. */
-export function HeadingOptions({ section, page, update }: { section: SiteSection; page: boolean; update: Update }) {
+export function HeadingOptions({ section, site, page, update }: { section: SiteSection; site: StoreSite; page: boolean; update: Update }) {
   if (!HEADING_BLOCKS.includes(section.type)) return null;
   const words = headingWords(section.title), italic = section.italicWords ?? [];
   const own = page ? "" : section.type === "story" ? "Our story" : section.type === "hero" ? "Your store name" : "";
@@ -74,9 +74,9 @@ export function HeadingOptions({ section, page, update }: { section: SiteSection
       {italic.length > 0 && (
         <Segmented
           label="Italic colour"
-          value={section.italicColor ?? "accent"}
-          items={[["accent", "Accent"], ["text", "Same as heading"]]}
-          onChange={(color) => update({ italicColor: color === "text" ? "text" : undefined })}
+          value={section.italicColor === "second" && !site.look.accent2 ? "accent" : (section.italicColor ?? "accent")}
+          items={[["accent", "Accent"], ...(site.look.accent2 ? [["second", "Second accent"] as [string, string]] : []), ["text", "Same as heading"]]}
+          onChange={(color) => update({ italicColor: color === "accent" ? undefined : (color as SiteSection["italicColor"]) })}
         />
       )}
     </details>

@@ -3173,6 +3173,7 @@ body:has(.environment-banner) .catalog-header {
   --site-line: color-mix(in srgb, var(--tone-ink) 20%, transparent);
   --site-soft: color-mix(in srgb, var(--tone-ink) 8%, var(--tone-bg));
   --site-accent: var(--tone-ink);
+  --site-accent-2: var(--tone-ink);
   --site-on-accent: var(--tone-bg);
   color: var(--tone-ink);
 }
@@ -3828,6 +3829,9 @@ a.catalog-gallery-tile:hover img {
 .catalog-italic.is-text {
   color: inherit;
 }
+.catalog-italic.is-second {
+  color: var(--site-accent-2, var(--site-accent));
+}
 /* On a photo or a block filled with the accent, the accent would disappear into it. */
 .catalog-banner .catalog-italic,
 .catalog-site:is([data-hero="full"], [data-hero="framed"]) .catalog-hero.has-photo .catalog-italic {
@@ -3895,6 +3899,26 @@ a.catalog-gallery-tile:hover img {
 .catalog-feature-copy > .catalog-button,
 .catalog-feature-copy > .catalog-actions {
   margin-top: 4px;
+}
+
+/* ---------- Optional finishing touches (look.menuLine, announcementItalic, buttonArrows) ---------- */
+.catalog-site[data-menu-line="on"] .catalog-header nav a[aria-current="page"]::after {
+  height: 2px;
+  background: var(--site-accent);
+  transform: scaleX(1);
+}
+.catalog-menu.marks-current a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-color: var(--site-accent, currentColor);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+.catalog-site[data-announcement="italic"] .catalog-announcement {
+  font-size: 13px;
+  font-style: italic;
+}
+.catalog-site[data-arrows="off"] .catalog-button > .lucide-arrow-right {
+  display: none;
 }
 
 /* ---------- Opening block with the photo on a chosen side ---------- */
@@ -3993,7 +4017,7 @@ a.catalog-gallery-tile:hover img {
   font-size: clamp(24px, 2.6vw, 36px);
   font-style: italic;
   font-weight: 500;
-  color: var(--site-accent);
+  color: var(--site-accent-2, var(--site-accent));
 }
 .catalog-value-columns li p {
   max-width: 34ch;

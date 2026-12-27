@@ -155,7 +155,7 @@ export function SectionList({
                 {s.type === "hero" && s.title.length > 48 && (
                   <p className="builder-warn">Short headlines look best. Try to keep it under 48 characters.</p>
                 )}
-                <HeadingOptions section={s} page={page} update={(change) => update(s.id, change)} />
+                <HeadingOptions section={s} site={site} page={page} update={(change) => update(s.id, change)} />
                 {!(s.type === "values" && s.layout === "columns") && (
                   <label>
                     {block.text}

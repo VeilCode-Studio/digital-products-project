@@ -114,7 +114,7 @@ function View({ data }: { data: Preview }) {
             setNotice("Checkout is disabled in the assistant preview.");
         }}
       >
-        <SiteFrame key={path} site={site} base="" preview>
+        <SiteFrame key={path} site={site} base="" preview current={path}>
           {page ? (
             <SiteContentPage site={site} page={page} products={products} base="" preview />
           ) : product ? (

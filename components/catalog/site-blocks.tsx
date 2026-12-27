@@ -80,7 +80,7 @@ export function headingText({ title, italicWords, italicColor }: SiteSection): R
   return runs.map((run, i) => (
     <Fragment key={i}>
       {i > 0 && " "}
-      {run.italic ? <em className={`catalog-italic${italicColor === "text" ? " is-text" : ""}`}>{run.text}</em> : run.text}
+      {run.italic ? <em className={`catalog-italic${italicColor === "text" ? " is-text" : italicColor === "second" ? " is-second" : ""}`}>{run.text}</em> : run.text}
     </Fragment>
   ));
 }
