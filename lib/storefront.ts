@@ -74,6 +74,10 @@ export type Storefront = {
   mediaBase: string;
 };
 
+/** Whether a supplier prices this option's delivery in a store with live US prices, as lib/shipping-quote.ts decides it. */
+export const supplierShips = (variant: Pick<ProductVariant, "supplier_sku" | "supplier_url">) =>
+  !!printfulVariantId(variant.supplier_sku) || !!cjPidFromUrl(variant.supplier_url);
+
 /** Colour first, then size, then any other option, so pickers read naturally. */
 function optionRank(name: string) {
   const key = name.toLowerCase();
@@ -322,8 +326,7 @@ export async function getStorefront(
   }
   const order = options.map((option) => option.name);
   const delivery = deliveryOptions((await import("./catalog").then(({ getStore }) => getStore(storeId)).catch(() => null))?.shipping_settings);
-  // Priced as lib/shipping-quote.ts does it: a supplier's item gets the supplier's US price, anything else the store's own rate.
-  const liveUs = !!delivery.quotedUs && rows.length > 0 && rows.every((row) => printfulVariantId(row.supplier_sku) || cjPidFromUrl(row.supplier_url));
+  const liveUs = !!delivery.quotedUs && rows.length > 0 && rows.every(supplierShips);
 
   return {
     product: {

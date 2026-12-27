@@ -265,7 +265,9 @@ export function ShoppingFeedSetup({ address, feedUrl, published, what = "storefr
           <CopyText text={feedUrl} />
           <small>
             {published ? "It" : `Once your ${what} is published, it`} lists every product option with its price, sale price,
-            photos and cheapest US shipping, and keeps itself up to date. Ask Google to fetch it daily.
+            photos and US shipping, and keeps itself up to date. Ask Google to fetch it daily. If your supplier prices US
+            delivery live, it sends the shipping cost saved for each option in Margins. Options without one need US
+            shipping set in Merchant Center.
           </small>
         </li>
         <li>
