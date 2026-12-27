@@ -82,6 +82,11 @@ export type SiteLook = {
 export const SITE_HEADERS = ["bar", "floating"] as const;
 export const SITE_HEROES = ["split", "full", "framed"] as const;
 export const SITE_CASES = ["normal", "lower", "upper"] as const;
+/**
+ * What the search icon opens: a pop-up, a panel from the top or the side, or a pop-up from a search box in
+ * the header. Stores without a choice open the shop page.
+ */
+export const SEARCH_STYLES = ["popup", "top", "side", "bar"] as const;
 export const HEADER_LAYOUTS = ["classic", "left", "centered", "minimal"] as const;
 export const FOOTER_LAYOUTS = ["columns", "centered", "minimal", "statement", "row"] as const;
 /** One line that swipes sideways, wrapping onto more lines on phones only, or wrapping on every screen. */
@@ -233,6 +238,7 @@ export type StoreSite = {
   faviconPath?: string | null;
   heroImagePath: string | null;
   announcement: string;
+  search?: (typeof SEARCH_STYLES)[number];
   featuredIds: string[];
   heroProductId: string | null;
   look: SiteLook;
@@ -677,6 +683,9 @@ export function parseStoreSite(value: unknown): StoreSite {
     name: text(r.name, 80, "Store name", true),
     description: text(r.description, 500, "Store description"),
     announcement: text(r.announcement, 180, "Announcement"),
+    ...(r.search !== undefined && r.search !== null && r.search !== "page"
+      ? { search: SEARCH_STYLES.find((style) => style === r.search) ?? fail("Choose one of the search styles.") }
+      : {}),
     heroProductId: r.heroProductId === null ? null : id(r.heroProductId),
     featuredIds: ids(r.featuredIds),
     look: parseSiteLook(r.look),

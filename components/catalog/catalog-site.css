@@ -4178,3 +4178,305 @@ a.catalog-gallery-tile:hover img {
     padding: 5px 0;
   }
 }
+
+/* ---------- Search without leaving the page (StoreSite.search, site-search.tsx) ---------- */
+.catalog-find {
+  position: fixed;
+  inset: 0;
+  width: min(680px, calc(100vw - 32px));
+  max-width: none;
+  height: fit-content;
+  max-height: min(680px, calc(100dvh - 48px));
+  margin: clamp(24px, 9vh, 96px) auto auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: min(var(--site-radius), 20px);
+  background: var(--site-bg);
+  color: var(--site-text);
+  box-shadow: 0 30px 90px #0000003d;
+}
+.catalog-find[open] {
+  display: flex;
+  animation: catalog-find-in 0.24s var(--site-ease) both;
+}
+.catalog-find::backdrop {
+  background: #0b0b0f73;
+}
+@keyframes catalog-find-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+.catalog-find-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.catalog-find form {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 22px;
+  border-bottom: 1px solid var(--site-line);
+}
+.catalog-find form > svg {
+  flex: none;
+  color: var(--site-muted);
+}
+.catalog-find input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--site-text);
+  font-size: 18px;
+}
+.catalog-find input::placeholder {
+  color: var(--site-muted);
+}
+/* The caret and the line under the field show it is active; a box inside the panel would be a second frame. */
+.catalog-site .catalog-find input:focus-visible {
+  outline: 0;
+}
+.catalog-find form:focus-within {
+  border-bottom-color: var(--site-text);
+}
+/* The dialog has its own close button, so the browser's clear mark would be a second cross beside it. */
+.catalog-find input::-webkit-search-cancel-button {
+  display: none;
+}
+.catalog-find-body {
+  flex: 1;
+  min-height: 0;
+  padding: 20px 22px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@supports (scrollbar-width: thin) {
+  .catalog-find-body {
+    scrollbar-width: thin;
+    scrollbar-color: var(--site-line) transparent;
+  }
+}
+/* Always in view, however long the list above it is */
+.catalog-find footer {
+  flex: none;
+  padding: 12px 22px max(16px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--site-line);
+}
+.catalog-find-group + .catalog-find-group {
+  margin-top: 20px;
+}
+.catalog-site .catalog-find-group h3 {
+  margin: 0 0 10px;
+  font-family: var(--site-body), system-ui, sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: var(--site-muted);
+}
+.catalog-find-collections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.catalog-find-collections a {
+  padding: 8px 14px;
+  border: 1px solid var(--site-line);
+  border-radius: var(--site-control);
+  font-size: 14px;
+  transition: border-color 0.2s;
+}
+.catalog-find-collections a:hover {
+  border-color: var(--site-text);
+}
+.catalog-find-results {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  margin: 0 -8px;
+  padding: 0;
+  list-style: none;
+}
+.catalog-find-results a {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px;
+  border-radius: var(--site-control);
+}
+.catalog-find-results a:is(:hover, :focus-visible) {
+  background: var(--site-soft);
+}
+.catalog-find :is(.catalog-find-results a, .catalog-find-all):focus-visible {
+  outline-offset: -2px;
+}
+.catalog-find-photo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  overflow: hidden;
+  border-radius: min(var(--site-radius), 10px);
+  background: var(--site-surface);
+  color: var(--site-muted);
+}
+.catalog-find-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.catalog-find-results a > span:last-child {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.catalog-find-results strong {
+  font-size: 15px;
+  font-weight: 550;
+  line-height: 1.35;
+}
+.catalog-find-results small {
+  font-size: 14px;
+  color: var(--site-muted);
+}
+.catalog-find-empty {
+  padding: 18px 0 24px;
+  text-align: center;
+}
+.catalog-find-empty strong {
+  font-size: 17px;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.catalog-find-empty p {
+  margin: 6px 0 0;
+  font-size: 15px;
+}
+.catalog-find-all {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  border: 1px solid var(--site-line);
+  border-radius: var(--site-control);
+  font-size: 15px;
+  font-weight: 550;
+  transition: border-color 0.2s;
+}
+.catalog-find-all:hover {
+  border-color: var(--site-text);
+}
+/* From the top: the width of the screen, with larger photos side by side */
+.catalog-find[data-style="top"] {
+  width: 100vw;
+  max-height: min(760px, 88dvh);
+  margin: 0;
+  border-radius: 0;
+}
+.catalog-find[data-style="top"] :is(form, .catalog-find-body, footer) {
+  padding-inline: max(var(--site-gutter), calc((100vw - 1180px) / 2));
+}
+.catalog-find[data-style="top"] form {
+  padding-block: 16px;
+}
+.catalog-find[data-style="top"] .catalog-find-all {
+  max-width: 320px;
+  margin-inline: auto;
+}
+@media (min-width: 761px) {
+  .catalog-find[data-style="top"] .catalog-find-results {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 12px;
+  }
+  .catalog-find[data-style="top"] .catalog-find-results a {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .catalog-find[data-style="top"] .catalog-find-photo {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1;
+  }
+}
+/* From the side: the same place as the bag */
+.catalog-find[data-style="side"] {
+  inset: 0 0 0 auto;
+  width: min(440px, 100vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  margin: 0;
+  border-radius: 0;
+  box-shadow: -20px 0 60px #00000026;
+}
+.catalog-find[data-style="side"][open] {
+  animation: catalog-drawer-in 0.32s var(--site-ease) both;
+}
+.catalog-find[data-style="side"] .catalog-find-results {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (max-width: 600px) {
+  .catalog-find:is([data-style="popup"], [data-style="top"]) {
+    width: 100vw;
+    max-height: 100dvh;
+    margin: 0;
+    border-radius: 0 0 min(var(--site-radius), 20px) min(var(--site-radius), 20px);
+  }
+  .catalog-find form,
+  .catalog-find[data-style="top"] form {
+    padding: 8px 8px 8px 18px;
+  }
+  .catalog-find:not([hidden]) :is(.catalog-find-body, footer) {
+    padding-inline: 18px;
+  }
+  .catalog-find .catalog-find-results {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* A search box in the header; phones and tablets show the icon */
+@media (min-width: 901px) {
+  .catalog-search-box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 9px;
+    width: clamp(120px, 16vw, 220px);
+    height: 42px;
+    margin-right: 6px;
+    padding: 0 14px;
+    border-radius: var(--site-control);
+    background: var(--site-soft);
+    color: var(--site-muted);
+    font-size: 14px;
+  }
+  .catalog-search-box svg {
+    flex: none;
+    width: 17px;
+  }
+  .catalog-search-box span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 900px) {
+  .catalog-search-box span {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .catalog-find[data-style][open] {
+    animation: none;
+  }
+}

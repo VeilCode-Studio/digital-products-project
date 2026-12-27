@@ -1243,6 +1243,28 @@ export function SiteBuilder({
                 <p className="builder-hint">
                   On phones and tablets every layout becomes the compact header: a menu button, your name and the bag.
                 </p>
+                {site.mode === "catalog" && (
+                  <>
+                    <LayoutPicker
+                      label="Search"
+                      kind="search"
+                      value={site.search ?? "page"}
+                      items={[
+                        ["page", "Opens the shop page"],
+                        ["popup", "Pop-up"],
+                        ["top", "Panel from the top"],
+                        ["side", "Panel from the side"],
+                        ["bar", "Search box in the header"],
+                      ]}
+                      onChange={(search) => change({ search: search === "page" ? undefined : (search as StoreSite["search"]) })}
+                    />
+                    <p className="builder-hint">
+                      {site.search
+                        ? `Shoppers see matching products as they type, without leaving the page. Click search in the preview to try it.${site.search === "bar" ? " Phones and tablets show the search icon." : ""}`
+                        : "The search icon takes shoppers to your shop page, where they can search, filter and sort."}
+                    </p>
+                  </>
+                )}
                 <Segmented
                   label="Homepage photo"
                   value={site.look.hero ?? "split"}
@@ -1831,6 +1853,7 @@ export function SiteBuilder({
             <SiteFrame
               site={shown}
               base={base}
+              products={products}
               preview
               current={siteLink(step === "pages" && previewPage ? `page:${previewPage.id}` : step === "products" ? "shop" : step === "collections" && site.collections.length ? `collection:${site.collections.at(-1)!.id}` : "home", shown, base)}
             >

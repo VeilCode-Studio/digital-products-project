@@ -15,6 +15,7 @@ import { resolveStorefrontPreview } from "@/lib/storefront-previews";
 import { assistantSitePreview } from "@/lib/mcp/storefronts";
 import { SiteFrame, SiteHome, SiteShop } from "@/components/catalog/site-view";
 import { SiteContentPage, SiteLegalPage } from "@/components/catalog/site-pages";
+import { shopQuery } from "@/lib/product-search";
 import { StoreCartProvider } from "@/components/catalog/store-cart";
 import { productsForSite, siteVariables, type SiteCollection, type SiteProduct } from "@/lib/store-site";
 import { PreviewBuyBox } from "@/components/catalog/product-extras";
@@ -28,9 +29,12 @@ export const metadata = {
 };
 export default async function SharedStorefrontPreview({
   params,
+  searchParams,
 }: {
   params: Promise<{ token: string; path?: string[] }>;
+  searchParams: Promise<{ q?: string | string[] }>;
 }) {
+  const query = shopQuery((await searchParams).q);
   const { token, path = [] } = await params,
     grant = await resolveStorefrontPreview(token);
   if (!grant) notFound();
@@ -125,6 +129,7 @@ export default async function SharedStorefrontPreview({
       <SiteFrame
         site={site}
         base={base}
+        products={products}
         preview
         browsePreview
         mediaUrls={data.imageUrls}
@@ -172,6 +177,8 @@ export default async function SharedStorefrontPreview({
           </main>
         ) : path[0] === "shop" || collection ? (
           <SiteShop
+            key={query}
+            initialQuery={query}
             site={site}
             products={products}
             collection={collection?.slug}

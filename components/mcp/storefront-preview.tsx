@@ -98,7 +98,7 @@ function View({ data }: { data: Preview }) {
             }
             if (
               href === "/" ||
-              href === "/shop" ||
+              href.split("?")[0] === "/shop" ||
               site.pages.some((p) => href === `/pages/${p.slug}`) ||
               site.collections.some((c) => href === `/collections/${c.slug}`) ||
               products.some((p) => p.href === href)
@@ -114,7 +114,7 @@ function View({ data }: { data: Preview }) {
             setNotice("Checkout is disabled in the assistant preview.");
         }}
       >
-        <SiteFrame key={path} site={site} base="" preview current={path}>
+        <SiteFrame key={path} site={site} base="" products={products} preview current={path}>
           {page ? (
             <SiteContentPage site={site} page={page} products={products} base="" preview />
           ) : product ? (
@@ -145,11 +145,12 @@ function View({ data }: { data: Preview }) {
               )}
               <p>Product preview · checkout is disabled here.</p>
             </main>
-          ) : collection || path === "/shop" ? (
+          ) : collection || path.split("?")[0] === "/shop" ? (
             <SiteShop
               key={path}
               site={site}
               products={products}
+              initialQuery={new URLSearchParams(path.split("?")[1]).get("q") ?? ""}
               collection={collection?.slug}
               preview
             />

@@ -35,7 +35,7 @@ export function Segmented({
   );
 }
 
-/** Layout choices drawn as tiny diagrams (header and footer arrangements), styled in site-builder.css. */
+/** Layout choices drawn as tiny diagrams (header, footer and search arrangements), styled in site-builder.css. */
 export function LayoutPicker({
   label,
   kind,
@@ -44,7 +44,7 @@ export function LayoutPicker({
   onChange,
 }: {
   label: string;
-  kind: "header" | "footer";
+  kind: "header" | "footer" | "search";
   value: string;
   items: [string, string][];
   onChange: (v: string) => void;

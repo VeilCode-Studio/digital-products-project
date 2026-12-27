@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Choose how store search opens", area: "Build", added: "2026-12-27", href: "/admin/site",
+    summary: "The search icon can now open a pop-up, a panel from the top or a panel from the side, or become a search box in the header. Matching products and collections show as shoppers type, and “See all results” opens the shop page with the search filled in. Stores that don't choose one keep opening the shop page. Search also finds options and collections, in any word order." },
   { name: "Finishing touches for storefronts", area: "Build", added: "2026-12-27", href: "/admin/site",
     summary: "Four optional settings: a second accent colour for value columns and chosen italic words, an underline on the menu link of the page a shopper is on, an announcement bar in italic, and buttons without the small arrow. Stores that don't turn them on look the same." },
   { name: "Custom pages built with blocks", area: "Build", added: "2026-12-27", href: "/admin/site",
