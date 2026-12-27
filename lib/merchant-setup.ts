@@ -131,7 +131,7 @@ export async function merchantSetup(
       detail: "Your look, collections and navigation",
       done: !!store.site_published,
     });
-  if((await billingConfig()).enabled)steps.splice(steps.findIndex(s=>s.id==='launch'),0,{id:'billing',title:'Your selling plan',detail:'Start your 14-day trial when you are ready',done:hasSellingAccess(await workspaceBilling(storeId))});
+  if((await billingConfig()).enabled)steps.splice(steps.findIndex(s=>s.id==='launch'),0,{id:'billing',title:'Your selling plan',detail:'Choose a plan to continue after your 14-day trial',done:hasSellingAccess(await workspaceBilling(storeId))});
   const ready = steps.every((s) => s.done);
   return {
     storefrontsEnabled: storefronts,

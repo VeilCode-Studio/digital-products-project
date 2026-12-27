@@ -211,7 +211,7 @@ export function SetupGuide({
           })}
         </nav>
         <div className="setup-detail" aria-live="polite">
-          {step.id==='billing'&&<Card className="setup-card"><span className="setup-big-icon"><CreditCard size={26}/></span><h2>Ready for your first sale?</h2><p>Build for free, then start a 14-day selling trial. Launch is $19/month or $190/year after the trial. Stripe processing fees apply separately.</p><Link href="/admin/billing" className="button primary">Choose your plan <ArrowUpRight size={15}/></Link></Card>}
+          {step.id==='billing'&&<Card className="setup-card"><span className="setup-big-icon"><CreditCard size={26}/></span><h2>Ready for your first sale?</h2><p>Your 14-day trial began when you created this workspace. Choose a plan to keep creating and selling after it ends. Launch is $19/month or $190/year. Stripe processing fees apply separately.</p><Link href="/admin/billing" className="button primary">Choose your plan <ArrowUpRight size={15}/></Link></Card>}
           {error && (
             <p role="alert" className="form-error">
               {error}
