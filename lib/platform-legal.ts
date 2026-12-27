@@ -76,6 +76,7 @@ export const PLATFORM_LEGAL: Record<LegalKind, PlatformDocument> = {
         ], points: [
           "Your list of Merchant Center accounts, so you can choose the one that belongs to your store.",
           "Your website claim, so we can check that your store's address is claimed by that account and help you claim it.",
+          "Site verification, so we can show Google that your store's address is yours. This doesn't let us see the other websites you've verified. You can leave it unticked and verify the website yourself.",
           "Your product data source, so your store's products can be sent to Merchant Center and kept up to date.",
           "Your product status, so you can see in PodStore which products Google has approved and what it says needs fixing.",
         ] },
@@ -84,7 +85,7 @@ export const PLATFORM_LEGAL: Record<LegalKind, PlatformDocument> = {
           "We don't sell Google data, use it for advertising, or use it to train AI models. We share it only with the providers that host and store PodStore for us (Vercel and Supabase), with Google itself, or where the law requires it. People at PodStore look at your Merchant Center data only if you ask us for help with it, or if it's needed for security or to comply with the law.",
         ] },
         { heading: "How to disconnect and delete it", paragraphs: [
-          `You can disconnect Merchant Center in PodStore at any time. That deletes the stored access and the account, website and data source details we keep. If you added Google's verification tag, it stays on your storefront so your website stays verified; remove the app to take it off. You can also remove PodStore's access, for Merchant Center or for sign-in, on ${GOOGLE_ACCESS}. Products already sent to Google stay in your own Merchant Center account until you remove them there.`,
+          `You can disconnect Merchant Center in PodStore at any time. That deletes the stored access and the account, website and data source details we keep. Google's verification tag stays on your storefront so your website stays verified; remove the app to take it off. You can also remove PodStore's access, for Merchant Center or for sign-in, on ${GOOGLE_ACCESS}. Products already sent to Google stay in your own Merchant Center account until you remove them there.`,
           "We keep your Google sign-in details for as long as you have an account. To have any Google data we hold deleted, follow the steps on the [data deletion page](/data-deletion).",
         ] },
         { heading: "Google's rules", paragraphs: [

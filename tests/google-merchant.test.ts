@@ -43,9 +43,9 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 describe("connecting", () => {
-  it("asks for Merchant Center only, with lasting access, and returns to the saved address", () => {
+  it("asks for Merchant Center and site verification only, with lasting access, and returns to the saved address", () => {
     const url = new URL(googleMerchantAuthorizeUrl("st"));
-    expect(url.searchParams.get("scope")).toBe(CONTENT_SCOPE);
+    expect(url.searchParams.get("scope")).toBe(`${CONTENT_SCOPE} ${VERIFY_SCOPE}`);
     expect(url.searchParams.get("access_type")).toBe("offline");
     expect(url.searchParams.get("client_id")).toBe("client");
     expect(url.searchParams.get("redirect_uri")).toBe(new URL("/api/integrations/google-merchant/callback", getEnv().APP_URL).toString());
@@ -149,17 +149,44 @@ describe("the website", () => {
     expect(row().claimed_at).toBeNull();
     expect(await claimWebsite(STORE_ID, { storefrontId: FRONT, takeOver: true })).toBeNull();
   });
-  it("says when Google hasn't verified it, and never asks for verification access by itself", async () => {
+  it("says when Google hasn't verified it, and leaves verifying to the merchant without that permission", async () => {
     await connect(); link();
     answer = (call) => call.url.includes(":claim") ? google(400, "The homepage is not verified.") : {};
     await expect(claimWebsite(STORE_ID, { storefrontId: FRONT })).rejects.toThrow("hasn't verified");
     expect(sent("POST", "siteVerification")).toHaveLength(0);
   });
-  it("verifies by itself only when the connection includes that permission", async () => {
-    await connect(STORE_ID, `${CONTENT_SCOPE} ${VERIFY_SCOPE}`); link();
-    answer = (call) => call.url.includes("/v1/token") ? { body: { token: '<meta name="google-site-verification" content="abcdefghijklmnopqrstuvwx-_1" />' } } : {};
+  const verifying = async () => { await connect(STORE_ID, `${CONTENT_SCOPE} ${VERIFY_SCOPE}`); link(); };
+  const TAG = { body: { token: '<meta name="google-site-verification" content="abcdefghijklmnopqrstuvwx-_1" />' } };
+  it("verifies an unverified website by itself, then claims it", async () => {
+    await verifying();
+    let verified = false;
+    answer = (call) => {
+      if (call.url.endsWith("/v1/token")) return TAG;
+      // Google visits the page during this call, so the tag must be on it already.
+      if (call.url.includes("/webResource")) { expect(row().verify_code).toBe("abcdefghijklmnopqrstuvwx-_1"); verified = true; }
+      return call.url.includes(":claim") && !verified ? google(400, "The homepage is not verified.") : {};
+    };
     expect(await claimWebsite(STORE_ID, { storefrontId: FRONT })).toBeNull();
-    expect(row().verify_code).toBe("abcdefghijklmnopqrstuvwx-_1");
+    expect(sent("POST", "/webResource")[0].body).toEqual({ site: { type: "SITE", identifier: `${site()}/` } });
+    expect(row().claimed_at).toBeTruthy();
+  });
+  it("leaves an already verified website's tag alone", async () => {
+    await verifying(); row().verify_code = "pasted-by-the-merchant-1";
+    expect(await claimWebsite(STORE_ID, { storefrontId: FRONT })).toBeNull();
+    expect(sent("POST", "siteVerification")).toHaveLength(0);
+    expect(row().verify_code).toBe("pasted-by-the-merchant-1");
+  });
+  it("points to the manual steps when Google refuses, and tries only once", async () => {
+    await verifying();
+    const refuse = (status: number, message: string) => { answer = (call) => call.url.endsWith("/v1/token") ? TAG : call.url.includes("/webResource") ? google(status, message) : call.url.includes(":claim") ? google(400, "The homepage is not verified.") : {}; };
+    refuse(400, "The necessary verification token could not be found on your site.");
+    await expect(claimWebsite(STORE_ID, { storefrontId: FRONT })).rejects.toThrow("couldn't verify it");
+    refuse(403, "Site Verification API has not been used in project 1 before or it is disabled.");
+    await expect(claimWebsite(STORE_ID, { storefrontId: FRONT })).rejects.toThrow("Do it yourself");
+    calls = []; refuse(200, "");
+    await expect(claimWebsite(STORE_ID, { storefrontId: FRONT })).rejects.toThrow("hasn't verified");
+    expect(sent("POST", ":claim")).toHaveLength(2);
+    expect(row().claimed_at).toBeNull();
   });
   it("keeps the pasted tag for the storefront's page while the app is installed", async () => {
     await saveVerifyCode(STORE_ID, { storefrontId: FRONT, code: '<meta name="google-site-verification" content="abcdefghijklmnopqrstuvwx-_1" />' });

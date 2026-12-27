@@ -190,7 +190,7 @@ function StorefrontCard({ front, live, connected, autoVerify, busy, act, ask, go
         ))}
       </ol>
       <div className="gm-body">
-        {!live ? <div className="gm-lead"><h3>{connected ? "Reconnect Google to carry on" : "Connect Google to start"}</h3><p>{connected ? "Everything you set up is still here." : "You sign in on Google's own page and choose what to allow. PodStore asks only for Merchant Center access."}</p><a className="action-btn is-primary" href={CONNECT}><Plug aria-hidden />{connected ? "Reconnect" : "Connect Google"}</a></div>
+        {!live ? <div className="gm-lead"><h3>{connected ? "Reconnect Google to carry on" : "Connect Google to start"}</h3><p>{connected ? "Everything you set up is still here." : "You sign in on Google's own page and choose what to allow. PodStore asks to manage your Merchant Center products and to verify your website."}</p><a className="action-btn is-primary" href={CONNECT}><Plug aria-hidden />{connected ? "Reconnect" : "Connect Google"}</a></div>
           : step === 0 ? <AccountStep front={front} busy={busy} go={go} />
             : step === 1 ? <WebsiteStep front={front} autoVerify={autoVerify} busy={busy} go={go} />
               : step === 2 ? <ProductsStep front={front} busy={busy} go={go} missing={missing} goToProducts={goToProducts} />
@@ -240,7 +240,9 @@ function AccountStep({ front, busy, go }: { front: MerchantStorefront; busy: str
 
 function WebsiteStep({ front, autoVerify, busy, go }: { front: MerchantStorefront; autoVerify: boolean; busy: string | null; go: Act }) {
   const [code, setCode] = useState("");
-  const claim = <button type="button" className="action-btn is-primary" disabled={!!busy || !front.published} onClick={() => void go("claim", { storefrontId: front.id }, "Website claimed.")}>{busy === "claim" ? <LoaderCircle className="spin" aria-hidden /> : <Check aria-hidden />}Claim website</button>;
+  const [byHand, setByHand] = useState(false);
+  const auto = autoVerify && !byHand;
+  const claim = <button type="button" className="action-btn is-primary" disabled={!!busy || !front.published} onClick={() => void go("claim", { storefrontId: front.id }, "Website claimed.")}>{busy === "claim" ? <LoaderCircle className="spin" aria-hidden /> : <Check aria-hidden />}{auto ? "Verify and claim" : "Claim website"}</button>;
   if (front.claimed) return <div className="gm-lead"><h3>Your website is claimed</h3><p>Google accepts products that link to {front.url.replace(/^https:\/\//, "")}. Keep this app installed so Google can keep checking it.</p></div>;
   return (
     <>
@@ -248,7 +250,11 @@ function WebsiteStep({ front, autoVerify, busy, go }: { front: MerchantStorefron
         <p>{front.claimedElsewhere ? `You claimed ${front.claimedElsewhere}, but this storefront has a new address. Claim the new one so its products keep showing.` : "Google only lists products from a website you've verified and claimed."}</p></div>
       {!front.published && <p className="gm-notice is-bad"><CircleAlert size={15} aria-hidden /><span>This storefront isn&apos;t published, so Google can&apos;t visit it. <Link href="/admin/site">Publish it first</Link>.</span></p>}
       {front.sharedAddress && <p className="gm-notice"><CircleAlert size={15} aria-hidden /><span>This storefront uses PodStore&apos;s shared address, and Google may refuse to let you claim part of a shared website. <Link href="/admin/domains">Connect your own domain or subdomain</Link> first if you can.</span></p>}
-      {autoVerify ? <div className="gm-row">{claim}<span className="gm-fine">PodStore adds Google&apos;s check to your storefront and asks Google to verify it.</span></div> : (
+      {autoVerify
+        ? <p className="gm-fine">{auto ? "PodStore adds Google's tag to your storefront, asks Google to check it, then claims the website for your account." : "Follow these steps, or "}
+            {!auto && <button type="button" className="gm-inline" onClick={() => setByHand(false)}>let PodStore do it</button>}{!auto && "."}</p>
+        : <p className="gm-fine">PodStore can do this for you: <a href={CONNECT}>approve Google again</a> and leave site verification ticked.</p>}
+      {auto ? <div className="gm-row">{claim}<button type="button" className="action-btn is-neutral" disabled={!!busy} onClick={() => setByHand(true)}>Do it yourself</button></div> : (
         <ol className="gm-three">
           <li><h4>Get your tag from Google</h4><p>Open <Out href="https://search.google.com/search-console/welcome">Search Console</Out> with the same Google account. Under <strong>URL prefix</strong>, paste this address, then choose <strong>HTML tag</strong> and copy it.</p><CopyBox text={`${front.url}/`} label="your website's address" /></li>
           <li><h4>Paste it here</h4><p>PodStore adds it to your storefront for you.</p>

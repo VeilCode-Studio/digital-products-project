@@ -30,10 +30,10 @@ import {
 const API = "https://merchantapi.googleapis.com";
 const PURPOSE = "google-merchant-oauth";
 export const CONTENT_SCOPE = "https://www.googleapis.com/auth/content";
-/** Lets PodStore verify a website by itself. Not requested; used only when a connection happens to have it. */
+/** Lets PodStore verify a website for the merchant. They may untick it: the app then shows the steps to do it by hand. */
 export const VERIFY_SCOPE = "https://www.googleapis.com/auth/siteverification.verify_only";
 /** Asked for when the merchant presses Connect Google, and at no other time. */
-export const MERCHANT_SCOPES = [CONTENT_SCOPE];
+export const MERCHANT_SCOPES = [CONTENT_SCOPE, VERIFY_SCOPE];
 const MAX_PRODUCT_PAGES = 5, FETCH_GAP_MINUTES = 10;
 
 export const googleMerchantConfigured = () => !!process.env.GOOGLE_MERCHANT_CLIENT_ID?.trim() && !!process.env.GOOGLE_MERCHANT_CLIENT_SECRET?.trim();
@@ -305,10 +305,19 @@ export async function saveVerifyCode(storeId: string, input: Record<string, unkn
 
 /** Google's own check, when the connection includes that permission: get a tag, show it, ask Google to look. */
 async function verifyByItself(storeId: string, storefrontId: string, url: string) {
-  const site = { type: "SITE", identifier: `${url}/` };
-  const { token } = await google<{ token?: string }>(storeId, "POST", "https://www.googleapis.com/siteVerification/v1/token", { site, verificationMethod: "META" });
-  await saveLink(storeId, storefrontId, { verify_code: parseGoogleVerification(token) });
-  await google(storeId, "POST", "https://www.googleapis.com/siteVerification/v1/webResource?verificationMethod=META", { site });
+  const site = { type: "SITE", identifier: `${url}/` }, api = "https://www.googleapis.com/siteVerification/v1";
+  try {
+    const { token } = await google<{ token?: string }>(storeId, "POST", `${api}/token`, { site, verificationMethod: "META" });
+    let code = "";
+    try { code = parseGoogleVerification(token); } catch { /* not a tag we know: reported below */ }
+    if (!code) throw new HttpError(502, "Google didn't give PodStore a tag to add. Try again, or choose Do it yourself.");
+    await saveLink(storeId, storefrontId, { verify_code: code });
+    await google(storeId, "POST", `${api}/webResource?verificationMethod=META`, { site });
+  } catch (error) {
+    if (error instanceof GoogleApiError && error.problem === "permission") throw new HttpError(503, "Google didn't let PodStore verify this website for you. Choose Do it yourself to finish.");
+    if (error instanceof GoogleApiError && error.problem === "invalid") throw new HttpError(409, `Google visited ${url} but couldn't verify it. Wait a minute and try again, or choose Do it yourself.`);
+    throw error;
+  }
 }
 
 /** Makes the storefront the account's website and claims it. Asks before replacing a website or another account's claim. */
@@ -324,14 +333,16 @@ export async function claimWebsite(storeId: string, input: Record<string, unknow
     if (current.uri && input.replace !== current.uri) return { needs: "replace_website", current: current.uri };
     await google(storeId, "PATCH", `/accounts/v1/accounts/${front.account}/homepage?updateMask=uri`, { uri: `${front.url}/` });
   }
-  const connection = await loadConnection(storeId);
-  if (connection?.scopes.includes(VERIFY_SCOPE)) await verifyByItself(storeId, front.id, front.url);
-  try {
+  // Claim first: a website the merchant has already verified keeps the tag it has.
+  let canVerify = !!(await loadConnection(storeId))?.scopes.includes(VERIFY_SCOPE);
+  for (;;) try {
     await google(storeId, "POST", `/accounts/v1/accounts/${front.account}/homepage:claim`, { overwrite: input.takeOver === true });
+    break;
   } catch (error) {
     if (error instanceof GoogleApiError && (error.problem === "invalid" || error.problem === "permission")) {
       if (input.takeOver !== true && /another|already claimed|other account|overwrite/i.test(error.said)) return { needs: "take_over" };
-      if (/verif/i.test(error.said)) throw new HttpError(409, `Google hasn't verified ${front.url} for your Google account yet. Finish the steps above, then try again.`);
+      if (canVerify) { canVerify = false; await verifyByItself(storeId, front.id, front.url); continue; }
+      if (/verif/i.test(error.said)) throw new HttpError(409, `Google hasn't verified ${front.url} for your Google account yet. If you just verified it, wait a minute and try again.`);
     }
     throw error;
   }

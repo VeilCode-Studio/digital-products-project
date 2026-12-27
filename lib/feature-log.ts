@@ -15,7 +15,7 @@ export type FeatureLogEntry = {
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
   { name: "Google Merchant Center app", area: "Sell", added: "2026-12-28", href: "/admin/google-merchant",
-    summary: "Connect your own Merchant Center account, claim your storefront's website and send Google your products: it reads them straight away and then every day. See how many are approved, pending or disapproved, what Google says is wrong with each product, and a link to fix it. PodStore asks before replacing or removing anything already in your account." },
+    summary: "Connect your own Merchant Center account, let PodStore verify and claim your storefront's website, and send Google your products: it reads them straight away and then every day. See how many are approved, pending or disapproved, what Google says is wrong with each product, and a link to fix it. PodStore asks before replacing or removing anything already in your account." },
   { name: "Google product details", area: "Build", added: "2026-12-28", href: "/admin/google-merchant?tab=products",
     summary: "Each product's Search step now has a Google category, who it's for, an age group, and a colour and short size label for Google that shoppers never see. Set the category, gender and age group on many products at once, and see in plain words what each product still needs. Google and Pinterest feeds send these details with every option." },
   { name: "Update a whole store's costs in one go", area: "Sell", added: "2026-12-28", href: "/admin/margins",
