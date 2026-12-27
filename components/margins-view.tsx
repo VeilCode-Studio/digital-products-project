@@ -6,9 +6,11 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AlertTriangle, Check, ChevronDown, Download, ExternalLink, Percent, RefreshCw, Search } from "lucide-react";
 import type { MarginRow } from "@/lib/margins";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SupplierUpdate, requestCosts, useSupplierUpdate } from "@/components/margins-update";
 import { marginBothWays } from "@/lib/unit-margin";
 import {
-  csvOf, filterProducts, groupProducts, MARGIN_SORTS, MARGIN_TABS, overall, statusOf, tabCounts, TARGET_CHOICES,
+  csvOf, filterProducts, groupProducts, MARGIN_SORTS, MARGIN_TABS, overall, placeOf, statusOf, storeChoices, tabCounts, TARGET_CHOICES, updatePlan,
   type MarginProduct, type MarginSort, type MarginStatus, type MarginTab,
 } from "@/lib/margins-shared";
 
@@ -42,6 +44,13 @@ const pct = (value: number | null) => value === null ? "—" : `${(value * 100).
 // Whole-list money always shows cents, so a column of prices lines up ($15.00, $16.04).
 const cents = (amount: number, currency: string) => new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() }).format(amount / 100);
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function Choice({ label, value, items, onChange }: { label: string; value: string; items: { value: string; label: string }[]; onChange: (value: string) => void }) {
+  return <Select items={items} value={value} onValueChange={(next) => { if (next !== null) onChange(String(next)); }}>
+    <SelectTrigger aria-label={label} className="mg-trigger"><SelectValue /></SelectTrigger>
+    <SelectContent alignItemWithTrigger={false} align="start">{items.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+  </Select>;
+}
 
 function Badge({ margin, target }: { margin: number | null; target: number }) {
   if (margin === null) return <span className="mg-badge is-none">No cost yet</span>;
@@ -98,9 +107,7 @@ function ProductRow({ product, target, open, onToggle }: { product: MarginProduc
   const fetchCosts = async () => {
     setFetching(true);
     try {
-      const response = await fetch("/api/admin/suppliers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "record-costs", productId: product.id, mode: "replace" }) });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "The supplier couldn't be reached. Please try again.");
+      const data = await requestCosts(product.id, "replace");
       const notes = [data.unmatched > 0 ? `${plural(data.unmatched, "variant")} not matched to a CJ option yet. Choose it in the product editor.` : "", data.remaining > 0 ? `${data.remaining} still to do. Press it again to finish.` : ""].filter(Boolean).join(" ");
       if (data.updated > 0) toast.success(`${plural(data.updated, "variant")} updated from ${source}`, { description: notes || undefined });
       else toast.warning("Nothing was updated", { description: notes || `${source} gave no prices for these.` });
@@ -136,22 +143,28 @@ function ProductRow({ product, target, open, onToggle }: { product: MarginProduc
         <button type="button" className="button secondary small" disabled={fetching} onClick={() => void fetchCosts()}><RefreshCw size={14} className={fetching ? "spin" : ""} aria-hidden="true" /> {fetching ? `Asking ${source}…` : `Update from ${source}`}</button></div>}
       <div className="table-scroll"><table className="mg-variants">
         <thead><tr><th>Variant</th><th>Unit cost</th><th>Supplier shipping</th><th>Margin</th><th>Supplier</th><th><span className="sl-sr">Actions</span></th></tr></thead>
-        <tbody>{product.rows.map((row) => <VariantRow key={row.variantId} row={row} target={target} />)}</tbody>
+        <tbody>{product.rows.map((row) => <VariantRow key={`${row.variantId}:${row.unitCost}:${row.supplierShipping}`} row={row} target={target} />)}</tbody>
       </table></div>
     </td></tr>}
   </Fragment>;
 }
 
 /** The Margins page (/admin/margins): one list of products with the margin they leave; costs are edited per variant inside each row. */
-export function MarginsView({ rows, target: defaultTarget }: { rows: MarginRow[]; target: number }) {
+export function MarginsView({ rows: allRows, stores, target: defaultTarget }: { rows: MarginRow[]; stores: { id: string; name: string }[]; target: number }) {
   const [target, setTarget] = useTarget(defaultTarget);
   const [tab, setTab] = useState<MarginTab>("all"), [q, setQ] = useState(""), [supplier, setSupplier] = useState("all"), [sort, setSort] = useState<MarginSort>("margin-asc");
+  const [store, setStore] = useState("all"), update = useSupplierUpdate();
   const [page, setPage] = useState(0), [openIds, setOpenIds] = useState<Set<string>>(new Set());
 
+  const places = useMemo(() => storeChoices(allRows, stores), [allRows, stores]);
+  // Choosing a store narrows the whole page to it: the list, the tabs, the figures on top and the export.
+  const place = places.find((item) => item.id === store);
+  const rows = useMemo(() => place ? allRows.filter((row) => placeOf(row) === place.id) : allRows, [allRows, place]);
   const products = useMemo(() => groupProducts(rows), [rows]);
   const counts = useMemo(() => tabCounts(products, target), [products, target]);
   const totals = useMemo(() => overall(rows), [rows]);
   const visible = useMemo(() => filterProducts(products, { tab, q, supplier, sort, target }), [products, tab, q, supplier, sort, target]);
+  const plan = useMemo(() => updatePlan(visible), [visible]);
   const pages = Math.max(1, Math.ceil(visible.length / PAGE_SIZE)), at = Math.min(page, pages - 1);
   const shown = visible.slice(at * PAGE_SIZE, (at + 1) * PAGE_SIZE);
   const reset = <T,>(set: (value: T) => void) => (value: T) => { set(value); setPage(0); };
@@ -177,19 +190,21 @@ export function MarginsView({ rows, target: defaultTarget }: { rows: MarginRow[]
       <div className="mg-head">
         <h2 id="mg-title">Product margins</h2>
         <div className="mg-head-actions">
-          <label className="mg-target"><span>Target margin</span>
-            <select value={target} onChange={(event) => setTarget(Number(event.target.value))}>
-              {[...new Set([...TARGET_CHOICES, defaultTarget])].sort((a, b) => a - b).map((value) => <option key={value} value={value}>{Math.round(value * 100)}%</option>)}
-            </select>
-          </label>
+          <div className="mg-target"><span>Target margin</span>
+            <Choice label="Target margin" value={String(target)} onChange={(value) => setTarget(Number(value))}
+              items={[...new Set([...TARGET_CHOICES, defaultTarget])].sort((a, b) => a - b).map((value) => ({ value: String(value), label: `${Math.round(value * 100)}%` }))} />
+          </div>
           <button type="button" className="button secondary mg-export" onClick={exportCsv}><Download size={15} aria-hidden="true" /> Export CSV</button>
+          <SupplierUpdate.Button plan={plan} place={place?.name} update={update} />
         </div>
       </div>
+      <SupplierUpdate.Progress update={update} />
 
-      <div className="mg-filters">
+      <div className={`mg-filters${places.length ? " has-stores" : ""}`}>
         <label className="mg-search"><Search size={15} aria-hidden="true" /><input type="search" value={q} onChange={(event) => reset(setQ)(event.target.value)} placeholder="Search by product, variant or SKU" aria-label="Search products" /></label>
-        <select value={supplier} onChange={(event) => reset(setSupplier)(event.target.value)} aria-label="Supplier">{SUPPLIER_FILTERS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-        <select value={sort} onChange={(event) => setSort(event.target.value as MarginSort)} aria-label="Sort by">{MARGIN_SORTS.map((choice) => <option key={choice.key} value={choice.key}>{choice.label}</option>)}</select>
+        {places.length > 0 && <Choice label="Store" value={place?.id ?? "all"} onChange={reset(setStore)} items={[{ value: "all", label: "All stores" }, ...places.map((item) => ({ value: item.id, label: item.name }))]} />}
+        <Choice label="Supplier" value={supplier} onChange={reset(setSupplier)} items={SUPPLIER_FILTERS.map(([value, label]) => ({ value, label }))} />
+        <Choice label="Sort by" value={sort} onChange={(value) => setSort(value as MarginSort)} items={MARGIN_SORTS.map((choice) => ({ value: choice.key, label: choice.label }))} />
       </div>
 
       <div className="mg-tabs" role="tablist" aria-label="Filter products">
@@ -206,7 +221,7 @@ export function MarginsView({ rows, target: defaultTarget }: { rows: MarginRow[]
         </tr></thead>
         <tbody>{shown.map((product) => <ProductRow key={product.id} product={product} target={target} open={openIds.has(product.id)} onToggle={() => toggle(product.id)} />)}</tbody>
       </table></div>
-        : <p className="mg-empty">{q || supplier !== "all" ? "No products match those filters." : "Nothing here right now."}{(q || supplier !== "all" || tab !== "all") && <button type="button" className="button secondary small" onClick={() => { setQ(""); setSupplier("all"); setTab("all"); setPage(0); }}>Clear filters</button>}</p>}
+        : <p className="mg-empty">{q || supplier !== "all" ? "No products match those filters." : "Nothing here right now."}{(q || place || supplier !== "all" || tab !== "all") && <button type="button" className="button secondary small" onClick={() => { setQ(""); setStore("all"); setSupplier("all"); setTab("all"); setPage(0); }}>Clear filters</button>}</p>}
 
       {visible.length > PAGE_SIZE && <div className="mg-pager">
         <span>Showing {at * PAGE_SIZE + 1}–{Math.min((at + 1) * PAGE_SIZE, visible.length)} of {visible.length}</span>

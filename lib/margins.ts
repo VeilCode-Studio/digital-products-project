@@ -32,6 +32,8 @@ export { unitMargin };
 export type Supplier = "cj" | "printful" | "aliexpress" | "alibaba" | "other" | null;
 export type MarginRow = {
   variantId: string; productId: string; productName: string; productSlug: string; productImage: string | null; sku: string | null; live: boolean; label: string;
+  /** The storefront it sells in; null for a single-product store. */
+  storefrontId: string | null;
   price: number; currency: string; unitCost: number | null; supplierShipping: number | null; margin: number | null; profit: number | null;
   costSource: CostVariant["cost_source"] | null; costUpdatedAt: string | null;
   supplierUrl: string | null; supplier: Supplier; checkedAt: string | null; checkDue: boolean; alert: string | null;
@@ -67,7 +69,7 @@ function productImage(product: CatalogProduct): string | null {
 
 export async function listMarginRows(now = Date.now(), storeId = STORE_ID, options: { includeStorefronts?: boolean } = {}): Promise<MarginRow[]> {
   const db = getSupabase();
-  const { data: products, error } = await db.from("products").select("*").eq("store_id", storeId).eq("kind", "physical").order("sort_order");
+  const { data: products, error } = await db.from("products").select("*").eq("store_id", storeId).eq("kind", "physical").is("deleted_at", null).order("sort_order");
   if (error) throw new HttpError(503, "Margins are temporarily unavailable.");
   const list = ((products ?? []) as CatalogProduct[]).filter((product) =>
     options.includeStorefronts !== false || !product.storefront_id);
@@ -83,7 +85,7 @@ export async function listMarginRows(now = Date.now(), storeId = STORE_ID, optio
     const delivery = termsFor(product.id, variant.price_amount);
     const { profit, margin } = unitMargin(variant.price_amount, variant.unit_cost, variant.supplier_shipping, deliveryCharged(delivery, variant.supplier_shipping));
     return [{
-      variantId: variant.id, productId: product.id, productName: product.name, productSlug: product.slug, productImage: images.get(product.id) ?? null, sku: variant.sku ?? null, live: product.status === "published",
+      variantId: variant.id, productId: product.id, productName: product.name, productSlug: product.slug, productImage: images.get(product.id) ?? null, sku: variant.sku ?? null, live: product.status === "published", storefrontId: product.storefront_id ?? null,
       label: variantLabel(variant.options ?? {}) || "Default", price: variant.price_amount, currency: product.currency,
       unitCost: variant.unit_cost ?? null, supplierShipping: variant.supplier_shipping ?? null, margin, profit,
       costSource: variant.cost_source ?? null, costUpdatedAt: variant.cost_updated_at ?? null,

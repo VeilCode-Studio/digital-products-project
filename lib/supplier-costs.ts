@@ -157,27 +157,37 @@ export async function refreshSupplierShipping(budgetMs = 240_000, now = new Date
  * "replace", only what was never recorded is filled in, so a cost the owner typed or really paid is left
  * alone; `changed` lists variants now matched to a different supplier option, whose old figures are wrong.
  */
-export async function recordSupplierCosts(storeId: string, productId: unknown, mode: unknown, changed: unknown = [], budgetMs = 40_000) {
+export async function recordSupplierCosts(storeId: string, productId: unknown, mode: unknown, changed: unknown = [], budgetMs = 40_000, start: unknown = 0) {
   const product = typeof productId === "string" ? await getCatalogProduct(productId, storeId) : null;
   if (!product || product.kind !== "physical") throw new HttpError(404, "That product doesn't exist.");
   const db = getSupabase(), started = Date.now(), rematched = new Set(Array.isArray(changed) ? changed.slice(0, 100) : []);
   const { data, error } = await db.from("product_variants").select("*").eq("store_id", storeId).eq("product_id", product.id).eq("active", true).order("position");
   if (error) throw new HttpError(503, "Costs are temporarily unavailable.");
   const printfulRates = new Map<number, number>();
-  let updated = 0, unmatched = 0, remaining = 0;
-  for (const variant of (data ?? []) as ProductVariant[]) {
-    const onlyMissing = mode !== "replace" && !rematched.has(variant.id);
+  const variants = ((data ?? []) as ProductVariant[]).sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
+  const from = Number.isInteger(start) && (start as number) > 0 ? start as number : 0, refresh = mode === "refresh";
+  const usLive = refresh && parseShippingSettings((await getStore(storeId))?.shipping_settings).usLive;
+  let updated = 0, unmatched = 0, remaining = 0, kept = 0, next = 0;
+  for (const [index, variant] of variants.entries()) {
+    if (index < from) continue;
+    const onlyMissing = mode !== "replace" && !refresh && !rematched.has(variant.id);
     const printed = printfulVariantId(variant.supplier_sku), pid = cjPidFromUrl(variant.supplier_url);
-    const needsCost = !printed && (!onlyMissing || variant.unit_cost === null || variant.unit_cost === undefined);
-    const needsShipping = !onlyMissing || variant.supplier_shipping === null || variant.supplier_shipping === undefined;
-    if ((!printed && !pid) || (!needsCost && !needsShipping)) continue;
-    if (Date.now() - started > budgetMs) { remaining += 1; continue; }
+    if (!printed && !pid) continue;
+    // Refreshing leaves what the owner typed, and what a real order cost, as they are.
+    const typed = refresh && variant.cost_source === "manual", keepCost = !printed && (typed || (refresh && variant.cost_source === "order")), keepShipping = typed && !usLive;
+    const hasCost = variant.unit_cost !== null && variant.unit_cost !== undefined, hasShipping = variant.supplier_shipping !== null && variant.supplier_shipping !== undefined;
+    const needsCost = !printed && !((onlyMissing || keepCost) && hasCost), needsShipping = !((onlyMissing || keepShipping) && hasShipping);
+    if (needsCost || needsShipping) {
+      if (Date.now() - started > budgetMs) { if (!remaining) next = index; remaining += 1; continue; }
+    }
+    if ((keepCost && hasCost) || (keepShipping && hasShipping)) kept += 1;
+    if (!needsCost && !needsShipping) continue;
     const now = new Date().toISOString(), changes: Partial<ProductVariant> = {};
     if (printed) {
       if (!printfulRates.has(printed)) printfulRates.set(printed, (await printfulShippingRate(storeId, "US", [{ catalogVariantId: printed, quantity: 1 }])).amount);
       changes.supplier_shipping = printfulRates.get(printed)!;
     } else {
-      const cj = await cjDetails(pid!, mode === "replace" && !updated && !unmatched);
+      const cj = await cjDetails(pid!, (mode === "replace" || refresh) && !from && !updated && !unmatched);
       const match = findCjVariant(cj.variants, variant.supplier_sku);
       if (!match) { unmatched += 1; continue; }
       const quote = needsShipping ? await quoteOne(cj.pid, match, "US") : null;
@@ -190,5 +200,5 @@ export async function recordSupplierCosts(storeId: string, productId: unknown, m
     if (saved.error) throw new HttpError(500, "Could not save the supplier's prices.");
     updated += 1;
   }
-  return { updated, unmatched, remaining };
+  return { updated, unmatched, remaining, ...(refresh ? { kept } : {}), ...(remaining ? { next } : {}) };
 }

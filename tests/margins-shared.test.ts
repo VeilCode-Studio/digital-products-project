@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { MarginRow } from "../lib/margins";
-import { csvOf, filterProducts, groupProducts, overall, statusOf, tabCounts } from "../lib/margins-shared";
+import { csvOf, filterProducts, groupProducts, overall, placeOf, statusOf, storeChoices, tabCounts, updatePlan } from "../lib/margins-shared";
 
 let n = 0;
 const row = (productId: string, name: string, price: number, cost: number | null, extra: Partial<MarginRow> = {}): MarginRow => {
   const profit = cost === null ? null : price - cost;
-  return { variantId: `v${++n}`, productId, productName: name, productSlug: name.toLowerCase(), productImage: null, sku: null, live: true, label: "Default", price, currency: "usd",
+  return { variantId: `v${++n}`, productId, productName: name, productSlug: name.toLowerCase(), productImage: null, sku: null, live: true, storefrontId: null, label: "Default", price, currency: "usd",
     unitCost: cost, supplierShipping: null, margin: profit === null ? null : profit / price, profit, costSource: null, costUpdatedAt: null,
     supplierUrl: null, supplier: null, checkedAt: null, checkDue: false, alert: null, delivery: { paidBy: "own-rate", ownRate: 0 }, ...extra };
 };
@@ -13,6 +13,23 @@ const rows = [
   row("tee", "Classic tee", 2400, 2112), row("tee", "Classic tee", 2400, 1000),   // thin variant 12%, good variant 58%
   row("mug", "Mug", 1600, 1000), row("cap", "Cap", 2000, 2120), row("bag", "Tote bag", 2200, null, { supplier: "aliexpress", checkDue: true }),
 ];
+
+describe("one store at a time", () => {
+  const stores = [{ id: "s1", name: "Morrow" }, { id: "s2", name: "Boundaries" }, { id: "s3", name: "Empty" }];
+  const mixed = [
+    row("dress", "Dress", 3800, 1000, { storefrontId: "s1", supplier: "cj", costSource: "cj" }), row("dress", "Dress", 3800, 1100, { storefrontId: "s1", supplier: "cj", costSource: "manual" }),
+    row("mug", "Mug", 1600, 700, { storefrontId: "s2", supplier: "printful", costSource: "printful" }), row("lamp", "Lamp", 5000, 900),
+  ];
+  it("offers the stores that have products, and no filter when there is only one place", () => {
+    expect(storeChoices(mixed, stores).map((item) => item.name)).toEqual(["Morrow", "Boundaries", "Single-product stores"]);
+    expect(storeChoices(mixed.slice(0, 2), stores)).toEqual([]);
+    expect(mixed.map(placeOf)).toEqual(["s1", "s1", "s2", "standalone"]);
+  });
+  it("plans an update of the products CJ and Printful can price, and counts figures that are the owner's own", () => {
+    expect(updatePlan(groupProducts(mixed))).toEqual({ targets: [{ id: "dress", name: "Dress" }, { id: "mug", name: "Mug" }], variants: 3, cj: 2, skipped: 1, own: 1 });
+    expect(updatePlan(groupProducts([mixed[3]])).targets).toEqual([]);
+  });
+});
 
 describe("margins list", () => {
   const products = groupProducts(rows);

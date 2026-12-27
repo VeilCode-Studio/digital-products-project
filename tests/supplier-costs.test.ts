@@ -18,7 +18,7 @@ const printful = vi.hoisted(() => ({ rate: vi.fn() }));
 vi.mock("../lib/printful", async (original) => ({ ...(await original<typeof import("../lib/printful")>()), printfulShippingRate: (...args: unknown[]) => printful.rate(...args) }));
 import { POST } from "../app/api/admin/suppliers/route";
 import { GET as cron } from "../app/api/cron/supplier-shipping/route";
-import { refreshSupplierShipping } from "../lib/supplier-costs";
+import { recordSupplierCosts, refreshSupplierShipping } from "../lib/supplier-costs";
 import { checkCjPrices, listMarginRows } from "../lib/margins";
 
 const ORIGIN = "https://delivery.example.com", OTHER = "5e46ab45-1909-4087-81f2-1004d7c46689";
@@ -120,6 +120,24 @@ describe("supplier details for any workspace", () => {
     const row = (await listMarginRows(Date.now(), OTHER)).find((entry) => entry.variantId === white.id)!;
     expect(row.delivery.paidBy).toBe("buyer");
     expect(row.profit).toBe(row.price - 700 - (Math.round((row.price + 800) * 0.029) + 30));
+  });
+  it("refreshes everything but the owner's own figures", async () => {
+    const [black, white] = state.product_variants, productId = black.product_id;
+    Object.assign(black, { unit_cost: 450, supplier_shipping: 700, cost_source: "cj" }); Object.assign(white, { unit_cost: 1234, supplier_shipping: 600, cost_source: "order" });
+    expect((await ask({ action: "record-costs", productId, mode: "refresh" })).body).toEqual({ updated: 2, unmatched: 0, remaining: 0, kept: 1 });
+    expect(black).toMatchObject({ unit_cost: 500, supplier_shipping: 800, cost_source: "cj" });
+    expect(white).toMatchObject({ unit_cost: 1234, supplier_shipping: 800, cost_source: "order" });
+    // Typed shipping stays too, where buyers don't pay the live price.
+    state.stores.find((row) => row.id === OTHER)!.shipping_settings = {};
+    Object.assign(white, { supplier_shipping: 600, cost_source: "manual" });
+    expect((await ask({ action: "record-costs", productId, mode: "refresh" })).body).toMatchObject({ updated: 1, kept: 1 });
+    expect(white).toMatchObject({ unit_cost: 1234, supplier_shipping: 600, cost_source: "manual" });
+  });
+  it("carries on from where it ran out of time", async () => {
+    const [black, white] = state.product_variants, productId = black.product_id;
+    expect(await recordSupplierCosts(OTHER, productId, "replace", [], -1)).toEqual({ updated: 0, unmatched: 0, remaining: 2, next: 0 });
+    expect((await ask({ action: "record-costs", productId, mode: "replace", start: 1 })).body).toEqual({ updated: 1, unmatched: 0, remaining: 0 });
+    expect([black.unit_cost, white.unit_cost].filter((cost) => cost !== null)).toHaveLength(1);
   });
   it("never touches another workspace's product", async () => {
     for (const row of [...state.products, ...state.product_variants]) (row as { store_id: string }).store_id = STORE_ID;
