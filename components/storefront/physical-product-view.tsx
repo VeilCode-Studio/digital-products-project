@@ -20,8 +20,8 @@ import type { SiteCollection, SiteProduct } from "@/lib/store-site";
 import { SECTION_LABELS, type Section } from "@/lib/store-page";
 import { StudioBridge } from "./studio-bridge";
 import { ByCountry } from "./delivery";
-import { destinationIn, sectionFor } from "@/lib/shipping-copy";
-import { US_ONLY, type AbroadCountry } from "@/lib/shipping-countries";
+import { destinationIn, LIVE_US, sectionFor } from "@/lib/shipping-copy";
+import { US_ONLY, type ShipCountry } from "@/lib/shipping-countries";
 import "@/app/s/[slug]/storefront.css";
 
 /** Products a Related products section may choose from, and the storefront's collections. */
@@ -91,22 +91,26 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
   const priceLabel = `${variesInPrice ? "from " : ""}${money(lowest, store.product.currency)}`;
   const ctx = { mediaBase: store.mediaBase, productName: store.product.name, currency: store.product.currency, shipping: store.shipping, priceLabel };
   // The page is written for US orders. Where the store also delivers abroad, each section that says something
-  // only true of US delivery gets a version for those countries. The owner's editor and draft show it as written.
+  // only true of US delivery gets a version for those countries. Where the supplier prices US delivery live, typed
+  // US prices and days are left out for US shoppers too. The owner's editor and draft show it all as written.
   const deliversTo = studio || store.product.draft ? US_ONLY : store.delivery ?? US_ONLY;
   const elsewhere = (deliversTo.abroad ?? []).map(({ code }) => ({ code, to: destinationIn(deliversTo, code) }));
+  const liveUs = !!deliversTo.liveUs;
   const localSection = (section: Section) => {
+    const home = liveUs ? sectionFor(section, LIVE_US) : section;
+    const homeCtx = liveUs ? { ...ctx, shipping: [] } : ctx;
     const versions = Object.fromEntries(elsewhere.flatMap(({ code, to }) => {
       const local = sectionFor(section, to);
-      const usRates = section.type === "guarantee" && ctx.shipping.length > 0;
-      if (local && !usRates && JSON.stringify(local) === JSON.stringify(section)) return [];
+      const usRates = section.type === "guarantee" && homeCtx.shipping.length > 0;
+      if (local && !usRates && JSON.stringify(local) === JSON.stringify(home)) return [];
       return [[code, local && <StoreSection section={local} ctx={{ ...ctx, shipping: [] }} />]];
     }));
-    const page = <StoreSection section={section} ctx={ctx} />;
+    const page = home && <StoreSection section={home} ctx={homeCtx} />;
     return Object.keys(versions).length ? <ByCountry storeId={storeId} options={deliversTo} versions={versions}>{page}</ByCountry> : page;
   };
   const hiddenFor = (type: string) => {
     const section = sections.find((item) => item.type === type);
-    return section ? elsewhere.filter(({ to }) => !sectionFor(section, to)).map(({ code }) => code) : [];
+    return section ? [...(liveUs ? [LIVE_US] : []), ...elsewhere.map(({ to }) => to)].filter((to) => !sectionFor(section, to)).map((to) => to.country) : [];
   };
   const has = (type: string) => sections.some((section) => section.type === type);
   const reviews = sections.find((section) => section.type === "reviews");
@@ -117,7 +121,7 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
     has("guarantee") ? { href: `#${sections.find((section) => section.type === "guarantee")!.id}`, label: "Shipping", hiddenFor: hiddenFor("guarantee") } : null,
     rating ? { href: "#reviews", label: "Reviews" } : null,
     has("faq") ? { href: `#${sections.find((section) => section.type === "faq")!.id}`, label: "FAQ", hiddenFor: hiddenFor("faq") } : null,
-  ].filter((item): item is { href: string; label: string; hiddenFor?: AbroadCountry[] } => item !== null);
+  ].filter((item): item is { href: string; label: string; hiddenFor?: ShipCountry[] } => item !== null);
   const canonical = !store.product.draft && !sharedPreview
     ? publicProductUrl({ ...store.product, kind: "physical" })
     : null;

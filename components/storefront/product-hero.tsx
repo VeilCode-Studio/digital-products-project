@@ -18,7 +18,7 @@ import { ProductGoodToKnow, ProductSave } from "../catalog/product-extras";
 import { shipsFree, type FreeShipping } from "@/lib/free-shipping";
 import { inCountry, US_ONLY, type DeliveryOptions } from "@/lib/shipping-countries";
 import { ShipToSelect, useDelivery, useShipTo } from "./delivery";
-import { copyFor, destinationIn, fitsDestination } from "@/lib/shipping-copy";
+import { copyFor, destinationIn, fitsDestination, LIVE_US } from "@/lib/shipping-copy";
 import { arrivalDays, businessDays, type DayRange } from "@/lib/delivery-days";
 
 type Props = {
@@ -147,9 +147,10 @@ export function ProductHero(props: Props) {
     items: !props.draft && variantId ? [{ productId: props.productId, variantId, quantity }] : [],
   });
   const own = [...shipping].sort((a, b) => a.amount - b.amount)[0];
-  // The merchant's own words about US shipping only show to someone buying for the US. A draft shows them all.
+  // The merchant's own words about US shipping only show to someone buying for the US, and give way to a live
+  // US quote. A draft shows them all.
   const shipCountry = useShipTo(props.storeId ?? "", props.draft ? US_ONLY : deliveryOptions);
-  const destination = destinationIn(deliveryOptions, shipCountry);
+  const destination = !props.draft && shipCountry === "US" && props.delivery?.liveUs ? LIVE_US : destinationIn(deliveryOptions, shipCountry);
   const abroad = shipCountry !== "US";
   const badges = props.badges.filter((badge) => fitsDestination(badge, destination));
   const highlights = props.highlights.filter((item) => fitsDestination(item, destination));

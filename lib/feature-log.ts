@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "One delivery price and time on product pages", area: "Sell", added: "2026-12-27", href: "/admin/settings",
+    summary: "When your supplier prices US delivery live, product pages now leave out typed US shipping prices and delivery days, so they can't go stale or disagree with the bag. The live price and dates speak instead. Badges such as Secure checkout, return promises and free shipping over an amount stay, and your text is kept in the editor." },
   { name: "Pick options in the bag offer", area: "Sell", added: "2026-12-27", href: "/admin/site",
     summary: "A bag offer with colours or sizes can now be added without leaving the bag: shoppers choose in the offer itself, the photo and price follow their choice, and sold-out options can't be picked. The bag is tighter in stores with an offer, so the offer and the Check out button are seen together. Sold-out offers hide themselves." },
   { name: "Choose how store search opens", area: "Build", added: "2026-12-27", href: "/admin/site",

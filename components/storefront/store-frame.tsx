@@ -11,10 +11,10 @@ import { metaPixelLoader, pixelLoader } from "@/lib/tiktok-pixel";
 import { CartButton } from "./cart-button";
 import { Countdown } from "@/components/countdown";
 import { ByCountry } from "./delivery";
-import { copyFor, destinationIn } from "@/lib/shipping-copy";
-import type { AbroadCountry, DeliveryOptions } from "@/lib/shipping-countries";
+import { copyFor, destinationIn, LIVE_US } from "@/lib/shipping-copy";
+import type { DeliveryOptions, ShipCountry } from "@/lib/shipping-countries";
 
-type NavItem = { href: string; label: string; /** Countries whose version of the page has no such section. */ hiddenFor?: AbroadCountry[] };
+type NavItem = { href: string; label: string; /** Countries whose version of the page has no such section. */ hiddenFor?: ShipCountry[] };
 
 /**
  * The themed shell shared by a store's page, its policies and its order confirmation: brand header,
@@ -36,14 +36,17 @@ export function StoreFrame({ store, children, nav = [], announcement, shipping, 
   const announcementBar = (text: string) => <p className="st-announcement" data-edit="type:announcement">{countdownEndsAt
     ? <Countdown endsAt={countdownEndsAt} className="st-countdown"><span>{text}</span></Countdown>
     : text}</p>;
-  const inEachCountry = (children: React.ReactNode, versions: Partial<Record<AbroadCountry, React.ReactNode>>) =>
+  const inEachCountry = (children: React.ReactNode, versions: Partial<Record<ShipCountry, React.ReactNode>>) =>
     shipping && Object.keys(versions).length ? <ByCountry {...shipping} versions={versions}>{children}</ByCountry> : children;
   return (
     <div className={`st ${storeFontVariables}`} data-theme={store.brand.look ? "custom" : store.theme} data-dark={(!store.brand.look && THEME_TOKENS[store.theme].dark) || undefined} style={themeVariables(store.theme, store.brand) as React.CSSProperties}>
       {store.product.draft && !sharedPreview && <p className="st-draft" role="note">Draft preview · only you can see this page</p>}
-      {announcement && inEachCountry(announcementBar(announcement), Object.fromEntries((shipping?.options.abroad ?? []).flatMap(({ code }) => {
-        const text = copyFor(announcement, destinationIn(shipping!.options, code));
-        return text === announcement ? [] : [[code, text ? announcementBar(text) : null]];
+      {announcement && inEachCountry(announcementBar(announcement), Object.fromEntries([
+        ...(shipping?.options.liveUs ? [LIVE_US] : []),
+        ...(shipping?.options.abroad ?? []).map(({ code }) => destinationIn(shipping!.options, code)),
+      ].flatMap((to) => {
+        const text = copyFor(announcement, to);
+        return text === announcement ? [] : [[to.country, text ? announcementBar(text) : null]];
       })))}
       <header className="st-header" data-edit="brand">
         <div className="st-shell st-header-inner">

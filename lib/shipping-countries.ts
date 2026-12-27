@@ -45,7 +45,11 @@ export function countryList(codes: ShipCountry[]) {
 }
 
 /** What the storefront needs to know: the countries to offer, and whether delivery has to be priced by a quote. */
-export type DeliveryOptions = { countries: ShipCountry[]; quoted: boolean; quotedUs?: boolean; abroad?: { code: AbroadCountry; free: boolean }[] };
+export type DeliveryOptions = {
+  countries: ShipCountry[]; quoted: boolean; quotedUs?: boolean; abroad?: { code: AbroadCountry; free: boolean }[];
+  /** On a product's own page: its supplier prices US delivery live, so typed US prices and days give way to the quote. */
+  liveUs?: boolean;
+};
 export const US_ONLY: DeliveryOptions = { countries: ["US"], quoted: false };
 export function deliveryOptions(value: unknown): DeliveryOptions {
   const settings = parseShippingSettings(value);
