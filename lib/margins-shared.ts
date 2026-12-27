@@ -88,3 +88,26 @@ export const csvOf = (rows: MarginRow[]) => {
     row.margin === null ? null : (row.margin * 100).toFixed(1), row.supplier ?? "", row.checkedAt?.slice(0, 10) ?? ""].map(cell).join(","));
   return lines.join("\n");
 };
+
+/** Products of no storefront: each has a store page of its own. */
+export const STANDALONE = "standalone";
+export const placeOf = (row: Pick<MarginRow, "storefrontId">) => row.storefrontId ?? STANDALONE;
+
+/** The Store filter's choices: every place that has a product here. A lone place needs no filter. */
+export function storeChoices(rows: MarginRow[], stores: { id: string; name: string }[]) {
+  const used = new Set(rows.map(placeOf));
+  const places = [...stores.filter((store) => used.has(store.id)), ...(used.has(STANDALONE) ? [{ id: STANDALONE, name: "Single-product stores" }] : [])];
+  return places.length > 1 ? places : [];
+}
+
+const fromSupplier = (row: MarginRow) => row.supplier === "cj" || row.supplier === "printful";
+
+/** What "Update all" would do to a list: the products CJ or Printful can price, and the figures they'd leave alone. */
+export function updatePlan(products: MarginProduct[]) {
+  const targets = products.filter((product) => product.rows.some(fromSupplier)), rows = targets.flatMap((product) => product.rows.filter(fromSupplier));
+  return {
+    targets: targets.map(({ id, name }) => ({ id, name })), variants: rows.length, cj: rows.filter((row) => row.supplier === "cj").length,
+    skipped: products.length - targets.length,
+    own: rows.filter((row) => row.supplier === "cj" ? row.unitCost !== null && (row.costSource === "manual" || row.costSource === "order") : row.costSource === "manual" && row.supplierShipping !== null).length,
+  };
+}

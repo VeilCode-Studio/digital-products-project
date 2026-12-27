@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Update a whole store's costs in one go", area: "Sell", added: "2026-12-28", href: "/admin/margins",
+    summary: "Margins has a Store filter that narrows the list, the totals and the export to one store, and an Update all button that fetches the latest CJ costs and shipping, and Printful shipping, for every product listed. You see its progress, can stop it, and can retry anything that failed. Costs you typed or that came from real orders are kept unless you choose to replace them." },
   { name: "Supplier shipping costs refresh every day", area: "Sell", added: "2026-12-28", href: "/admin/margins",
     summary: "What CJ and Printful charge to ship each option of your published products to the US is now updated every morning, and filled in where it was missing, so Margins and your Google and Pinterest product feeds stay current. Unit costs and your prices don't change. A shipping cost you typed yourself is kept, unless your customers pay the supplier's live price." },
   { name: "One delivery price and time on product pages", area: "Sell", added: "2026-12-27", href: "/admin/settings",

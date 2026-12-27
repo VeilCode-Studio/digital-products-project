@@ -17,7 +17,7 @@ export async function POST(req: Request) {
     switch (body.action) {
       case "cj-product": result = { product: await cjDetailsFromLink(body.url, body.fresh) }; break;
       case "cj-shipping": result = await cjQuotes(storeId, body.pid, body.country, body.vids, body.productId); break;
-      case "record-costs": result = await recordSupplierCosts(storeId, body.productId, body.mode, body.changed); break;
+      case "record-costs": result = await recordSupplierCosts(storeId, body.productId, body.mode, body.changed, undefined, body.start); break;
       default: throw new HttpError(400, "Unknown action.");
     }
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
