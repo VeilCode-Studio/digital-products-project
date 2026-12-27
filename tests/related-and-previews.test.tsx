@@ -116,7 +116,7 @@ describe("product pages with related products", () => {
   it("shows the real draft product page in a shared preview link, with a demo bag and draft suggestions", async () => {
     const { storefront } = catalog(false);
     const token = (await createStorefrontPreview(STORE_ID, OWNER_ID, storefront.id)).url.split("/").pop()!;
-    const html = renderToStaticMarkup(await SharedPreview({ params: Promise.resolve({ token, path: ["s", "glow"] }) }));
+    const html = renderToStaticMarkup(await SharedPreview({ params: Promise.resolve({ token, path: ["s", "glow"] }), searchParams: Promise.resolve({}) }));
     expect(html).toContain("st-gallery");
     expect(html).toContain("Add to bag");
     expect(html).not.toContain("only you can see this page");
@@ -150,7 +150,7 @@ describe("product pages with related products", () => {
   it("shows a digital draft's real page in the preview with checkout off", async () => {
     const { storefront, unfinished } = catalog(false);
     const token = (await createStorefrontPreview(STORE_ID, OWNER_ID, storefront.id)).url.split("/").pop()!;
-    const html = renderToStaticMarkup(await SharedPreview({ params: Promise.resolve({ token, path: ["p", unfinished.slug] }) }));
+    const html = renderToStaticMarkup(await SharedPreview({ params: Promise.resolve({ token, path: ["p", unfinished.slug] }), searchParams: Promise.resolve({}) }));
     expect(html).toContain("Checkout is off in this preview");
     expect(html).toContain("How delivery works");
     expect(html).not.toContain('aria-label="Product images"');
@@ -165,7 +165,7 @@ describe("product pages with related products", () => {
     unfinished.showcase_images = [first, second].map(path => ({ path, contentType: "image/png" }));
     signUrl.mockImplementation(async (path: string) => ({ data: { signedUrl: `https://example.supabase.co/${path.split("/").pop()}` }, error: null }));
     const token = (await createStorefrontPreview(STORE_ID, OWNER_ID, storefront.id)).url.split("/").pop()!;
-    const html = renderToStaticMarkup(await SharedPreview({ params: Promise.resolve({ token, path: ["p", unfinished.slug] }) }));
+    const html = renderToStaticMarkup(await SharedPreview({ params: Promise.resolve({ token, path: ["p", unfinished.slug] }), searchParams: Promise.resolve({}) }));
     expect(html).toContain('aria-label="Product images"');
     expect(html).toContain("Checkout is off in this preview");
     expect(html).not.toContain(first);

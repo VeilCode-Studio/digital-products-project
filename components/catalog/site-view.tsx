@@ -34,8 +34,9 @@ import {
   SaveButton,
   SiteCartButton,
   SiteSavedButton,
-  money,
   useSavedItems,
+  priceRange,
+  productPrice,
   useShop,
   useStoreCart,
 } from "./store-cart";
@@ -44,6 +45,8 @@ import { useShipTo } from "@/components/storefront/delivery";
 import { US_ONLY } from "@/lib/shipping-countries";
 import { copyFor, destinationIn } from "@/lib/shipping-copy";
 import { Countdown } from "@/components/countdown";
+import { searchProducts } from "@/lib/product-search";
+import { SearchButton, SearchDialog } from "./site-search";
 import {
   BlockFrame,
   blockAnchor,
@@ -76,9 +79,12 @@ export function SiteFrame({
   mediaUrls = {},
   browsePreview = false,
   current,
+  products,
 }: {
   site: StoreSite;
   base: string;
+  /** What shoppers can search without leaving the page (site.search). */
+  products?: SiteProduct[];
   /** The page the studio is showing. Everywhere else it comes from the address. */
   current?: string;
   children: React.ReactNode;
@@ -86,7 +92,7 @@ export function SiteFrame({
   mediaUrls?: Record<string, string>;
   browsePreview?: boolean;
 }) {
-  const [menu, setMenu] = useState(false);
+  const [menu, setMenu] = useState(false), [searching, setSearching] = useState(false);
   // Read after loading: a shop on its own domain is built under a different address than shoppers see.
   const path = usePathname(), loaded = useSyncExternalStore(noChanges, () => true, () => false);
   const here = current ?? (loaded ? path : null);
@@ -151,9 +157,7 @@ export function SiteFrame({
             </nav>
             <div className="catalog-header-actions">
               {site.mode === "catalog" && (
-                <Link href={`${base}/shop`} className="catalog-icon-button catalog-search-link" aria-label="Search products">
-                  <Search size={20} />
-                </Link>
+                <SearchButton site={site} base={base} onOpen={products ? () => setSearching(true) : null} />
               )}
               <SiteSavedButton />
               <SiteCartButton />
@@ -178,6 +182,7 @@ export function SiteFrame({
           </nav>
           <SocialLinks site={site} />
         </Drawer>
+        {searching && products && <SearchDialog site={site} base={base} products={products} preview={preview} onClose={() => setSearching(false)} />}
         <div className="catalog-content">{children}</div>
         {site.look.footerLayout === "row" ? <RowFooter site={site} base={base} brand={brand} /> : <footer className="catalog-footer" data-edit="basics">
           <div className="catalog-footer-inner">
@@ -283,15 +288,6 @@ function SocialLinks({ site }: { site: StoreSite }) {
   );
 }
 
-const priceRange = (product: SiteProduct) => {
-  const prices = product.variants.length
-    ? product.variants.map((v) => v.price)
-    : product.price != null
-      ? [product.price]
-      : [];
-  return prices.length ? { low: Math.min(...prices), high: Math.max(...prices) } : null;
-};
-
 export function ProductCard({
   product,
   preview = false,
@@ -307,7 +303,6 @@ export function ProductCard({
 }) {
   const cart = useStoreCart(),
     browsePreview = useContext(BrowsePreview);
-  const range = priceRange(product);
   // On hover the card shows the product's next gallery photo, or another option's photo.
   const second =
     product.images?.find((image) => image !== product.image) ??
@@ -389,11 +384,7 @@ export function ProductCard({
           {product.name}
         </Link>
         <span className="catalog-price">
-          {!range
-            ? "Coming soon"
-            : range.low !== range.high
-              ? `From ${money(range.low, product.currency)}`
-              : money(range.low, product.currency)}
+          {productPrice(product)}
         </span>
       </div>
       {product.tagline && <p>{product.tagline}</p>}
@@ -923,16 +914,19 @@ export function SiteShop({
   collection,
   preview = false,
   base = "",
+  initialQuery = "",
 }: {
   site: StoreSite;
   products: SiteProduct[];
   collection?: string;
+  /** What a shopper was searching for when they chose to see every result. */
+  initialQuery?: string;
   preview?: boolean;
   base?: string;
 }) {
   const products = productsForSite(site, suppliedProducts);
   const saved = useSavedItems();
-  const [query, setQuery] = useState(""),
+  const [query, setQuery] = useState(initialQuery),
     [sort, setSort] = useState("featured"),
     [bands, setBands] = useState<string[]>([]),
     [kind, setKind] = useState<"" | "physical" | "digital">(""),
@@ -948,8 +942,8 @@ export function SiteShop({
   const priceOptions = priceBands(scope, currency);
   const kinds = new Set(scope.map((p) => p.kind));
   const order = new Map(site.featuredIds.map((id, i) => [id, i]));
-  const list = scope
-    .filter((p) => `${p.name} ${p.tagline}`.toLowerCase().includes(query.trim().toLowerCase()))
+  // On a collection page its own name would match everything, so names only count on the shop page.
+  const list = searchProducts(scope, query, current ? [] : site.collections)
     .filter((p) => !kind || p.kind === kind)
     .filter((p) => !onlySaved || saved?.has(p.id))
     .filter((p) => {

@@ -5,6 +5,7 @@ import {
   requestSiteProducts as siteProducts,
 } from "@/lib/storefront-request";
 import { SiteShop } from "@/components/catalog/site-view";
+import { shopQuery } from "@/lib/product-search";
 import { STORE_UUID } from "@/lib/storefront-paths";
 import { storefrontMetadata } from "@/lib/storefront-seo";
 export const dynamic = "force-dynamic";
@@ -26,16 +27,21 @@ export async function generateMetadata({
 }
 export default async function Shop({
   params,
+  searchParams,
 }: {
   params: Promise<{ storeId: string }>;
+  searchParams: Promise<{ q?: string | string[] }>;
 }) {
   const { storeId } = await params;
+  const query = shopQuery((await searchParams).q);
   if (!STORE_UUID.test(storeId)) notFound();
   const site = await requestedPublishedSite(storeId);
   if (!site) notFound();
   const base = await siteBaseForRequest(storeId);
   return (
     <SiteShop
+      key={query}
+      initialQuery={query}
       site={site}
       base={base}
       products={await siteProducts(storeId, true, base)}

@@ -268,7 +268,7 @@ it("shares an anonymous draft preview with only member presentation data and rev
     ).status,
   ).toBe(404);
   const html = renderToStaticMarkup(
-    await SharedPreview({ params: Promise.resolve({ token, path: ["shop"] }) }),
+    await SharedPreview({ params: Promise.resolve({ token, path: ["shop"] }), searchParams: Promise.resolve({}) }),
   );
   expect(html).toContain(p.name);
   expect(html).not.toContain(outside.name);
@@ -279,6 +279,7 @@ it("shares an anonymous draft preview with only member presentation data and rev
   await expect(
     SharedPreview({
       params: Promise.resolve({ token, path: ["collections", "unknown"] }),
+      searchParams: Promise.resolve({}),
     }),
   ).rejects.toThrow("Not found");
   expect(await resolveStorefrontPreview("invalid")).toBeNull();

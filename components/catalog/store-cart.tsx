@@ -54,6 +54,22 @@ export const money = (amount: number, currency: string) =>
     amount / 100,
   );
 
+/** The cheapest and dearest option of a product, or null while it has no price. */
+export const priceRange = (product: SiteProduct) => {
+  const prices = product.variants.length
+    ? product.variants.map((v) => v.price)
+    : product.price != null
+      ? [product.price]
+      : [];
+  return prices.length ? { low: Math.min(...prices), high: Math.max(...prices) } : null;
+};
+/** A product's price as shoppers read it: "$24.00", or "From $24.00" when options differ. */
+export function productPrice(product: SiteProduct) {
+  const range = priceRange(product);
+  if (!range) return "Coming soon";
+  return `${range.low !== range.high ? "From " : ""}${money(range.low, product.currency)}`;
+}
+
 function readList<T>(key: string, valid: (value: unknown) => value is T, max: number) {
   try {
     const saved = JSON.parse(localStorage.getItem(key) ?? "[]");

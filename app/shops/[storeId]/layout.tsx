@@ -101,7 +101,7 @@ export default async function ShopLayout({
         freeShipping={site.freeShipping}
         delivery={delivery}
       >
-        <SiteFrame site={site} base={base} mediaUrls={publicSiteMediaUrls(site)}>
+        <SiteFrame site={site} base={base} products={products} mediaUrls={publicSiteMediaUrls(site)}>
           {children}
         </SiteFrame>
         {pinTag && <Script id="pinterest-tag" strategy="afterInteractive">{pinTag}</Script>}

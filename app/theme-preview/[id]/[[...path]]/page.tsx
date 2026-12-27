@@ -92,7 +92,7 @@ export default async function ThemePreview({ params }: Params) {
       </aside>
       <div className="catalog-root" style={siteVariables(site.look) as React.CSSProperties}>
         <StoreCartProvider storeId={`theme-${theme.id}`} base={base} products={products} demo>
-          <SiteFrame site={site} base={base} preview browsePreview mediaUrls={mediaUrls}>
+          <SiteFrame site={site} base={base} products={products} preview browsePreview mediaUrls={mediaUrls}>
             {content}
           </SiteFrame>
         </StoreCartProvider>

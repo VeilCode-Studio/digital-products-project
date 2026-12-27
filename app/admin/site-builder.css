@@ -2490,6 +2490,24 @@ a.template-place-row:hover {
     justify-self: center;
   }
 }
+/* The desktop preview keeps the search box a desktop header shows; the phone preview shows the icon. */
+@container (max-width: 550px) {
+  .builder-preview-stage .catalog-search-box {
+    display: inline-grid;
+    width: 44px;
+    height: 44px;
+    margin-right: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--site-text);
+  }
+  .builder-preview-stage .catalog-search-box svg {
+    width: 20px;
+  }
+  .builder-preview-stage .catalog-search-box span {
+    display: none;
+  }
+}
 
 /* ---------- Video picker (components/catalog/site-video-picker.tsx) ---------- */
 .builder-video-picker video {
@@ -2614,6 +2632,60 @@ a.template-place-row:hover {
 }
 .mini-header[data-mini="minimal"] em {
   grid-column: 3;
+}
+/* search diagrams: i = the page's header line, b = where search opens, em = its search field, u unused */
+.builder-layout-picker .mini-search {
+  display: block;
+  overflow: hidden;
+}
+.mini-search > * {
+  position: absolute;
+}
+.mini-search i {
+  inset: 6px 8px auto;
+  height: 4px;
+  background: #cfd6e6;
+}
+.mini-search b {
+  inset: 13px 8px 0;
+  background: #dde3ef;
+}
+.mini-search em {
+  inset: 16px 12px auto;
+  height: 4px;
+  background: #7f8db0;
+}
+.mini-search u {
+  display: none !important;
+}
+.mini-search:is([data-mini="popup"], [data-mini="top"], [data-mini="side"]) b {
+  background: #fff;
+  box-shadow: 0 2px 7px #1b3a6033;
+}
+.mini-search[data-mini="popup"] b {
+  inset: 10px 26% 6px;
+}
+.mini-search[data-mini="popup"] em {
+  inset: 14px 32% auto;
+}
+.mini-search[data-mini="top"] b {
+  inset: 0 0 13px;
+}
+.mini-search[data-mini="top"] em {
+  inset: 7px 12px auto;
+}
+.mini-search[data-mini="side"] b {
+  inset: 0 0 0 62%;
+}
+.mini-search[data-mini="side"] em {
+  inset: 7px 7px auto 68%;
+}
+.mini-search[data-mini="bar"] i {
+  right: 55%;
+}
+.mini-search[data-mini="bar"] em {
+  inset: 5px 8px auto 55%;
+  height: 7px;
 }
 /* footer diagrams: i = name, b = links, em = fine print, u = huge name */
 .mini-footer {
