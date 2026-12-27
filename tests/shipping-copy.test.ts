@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { copyFor, fitsDestination, sectionFor } from "@/lib/shipping-copy";
+import { copyFor, fitsDestination, LIVE_US, sectionFor } from "@/lib/shipping-copy";
 import { arrivalDays, businessDays, checkoutEstimate } from "@/lib/delivery-days";
 import type { Section } from "@/lib/store-page";
 
@@ -47,6 +47,36 @@ describe("page sections abroad", () => {
     ] } };
     const local = sectionFor(faq, CA);
     expect(local?.type === "faq" && local.data.items.map((item) => item.question)).toEqual(["What is it made of?"]);
+  });
+});
+
+describe("US pages with a live delivery quote", () => {
+  it.each(["US shipping $8.48", "Estimated transit: 7–13 business days", "Free US shipping", "Free shipping on every US order", "Arrives in 5 to 9 days", "3-day delivery", "Shipping from $5"])(
+    "leaves out %s", (text) => { expect(fitsDestination(text, LIVE_US)).toBe(false); });
+  it.each([
+    "Secure checkout", "30-day returns", "Ships in 24 hours", "Free US shipping over $50", "Orders over $50 ship free", "Free returns within 30 days of delivery",
+    "Return within 30 days of delivery", "Tell us within 7 days of delivery", "Free return shipping", "Ships from the US", "Shipping to the United States",
+    "Delivery to Canada takes 8–12 days", "Tracked shipping", "Printed to order", "Free gift wrap", "$5 off your next order", "Battery lasts 7 days",
+  ])("keeps %s", (text) => { expect(fitsDestination(text, LIVE_US)).toBe(true); });
+  const guarantee = (title: string, text: string): Section => ({ id: "g", type: "guarantee", enabled: true, data: { title, text } });
+  it("removes a shipping section that held only an old quote", () => {
+    expect(sectionFor(guarantee("Shipping to the United States", "CJPacket SP Sensitive: $8.48. Estimated transit after dispatch: 7–13 business days. Supplier quote checked 5 December 2026 for the lowest-cost variant; final option and quantity may affect cost. Processing time is additional."), LIVE_US)).toBeNull();
+    expect(sectionFor(guarantee("Shipping", ""), LIVE_US)).toBeNull();
+  });
+  it("keeps the rest of a section, and untouched ones exactly", () => {
+    const mixed = sectionFor(guarantee("Shipping", "We pack by hand. Delivery takes 7–13 days. We process orders in 1–3 business days."), LIVE_US);
+    expect(mixed?.type === "guarantee" && mixed.data.text).toBe("We pack by hand. We process orders in 1–3 business days.");
+    const returns = guarantee("Shipping and returns", "Return it within 30 days of delivery.\nWe refund in 5 days.");
+    expect(sectionFor(returns, LIVE_US)).toEqual(returns);
+  });
+  it("removes only the questions the quote answers", () => {
+    const faq: Section = { id: "f", type: "faq", enabled: true, data: { title: "FAQ", items: [
+      { question: "How long does shipping take?", answer: "7 to 13 business days." },
+      { question: "Can I return it after delivery?", answer: "Yes, within 30 days." },
+      { question: "How long does the battery last?", answer: "Up to 7 days." },
+    ] } };
+    const local = sectionFor(faq, LIVE_US);
+    expect(local?.type === "faq" && local.data.items.map((item) => item.question)).toEqual(["Can I return it after delivery?", "How long does the battery last?"]);
   });
 });
 
