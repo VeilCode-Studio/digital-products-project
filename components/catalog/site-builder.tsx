@@ -135,6 +135,7 @@ export function SiteBuilder({
       ? `/sites/${initial.storefrontId}`
       : `/shops/${storeId}`;
   const members = products.filter((p) => site.productIds.includes(p.id));
+  const offered = members.find((p) => p.id === site.bagOffer?.productId);
   const apps = initial.apps,
     hasApp = (key: AppKey) => apps.includes(key),
     // The preview shows what shoppers will see: settings of apps that aren't installed are left out.
@@ -733,8 +734,16 @@ export function SiteBuilder({
                   </label>
                 )}
                 <p className="builder-hint">
-                  Shoppers see it at the bottom of their bag with a one-tap
-                  Add button. A small, low-priced add-on works best.
+                  {offered?.draft
+                    ? "This product is a draft. Shoppers see the offer once you publish it."
+                    : offered?.soldOut
+                      ? "This product is sold out, so the offer is hidden until it's back in stock."
+                      : offered && offered.kind === "physical" && offered.variants.length > 1
+                        ? "Shoppers see it in their bag, choose from its options right there, then press Add. They never leave the bag."
+                        : offered
+                          ? "Shoppers see it in their bag and add it with one tap."
+                          : "Shoppers see it in their bag. A product without options is added in one tap; one with colours or sizes lets them choose first, without leaving the bag."}{" "}
+                  It isn&apos;t shown once it&apos;s in the bag. A small, low-priced add-on works best.
                 </p>
                   </>
                 ) : (

@@ -18,6 +18,8 @@ import { pinterestCartData, trackPinterest } from "@/components/storefront/pinte
 import { trackAds } from "@/components/storefront/tiktok";
 import { ShipToSelect, useDelivery } from "@/components/storefront/delivery";
 import { businessDays } from "@/lib/delivery-days";
+import { canOffer } from "@/lib/option-picks";
+import { BagOffer } from "./bag-offer";
 import { US_ONLY, type DeliveryOptions } from "@/lib/shipping-countries";
 
 // The shopper's bag and saved items for one storefront. Both live in this browser only (no account
@@ -179,7 +181,10 @@ export function StoreCartProvider({
     [savedOpen, setSavedOpen] = useState(false),
     [pending, setPending] = useState(false),
     [error, setError] = useState(""),
-    [reminder, setReminder] = useState("");
+    [reminder, setReminder] = useState(""),
+    [announce, setAnnounce] = useState("");
+  const lines = useRef<HTMLUListElement>(null),
+    offerAdded = useRef(false);
   const clear = useCallback(() => {
     try {
       localStorage.removeItem(key);
@@ -299,7 +304,16 @@ export function StoreCartProvider({
   const count = items.reduce((n, i) => n + i.quantity, 0);
   // The order bump: one live product the owner chose, until it's in the bag.
   const bump = offer ? live(offer.productId) : undefined;
-  const showBump = !!bump && bump.price != null && !items.some((i) => i.productId === bump.id);
+  const hasOffer = canOffer(bump);
+  const showBump = hasOffer && !items.some((i) => i.productId === bump.id);
+  // Once it's added the offer leaves, so the keyboard moves on to the item that took its place.
+  useEffect(() => {
+    if (!offerAdded.current) return;
+    offerAdded.current = false;
+    const line = lines.current?.querySelector<HTMLElement>("li:last-child");
+    line?.focus({ preventScroll: true });
+    line?.scrollIntoView({ block: "nearest" });
+  }, [items]);
   const hasPhysical = resolved.some((r) => r.product?.kind === "physical");
   // A preview's bag can't check out, and its products may be unpublished, so nothing is quoted there.
   const shipping = useDelivery({
@@ -352,6 +366,22 @@ export function StoreCartProvider({
     const product = live(id);
     return product ? [product] : [];
   });
+  const reminderField = (
+    <label className="catalog-cart-reminder">
+      <span>Email me this bag if I don&apos;t finish <small>(optional)</small></span>
+      <input
+        type="email"
+        autoComplete="email"
+        inputMode="email"
+        placeholder="you@example.com"
+        maxLength={254}
+        value={reminder}
+        onChange={(e) => setReminder(e.target.value)}
+        disabled={pending}
+      />
+      <small>One reminder with a link back to these items, and nothing else.</small>
+    </label>
+  );
   return (
     <ShopContext.Provider value={shop}>
     <Context.Provider
@@ -392,7 +422,7 @@ export function StoreCartProvider({
           open={opened}
           onClose={() => setOpened(false)}
           title={count ? `Your bag (${count})` : "Your bag"}
-          className="catalog-bag-drawer"
+          className={`catalog-bag-drawer${hasOffer ? " has-offer" : ""}`}
           footer={
             items.length > 0 && (
               <>
@@ -432,22 +462,12 @@ export function StoreCartProvider({
                 <small className="catalog-cart-note">
                   {shipping.active ? "Taxes and discount codes are calculated at checkout." : "Shipping, taxes and discount codes are calculated at checkout."}
                 </small>
-                {!demo && (
-                  <label className="catalog-cart-reminder">
-                    <span>Email me this bag if I don&apos;t finish <small>(optional)</small></span>
-                    <input
-                      type="email"
-                      autoComplete="email"
-                      inputMode="email"
-                      placeholder="you@example.com"
-                      maxLength={254}
-                      value={reminder}
-                      onChange={(e) => setReminder(e.target.value)}
-                      disabled={pending}
-                    />
-                    <small>One reminder with a link back to these items, and nothing else.</small>
-                  </label>
-                )}
+                {!demo && (hasOffer ? (
+                  <details className="catalog-cart-reminder-more">
+                    <summary>Email me this bag if I don&apos;t finish</summary>
+                    {reminderField}
+                  </details>
+                ) : reminderField)}
                 {demo && (
                   <p className="catalog-drawer-alert is-info" role="note">
                      Checkout is disabled in this showroom or preview. You can explore the bag without placing an order.
@@ -482,6 +502,7 @@ export function StoreCartProvider({
             )
           }
         >
+          {hasOffer && <p className="catalog-sr" role="status">{announce}</p>}
           {!items.length ? (
             <div className="catalog-drawer-empty">
               <ShoppingBag size={36} strokeWidth={1.4} />
@@ -493,9 +514,9 @@ export function StoreCartProvider({
             </div>
           ) : (
             <>
-            <ul className="catalog-cart-lines">
+            <ul className="catalog-cart-lines" ref={lines}>
               {resolved.map(({ item, index, product, variant, price }) => (
-                <li key={`${item.productId}-${item.variantId}`}>
+                <li key={`${item.productId}-${item.variantId}`} tabIndex={hasOffer ? -1 : undefined}>
                   <a className="catalog-cart-thumb" href={product?.href}>
                     {variant?.image || product?.image ? (
                       <Image src={variant?.image || product!.image!} alt="" width={88} height={110} unoptimized={demo} />
@@ -550,29 +571,21 @@ export function StoreCartProvider({
                 </li>
               ))}
             </ul>
-            {showBump && bump && (
-              <aside className="catalog-bump" aria-label="Add to your order">
-                <span className="catalog-cart-thumb">
-                  {bump.image ? <Image src={bump.image} alt="" width={88} height={110} unoptimized={demo} /> : <ShoppingBag size={22} />}
-                </span>
-                <div>
-                  <small className="catalog-bump-kicker">Add to your order</small>
-                  <strong>{bump.name}</strong>
-                  {offer?.headline && <p>{offer.headline}</p>}
-                  <div className="catalog-bump-row">
-                    <span>{money(bump.variants[0]?.price ?? bump.price!, bump.currency)}</span>
-                    {bump.kind === "physical" && bump.variants.length > 1 ? (
-                      <a className="catalog-text-button is-strong" href={bump.href} data-live="">
-                        Choose options <ArrowRight size={14} />
-                      </a>
-                    ) : (
-                      <button type="button" className="catalog-bump-add" data-live="" onClick={() => add(bump)}>
-                        <Plus size={14} /> Add
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </aside>
+            {showBump && (
+              <BagOffer
+                key={bump.id}
+                product={bump}
+                headline={offer?.headline}
+                storeId={storeId}
+                storefrontId={storefrontId}
+                demo={demo}
+                full={items.length >= 20}
+                onAdd={(variantId) => {
+                  offerAdded.current = true;
+                  setAnnounce(`${bump.name} added to your bag.`);
+                  add(bump, variantId);
+                }}
+              />
             )}
             </>
           )}
