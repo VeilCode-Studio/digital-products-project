@@ -1,6 +1,8 @@
 // Pop-up campaigns: the shapes, templates and rules shared by the dashboard, the storefront and assistants.
 // Pure and client-safe; lib/popups.ts stores and serves them.
 
+import { FREE_SHIPPING_TOKEN } from "./free-shipping";
+
 export const POPUP_LAYOUTS = ["modal", "slide", "fullscreen", "bar"] as const;
 export const POPUP_POSITIONS = ["center", "bottom-right", "bottom-left", "top", "bottom"] as const;
 export const POPUP_THEMES = ["brand", "midnight", "festive", "blush", "cream", "custom"] as const;
@@ -72,6 +74,8 @@ export type PopupCampaign = {
   content: PopupContent;
   rules: PopupRules;
   discount_code: string | null;
+  /** The sale it belongs to (lib/sales.ts), which decides its dates, code and storefront. */
+  sale_id?: string | null;
   views: number;
   clicks: number;
   signups: number;
@@ -89,6 +93,8 @@ export type PublicPopup = {
   rules: PopupRules;
   /** The discount code for a code offer. Never set for an email offer: that code comes back after the sign-up. */
   code: string | null;
+  /** The code is checked in the bag (lib/bag-codes.ts), so it can be put there for the shopper. */
+  bagCode?: boolean;
   imageUrl: string | null;
   product: { name: string; href: string; image: string | null; price: number | null; currency: string } | null;
   buttonHref: string | null;
@@ -155,8 +161,8 @@ export const POPUP_TEMPLATES: PopupTemplate[] = [
     rules: { trigger: "scroll", scrollPercent: 35, frequency: "day" },
   },
   {
-    key: "free_shipping", name: "Free shipping", description: "A slim bar across the top of every page.", campaignName: "Free shipping weekend", days: 3,
-    content: { layout: "bar", position: "top", theme: "brand", heading: "Free shipping on every order this weekend", body: "", offer: "none", buttonLabel: "Shop now", dismissLabel: "" },
+    key: "free_shipping", name: "Free shipping", description: "A slim bar across the top of every page.", campaignName: "Free shipping", days: null,
+    content: { layout: "bar", position: "top", theme: "brand", heading: `Free shipping on ${FREE_SHIPPING_TOKEN}`, body: "", offer: "none", buttonLabel: "Shop now", dismissLabel: "" },
     rules: { trigger: "immediate", frequency: "session" },
   },
   {
@@ -269,6 +275,14 @@ export function normalizeRules(raw: unknown): PopupRules {
     frequency: pick(POPUP_FREQUENCIES, r.frequency, DEFAULT_RULES.frequency),
     devices: pick(POPUP_DEVICES, r.devices, DEFAULT_RULES.devices),
   };
+}
+
+/** Whether a pop-up's words name the store's free-shipping amount. */
+export const namesFreeShipping = (c: Pick<PopupContent, "eyebrow" | "heading" | "body">) => [c.eyebrow, c.heading, c.body].some((part) => part.includes(FREE_SHIPPING_TOKEN));
+/** The words with the store's real free-shipping amount in them. */
+export function withFreeShipping(c: PopupContent, words: string): PopupContent {
+  const fill = (part: string) => part.replaceAll(FREE_SHIPPING_TOKEN, words);
+  return { ...c, eyebrow: fill(c.eyebrow), heading: fill(c.heading), body: fill(c.body) };
 }
 
 /** Problems that keep a campaign from going live (a draft may still be saved with them). */

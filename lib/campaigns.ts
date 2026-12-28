@@ -16,6 +16,8 @@ import { allowanceLeft, deliver, deliverTest, paced } from "./marketing-send";
 import { marketingState } from "./ses";
 import type { EmailSender } from "./email-automations-shared";
 import type { EmailCampaign, Order } from "./database.types";
+import { findSale, saleSaid } from "./sales";
+import { saleState, type Sale } from "./sales-shared";
 import type { Checkout } from "./catalog.types";
 import { inAudience, parseAudience, segmentKey, STANDALONE, type AudienceSummary, type Brand, type Segment } from "./audience-lists";
 import { ORDERS_EMAIL, SUPPORT_EMAIL } from "./platform-email";
@@ -91,7 +93,7 @@ export async function showcaseProducts(ids: string[], storeId: string): Promise<
  * Tags the links that lead to this store (its products, and a button pointing at the same sites) so sales they
  * bring in are credited to the campaign in Analytics (lib/arrival.ts). Links to other sites are left as written.
  */
-export function tagCampaignLinks<T extends Pick<EmailCampaign, "subject" | "button_url">>(campaign: T, products: ShowcaseProduct[]): { campaign: T; products: ShowcaseProduct[] } {
+export function tagCampaignLinks<T extends Pick<EmailCampaign, "subject" | "button_url" | "sale_id">>(campaign: T, products: ShowcaseProduct[]): { campaign: T; products: ShowcaseProduct[] } {
   const name = campaign.subject.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "campaign";
   const hosts = new Set<string>();
   const tagged = (url: string) => {
@@ -103,7 +105,8 @@ export function tagCampaignLinks<T extends Pick<EmailCampaign, "subject" | "butt
   };
   for (const p of products) { try { hosts.add(new URL(p.url).host); } catch { /* not a link */ } }
   try { hosts.add(new URL(getEnv().APP_URL).host); } catch { /* not configured */ }
-  const ownButton = (() => { try { return !!campaign.button_url && hosts.has(new URL(campaign.button_url).host); } catch { return false; } })();
+  // A sale's button always leads to the store's own page.
+  const ownButton = !!campaign.sale_id || (() => { try { return !!campaign.button_url && hosts.has(new URL(campaign.button_url).host); } catch { return false; } })();
   return {
     campaign: ownButton && campaign.button_url ? { ...campaign, button_url: tagged(campaign.button_url) } : campaign,
     products: products.map((p) => ({ ...p, url: tagged(p.url) })),
@@ -322,6 +325,12 @@ export async function saveCampaign(body: Record<string, unknown>, storeId: strin
   if (body.id) {
     const current = await findCampaign(body.id, storeId);
     if (current.status !== "draft") throw new HttpError(409, "This campaign has already been sent, so it can't be edited.");
+    // A sale's email goes to the people of the sale's storefront, with a button to the sale.
+    if (current.sale_id) {
+      fields.audience = { lists: fields.audience?.lists ?? ["digital", "physical", "other"], buyersOnly: fields.audience?.buyersOnly ?? false, brands: current.audience?.brands ?? [] };
+      fields.button_url = current.button_url;
+      if (!fields.button_url) fields.button_label = null;
+    }
     const { data, error } = await db.from("email_campaigns").update({ ...fields, updated_at: new Date().toISOString() })
       .eq("id", current.id).eq("store_id", storeId).eq("status", "draft").select("*").single();
     if (error) throw new HttpError(503, "The draft could not be saved.");
@@ -335,6 +344,7 @@ export async function saveCampaign(body: Record<string, unknown>, storeId: strin
 export async function deleteCampaign(id: unknown, storeId: string) {
   const current = await findCampaign(id, storeId);
   if (current.status !== "draft") throw new HttpError(409, "Sent campaigns are kept as a record.");
+  if (current.sale_id) throw new HttpError(409, "This email belongs to a sale. Untick Email in the sale instead.");
   const { error } = await getSupabase().from("email_campaigns").delete().eq("id", current.id).eq("store_id", storeId).eq("status", "draft");
   if (error) throw new HttpError(503, "The draft could not be deleted.");
 }
@@ -369,6 +379,18 @@ export async function sendTestCampaign(id: unknown, to: unknown, storeId: string
   if (error) throw new HttpError(502, "The test email couldn't be sent. Please try again in a minute.");
 }
 
+/** Why a sale's email can't go out right now: nobody is told about an offer they can't use yet, or any more. */
+export async function campaignSaleBlock(storeId: string, saleId: string | null | undefined) {
+  return saleBlock(await findSale(storeId, saleId));
+}
+function saleBlock(sale: Sale | null) {
+  const state = sale && saleState(sale);
+  if (!sale || state === "Running") return null;
+  if (state === "Draft") return `Start the sale "${sale.name}" first. Until then its code doesn't work.`;
+  if (state === "Scheduled") return `"${sale.name}" hasn't begun yet. Send this once it has, so the code works when people open the email.`;
+  return `"${sale.name}" is over, so this email can't go out any more.`;
+}
+
 /**
  * Sends the campaign to everyone on the audience who hasn't had it yet, up to 1,000 per press. Returns
  * how many went out now, how many have it in total, and how many are still waiting.
@@ -376,6 +398,8 @@ export async function sendTestCampaign(id: unknown, to: unknown, storeId: string
 export async function sendCampaign(id: unknown, storeId: string) {
   const campaign = await findCampaign(id, storeId);
   if (campaign.status === "sent") throw new HttpError(409, "This campaign has already gone out.");
+  const sale = await findSale(storeId, campaign.sale_id), blocked = saleBlock(sale);
+  if (blocked) throw new HttpError(409, blocked);
   const db = getSupabase();
   const [everyone, already] = await Promise.all([
     audience(storeId),
@@ -397,7 +421,7 @@ export async function sendCampaign(id: unknown, storeId: string) {
     throw new HttpError(409, campaign.audience
       ? "Nobody on the lists you chose can receive this yet. Choose another list, or wait for subscribers to confirm."
       : "Nobody can receive this yet. Subscribers appear here once they confirm they want your emails.");
-  await db.from("email_campaigns").update({ status: "sending", recipients: eligible.length, updated_at: new Date().toISOString() }).eq("id", campaign.id).eq("store_id", storeId);
+  await db.from("email_campaigns").update({ status: "sending", recipients: eligible.length, ...(sale && !campaign.sale_facts ? { sale_facts: saleSaid(sale) } : {}), updated_at: new Date().toISOString() }).eq("id", campaign.id).eq("store_id", storeId);
   const showcase = await showcaseProducts(campaign.product_ids ?? [], storeId);
   const linked = tagCampaignLinks(campaign, showcase);
   const products = linked.products;

@@ -28,7 +28,7 @@ export async function assistantPopups(storeId: string) {
     popups: popups.map(describe),
     templates: POPUP_TEMPLATES.map((t) => ({ key: t.key, name: t.name, description: t.description, layout: t.content.layout, offer: t.content.offer })),
     storefronts: storefronts.flatMap((s) => { const site = s.site_published ?? s.site_draft; return site ? [{ id: s.id, name: site.name }] : []; }),
-    discountCodes: codes.map((c) => ({ code: c.code, offer: describeDiscount(c), usable: c.usable, expiresAt: c.expires_at })),
+    discountCodes: codes.filter((c) => !c.sale_id).map((c) => ({ code: c.code, offer: describeDiscount(c), usable: c.usable, expiresAt: c.expires_at })),
     editorUrl: EDITOR_URL,
   };
 }

@@ -38,7 +38,7 @@ export default async function AutomationsPage({ searchParams }: { searchParams: 
       // A shop's emails show its own products.
       products: products.filter((p) => p.status === "published" && (p.storefront_id ?? null) === storefrontId).map((p) => ({ value: p.id, label: p.name })),
       files: products.filter((p) => p.kind === "digital" && p.storage_path && (p.storefront_id ?? null) === storefrontId).map((p) => ({ value: p.id, label: p.name })),
-      codes: codes.filter((c) => c.usable).map((c) => ({ value: c.code, label: `${c.code} · ${describeDiscount(c)}` })),
+      codes: codes.filter((c) => c.usable && c.scope === "all").map((c) => ({ value: c.code, label: `${c.code} · ${describeDiscount(c)}` })),
     };
   } catch (error) { console.error("Email automations unavailable", error instanceof Error ? error.message.slice(0, 200) : ""); }
   return <><NavSection href="/admin/automations" />

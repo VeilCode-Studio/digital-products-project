@@ -4,17 +4,24 @@ import { getSupabase } from "./supabase";
 import { getStripe } from "./stripe";
 import { HttpError } from "./http";
 import { STORE_ID } from "./store-config";
-import { paymentContext, stripeOptions } from "./payment-connections";
+import { paymentContext, stripeLivemode, stripeOptions } from "./payment-connections";
+import { offerLabel, type CodeScope } from "./code-scope";
+import { parseScope } from "./code-targets";
+import { closeCheckouts } from "./bag-codes";
 
-// Discount codes shoppers type at Stripe Checkout (allow_promotion_codes is on for both checkouts).
-// Stripe holds and enforces each code (a coupon plus a promotion code, in whichever account takes
+// Discount codes. One that works on everything is typed at Stripe Checkout (allow_promotion_codes is on). One
+// limited to a storefront, a collection or products is typed in the bag and checked by PodStore instead
+// (lib/bag-codes.ts), and a sale's code follows its sale (lib/sales.ts). For the first kind, Stripe holds and enforces each code (a coupon plus a promotion code, in whichever account takes
 // payments); the discount_codes table remembers them so paid orders can be credited to their code.
 // Free to run: Stripe charges nothing extra for promotion codes.
 
 export type DiscountCode = {
   id: string; store_id: string; code: string; percent_off: number | null; amount_off: number | null; currency: string | null;
   max_redemptions: number | null; expires_at: string | null; active: boolean; label: string | null;
-  stripe_coupon_id: string; stripe_promotion_code_id: string; stripe_account_id: string | null; livemode: boolean;
+  /** What it works on. Everything but "all" is checked by PodStore and has no Stripe ids. */
+  scope: CodeScope; storefront_id: string | null; collection_id: string | null; product_ids: string[];
+  starts_at: string | null; sale_id: string | null;
+  stripe_coupon_id: string | null; stripe_promotion_code_id: string | null; stripe_account_id: string | null; livemode: boolean;
   created_at: string; updated_at: string;
 };
 export type CodeStats = { orders: number; revenue: number; discounted: number; currency: string | null };
@@ -33,15 +40,13 @@ export function codeProblem(code: string) {
   return null;
 }
 
-/** Whether Stripe would still accept the code (active, not expired, uses left). */
-export function codeUsable(code: Pick<DiscountCode, "active" | "expires_at" | "max_redemptions">, orders: number, now = Date.now()) {
-  return code.active && (!code.expires_at || Date.parse(code.expires_at) > now) && (code.max_redemptions === null || orders < code.max_redemptions);
+/** Whether the code would still be accepted (active, started, not expired, uses left). */
+export function codeUsable(code: Pick<DiscountCode, "active" | "expires_at" | "max_redemptions"> & { starts_at?: string | null }, orders: number, now = Date.now()) {
+  return code.active && (!code.starts_at || Date.parse(code.starts_at) <= now) && (!code.expires_at || Date.parse(code.expires_at) > now) && (code.max_redemptions === null || orders < code.max_redemptions);
 }
 
 export function describeDiscount(code: Pick<DiscountCode, "percent_off" | "amount_off" | "currency">) {
-  if (code.percent_off) return `${code.percent_off}% off`;
-  const amount = (code.amount_off ?? 0) / 100;
-  return `${new Intl.NumberFormat("en-US", { style: "currency", currency: (code.currency ?? "usd").toUpperCase(), maximumFractionDigits: amount % 1 ? 2 : 0 }).format(amount)} off`;
+  return offerLabel(code);
 }
 
 export async function listDiscountCodes(storeId = STORE_ID): Promise<DiscountCodeRow[]> {
@@ -70,21 +75,22 @@ export async function listDiscountCodes(storeId = STORE_ID): Promise<DiscountCod
 
 type CreateInput = Record<string, unknown>;
 
+/** `kind` percent or amount, `value` in percent or whole currency units. */
+export function parseOffer(body: CreateInput) {
+  const value = Number(body.value);
+  if (body.kind !== "amount") {
+    if (!Number.isInteger(value) || value < 1 || value > 90) throw new HttpError(400, "Choose a percentage from 1 to 90.");
+    return { percent_off: value, amount_off: null, currency: null };
+  }
+  if (!Number.isFinite(value) || value <= 0 || value > 1000) throw new HttpError(400, "Choose an amount between 0.01 and 1,000.");
+  return { percent_off: null, amount_off: Math.round(value * 100), currency: body.currency === "gbp" ? "gbp" : "usd" };
+}
+
 export async function createDiscountCode(body: CreateInput, storeId = STORE_ID): Promise<DiscountCodeRow> {
   const code = normalizeCode(body.code);
   const problem = codeProblem(code);
   if (problem) throw new HttpError(400, problem);
-  const kind = body.kind === "amount" ? "amount" : "percent";
-  const value = Number(body.value);
-  let percentOff: number | null = null; let amountOff: number | null = null; let currency: string | null = null;
-  if (kind === "percent") {
-    if (!Number.isInteger(value) || value < 1 || value > 90) throw new HttpError(400, "Choose a percentage from 1 to 90.");
-    percentOff = value;
-  } else {
-    if (!Number.isFinite(value) || value <= 0 || value > 1000) throw new HttpError(400, "Choose an amount between 0.01 and 1,000.");
-    amountOff = Math.round(value * 100);
-    currency = body.currency === "gbp" ? "gbp" : "usd";
-  }
+  const { percent_off: percentOff, amount_off: amountOff, currency } = parseOffer(body);
   const maxRedemptions = body.maxRedemptions === null || body.maxRedemptions === undefined || body.maxRedemptions === "" ? null : Number(body.maxRedemptions);
   if (maxRedemptions !== null && (!Number.isInteger(maxRedemptions) || maxRedemptions < 1 || maxRedemptions > 100_000)) throw new HttpError(400, "Uses must be a whole number from 1.");
   let expiresAt: Date | null = null;
@@ -98,6 +104,16 @@ export async function createDiscountCode(body: CreateInput, storeId = STORE_ID):
   const db = getSupabase();
   const { data: taken } = await db.from("discount_codes").select("id").eq("store_id", storeId).eq("code", code).maybeSingle();
   if (taken) throw new HttpError(409, `${code} already exists. Pick another code.`);
+
+  if (body.scope && body.scope !== "all") {
+    const { scope, storefront_id, collection_id, product_ids } = await parseScope(body, storeId);
+    const { data, error } = await db.from("discount_codes").insert({
+      store_id: storeId, code, percent_off: percentOff, amount_off: amountOff, currency, max_redemptions: maxRedemptions,
+      expires_at: expiresAt?.toISOString() ?? null, label, scope, storefront_id, collection_id, product_ids, stripe_coupon_id: null, stripe_promotion_code_id: null, stripe_account_id: null, livemode: stripeLivemode(),
+    }).select("*").single();
+    if (error || !data) throw new HttpError(500, "Could not save the code. Please try again.");
+    return { ...(data as DiscountCode), stats: { orders: 0, revenue: 0, discounted: 0, currency: null }, usable: true };
+  }
 
   const context = await paymentContext(storeId);
   const options = stripeOptions(context);
@@ -143,6 +159,14 @@ async function ownCode(id: unknown, storeId: string) {
 /** Pause or resume a code. Stripe is updated first, so the switch is real before the admin shows it. */
 export async function setDiscountCodeActive(body: CreateInput, storeId = STORE_ID): Promise<DiscountCode> {
   const code = await ownCode(body.id, storeId);
+  if (code.sale_id) throw new HttpError(409, `${code.code} belongs to a sale. Start or stop the sale instead.`);
+  if (!code.stripe_promotion_code_id) {
+    const { data, error } = await getSupabase().from("discount_codes").update({ active: body.active === true, updated_at: new Date().toISOString() })
+      .eq("id", code.id).eq("store_id", storeId).select("*").single();
+    if (error || !data) throw new HttpError(500, "Could not save the change.");
+    if (body.active !== true) await closeCheckouts(storeId, code.code);
+    return data as DiscountCode;
+  }
   if (storeId !== STORE_ID && !code.stripe_account_id) throw new HttpError(409, "This code has no merchant payment account.");
   const active = body.active === true;
   try {
@@ -155,12 +179,13 @@ export async function setDiscountCodeActive(body: CreateInput, storeId = STORE_I
 }
 
 /** What a completed Checkout Session saved, and the store's code for it, for the order record. */
-export async function discountFromSession(session: Pick<Stripe.Checkout.Session, "discounts" | "total_details">, storeId = STORE_ID, accountId: string | null = null) {
+export async function discountFromSession(session: Pick<Stripe.Checkout.Session, "discounts" | "total_details"> & { metadata?: Stripe.Metadata | null }, storeId = STORE_ID, accountId: string | null = null) {
   const amount = session.total_details?.amount_discount ?? 0;
   const promotion = session.discounts?.find((entry) => entry.promotion_code)?.promotion_code;
   const promotionId = typeof promotion === "string" ? promotion : promotion?.id ?? null;
   if (!amount && !promotionId) return { discountCode: null, discountAmount: null };
-  let code: string | null = null;
+  // A code PodStore checked in the bag: named on the checkout it was used for (lib/cart-checkout.ts).
+  let code: string | null = promotionId ? null : session.metadata?.discount_code || null;
   if (promotionId) {
     let query = getSupabase().from("discount_codes").select("code").eq("store_id", storeId).eq("stripe_promotion_code_id", promotionId);
     query = accountId ? query.eq("stripe_account_id", accountId) : query.is("stripe_account_id", null);

@@ -236,6 +236,8 @@ export type Checkout = {
   recovered_at?: string | null;
   /** The short link the shopper arrived through (lib/short-links.ts). */
   link_slug?: string | null;
+  /** The code the bag was priced with, when PodStore checked it (lib/bag-codes.ts). */
+  discount_code?: string | null;
   /** The affiliate whose link the shopper came through (lib/affiliates.ts). */
   affiliate_code?: string | null;
   /** Where the shopper arrived from: link tags, ad click, referring site (lib/arrival.ts). */

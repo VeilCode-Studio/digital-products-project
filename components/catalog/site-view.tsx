@@ -45,6 +45,7 @@ import { useShipTo } from "@/components/storefront/delivery";
 import { US_ONLY } from "@/lib/shipping-countries";
 import { copyFor, destinationIn } from "@/lib/shipping-copy";
 import { Countdown } from "@/components/countdown";
+import type { LiveSale } from "@/lib/sales-shared";
 import { searchProducts } from "@/lib/product-search";
 import { SearchButton, SearchDialog } from "./site-search";
 import {
@@ -71,6 +72,19 @@ const BrowsePreview = createContext(false);
 const noChanges = () => () => {};
 const HELP_LINKS = Object.entries(POLICY_PAGES);
 
+/** The sale until the moment it ends, so a page left open goes back to the store's own announcement by itself. */
+function useSelling(sale: LiveSale | null) {
+  const [over, setOver] = useState<string | null>(null);
+  const endsAt = sale?.endsAt;
+  useEffect(() => {
+    if (!endsAt) return;
+    const check = () => { if (Date.parse(endsAt) <= Date.now()) setOver(endsAt); };
+    const timer = setInterval(check, 1000);
+    return () => clearInterval(timer);
+  }, [endsAt]);
+  return sale && over !== sale.endsAt ? sale : null;
+}
+
 export function SiteFrame({
   site,
   base,
@@ -80,11 +94,14 @@ export function SiteFrame({
   browsePreview = false,
   current,
   products,
+  sale = null,
 }: {
   site: StoreSite;
   base: string;
   /** What shoppers can search without leaving the page (site.search). */
   products?: SiteProduct[];
+  /** The sale running here (lib/sales.ts). Its bars stand in for the store's own until it ends. */
+  sale?: LiveSale | null;
   /** The page the studio is showing. Everywhere else it comes from the address. */
   current?: string;
   children: React.ReactNode;
@@ -99,7 +116,9 @@ export function SiteFrame({
   // An offer for US orders isn't shown to someone who chose another country to deliver to.
   const shop = useShop(), delivery = useStoreCart()?.delivery ?? US_ONLY;
   const shipTo = useShipTo(shop?.storeId ?? "", preview ? US_ONLY : delivery);
-  const announcement = copyFor(site.announcement ?? "", destinationIn(delivery, shipTo));
+  const selling = useSelling(sale);
+  const announcement = copyFor(selling?.announcement ?? site.announcement ?? "", destinationIn(delivery, shipTo));
+  const countdown = selling?.countdown ? { label: selling.countdown, endsAt: selling.endsAt } : site.countdown;
   const logo = site.logoPath
     ? (mediaUrls[siteMediaSrc(site.logoPath)] ?? siteMediaSrc(site.logoPath))
     : null;
@@ -127,10 +146,10 @@ export function SiteFrame({
         {announcement && (
           <div className="catalog-announcement" data-edit="home">{announcement}</div>
         )}
-        {site.countdown && (
+        {countdown && (
           <div data-edit="home">
-            <Countdown endsAt={site.countdown.endsAt} hideWhenEnded className="catalog-countdown">
-              <span>{site.countdown.label || "Sale ends in"}</span>
+            <Countdown key={countdown.endsAt} endsAt={countdown.endsAt} hideWhenEnded className="catalog-countdown">
+              <span>{countdown.label || "Sale ends in"}</span>
             </Countdown>
           </div>
         )}

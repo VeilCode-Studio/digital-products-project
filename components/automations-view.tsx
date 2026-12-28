@@ -394,7 +394,7 @@ export function AutomationsView({ data }: { data: AutomationsData }) {
                 </Fold>
                 <Fold className="wa-extras" title="Add product, discount or download" icon={<Plus size={17} aria-hidden="true" />} open={extrasOpen} onToggle={() => setExtras((all) => ({ ...all, [open.id]: !extrasOpen }))}>
                   <Choice label="Product" value={open.productId} options={data.products} empty="None" onChange={(productId) => edit({ productId })} hint="Shown with its photo and price." />
-                  <Choice label="Discount code" value={open.discountCode} options={data.codes} empty="None" onChange={(discountCode) => edit({ discountCode })} hint={data.codes.length ? undefined : "Create one under Discount codes."} />
+                  <Choice label="Discount code" value={open.discountCode} options={data.codes} empty="None" onChange={(discountCode) => edit({ discountCode })} hint={data.codes.length ? undefined : "Create one that works everywhere under Sales and codes."} />
                   <Choice label="File to download" value={open.fileProductId} options={data.files} empty="None" onChange={(fileProductId) => edit({ fileProductId })} hint={data.files.length ? "Free for these subscribers, through a private link." : "Upload a digital product to give its file away."} />
                 </Fold>
               </div>

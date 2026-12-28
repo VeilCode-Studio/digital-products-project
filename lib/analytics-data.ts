@@ -14,8 +14,9 @@ async function sourceLookups(orders: AnalyticsOrder[], storeId: string): Promise
     for (const row of (data ?? []) as { stripe_session_id: string; affiliate_code: string | null; link_slug: string | null; arrival: unknown }[])
       checkouts.set(row.stripe_session_id, { affiliate_code: row.affiliate_code, link_slug: row.link_slug, arrival: parseArrival(row.arrival) });
   }
-  const { data: popups } = await db.from("popup_campaigns").select("discount_code").eq("store_id", storeId).not("discount_code", "is", null);
-  const popupCodes = new Set(((popups ?? []) as { discount_code: string }[]).map((p) => p.discount_code.toUpperCase()));
+  const { data: popups } = await db.from("popup_campaigns").select("discount_code, sale_id").eq("store_id", storeId).not("discount_code", "is", null);
+  // A sale's code is in its email, link and announcement too, so it doesn't say the pop-up made the sale.
+  const popupCodes = new Set(((popups ?? []) as { discount_code: string; sale_id?: string | null }[]).filter((p) => !p.sale_id).map((p) => p.discount_code.toUpperCase()));
   return { checkouts, popupCodes };
 }
 

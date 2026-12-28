@@ -67,7 +67,7 @@ export async function createShortLink(body: Record<string, unknown>, storeId = S
   const input = linkInput(body), problem = slugProblem(input.slug);
   if (problem) throw new HttpError(400, problem);
   const target = await parseTarget(destinationOf(body), storeId);
-  const row = { ...input, ...target, store_id: storeId };
+  const row = { ...input, ...target, store_id: storeId, ...(body.active === false ? { active: false } : {}) };
   const insert = (on_platform: boolean) => getSupabase().from("short_links").insert({ ...row, on_platform }).select("*").single();
   let { data, error } = await insert(true);
   if (error?.code === "23505") {

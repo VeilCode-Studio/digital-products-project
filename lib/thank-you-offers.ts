@@ -35,8 +35,9 @@ export async function setThankYouCode(codeId: unknown, storeId = STORE_ID) {
   const db = getSupabase();
   let id: string | null = null;
   if (typeof codeId === "string" && codeId) {
-    const { data } = await db.from("discount_codes").select("id").eq("id", codeId).eq("store_id", storeId).maybeSingle();
+    const { data } = await db.from("discount_codes").select("id, scope").eq("id", codeId).eq("store_id", storeId).maybeSingle();
     if (!data) throw new HttpError(400, "Choose one of your codes.");
+    if ((data as { scope?: string }).scope && (data as { scope?: string }).scope !== "all") throw new HttpError(400, "Thank-you pages show in every store, so choose a code that works everywhere.");
     id = codeId;
   }
   const { error } = await db.from("stores").update({ thank_you_code_id: id }).eq("id", storeId);

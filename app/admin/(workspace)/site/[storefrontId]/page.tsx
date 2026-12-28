@@ -3,7 +3,6 @@ import { NavSection } from "@/components/admin-nav";
 import { SiteBuilder } from "@/components/catalog/site-builder";
 import { publicSiteUrl } from "@/lib/site-domains";
 import { loadSiteEditor } from "@/lib/store-sites";
-import { getEnv } from "@/lib/env";
 import { cjLookups } from "@/lib/cj-connections";
 import { featureEnabled } from "@/lib/platform-features";
 import { storeFontVariables } from "@/app/s/[slug]/fonts";

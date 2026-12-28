@@ -13,6 +13,8 @@ export type CartSnapshot = {
   currency: string;
   shippingAmount: number;
   physical: PhysicalSnapshot | null;
+  /** Taken off the goods by a code PodStore checked (lib/bag-codes.ts), in minor units. */
+  discount?: { code: string; amount: number; endsAt: string | null };
   lines: {
     productId: string;
     variantId: string | null;

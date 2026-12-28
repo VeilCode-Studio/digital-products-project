@@ -1,4 +1,3 @@
-import { getEnv } from "@/lib/env";
 import { requireCatalogFeature } from "@/lib/platform-features";
 import { notFound } from "next/navigation";
 import Link from "next/link";

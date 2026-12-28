@@ -20,6 +20,7 @@ import { ShipToSelect, useDelivery } from "@/components/storefront/delivery";
 import { businessDays } from "@/lib/delivery-days";
 import { canOffer } from "@/lib/option-picks";
 import { BagOffer } from "./bag-offer";
+import { BagCodeField, useBagCode } from "./bag-code";
 import { US_ONLY, type DeliveryOptions } from "@/lib/shipping-countries";
 
 // The shopper's bag and saved items for one storefront. Both live in this browser only (no account
@@ -37,6 +38,8 @@ type Cart = {
   freeShipping: FreeShipping | null;
   /** The countries the store delivers to (lib/shipping-countries.ts). */
   delivery: DeliveryOptions;
+  /** Puts a code in the bag, for codes PodStore checks (lib/bag-codes.ts). */
+  applyCode: (code: string) => void;
 };
 type Saved = {
   ids: string[];
@@ -154,6 +157,7 @@ export function StoreCartProvider({
   offer = null,
   freeShipping = null,
   delivery = US_ONLY,
+  codes = false,
   children,
 }: {
   storeId: string;
@@ -168,6 +172,8 @@ export function StoreCartProvider({
   freeShipping?: FreeShipping | null;
   /** The countries the store delivers to, and whether the price has to be quoted. */
   delivery?: DeliveryOptions;
+  /** The storefront has a code of its own to enter here (lib/bag-codes.ts). */
+  codes?: boolean;
   children: React.ReactNode;
 }) {
   const reservation = useRef<{ key: string; id: string } | null>(null);
@@ -315,6 +321,8 @@ export function StoreCartProvider({
     line?.scrollIntoView({ block: "nearest" });
   }, [items]);
   const hasPhysical = resolved.some((r) => r.product?.kind === "physical");
+  const bagCode = useBagCode({ storeId, storefrontId, items, scope, enabled: codes && !demo, ready });
+  const off = currencies.length === 1 ? bagCode.applied?.amount ?? 0 : 0;
   // A preview's bag can't check out, and its products may be unpublished, so nothing is quoted there.
   const shipping = useDelivery({
     storeId, storefrontId, options: delivery,
@@ -325,13 +333,13 @@ export function StoreCartProvider({
   const payable =
     currencies.length === 1 && resolved.every((r) => r.price != null) &&
     (shipping.active ? !!shipping.quote && currencies[0] === "usd" : !hasPhysical)
-      ? total + (shipping.quote?.amount ?? 0)
+      ? total - off + (shipping.quote?.amount ?? 0)
       : null;
   async function checkout() {
     if (demo) return;
     setPending(true);
     setError("");
-    const signature = JSON.stringify(items);
+    const signature = JSON.stringify([items, bagCode.applied?.code ?? null]);
     if (reservation.current?.key !== signature)
       reservation.current = { key: signature, id: crypto.randomUUID() };
     try {
@@ -346,11 +354,16 @@ export function StoreCartProvider({
           items,
           reminderEmail: reminder.trim() || undefined,
           ...(shipping.active && shipping.country ? { country: shipping.country } : {}),
+          ...(bagCode.applied ? { code: bagCode.applied.code } : {}),
         }),
       });
       const result = await response.json();
       if (!response.ok) {
-        if (response.status === 409) reservation.current = null;
+        if (response.status === 409) {
+          reservation.current = null;
+          // The code may have ended since the bag was priced: price it again before the next try.
+          if (bagCode.applied) bagCode.recheck();
+        }
         throw new Error(result.error || "Checkout could not be opened.");
       }
       window.location.assign(result.url);
@@ -392,6 +405,7 @@ export function StoreCartProvider({
         demo,
         freeShipping,
         delivery,
+        applyCode: bagCode.apply,
         addById: (id, variantId, quantity) => {
           const product = products.find((p) => p.id === id);
           if (product) add(product, variantId, quantity);
@@ -440,11 +454,12 @@ export function StoreCartProvider({
                   resolved.some((r) => r.product?.kind === "physical") && (
                     <FreeShippingProgress subtotal={total} goal={freeShipping} />
                   )}
+                {bagCode.enabled && currencies.length === 1 && <BagCodeField state={bagCode} currency={currencies[0]} disabled={pending} />}
                 <div className="catalog-cart-total">
-                  <span>Subtotal</span>
+                  <span>{off ? "Subtotal after code" : "Subtotal"}</span>
                   <strong>
                     {currencies.length === 1
-                      ? money(total, currencies[0])
+                      ? money(total - off, currencies[0])
                       : "Multiple currencies"}
                   </strong>
                 </div>
@@ -460,7 +475,9 @@ export function StoreCartProvider({
                   </div>
                 )}
                 <small className="catalog-cart-note">
-                  {shipping.active ? "Taxes and discount codes are calculated at checkout." : "Shipping, taxes and discount codes are calculated at checkout."}
+                  {bagCode.applied
+                    ? `One code per order. ${shipping.active ? "Taxes are" : "Shipping and taxes are"} calculated at checkout.`
+                    : shipping.active ? "Taxes and discount codes are calculated at checkout." : "Shipping, taxes and discount codes are calculated at checkout."}
                 </small>
                 {!demo && (hasOffer ? (
                   <details className="catalog-cart-reminder-more">
@@ -482,7 +499,8 @@ export function StoreCartProvider({
                     currencies.length !== 1 ||
                     resolved.some((r) => r.price == null) ||
                     // The buyer must see where it's going and what that costs before paying.
-                    (shipping.active && (shipping.loading || !shipping.quote))
+                    (shipping.active && (shipping.loading || !shipping.quote)) ||
+                    bagCode.checking
                   }
                   onClick={checkout}
                 >

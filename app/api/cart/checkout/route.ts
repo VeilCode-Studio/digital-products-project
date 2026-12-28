@@ -36,6 +36,7 @@ export async function POST(req: Request) {
       body.storefrontId,
       reminder,
       body.country,
+      body.code,
     );
     await Promise.all([
       setBagReminder(body.checkoutId, body.storeId, reminder),

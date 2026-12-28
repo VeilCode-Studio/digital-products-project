@@ -3,6 +3,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { PopupView } from "@/components/popup-view";
 import { choosePopup, type PublicPopup } from "@/lib/popups-shared";
+import { useStoreCart } from "@/components/catalog/store-cart";
+import { useShipTo } from "@/components/storefront/delivery";
+import { copyFor, destinationIn } from "@/lib/shipping-copy";
+import { US_ONLY } from "@/lib/shipping-countries";
 
 // Decides which live pop-up (if any) this visitor sees on this page, and when: after a delay, after
 // scrolling, on leaving (exit intent) or straight away. Remembers what was shown in localStorage, so
@@ -22,10 +26,13 @@ function send(storeId: string, popupId: string, action: "view" | "click") {
   void fetch("/api/popups", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, storeId, popupId }) }).catch(() => {});
 }
 
-export function StorefrontPopups({ popups, storeId, storefrontId, base }: { popups: PublicPopup[]; storeId: string; storefrontId: string | null; base: string }) {
+export function StorefrontPopups({ popups: all, storeId, storefrontId, base }: { popups: PublicPopup[]; storeId: string; storefrontId: string | null; base: string }) {
   const pathname = usePathname() ?? "/";
   const [shown, setShown] = useState<PublicPopup | null>(null);
   const [closed, setClosed] = useState<Set<string>>(() => new Set());
+  const cart = useStoreCart(), delivery = cart?.delivery ?? US_ONLY, shipTo = useShipTo(storeId, delivery);
+  // "Free shipping on orders of $50 or more" is a US offer, so a shopper delivering elsewhere isn't shown it.
+  const popups = useMemo(() => { const to = destinationIn(delivery, shipTo); return all.filter((p) => copyFor(p.content.heading, to) === p.content.heading); }, [all, delivery, shipTo]);
   const returning = useRef<boolean | null>(null);
   const productHrefs = useMemo(() => {
     const map: Record<string, string> = {};
@@ -47,7 +54,7 @@ export function StorefrontPopups({ popups, storeId, storefrontId, base }: { popu
     const relativeHrefs = Object.fromEntries(Object.entries(productHrefs).map(([id, href]) => [id, (base && href.startsWith(base) ? href.slice(base.length) : href).replace(/\/+$/, "")]));
     const seen = read<Seen>(localStorage, SEEN_KEY, {});
     const session = read<string[]>(sessionStorage, SESSION_KEY, []);
-    const pick = choosePopup(popups.filter((p) => !closed.has(p.id)), {
+    const pick = choosePopup(popups.filter((p) => !closed.has(p.id) && (!p.endsAt || Date.parse(p.endsAt) > Date.now())), {
       path, mobile: window.matchMedia("(max-width: 768px)").matches, returning: !!returning.current, productHrefs: relativeHrefs,
       seen: (id) => ({ last: seen[id] ?? null, session: session.includes(id) }),
     });
@@ -97,6 +104,7 @@ export function StorefrontPopups({ popups, storeId, storefrontId, base }: { popu
     });
     const data = await res.json().catch(() => null);
     if (!res.ok) throw new Error(data?.error || "Something went wrong. Please try again.");
+    if (shown!.bagCode && typeof data?.code === "string") cart?.applyCode(data.code);
     return (data?.code as string | null) ?? null;
   }
   return <PopupView key={shown.id} popup={shown} onClose={close} onButton={() => send(storeId, shown.id, "click")} onSignup={signup} />;

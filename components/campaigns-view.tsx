@@ -74,12 +74,14 @@ function Reached({ campaign: c }: { campaign: EmailCampaign }) {
 }
 
 /** The Email campaigns page (/admin/campaigns): write an email, check it in your inbox, send it to your list. */
-export function CampaignsView({ campaigns, audience: summary, ownerEmail, products = [], sending = { live: false, ready: [] }, initialProduct }: {
+export function CampaignsView({ campaigns, audience: summary, ownerEmail, products = [], sending = { live: false, ready: [] }, initialProduct, editId }: {
   campaigns: EmailCampaign[]; audience: AudienceSummary; ownerEmail: string | null;
   /** Live products the owner can showcase in an email. */
   products?: PickableProduct[];
   /** Once shops send from their own domains (`live`), the ones that have a working address. */
   sending?: { live: boolean; ready: string[] };
+  /** A draft chosen elsewhere (?edit=), such as a sale's. */
+  editId?: string;
   /** A product chosen elsewhere (?product=): its draft opens, or a new email starts with it showcased. */
   initialProduct?: string;
 }) {
@@ -87,6 +89,8 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
   // With one brand there is nothing to choose between, so the brand row stays out of the way.
   const multiBrand = summary.brands.length > 1;
   const [draft, setDraft] = useState(() => {
+    const wanted = campaigns.find((c) => c.id === editId && c.status === "draft");
+    if (wanted) return draftOf(wanted);
     const product = products.find((p) => p.id === initialProduct);
     if (!product) return blank;
     const waiting = campaigns.find((c) => c.status === "draft" && c.product_ids?.includes(product.id));
@@ -277,7 +281,7 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
       {campaigns.length ? <div className="table-scroll"><table className="sl-table">
         <thead><tr><th>Subject</th><th>To</th><th>Status</th><th>Reached</th><th><span className="sl-sr">Actions</span></th></tr></thead>
         <tbody>{campaigns.map((c) => <tr key={c.id}>
-          <td><strong>{c.subject}</strong><small>Created {when(c.created_at)}</small></td>
+          <td><strong>{c.subject}</strong><small>Created {when(c.created_at)}{c.sale_id && <> · <Link href={`/admin/discounts/sale/${c.sale_id}`}>Part of a sale</Link></>}</small></td>
           <td><span className="campaign-to">{describeAudience(c.audience ?? null, summary.brands)}</span>{c.status === "draft" && <small>{people(audienceCount(summary, c.audience ?? null))} now</small>}</td>
           <td><span className={`campaign-status ${c.status}`}>{STATUS_LABELS[c.status] ?? c.status}</span>{c.status !== "draft" && c.sent_at && <small>{when(c.sent_at)}</small>}</td>
           <td><Reached campaign={c} /></td>

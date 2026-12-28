@@ -28,6 +28,7 @@ import { variantLabel, storefrontMediaBase } from "./storefront";
 import { shipsFree } from "./free-shipping";
 import { inCountry, isShipCountry, parseShippingSettings, settingsFor, shipsTo } from "./shipping-countries";
 import { quoteShipping, type QuoteLine } from "./shipping-quote";
+import { bagCode, checkoutCloses, CODE_RESERVATION, priceCode, type BagCode } from "./bag-codes";
 import type { CartSelection, CartSnapshot } from "./cart-types";
 import type { Checkout, PhysicalSnapshot } from "./catalog.types";
 
@@ -77,6 +78,8 @@ export async function startCartCheckout(
   customerEmail?: string | null,
   /** Where the shopper said it's going (lib/shipping-countries.ts); the United States when unsaid. */
   rawCountry?: unknown,
+  /** A code from the bag's own box (lib/bag-codes.ts). Codes for everything are typed on Stripe's page instead. */
+  rawCode?: unknown,
 ) {
   const { requireFeature } = await import("./platform-features");
   await requireFeature("storefronts");
@@ -97,10 +100,13 @@ export async function startCartCheckout(
   if (!site) throw new HttpError(404, "This storefront is not available.");
   if (site.checkoutEnabled === false) throw new HttpError(409, "This is a showroom. Checkout is disabled.");
   const country = isShipCountry(rawCountry) ? rawCountry : "US";
+  // Checked on every press, so a code that ended or changed since the bag was opened is refused here.
+  const code: BagCode | null = rawCode ? await bagCode(storeId, site, rawCode) : null;
   const items = parseCartItems(rawItems),
     requestHash = createHash("sha256")
       // The country is part of the request: it sets the delivery price and the address Stripe accepts.
-      .update(JSON.stringify({ storefrontId: site.id, items, ...(country === "US" ? {} : { country }) }))
+      .update(JSON.stringify({ storefrontId: site.id, items, ...(country === "US" ? {} : { country }),
+        ...(code ? { code: [code.code, code.percent_off, code.amount_off, code.scope, code.collection_id, code.product_ids, code.endsAt] } : {}) }))
       .digest("hex");
   const context = await paymentContext(storeId),
     options = stripeOptions(context),
@@ -129,6 +135,8 @@ export async function startCartCheckout(
       );
     return existing.url;
   }
+  if (checkout && code && Date.now() - Date.parse(checkout.created_at) > CODE_RESERVATION)
+    throw new HttpError(409, "Your checkout took too long to open. Please try again.");
   if (!checkout) {
     const store = await getStore(storeId),
       db = getSupabase();
@@ -339,6 +347,7 @@ export async function startCartCheckout(
       physical.processingDays = { min: processingMin, max: processingMax };
       snapshot.physical = physical;
     }
+    if (code) snapshot.discount = { code: code.code, amount: priceCode(code, site, snapshot.lines, snapshot.currency), endsAt: code.endsAt };
     if (
       !Number.isSafeInteger(amount) ||
       amount < 50 ||
@@ -369,6 +378,7 @@ export async function startCartCheckout(
       amount,
       currency: snapshot.currency,
       cart_snapshot: snapshot,
+      ...(code ? { discount_code: code.code } : {}),
       payment_connection_id: context.connectionId,
       checkout_origin: new URL(getEnv().APP_URL).origin,
     };
@@ -389,6 +399,13 @@ export async function startCartCheckout(
     // Sales tax and VAT on top of prices, when the owner collects it (lib/tax.ts).
     tax = await checkoutTax(context),
     taxed = tax ? TAX_EXCLUSIVE : {};
+  // The discount is worked out above and given to Stripe as a coupon for this one checkout, named after the code.
+  const coupon = s.discount
+    ? await stripe.coupons.create(
+        { duration: "once", name: s.discount.code, amount_off: s.discount.amount, currency: s.currency, max_redemptions: 1, metadata: { app: "veilcode-cart", store_id: storeId, checkout_id: checkout.id } },
+        { ...options, idempotencyKey: `cart-code-${checkout.id}` },
+      ).catch(() => { throw new HttpError(503, "Your code couldn't be added just now. Please try again."); })
+    : null;
   const session = await createBrandedSession(
     stripe,
     { name: s.brand, ...(site.id ? { icon: { kind: "site" as const, id: site.id, source: siteIconSource(site) } } : {}) },
@@ -434,7 +451,9 @@ export async function startCartCheckout(
             ],
           }
         : {}),
-      allow_promotion_codes: true,
+      ...(coupon
+        ? { discounts: [{ coupon: coupon.id }], expires_at: checkoutCloses(checkout.created_at, s.discount!.endsAt) }
+        : { allow_promotion_codes: true }),
       ...(tax ? { automatic_tax: { enabled: true } } : {}),
       ...(customerEmail ? { customer_email: customerEmail } : {}),
       client_reference_id: checkout.id,
@@ -444,6 +463,7 @@ export async function startCartCheckout(
         store_id: storeId,
         checkout_id: checkout.id,
         product_id: checkout.product_id,
+        ...(s.discount ? { discount_code: s.discount.code } : {}),
       },
       success_url: `${base}/order?ref=${checkout.id}`,
       cancel_url: `${base}/shop`,
@@ -455,5 +475,13 @@ export async function startCartCheckout(
   if (!session.url)
     throw new HttpError(503, "Secure checkout could not be opened.");
   await bindCheckoutSession(checkout.id, session.id, storeId);
+  // The code may have been stopped while this was opening, too late for lib/bag-codes.ts to find and close it.
+  if (s.discount) {
+    try { await bagCode(storeId, site, s.discount.code); }
+    catch (ended) {
+      await stripe.checkout.sessions.expire(session.id, {}, options).catch(() => {});
+      throw ended;
+    }
+  }
   return session.url;
 }

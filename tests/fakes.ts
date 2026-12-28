@@ -102,6 +102,7 @@ export const state = {
   short_links: [] as Row[],
   short_link_clicks: [] as Row[],
   discount_codes: [] as Row[],
+  sales: [] as Row[],
   subscribers: [] as Row[],
   subscriber_storefronts: [] as Row[],
   reviews: [] as Row[],
@@ -289,6 +290,7 @@ function rows(table: string): Row[] {
       "short_links",
       "short_link_clicks",
       "discount_codes",
+      "sales",
       "subscribers",
       "subscriber_storefronts",
       "reviews",
@@ -657,8 +659,18 @@ class Query implements PromiseLike<Result> {
                                   id: randomUUID(),
                                   active: true,
                                   label: null,
+                                  scope: "all",
+                                  storefront_id: null,
+                                  collection_id: null,
+                                  product_ids: [],
+                                  starts_at: null,
+                                  sale_id: null,
                                   updated_at: new Date().toISOString(),
                                 }
+                              : this.table === "popup_campaigns"
+                                ? { id: randomUUID(), views: 0, clicks: 0, signups: 0, status: "draft", sale_id: null }
+                              : this.table === "sales"
+                                ? { id: randomUUID(), link_id: null, started_at: null, stopped_at: null }
                               : this.table === "email_campaigns"
                                 ? {
                                     id: randomUUID(),
@@ -1447,6 +1459,7 @@ export function resetFakes() {
   state.short_links = [];
   state.short_link_clicks = [];
   state.discount_codes = [];
+  state.sales = [];
   state.subscribers = [];
   state.subscriber_storefronts = [];
   state.reviews = [];

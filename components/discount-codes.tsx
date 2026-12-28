@@ -6,6 +6,9 @@ import { Check, Copy, Plus, TicketPercent } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatMoney } from "@/lib/store-config";
 import type { DiscountCodeRow } from "@/lib/discount-codes";
+import type { SaleShop } from "@/lib/sale-shops";
+import { whatIsOnSale, type SaleScope } from "@/lib/sales-shared";
+import Link from "next/link";
 
 const KINDS = [{ value: "percent", label: "Percentage off" }, { value: "amount", label: "Fixed amount off" }];
 const CURRENCIES = [{ value: "usd", label: "USD ($)" }, { value: "gbp", label: "GBP (£)" }];
@@ -36,7 +39,7 @@ async function call(body: Record<string, unknown>) {
 }
 
 /** The Discount codes page (/admin/discounts): make a code for a video or promotion, and see what it earns. */
-export function DiscountCodes({ codes, thankYouCodeId }: { codes: DiscountCodeRow[]; thankYouCodeId: string | null }) {
+export function DiscountCodes({ codes, shops, thankYouCodeId }: { codes: DiscountCodeRow[]; shops: SaleShop[]; thankYouCodeId: string | null }) {
   const router = useRouter();
   const [code, setCode] = useState("");
   const [kind, setKind] = useState("percent");
@@ -45,10 +48,24 @@ export function DiscountCodes({ codes, thankYouCodeId }: { codes: DiscountCodeRo
   const [maxRedemptions, setMaxRedemptions] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [label, setLabel] = useState("");
+  // "all", "storefront:<id>", "collection:<storefront>:<id>" or "product:<storefront>:<id>": one choice, so nothing can disagree.
+  const [worksOn, setWorksOn] = useState("all");
+  const places = [{ value: "all", label: "Everything in every store" }, ...shops.flatMap((shop) => [
+    { value: `storefront:${shop.id}`, label: `Everything in ${shop.name}` },
+    ...shop.collections.map((entry) => ({ value: `collection:${shop.id}:${entry.id}`, label: `${entry.name} collection · ${shop.name}` })),
+    ...shop.products.map((entry) => ({ value: `product:${shop.id}:${entry.id}`, label: `${entry.name} · ${shop.name}` })),
+  ])];
+  const [scope, storefrontId, targetId] = worksOn.split(":");
+  const where = (entry: DiscountCodeRow) => {
+    if (!entry.scope || entry.scope === "all") return "Every product in every store";
+    const shop = shops.find((row) => row.id === entry.storefront_id);
+    const what = whatIsOnSale({ scope: entry.scope as SaleScope, collection_id: entry.collection_id, product_ids: entry.product_ids }, shop?.collections ?? [], shop?.products ?? []);
+    return `${what.replace(/^./, (letter) => letter.toUpperCase())} in ${shop?.name ?? "a storefront"}`;
+  };
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [thankYou, setThankYou] = useState(thankYouCodeId ?? "none");
-  const thankYouItems = [{ value: "none", label: "Don't show a code" }, ...codes.filter((entry) => entry.usable).map((entry) => ({ value: entry.id, label: `${entry.code} (${describe(entry)})` }))];
+  const thankYouItems = [{ value: "none", label: "Don't show a code" }, ...codes.filter((entry) => entry.usable && (entry.scope ?? "all") === "all").map((entry) => ({ value: entry.id, label: `${entry.code} (${describe(entry)})` }))];
   const saveThankYou = async (next: string) => {
     setThankYou(next);
     try {
@@ -69,8 +86,9 @@ export function DiscountCodes({ codes, thankYouCodeId }: { codes: DiscountCodeRo
     if (!normalized || problem || valueProblem) return;
     setPending("create"); setError("");
     try {
-      await call({ action: "create", code: normalized, kind, value: amount, currency, maxRedemptions: maxRedemptions || null, expiresAt: expiresAt || null, label });
-      toast.success(`${normalized} is live`, { description: "Shoppers can type it at checkout now." });
+      await call({ action: "create", code: normalized, kind, value: amount, currency, maxRedemptions: maxRedemptions || null, expiresAt: expiresAt || null, label,
+        scope: scope === "product" ? "products" : scope, ...(scope === "all" ? {} : { storefrontId }), ...(scope === "collection" ? { collectionId: targetId } : scope === "product" ? { productIds: [targetId] } : {}) });
+      toast.success(`${normalized} is live`, { description: scope === "all" ? "Shoppers can type it at checkout now." : "Shoppers type it in the bag, and only there." });
       setCode(""); setLabel(""); setMaxRedemptions(""); setExpiresAt(""); router.refresh();
     } catch (failure) { setError((failure as Error).message); }
     setPending(null);
@@ -91,7 +109,7 @@ export function DiscountCodes({ codes, thankYouCodeId }: { codes: DiscountCodeRo
 
   return <>
     <section className="workspace-panel form-panel sl-create" aria-labelledby="dc-create-title">
-      <div className="sl-create-head"><h2 id="dc-create-title">New discount code</h2><p>Say it in a video or caption. It works on every product, digital and physical, once per order.</p></div>
+      <div className="sl-create-head"><h2 id="dc-create-title">New discount code</h2><p>Say it in a video or caption. One code works per order.</p></div>
       <div className="sl-grid">
         <label className="sl-field">
           <span className="sl-label">Code</span>
@@ -117,6 +135,14 @@ export function DiscountCodes({ codes, thankYouCodeId }: { codes: DiscountCodeRo
             <SelectContent>{CURRENCIES.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
           </Select>
           <small className="sl-hint">Only applies to orders in this currency.</small>
+        </div>}
+        {shops.length > 0 && <div className="sl-field">
+          <span className="sl-label" id="dc-where-label">Works on</span>
+          <Select items={places} value={worksOn} onValueChange={(next) => { if (next !== null) setWorksOn(String(next)); }}>
+            <SelectTrigger aria-labelledby="dc-where-label" className="sl-trigger"><SelectValue /></SelectTrigger>
+            <SelectContent className="sl-choices">{places.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+          </Select>
+          <small className="sl-hint">{scope === "all" ? "Typed on the payment page." : "Typed in that storefront's bag. Your other stores refuse it."}</small>
         </div>}
         <label className="sl-field">
           <span className="sl-label">Total uses <span className="optional">optional</span></span>
@@ -156,17 +182,18 @@ export function DiscountCodes({ codes, thankYouCodeId }: { codes: DiscountCodeRo
             <button type="button" className="sl-copy" onClick={() => copy(entry)} title="Copy code"><span><b>{entry.code}</b></span><Copy size={14} aria-hidden /></button>
             <small>{status(entry)}{entry.label ? ` · ${entry.label}` : ""}{entry.livemode ? "" : " · Test mode"}</small>
           </td>
-          <td><strong>{describe(entry)}</strong><small>{limits(entry)}</small></td>
+          <td><strong>{describe(entry)}</strong><small>{where(entry)} · {limits(entry)}</small></td>
           <td><strong>{entry.stats.orders}</strong><small>{entry.stats.discounted && entry.stats.currency ? `${formatMoney(entry.stats.discounted, entry.stats.currency)} given` : "None yet"}</small></td>
           <td><strong>{entry.stats.orders && entry.stats.currency ? formatMoney(entry.stats.revenue, entry.stats.currency) : "—"}</strong><small>After refunds</small></td>
           <td className="sl-actions">
-            <button type="button" className="button secondary small" onClick={() => toggle(entry)} disabled={pending === entry.id}>{entry.active ? "Pause" : "Turn on"}</button>
+            {entry.sale_id ? <Link className="button secondary small" href={`/admin/discounts/sale/${entry.sale_id}`}>Open its sale</Link>
+              : <button type="button" className="button secondary small" onClick={() => toggle(entry)} disabled={pending === entry.id}>{entry.active ? "Pause" : "Turn on"}</button>}
           </td>
         </tr>)}</tbody>
       </table></div>
         : <div className="empty-state"><TicketPercent size={28} /><h3>Your first code starts here.</h3><p>Pair a code with a short link in each video to see what really sells.</p></div>}
     </section>
 
-    <div className="workspace-note"><Check size={16} /> Stripe checks every code at checkout, so a paused, ended or used-up code is simply refused there. Codes live in the Stripe account taking payments; if you switch accounts, create them again.</div>
+    <div className="workspace-note"><Check size={16} /> Every code is checked again when someone pays, so a paused, ended or used-up code is refused. Codes for every store live in the Stripe account taking payments; if you switch accounts, create those again.</div>
   </>;
 }

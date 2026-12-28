@@ -90,6 +90,10 @@ export type EmailCampaign = {
   product_ids: string[];
   /** Which lists it goes to (lib/audience-lists.ts); null is everyone. */
   audience?: import("./audience-lists").Audience | null;
+  /** The sale this email announces (lib/sales.ts). */
+  sale_id?: string | null;
+  /** What it told people about that sale when it was sent. */
+  sale_facts?: { offer: string; endsAt: string; scope: string } | null;
   status: "draft" | "sending" | "sent";
   recipients: number;
   sent_count: number;
@@ -124,6 +128,8 @@ export type ShortLink = {
   /** With no product: the storefront it opens, or one of its collections. All three empty means the main store. */
   storefront_id: string | null;
   collection_id: string | null;
+  /** The sale it opens while that runs (lib/sales.ts); its storefront the rest of the time. */
+  sale_id?: string | null;
   /** False when another merchant has the word on PodStore's address, so it works on this store's domain only. */
   on_platform: boolean;
   source: "tiktok" | "instagram" | "youtube" | "facebook" | "other";
@@ -264,6 +270,7 @@ export type Database = {
       pinterest_storefronts: { Row: import("./pinterest").PinterestStorefrontRow; Insert: Partial<import("./pinterest").PinterestStorefrontRow> & Pick<import("./pinterest").PinterestStorefrontRow, "storefront_id" | "store_id">; Update: Partial<import("./pinterest").PinterestStorefrontRow>; Relationships: [] };
       pinterest_pins: { Row: import("./pinterest").PinterestPinRow; Insert: Partial<import("./pinterest").PinterestPinRow> & Pick<import("./pinterest").PinterestPinRow, "store_id" | "image_url" | "link" | "content_key">; Update: Partial<import("./pinterest").PinterestPinRow>; Relationships: [] };
       pinterest_events: { Row: import("./pinterest").PinterestEventRow; Insert: Partial<Omit<import("./pinterest").PinterestEventRow, "id">> & Pick<import("./pinterest").PinterestEventRow, "store_id" | "storefront_id" | "event_name" | "event_id">; Update: Partial<import("./pinterest").PinterestEventRow>; Relationships: [] };
+      sales: { Row: import("./sales-shared").Sale; Insert: Partial<import("./sales-shared").Sale> & Pick<import("./sales-shared").Sale, "store_id" | "storefront_id" | "name" | "code" | "starts_at" | "ends_at">; Update: Partial<import("./sales-shared").Sale>; Relationships: [] };
       popup_campaigns: { Row: import("./popups-shared").PopupCampaign; Insert: Partial<import("./popups-shared").PopupCampaign> & {store_id:string;name:string}; Update: Partial<import("./popups-shared").PopupCampaign>; Relationships: [] };
       platform_settings: { Row: {environment:string;key:string;value:unknown;updated_at:string;updated_by:string|null}; Insert: {environment:string;key:string;value:unknown;updated_at?:string;updated_by?:string|null}; Update: {value?:unknown;updated_at?:string;updated_by?:string|null}; Relationships: [] };
       billing_partners: { Row: {email:string;note:string;created_at:string}; Insert: {email:string;note?:string}; Update: {note?:string}; Relationships: [] };
@@ -562,11 +569,7 @@ export type Database = {
       };
       discount_codes: {
         Row: DiscountCode;
-        Insert: Omit<
-          DiscountCode,
-          "id" | "active" | "created_at" | "updated_at"
-        > &
-          Partial<DiscountCode>;
+        Insert: Pick<DiscountCode, "store_id" | "code"> & Partial<DiscountCode>;
         Update: Partial<DiscountCode>;
         Relationships: [];
       };

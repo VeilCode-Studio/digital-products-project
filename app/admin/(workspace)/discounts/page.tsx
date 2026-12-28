@@ -1,25 +1,42 @@
+import Link from "next/link";
+import { Plus } from "lucide-react";
 import { ownerPage } from "@/lib/auth";
 import { workspaceForUser } from "@/lib/workspace";
 import { getStore } from "@/lib/catalog";
 import { listDiscountCodes, type DiscountCodeRow } from "@/lib/discount-codes";
+import { listSales, type SaleRow } from "@/lib/sales";
+import { saleShops, type SaleShop } from "@/lib/sale-shops";
 import { NavSection } from "@/components/admin-nav";
 import { DiscountCodes } from "@/components/discount-codes";
+import { SalesList } from "@/components/sales-list";
+import "../../connections.css";
+import "./sales.css";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Discount codes" };
+export const metadata = { title: "Sales and codes" };
 
-export default async function DiscountsPage() {
+export default async function DiscountsPage({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }) {
   const owner = await ownerPage();
   const { storeId } = await workspaceForUser(owner.id);
-  const store = await getStore(storeId);
-  let codes: DiscountCodeRow[] | null = null;
-  try { codes = await listDiscountCodes(storeId); }
-  catch (error) { console.error("Discount codes unavailable", error instanceof Error ? error.message.slice(0, 200) : ""); }
+  const tab = (await searchParams).tab === "codes" ? "codes" : "sales";
+  let codes: DiscountCodeRow[] | null = null, sales: SaleRow[] | null = null, shops: SaleShop[] = [], thankYouCodeId: string | null = null;
+  try {
+    if (tab === "codes") {
+      const [rows, found, store] = await Promise.all([listDiscountCodes(storeId), saleShops(storeId), getStore(storeId)]);
+      codes = rows; shops = found; thankYouCodeId = store.thank_you_code_id ?? null;
+    } else [sales, shops] = await Promise.all([listSales(storeId), saleShops(storeId)]);
+  } catch (error) { console.error("Sales and codes unavailable", error instanceof Error ? error.message.slice(0, 200) : ""); }
   return <><NavSection href="/admin/discounts" />
     <div className="admin-page-heading">
-      <div><span className="eyebrow">A REASON TO BUY TODAY</span><h1>Discount codes</h1><p>Codes shoppers type at checkout, like TIKTOK10, and the sales each one brings in.</p></div>
+      <div><span className="eyebrow">A REASON TO BUY TODAY</span><h1>Sales and codes</h1><p>Set a sale up once and it starts and stops everywhere together. Or make a code on its own for a video.</p></div>
+      {shops.length > 0 && <Link className="button primary" href="/admin/discounts/sale/new"><Plus size={16} />Run a sale</Link>}
     </div>
-    {codes ? <DiscountCodes codes={codes} thankYouCodeId={store.thank_you_code_id ?? null} />
-      : <section className="workspace-panel workspace-error" role="alert"><span className="eyebrow">TRY AGAIN SHORTLY</span><h1>Discount codes couldn&apos;t load.</h1><p>Reload the page in a moment. If it keeps happening, the discount codes database update may be missing.</p></section>}
+    <nav className="conn-page-tabs" aria-label="Sales and codes">
+      <Link href="/admin/discounts" className={tab === "sales" ? "is-active" : undefined} aria-current={tab === "sales" ? "page" : undefined}>Sales</Link>
+      <Link href="/admin/discounts?tab=codes" className={tab === "codes" ? "is-active" : undefined} aria-current={tab === "codes" ? "page" : undefined}>Discount codes</Link>
+    </nav>
+    {sales ? <SalesList sales={sales} hasStorefront={shops.length > 0} />
+      : codes ? <DiscountCodes codes={codes} shops={shops} thankYouCodeId={thankYouCodeId} />
+      : <section className="workspace-panel workspace-error" role="alert"><span className="eyebrow">TRY AGAIN SHORTLY</span><h1>{tab === "codes" ? "Discount codes" : "Sales"} couldn&apos;t load.</h1><p>Reload the page in a moment.</p></section>}
   </>;
 }

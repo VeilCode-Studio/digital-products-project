@@ -50,6 +50,8 @@ import { searchGoogleCategories } from "../google-taxonomy";
 import { AGE_GROUPS, GENDERS } from "../google-product";
 import { assistantCampaigns, assistantSaveCampaign } from "./campaigns";
 import { assistantPopups, assistantSavePopup } from "./popups";
+import { assistantSales, assistantSaveSale } from "./sales";
+import { SALE_PARTS } from "../sales-shared";
 import { POPUP_DECORATIONS, POPUP_DEVICES, POPUP_FREQUENCIES, POPUP_IMAGE_PLACEMENTS, POPUP_LAYOUTS, POPUP_OFFERS, POPUP_PAGES, POPUP_POSITIONS, POPUP_TEMPLATES, POPUP_THEMES, POPUP_TRIGGERS, POPUP_VISITORS } from "../popups-shared";
 import {
   attachDigitalFile,
@@ -99,6 +101,7 @@ Use these tools to report on the store, research products, and build drafts:
 - Research: search_meta_ads (UK/EU only — for US ads use another Meta Ad Library source and save what you find), search_cj_products and get_cj_product_costs for supplier costs, then save_research_idea. Before building a product from CJ, call get_cj_product_options and give it every size and colour the merchant sells, each with its own CJ SKU; never save a CJ product as one unconfirmed option. Research done anywhere (web, TikTok, Amazon, other tools) belongs on the board too: save it with save_research_idea and keep it current with update_research_idea.
 - Building: create_store (optionally from a research idea), get_store, edit the document, save_store_draft. Add images with import_file (a link, an uploaded file, or pieces via start_file_upload/upload_file_part). Digital products: create_digital_product_draft, update_digital_product_draft, and import_file for the cover and the PDF/ZIP.
 - Google and Pinterest listings: list_google_details shows what each product is missing and what PodStore can already read from it; search_google_categories finds a category; suggest_google_details fills them in for many products. Use only what the product or its supplier states, and ask the merchant who it's for when nothing says so.
+- Sales: list_sales, then save_sale_draft. One sale is one offer, code and end date behind a pop-up, countdown, announcement bar, email and short link in one storefront. Use it whenever a merchant wants a promotion, instead of making those parts one by one. It returns the profit left on each product: report any loss or unknown cost. Drafts only: the merchant starts and stops a sale, and sends its email, in the dashboard.
 - Pop-up campaigns (if the Pop-up campaigns app is installed): list_popups, then save_popup_draft from a template (Black Friday, Christmas, sign-up offer, exit offer, flash sale, new arrivals, free shipping, announcement) with dates, storefronts, a discount code and display rules. Drafts only: the owner goes live from the admin.
 - Email campaigns: list_email_campaigns (with digital/physical list and brand sizes), save_email_campaign_draft (subject, body, lists, brands, optional button, up to 3 published products to showcase). Drafts only: the owner sends from the admin.
 
@@ -910,6 +913,52 @@ export function buildMcpServer(
       },
     },
     (input) => assistantSaveCampaign(input, storeId),
+  );
+
+  tool(
+    "read",
+    "list_sales",
+    {
+      title: "List sales",
+      annotations: read,
+      description:
+        "The workspace's sales with their state (Draft, Scheduled, Running, Ended, Stopped), offer, code, dates and results (views, sign-ups, orders, revenue), plus the storefronts, collections and products to use in save_sale_draft and which parts are available.",
+      input: {},
+    },
+    () => assistantSales(storeId),
+  );
+
+  tool(
+    "build",
+    "save_sale_draft",
+    {
+      title: "Save a sale draft",
+      annotations: write,
+      description:
+        "Drafts a sale in one storefront, or revises a draft by sale_id (only fields you pass change). PodStore writes each part's words from the offer and dates unless you pass texts. The code works only on what the sale covers, only in that storefront. Returns the profit left per product. Never starts a sale or sends its email: the merchant does both in the dashboard.",
+      input: {
+        sale_id: z.string().optional().describe("A draft sale to revise"),
+        storefront_id: z.string().optional().describe("Required for a new sale"),
+        name: z.string().max(60).optional().describe("Only the merchant sees it"),
+        percent_off: z.number().int().min(1).max(90).optional(),
+        amount_off: z.number().min(0.01).max(1000).optional().describe("US dollars off the whole order, instead of percent_off"),
+        scope: z.enum(["storefront", "collection", "products"]).optional(),
+        collection_id: z.string().optional(),
+        product_ids: z.array(z.string()).max(100).optional(),
+        code: z.string().max(24).optional(),
+        starts_at: z.string().optional().describe("ISO 8601; leave out to begin when the merchant starts it"),
+        ends_at: z.string().optional().describe("ISO 8601; required for a new sale"),
+        time_zone: z.string().max(60).optional().describe("The merchant's IANA time zone, used in the words shoppers read"),
+        appears_in: z.array(z.enum(SALE_PARTS)).min(1).optional(),
+        ask_for_email: z.boolean().optional().describe("The pop-up shows the code after an email sign-up"),
+        texts: z.object({
+          announcement: z.string().max(180).optional(), countdown_label: z.string().max(80).optional(),
+          popup_heading: z.string().max(120).optional(), popup_body: z.string().max(400).optional(),
+          email_subject: z.string().max(150).optional(), email_body: z.string().max(10000).optional(),
+        }).optional(),
+      },
+    },
+    (input) => assistantSaveSale(input, storeId),
   );
 
   tool(

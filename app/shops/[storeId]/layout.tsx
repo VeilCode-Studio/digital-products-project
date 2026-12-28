@@ -22,6 +22,9 @@ import { StoreCartProvider } from "@/components/catalog/store-cart";
 import { storeFontVariables } from "@/app/s/[slug]/fonts";
 import { shopperApps } from "@/lib/workspace-apps";
 import { livePopupsFor } from "@/lib/popups";
+import { liveSale, runningSale } from "@/lib/sales";
+import type { Sale } from "@/lib/sales-shared";
+import { hasBagCodes } from "@/lib/bag-codes";
 import { StorefrontPopups } from "@/components/storefront-popups";
 import Script from "next/script";
 import { pinterestForStorefront } from "@/lib/pinterest";
@@ -80,11 +83,14 @@ export default async function ShopLayout({
     return children;
   const baseForShop = siteBaseForRequest(storeId);
   const account = deliveryOptions((await getStore(storeId).catch(() => null))?.shipping_settings);
-  const [base, products, pinterest, pixels] = await Promise.all([
+  const [base, products, pinterest, pixels, sale, codes, apps] = await Promise.all([
     baseForShop,
     baseForShop.then((base) => siteProducts(storeId, true, base)),
     site.id ? pinterestForStorefront(storeId, site.id).catch(() => null) : null,
     site.id && site.checkoutEnabled !== false ? storefrontPixels(storeId, site.id) : null,
+    site.id && site.checkoutEnabled !== false ? runningSale(storeId, site.id) : null,
+    site.id && site.checkoutEnabled !== false ? hasBagCodes(storeId, site.id).catch(() => false) : false,
+    shopperApps(storeId),
   ]);
   const delivery = account.quoted || !products.some((product) => product.quoted) ? account : { ...account, quoted: true };
   const pinTag = pinterest?.tagId && site.checkoutEnabled !== false ? pinterestTagLoader(pinterest.tagId) : "";
@@ -101,22 +107,23 @@ export default async function ShopLayout({
         offer={site.bagOffer}
         freeShipping={site.freeShipping}
         delivery={delivery}
+        codes={codes || !!sale}
       >
-        <SiteFrame site={site} base={base} products={products} mediaUrls={publicSiteMediaUrls(site)}>
+        <SiteFrame site={site} base={base} products={products} mediaUrls={publicSiteMediaUrls(site)} sale={liveSale(sale, apps)}>
           {children}
         </SiteFrame>
         {pinTag && <Script id="pinterest-tag" strategy="afterInteractive">{pinTag}</Script>}
         {pixels?.tiktokPixelId && <Script id="tiktok-pixel" strategy="afterInteractive">{pixelLoader(pixels.tiktokPixelId)}</Script>}
         {pixels?.metaPixelId && <Script id="meta-pixel" strategy="afterInteractive">{metaPixelLoader(pixels.metaPixelId)}</Script>}
-        <Suspense fallback={null}><ShopPopups storeId={storeId} site={site} base={base} products={products} /></Suspense>
+        <Suspense fallback={null}><ShopPopups storeId={storeId} site={site} base={base} products={products} sale={sale} /></Suspense>
       </StoreCartProvider>
     </div>
   );
 }
 
-async function ShopPopups({ storeId, site, base, products }: { storeId: string; site: StoreSite; base: string; products: SiteProduct[] }) {
+async function ShopPopups({ storeId, site, base, products, sale }: { storeId: string; site: StoreSite; base: string; products: SiteProduct[]; sale: Sale | null }) {
   if (!(await shopperApps(storeId)).includes("popups")) return null;
-  const popups = await livePopupsFor(storeId, site, base, products);
+  const popups = await livePopupsFor(storeId, site, base, products, sale);
   return popups.length > 0
     ? <StorefrontPopups popups={popups} storeId={storeId} storefrontId={site.id ?? null} base={base} />
     : null;

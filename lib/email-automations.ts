@@ -32,7 +32,7 @@ type StepContent = Pick<AutomationStep, "subject" | "preview_text" | "body" | "b
 /** What the emails of one workspace can use: live products, files to give away, codes that work. */
 export type Ingredients = {
   products: Map<string, ShowcaseProduct>; files: Map<string, string>;
-  codes: Map<string, { usable: boolean; label: string }>;
+  codes: Map<string, { usable: boolean; label: string; scope?: string }>;
 };
 
 /** Only what these emails mention is looked up, so a plain email costs nothing. */
@@ -48,7 +48,7 @@ export async function ingredients(storeId: string, steps: Pick<StepContent, "pro
   return {
     products: new Map(live.map((p) => [p.id, p])),
     files: new Map(((digital.data ?? []) as CatalogProduct[]).map((p) => [p.id, p.name])),
-    codes: new Map(codes.map((c) => [c.code, { usable: c.usable, label: describeDiscount(c) }])),
+    codes: new Map(codes.map((c) => [c.code, { usable: c.usable, label: describeDiscount(c), scope: c.scope }])),
   };
 }
 
@@ -57,6 +57,7 @@ export function stepProblem(step: StepContent, has: Ingredients): string | null 
   if (step.discount_code) {
     const code = has.codes.get(step.discount_code);
     if (!code) return `The code ${step.discount_code} no longer exists.`;
+    if (code.scope && code.scope !== "all") return `The code ${step.discount_code} only works in one storefront, and this email can go to people from others.`;
     if (!code.usable) return `The code ${step.discount_code} has expired or is switched off.`;
   }
   if ([step.body, step.subject, step.preview_text].some((part) => part?.includes("{code}"))) { if (!step.discount_code) return "It mentions {code}, but no discount code is chosen."; }

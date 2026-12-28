@@ -79,7 +79,7 @@ export const ADMIN_GROUPS = [
       { href: "/admin/channels", label: "Channels", Icon: Crosshair },
       {
         href: "/admin/discounts",
-        label: "Discount codes",
+        label: "Sales and codes",
         Icon: TicketPercent,
       },
       { href: "/admin/campaigns", label: "Email campaigns", Icon: Send },

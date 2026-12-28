@@ -1580,6 +1580,10 @@ export function SiteBuilder({
                     onChange={(e) => change({ announcement: e.target.value })}
                   />
                 </label>
+                <p className="builder-hint">
+                  While a sale is running, its message and countdown show here
+                  instead. Yours come back by themselves when it ends.
+                </p>
                 {site.announcement && (
                   <label className="builder-check">
                     <Checkbox

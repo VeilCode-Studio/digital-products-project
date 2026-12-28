@@ -22,7 +22,7 @@ export default async function AffiliatesPage() {
   catch (error) { console.error("Affiliates unavailable", error instanceof Error ? error.message.slice(0, 200) : ""); }
   // A creator's link opens a storefront or a product; the addresses are the store's own when it has a domain.
   const platform = getEnv().APP_URL.replace(/\/$/, "");
-  const choices = (await linkChoices(storeId, platform).catch((): LinkChoice[] => [])).filter((choice) => choice.group !== "Collections");
+  const choices = (await linkChoices(storeId, platform).catch((): LinkChoice[] => [])).filter((choice) => choice.group !== "Collections" && choice.group !== "Sales");
   const links = Object.fromEntries((affiliates ?? []).map((entry) => {
     const choice = choices.find((item) => item.value === targetValue(entry)) ?? choices.find((item) => item.value === "home");
     return [entry.id, `${choice?.base ?? platform}/via/${entry.code}`];

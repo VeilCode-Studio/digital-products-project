@@ -1,5 +1,6 @@
 "use client";
 import { useId, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import {
   ArrowLeft, Check, Copy, ImagePlus, LoaderCircle, Monitor, MousePointerClick, Pause, Pencil, Play, Plus, RefreshCw, Smartphone, Sparkles, Trash2, Eye, Mail, Receipt,
@@ -16,6 +17,7 @@ import {
   type PopupContent, type PopupRules, type PopupStatus,
 } from "@/lib/popups-shared";
 import type { PopupRow } from "@/lib/popups";
+import { FREE_SHIPPING_TOKEN } from "@/lib/free-shipping";
 
 export type BrandOption = { id: string; name: string; vars: Record<string, string> };
 export type ProductOption = { id: string; name: string; price: number | null; currency: string };
@@ -24,6 +26,8 @@ export type CodeOption = { code: string; label: string; usable: boolean };
 type Draft = {
   id?: string; template: string; name: string; status: PopupStatus; content: PopupContent; rules: PopupRules;
   startsAt: string | null; endsAt: string | null; storefrontIds: string[]; discountCode: string | null; priority: number;
+  /** The sale it belongs to, which decides its offer, dates and storefront. */
+  saleId?: string | null;
 };
 
 const money = (cents: number, currency: string | null) => new Intl.NumberFormat("en", { style: "currency", currency: (currency ?? "usd").toUpperCase() }).format(cents / 100);
@@ -47,7 +51,7 @@ const THEMES: { value: PopupContent["theme"]; label: string }[] = [
 ];
 
 function draftFrom(row: PopupRow): Draft {
-  return { id: row.id, template: row.template, name: row.name, status: row.status, content: row.content, rules: row.rules, startsAt: row.starts_at, endsAt: row.ends_at, storefrontIds: row.storefront_ids, discountCode: row.discount_code, priority: row.priority };
+  return { id: row.id, template: row.template, name: row.name, status: row.status, content: row.content, rules: row.rules, startsAt: row.starts_at, endsAt: row.ends_at, storefrontIds: row.storefront_ids, discountCode: row.discount_code, priority: row.priority, saleId: row.sale_id };
 }
 
 function Field({ label, hint, children, wide, htmlFor }: { label: string; hint?: string; children: React.ReactNode; wide?: boolean; htmlFor?: string }) {
@@ -150,14 +154,18 @@ const nextAt = (days: number, hour: number, minute = 0) => { const d = new Date(
 const endOfWeek = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7)); d.setHours(23, 59, 0, 0); return d; };
 
 /** /admin/popups: start from a template, edit with a live preview, schedule, go live, and see results. */
-export function PopupsAdmin({ initial, brands, products, codes: initialCodes, mediaBase, fontClass, feature }: {
+export function PopupsAdmin({ initial, brands, products, codes: initialCodes, mediaBase, fontClass, feature, editId }: {
   initial: PopupRow[]; brands: BrandOption[]; products: ProductOption[]; codes: CodeOption[]; mediaBase: string; fontClass: string;
+  /** A pop-up chosen elsewhere (?edit=), such as a sale's. */
+  editId?: string;
   /** A product chosen elsewhere (?product=): its unfinished pop-up opens, or a new one starts with it. */
   feature?: { productId: string; storefrontId: string | null };
 }) {
   const [popups, setPopups] = useState(initial);
   const [codes, setCodes] = useState(initialCodes);
   const [draft, setDraft] = useState<Draft | null>(() => {
+    const wanted = initial.find((p) => p.id === editId);
+    if (wanted) return draftFrom(wanted);
     if (!feature) return null;
     const waiting = initial.find((p) => p.status === "draft" && (p.content.productId === feature.productId || p.content.buttonTarget === `product:${feature.productId}`));
     if (waiting) return draftFrom(waiting);
@@ -233,11 +241,11 @@ export function PopupsAdmin({ initial, brands, products, codes: initialCodes, me
                 </dl>
                 <div className="pu-row-actions">
                   <button type="button" className="action-btn is-neutral" onClick={() => setDraft(draftFrom(p))}><Pencil size={14} />Edit</button>
-                  {p.status === "live"
+                  {p.sale_id ? <Link className="action-btn is-neutral" href={`/admin/discounts/sale/${p.sale_id}`}>Open its sale</Link> : <>{p.status === "live"
                     ? <button type="button" className="action-btn is-neutral" disabled={pending === p.id} onClick={() => act(p, { action: "status", status: "paused" }, `${p.name} is paused`)}><Pause size={14} />Pause</button>
                     : <button type="button" className="action-btn is-primary" disabled={pending === p.id} onClick={() => act(p, { action: "status", status: "live" }, `${p.name} is live`)}><Play size={14} />Go live</button>}
                   <button type="button" className="action-btn is-neutral" aria-label={`Duplicate ${p.name}`} title="Duplicate" disabled={pending === p.id} onClick={() => act(p, { action: "duplicate" }, "Copy saved as a draft")}><Copy size={14} /></button>
-                  <button type="button" className="action-btn is-danger" aria-label={`Delete ${p.name}`} title="Delete" disabled={pending === p.id} onClick={() => setConfirmDelete(p)}><Trash2 size={14} /></button>
+                  <button type="button" className="action-btn is-danger" aria-label={`Delete ${p.name}`} title="Delete" disabled={pending === p.id} onClick={() => setConfirmDelete(p)}><Trash2 size={14} /></button></>}
                 </div>
               </article>
             );
@@ -252,7 +260,7 @@ export function PopupsAdmin({ initial, brands, products, codes: initialCodes, me
       <AlertDialogContent className="confirm-dialog">
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {confirmDelete?.name}?</AlertDialogTitle>
-          <AlertDialogDescription>It stops showing straight away and its results are deleted. Its discount code keeps working; pause it in Discount codes if you want it to end too.</AlertDialogDescription>
+          <AlertDialogDescription>It stops showing straight away and its results are deleted. Its discount code keeps working; pause it under Sales and codes if you want it to end too.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Keep it</AlertDialogCancel>
@@ -281,7 +289,8 @@ function PopupEditor({ draft, setDraft, brands, products, codes, setCodes, media
   const isLink = c.buttonTarget.startsWith("https://") || c.buttonTarget.startsWith("/");
 
   const previewPopup = useMemo(() => ({
-    content: c, endsAt: draft.endsAt,
+    // The store's own amount takes its place when shoppers see it.
+    content: { ...c, eyebrow: c.eyebrow.replaceAll(FREE_SHIPPING_TOKEN, "orders of $…"), heading: c.heading.replaceAll(FREE_SHIPPING_TOKEN, "orders of $…"), body: c.body.replaceAll(FREE_SHIPPING_TOKEN, "orders of $…") }, endsAt: draft.endsAt,
     imageUrl: c.imagePath ? mediaBase + c.imagePath : null,
     code: c.offer === "code" ? draft.discountCode ?? "YOURCODE" : c.offer === "email" ? draft.discountCode : null,
     product: product ? { name: product.name, href: "#", image: null, price: product.price, currency: product.currency } : null,
@@ -338,39 +347,40 @@ function PopupEditor({ draft, setDraft, brands, products, codes, setCodes, media
         <button type="button" className="action-btn is-neutral" onClick={() => setDraft(null)}><ArrowLeft size={15} />All pop-ups</button>
         <input className="pu-name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} maxLength={80} aria-label="Campaign name" />
         <div className="pu-editor-actions">
-          <button type="button" className="action-btn is-neutral" disabled={!!saving || !draft.name.trim()} onClick={() => save(false)}>{saving === "draft" ? "Saving…" : draft.status === "live" ? "Save changes" : "Save draft"}</button>
-          {draft.status !== "live" && <button type="button" className="action-btn is-primary" disabled={!!saving || problems.length > 0 || !draft.name.trim()} title={problems[0]} onClick={() => save(true)}><Play size={14} />{saving === "live" ? "Going live…" : "Save & go live"}</button>}
+          <button type="button" className="action-btn is-neutral" disabled={!!saving || !draft.name.trim()} onClick={() => save(false)}>{saving === "draft" ? "Saving…" : draft.status === "live" || draft.saleId ? "Save changes" : "Save draft"}</button>
+          {draft.status !== "live" && !draft.saleId && <button type="button" className="action-btn is-primary" disabled={!!saving || problems.length > 0 || !draft.name.trim()} title={problems[0]} onClick={() => save(true)}><Play size={14} />{saving === "live" ? "Going live…" : "Save & go live"}</button>}
         </div>
       </div>
-      {problems.length > 0 && <p className="pu-problems" role="status">Before it can go live: {problems.join(" ")}</p>}
+      {draft.saleId && <p className="pu-problems is-info" role="note">This pop-up is part of a sale. Change its words and design here; its offer, dates and storefront are set in <Link href={`/admin/discounts/sale/${draft.saleId}`}>the sale</Link>.</p>}
+      {problems.length > 0 && !draft.saleId && <p className="pu-problems" role="status">Before it can go live: {problems.join(" ")}</p>}
 
       <div className="pu-editor-grid">
         <div className="pu-form">
           <fieldset className="pu-section">
             <legend>Words</legend>
             <Field label="Small line above" hint="Optional, like BLACK FRIDAY" htmlFor="pu-eyebrow"><input id="pu-eyebrow" value={c.eyebrow} maxLength={40} onChange={(e) => setC({ eyebrow: e.target.value })} /></Field>
-            <Field label="Heading" htmlFor="pu-heading"><input id="pu-heading" value={c.heading} maxLength={120} onChange={(e) => setC({ heading: e.target.value })} /></Field>
+            <Field label="Heading" hint={[c.eyebrow, c.heading, c.body].some((text) => text.includes(FREE_SHIPPING_TOKEN)) ? `Keep ${FREE_SHIPPING_TOKEN}: each store shows its own free-shipping amount there, like “orders of $50 or more”.` : undefined} htmlFor="pu-heading"><input id="pu-heading" value={c.heading} maxLength={120} onChange={(e) => setC({ heading: e.target.value })} /></Field>
             {c.layout !== "bar" && <Field label="Text" wide htmlFor="pu-body"><textarea id="pu-body" rows={3} value={c.body} maxLength={400} onChange={(e) => setC({ body: e.target.value })} /></Field>}
             <Field label="Button" hint="Leave empty for no button" htmlFor="pu-button"><input id="pu-button" value={c.buttonLabel} maxLength={40} onChange={(e) => setC({ buttonLabel: e.target.value })} /></Field>
             {c.layout !== "bar" && <Field label="Close link" hint="Optional, like “No thanks”" htmlFor="pu-dismiss"><input id="pu-dismiss" value={c.dismissLabel} maxLength={40} onChange={(e) => setC({ dismissLabel: e.target.value })} /></Field>}
-            {c.offer !== "email" && (
+            {c.offer !== "email" && !draft.saleId && (
               <Choice label="Button goes to" value={isLink ? "link" : c.buttonTarget} onChange={(v) => setC({ buttonTarget: v === "link" ? "https://" : v })} options={[
                 { value: "shop", label: "The shop" }, { value: "home", label: "Home page" },
                 ...products.map((p) => ({ value: `product:${p.id}`, label: `Product: ${p.name}` })),
                 { value: "link", label: "A link…" },
               ]} />
             )}
-            {c.offer !== "email" && isLink && (
+            {c.offer !== "email" && isLink && !draft.saleId && (
               <Field label="Link" hint="https://… or a storefront page like /collections/sale" htmlFor="pu-link"><input id="pu-link" value={c.buttonTarget} onChange={(e) => setC({ buttonTarget: e.target.value })} /></Field>
             )}
           </fieldset>
 
           <fieldset className="pu-section">
             <legend>Offer</legend>
-            <Segmented label="What it offers" value={c.offer} onChange={(offer) => setC({ offer })} options={[
+            {!draft.saleId && <Segmented label="What it offers" value={c.offer} onChange={(offer) => setC({ offer })} options={[
               { value: "none", label: "No offer", hint: "Just the message" }, { value: "code", label: "Show a code", hint: "With a copy button" }, { value: "email", label: "Code for an email", hint: "Grows your list" },
-            ]} />
-            {c.offer !== "none" && (
+            ]} />}
+            {c.offer !== "none" && !draft.saleId && (
               <div className="pu-field is-wide pu-code-pick">
                 <Choice label="Discount code" wide value={draft.discountCode ?? ""} onChange={(v) => setDraft({ ...draft, discountCode: v || null })}
                   hint={c.offer === "email" ? "Shown after they sign up. Choose “No code” to just collect emails." : "Shoppers copy it and enter it at checkout."}
@@ -435,7 +445,7 @@ function PopupEditor({ draft, setDraft, brands, products, codes, setCodes, media
             )}
           </fieldset>
 
-          <fieldset className="pu-section">
+          {!draft.saleId && <fieldset className="pu-section">
             <legend>Dates and storefronts</legend>
             <Field label="Starts" hint="Empty starts as soon as it's live.">
               <DateTimeField label="Starts" placeholder="As soon as it's live" value={draft.startsAt} onChange={(startsAt) => setDraft({ ...draft, startsAt })} defaultTime={{ hour: 9, minute: 0 }}
@@ -461,7 +471,7 @@ function PopupEditor({ draft, setDraft, brands, products, codes, setCodes, media
             <Field label="Priority" hint="When two pop-ups fit the same page, the higher number shows (0–100)." htmlFor="pu-priority" wide>
               <input id="pu-priority" className="pu-short" type="number" min={0} max={100} value={draft.priority} onChange={(e) => setDraft({ ...draft, priority: Math.max(0, Math.min(100, Number(e.target.value) || 0)) })} />
             </Field>
-          </fieldset>
+          </fieldset>}
 
           <fieldset className="pu-section">
             <legend>Who sees it, and when</legend>

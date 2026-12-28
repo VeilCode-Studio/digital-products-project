@@ -3,11 +3,17 @@ import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
 import { storefrontMediaBase } from "./storefront";
 import { listStorefronts } from "./storefronts";
-import { normalizeCode } from "./discount-codes";
+import { normalizeCode, type DiscountCode } from "./discount-codes";
 import { siteLink, type SiteProduct, type StoreSite } from "./store-site";
 import { subscribeNewsletter } from "./subscribers";
+import { getStore } from "./catalog";
+import { freeShippingWords } from "./free-shipping";
+import { parseShippingSettings, shipsTo } from "./shipping-countries";
+import { installedApps } from "./workspace-apps";
+import { findSale, runningSale } from "./sales";
+import { saleRunning, type Sale } from "./sales-shared";
 import {
-  campaignRunning, fromTemplate, liveProblems, normalizeContent, normalizeRules, templateFor,
+  campaignRunning, fromTemplate, liveProblems, normalizeContent, namesFreeShipping, normalizeRules, templateFor, withFreeShipping,
   type PopupCampaign, type PublicPopup,
 } from "./popups-shared";
 
@@ -70,11 +76,32 @@ async function checkStorefronts(raw: unknown, storeId: string) {
   return ids;
 }
 
+/** What only the server can see before a pop-up goes live: its code's own limits and end, and the store's real free-shipping amount. */
+async function liveChecks(popup: Pick<PopupCampaign, "content" | "discount_code" | "storefront_ids">, storeId: string): Promise<string | null> {
+  if (popup.discount_code && popup.content.offer !== "none") {
+    const { data } = await getSupabase().from("discount_codes").select("*").eq("store_id", storeId).eq("code", popup.discount_code).maybeSingle();
+    const code = data as DiscountCode | null;
+    if (!code) return `${popup.discount_code} isn't one of your discount codes any more. Pick another.`;
+    if (code.sale_id) return `${code.code} belongs to a sale, which has its own pop-up. Pick another code.`;
+    if (code.scope !== "all" && (popup.storefront_ids.length !== 1 || popup.storefront_ids[0] !== code.storefront_id))
+      return `${code.code} only works in one storefront. Show this pop-up on that storefront only.`;
+    if (popup.content.countdown && !code.expires_at) return `${code.code} has no end date, so a countdown wouldn't be true. Pick a code that ends, turn the countdown off, or run a sale, which ends everything together.`;
+  }
+  if (namesFreeShipping(popup.content)) {
+    const [store, apps, fronts] = await Promise.all([getStore(storeId), installedApps(storeId), listStorefronts(storeId)]);
+    const settings = parseShippingSettings(store.shipping_settings);
+    const shown = fronts.filter((row) => row.site_published && (!popup.storefront_ids.length || popup.storefront_ids.includes(row.id)));
+    if (!shown.some((row) => freeShippingWords(apps.includes("free_shipping") ? row.site_published!.freeShipping : null, !!settings.usFree, false)))
+      return "This store has no free-shipping amount yet. Set one in the storefront editor under Free shipping, then turn this on.";
+  }
+  return null;
+}
+
 async function checkCode(raw: unknown, storeId: string) {
   if (raw === null || raw === undefined || raw === "") return null;
   const code = normalizeCode(raw);
   const { data } = await getSupabase().from("discount_codes").select("code").eq("store_id", storeId).eq("code", code).maybeSingle();
-  if (!data) throw new HttpError(400, `${code || "That code"} isn't one of your discount codes. Create it in Discount codes, or pick another.`);
+  if (!data) throw new HttpError(400, `${code || "That code"} isn't one of your discount codes. Create it under Sales and codes, or pick another.`);
   return code;
 }
 
@@ -90,6 +117,9 @@ export async function savePopup(body: PopupInput, storeId: string, by: "owner" |
     const { count } = await table().select("id", { count: "exact", head: true }).eq("store_id", storeId);
     if ((count ?? 0) >= MAX_CAMPAIGNS) throw new HttpError(409, `You have ${MAX_CAMPAIGNS} pop-ups. Delete old ones to add more.`);
   }
+  // A sale decides these; its pop-up only changes in design here.
+  if (existing?.sale_id) body = { ...body, startsAt: undefined, endsAt: undefined, storefrontIds: undefined, discountCode: undefined, priority: undefined,
+    ...(body.content ? { content: { ...(body.content as object), offer: existing.content.offer, buttonTarget: existing.content.buttonTarget } } : {}) };
   const base = existing ?? (() => {
     const t = fromTemplate(typeof body.template === "string" ? body.template : "custom");
     return { name: t.name, template: t.template, content: t.content, rules: t.rules, starts_at: t.startsAt, ends_at: t.endsAt, storefront_ids: [], priority: 0, discount_code: null };
@@ -107,6 +137,8 @@ export async function savePopup(body: PopupInput, storeId: string, by: "owner" |
 
   if (existing) {
     const problems = existing.status === "live" ? liveProblems({ ...fields }) : [];
+    const unseen = existing.status === "live" && !existing.sale_id && !problems.length ? await liveChecks(fields, storeId) : null;
+    if (unseen) problems.push(unseen);
     const { data, error } = await table().update({ ...fields, ...(problems.length ? { status: "paused" as const } : {}) })
       .eq("id", existing.id).eq("store_id", storeId).select("*").single();
     if (error || !data) throw new HttpError(500, "The pop-up couldn't be saved. Please try again.");
@@ -122,9 +154,10 @@ export async function savePopup(body: PopupInput, storeId: string, by: "owner" |
 export async function setPopupStatus(id: unknown, status: unknown, storeId: string) {
   if (status !== "live" && status !== "paused") throw new HttpError(400, "Choose live or paused.");
   const popup = await ownPopup(id, storeId);
+  if (popup.sale_id) throw new HttpError(409, "This pop-up belongs to a sale. Start or stop the sale instead.");
   if (status === "live") {
-    const problems = liveProblems(popup);
-    if (problems.length) throw new HttpError(409, problems[0]);
+    const problem = liveProblems(popup)[0] ?? await liveChecks(popup, storeId);
+    if (problem) throw new HttpError(409, problem);
   }
   const { data, error } = await table().update({ status, updated_at: new Date().toISOString() }).eq("id", popup.id).eq("store_id", storeId).select("*").single();
   if (error || !data) throw new HttpError(500, "The pop-up couldn't be updated. Please try again.");
@@ -133,6 +166,7 @@ export async function setPopupStatus(id: unknown, status: unknown, storeId: stri
 
 export async function duplicatePopup(id: unknown, storeId: string) {
   const popup = await ownPopup(id, storeId);
+  if (popup.sale_id) throw new HttpError(409, "This pop-up belongs to a sale. Start a new sale to use it again.");
   return savePopup({
     template: popup.template, name: `${popup.name} (copy)`.slice(0, 80), content: popup.content, rules: popup.rules,
     startsAt: popup.starts_at, endsAt: popup.ends_at, storefrontIds: popup.storefront_ids, discountCode: popup.discount_code, priority: popup.priority,
@@ -141,6 +175,7 @@ export async function duplicatePopup(id: unknown, storeId: string) {
 
 export async function deletePopup(id: unknown, storeId: string) {
   const popup = await ownPopup(id, storeId);
+  if (popup.sale_id) throw new HttpError(409, "This pop-up belongs to a sale. Untick Pop-up in the sale instead.");
   const { error } = await table().delete().eq("id", popup.id).eq("store_id", storeId);
   if (error) throw new HttpError(500, "The pop-up couldn't be deleted. Please try again.");
 }
@@ -157,27 +192,52 @@ function buttonHref(target: string, site: StoreSite, base: string, products: Sit
  * The storefront's running pop-ups, ready to render: links resolved, images as public URLs, and the code of
  * an email offer held back until the visitor signs up. Empty when anything can't be read.
  */
-export async function livePopupsFor(storeId: string, site: StoreSite & { id?: string | null }, base: string, products: SiteProduct[]): Promise<PublicPopup[]> {
+export async function livePopupsFor(storeId: string, site: StoreSite & { id?: string | null }, base: string, products: SiteProduct[], running?: Sale | null): Promise<PublicPopup[]> {
   try {
-    const { data, error } = await table().select("*").eq("store_id", storeId).eq("status", "live").order("priority", { ascending: false }).limit(20);
+    const [{ data, error }, store, sale] = await Promise.all([
+      table().select("*").eq("store_id", storeId).order("priority", { ascending: false }).limit(MAX_CAMPAIGNS),
+      getStore(storeId).catch(() => null), running === undefined && site.id ? runningSale(storeId, site.id) : running,
+    ]);
     if (error) return [];
-    const now = Date.now();
-    return ((data ?? []) as PopupCampaign[]).map(hydrate)
-      .filter((p) => campaignRunning(p, now) && (!p.storefront_ids.length || (site.id && p.storefront_ids.includes(site.id))))
-      .map((p) => {
+    const now = Date.now(), settings = parseShippingSettings(store?.shipping_settings);
+    const free = freeShippingWords(site.freeShipping, !!settings.usFree, shipsTo(settings).length > 1);
+    // A sale's pop-up shows when the sale runs, whatever its own row says.
+    const shown = ((data ?? []) as PopupCampaign[]).map(hydrate).filter((p) => p.sale_id
+      ? p.sale_id === sale?.id && sale.parts.includes("popup") && sale.storefront_id === site.id
+      : campaignRunning(p, now) && (!p.storefront_ids.length || (site.id && p.storefront_ids.includes(site.id)))).slice(0, 20);
+    const named = [...new Set(shown.flatMap((p) => (!p.sale_id && p.content.offer !== "none" && p.discount_code) || []))];
+    const { data: codes } = named.length ? await getSupabase().from("discount_codes").select("*").eq("store_id", storeId).in("code", named) : { data: [] };
+    const byCode = new Map(((codes ?? []) as DiscountCode[]).map((code) => [code.code, code]));
+    return shown.flatMap((p): PublicPopup[] => {
+        const code = !p.sale_id && p.content.offer !== "none" && p.discount_code ? byCode.get(p.discount_code) : null;
+        // An offer whose code has ended isn't an offer any more.
+        if (code?.expires_at && Date.parse(code.expires_at) <= now) return [];
+        if (namesFreeShipping(p.content) && !free) return [];
+        const content = free ? withFreeShipping(p.content, free) : p.content;
+        // A countdown runs to the moment the price really changes: the sale's end, or the code's.
+        const endsAt = p.sale_id ? sale!.ends_at : code ? code.expires_at : p.ends_at;
+        const inBag = !!p.sale_id || (!!code && code.scope !== "all");
         const product = p.content.productId ? products.find((x) => x.id === p.content.productId) : null;
-        return {
-          id: p.id, priority: p.priority, endsAt: p.ends_at, content: p.content, rules: p.rules,
-          code: p.content.offer === "code" ? p.discount_code : null,
+        const link = p.content.buttonLabel ? buttonHref(p.content.buttonTarget, site, base, products) : null;
+        return [{
+          id: p.id, priority: p.priority, endsAt, content: { ...content, countdown: content.countdown && !!endsAt }, rules: p.rules,
+          code: p.content.offer === "code" ? p.sale_id ? sale!.code : p.discount_code : null,
+          ...(inBag ? { bagCode: true } : {}),
           imageUrl: p.content.imagePath ? storefrontMediaBase() + p.content.imagePath : null,
           product: product ? { name: product.name, href: product.href, image: product.image, price: product.price, currency: product.currency } : null,
-          buttonHref: p.content.buttonLabel ? buttonHref(p.content.buttonTarget, site, base, products) : null,
+          // The code comes along, ready in the bag.
+          buttonHref: link && inBag && p.content.offer === "code" && !link.startsWith("https://") ? withCode(link, p.sale_id ? sale!.code : p.discount_code!) : link,
           pageHrefs: Object.fromEntries(p.rules.productIds.flatMap((id) => { const href = products.find((x) => x.id === id)?.href; return href ? [[id, href]] : []; })),
-        } satisfies PublicPopup;
+        }];
       });
   } catch {
     return [];
   }
+}
+
+function withCode(href: string, code: string) {
+  const [path, hash] = href.split("#");
+  return `${path}${path.includes("?") ? "&" : "?"}code=${encodeURIComponent(code)}${hash ? `#${hash}` : ""}`;
 }
 
 /** A storefront counts a view or a click. Ignored unless the campaign is live in this workspace. */
@@ -191,7 +251,8 @@ export async function countPopup(id: unknown, storeId: unknown, kind: unknown) {
 export async function popupSignup(body: Record<string, unknown>, storeId: string) {
   if (typeof body.website === "string" && body.website.trim()) return { ok: true, code: null };
   const popup = await ownPopup(body.popupId, storeId).catch(() => null);
-  if (!popup || !campaignRunning(popup) || popup.content.offer !== "email") throw new HttpError(410, "This offer has ended.");
+  const sale = popup?.sale_id ? await findSale(storeId, popup.sale_id).catch(() => null) : null;
+  if (!popup || popup.content.offer !== "email" || (popup.sale_id ? !sale || !saleRunning(sale) || !sale.parts.includes("popup") : !campaignRunning(popup))) throw new HttpError(410, "This offer has ended.");
   await subscribeNewsletter({ email: body.email, storefrontId: body.storefrontId }, storeId, "popup");
   await getSupabase().rpc("popup_campaign_count", { p_id: popup.id, p_store: storeId, p_kind: "signup" });
   return { ok: true, code: popup.discount_code };
