@@ -1,33 +1,33 @@
 /* "Get your first sale" (components/launch/launch-panel.tsx). Lays itself out by its own width: the editors' side column is narrow. */
-.launch { display: grid; gap: 14px; margin: 18px 0 0; container-type: inline-size; }
-.launch header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 20px; }
-.launch h3 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.015em; }
-.launch header p { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
-.launch-pick { width: min(260px, 100%); height: 36px; border-radius: 9px; background: #fff; font-size: 12.5px; }
-.launch-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 13px; padding: 13px 15px; border: 1px solid #f3dcae; border-radius: 13px; background: #fff8eb; color: #6b4a00; font-size: 12.5px; line-height: 1.5; }
-.launch-hidden > div { flex: 1 1 200px; }
-.launch-hidden :is(strong, span) { display: block; }
-.launch-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.launch-steps li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px 12px; align-content: space-between; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
-.launch-steps li.is-loading { height: 104px; border-color: transparent; background: var(--surface); animation: launch-pulse 1.4s ease-in-out infinite; }
-.launch-steps li.is-none { background: var(--surface); }
-.launch-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--blue-wash); color: var(--accent); }
-.is-done > .launch-icon { background: #e6f6ee; color: #12805c; }
-.is-none > .launch-icon { background: #eceff5; color: #7d8799; }
-.launch-copy strong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; font-weight: 630; }
-.launch-copy em { padding: 2px 7px; border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 11px; font-style: normal; font-weight: 580; }
+.fsale { display: grid; gap: 14px; margin: 18px 0; container-type: inline-size; }
+.fsale header { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 10px 20px; }
+.fsale h3 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.015em; }
+.fsale header p { margin: 3px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.fsale-pick { width: min(260px, 100%); height: 36px; border-radius: 9px; background: #fff; font-size: 12.5px; }
+.fsale-hidden { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 13px; padding: 13px 15px; border: 1px solid #f3dcae; border-radius: 13px; background: #fff8eb; color: #6b4a00; font-size: 12.5px; line-height: 1.5; }
+.fsale-hidden > div { flex: 1 1 200px; }
+.fsale-hidden :is(strong, span) { display: block; }
+.fsale-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.fsale-steps li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 10px 12px; align-content: space-between; padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.fsale-steps li.is-loading { height: 104px; border-color: transparent; background: var(--surface); animation: fsale-pulse 1.4s ease-in-out infinite; }
+.fsale-steps li.is-none { background: var(--surface); }
+.fsale-icon { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 10px; background: var(--blue-wash); color: var(--accent); }
+.is-done > .fsale-icon { background: #e6f6ee; color: #12805c; }
+.is-none > .fsale-icon { background: #eceff5; color: #7d8799; }
+.fsale-copy strong { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 13px; font-weight: 630; }
+.fsale-copy em { padding: 2px 7px; border-radius: 999px; background: var(--surface); color: var(--muted); font-size: 11px; font-style: normal; font-weight: 580; }
 .is-done em { background: #e6f6ee; color: #0f6b4c; }
 .is-fix em { background: #fff3da; color: #7a4d00; }
-.launch-copy p { margin: 3px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
-.launch-address { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; margin-top: 8px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 12px; font-weight: 580; }
-.launch-address span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.launch-link { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12.5px; font-weight: 600; text-decoration: none; }
-.launch-steps .launch-link { grid-column: 2; }
-.launch-link:hover { text-decoration: underline; }
-.launch-link:disabled { opacity: .6; }
-.launch-spin { animation: launch-spin .8s linear infinite; }
-@container (min-width: 520px) { .launch-steps { grid-template-columns: 1fr 1fr; } }
-@container (min-width: 860px) { .launch-steps { grid-template-columns: repeat(3, 1fr); } }
-@keyframes launch-spin { to { transform: rotate(360deg); } }
-@keyframes launch-pulse { 50% { opacity: .5; } }
-@media (prefers-reduced-motion: reduce) { .launch-spin, .launch-steps li.is-loading { animation: none; } }
+.fsale-copy p { margin: 3px 0 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.fsale-address { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; margin-top: 8px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 12px; font-weight: 580; }
+.fsale-address span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fsale-link { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12.5px; font-weight: 600; text-decoration: none; }
+.fsale-steps .fsale-link { grid-column: 2; }
+.fsale-link:hover { text-decoration: underline; }
+.fsale-link:disabled { opacity: .6; }
+.fsale-spin { animation: fsale-spin .8s linear infinite; }
+@container (min-width: 520px) { .fsale-steps { grid-template-columns: 1fr 1fr; } }
+@container (min-width: 860px) { .fsale-steps { grid-template-columns: repeat(3, 1fr); } }
+@keyframes fsale-spin { to { transform: rotate(360deg); } }
+@keyframes fsale-pulse { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .fsale-spin, .fsale-steps li.is-loading { animation: none; } }

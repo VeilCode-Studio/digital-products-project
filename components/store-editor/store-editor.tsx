@@ -503,6 +503,8 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
       changedProfiles,
       saved.status,
       showProblem,
+      shop,
+      data.product.storefrontId,
     ],
   );
 

@@ -20,6 +20,7 @@ const policies = {
 // CJ allows about one lookup a second, and the app keeps to it.
 vi.setConfig({ testTimeout: 15_000 });
 let front: string, freight: unknown[];
+const manyPhotos = Array.from({ length: 16 }, (_, i) => `https://cf.cjdropshipping.com/p${i}.png`);
 beforeEach(() => {
   resetFakes();
   vi.stubEnv("CJ_API_KEY", "CJ123@api@key");
@@ -30,8 +31,8 @@ beforeEach(() => {
     const data = (value: unknown) => Response.json({ code: 200, result: true, data: value });
     if (input.endsWith("/authentication/getAccessToken")) return data({ accessToken: "tok-1", accessTokenExpiryDate: "2099-05-12T07:11:03+08:00" });
     if (input.includes("/product/query")) return data({
-      pid: input.includes("LS-2") ? "LS-2" : "LS-1", productNameEn: "Linen Shirt Women Loose", bigImage: "https://cf.cjdropshipping.com/a.png", productImageSet: ["https://cf.cjdropshipping.com/a.png", "https://cf.cjdropshipping.com/b.png"],
-      description: "<p>Soft linen.&nbsp;Loose&#39;s fit</p><p>Free shipping on all orders!</p>", productKeyEn: "Color-Size", materialNameEnSet: ["Linen"],
+      pid: input.includes("LS-2") ? "LS-2" : "LS-1", productNameEn: "Linen Shirt Women Loose", bigImage: "https://cf.cjdropshipping.com/a.png", productImageSet: input.includes("LS-2") ? manyPhotos : ["https://cf.cjdropshipping.com/a.png", "https://cf.cjdropshipping.com/b.png"],
+      description: "<p>Soft linen.&nbsp;Loose&#39;s fit</p><p>Free shipping on all orders!</p><p>Color: White, Khaki, Red</p><p>Sleeve: long</p>", productKeyEn: "Color-Size", productKeyEnSet: ["Size", "Color"], materialNameEnSet: ["Linen"],
       variants: ["White-S", "White-M", "Khaki-S", "Khaki-M"].map((key, i) => ({ vid: input.includes("LS-2") ? `w${i}` : `v${i}`, variantSku: `SKU${i}`, variantKey: key, variantSellPrice: 8 + i, variantImage: `https://cf.cjdropshipping.com/${key.split("-")[0]}.png`, variantWeight: 200, variantLength: 10, variantWidth: 10, variantHeight: 5 })),
     });
     if (input.includes("getInventoryByPid")) return data({ variantInventories: [40, 5, 0, 12].map((n, i) => ({ vid: input.includes("LS-2") ? `w${i}` : `v${i}`, inventory: [{ countryCode: "CN", totalInventory: n }] })) });
@@ -64,6 +65,9 @@ describe("adding a CJ product to a storefront", () => {
     expect(hero.data.media.at(-1)!.forOption).toEqual({ name: "Color", value: "Khaki" });
     const page = JSON.stringify(product.page);
     expect(page).toContain("Soft linen.");
+    // Supplier facts go in the details table; its list of colors would name one this store doesn't sell.
+    expect(page).toContain('"rows":[{"label":"Material","value":"Linen"},{"label":"Sleeve","value":"long"}]');
+    expect(page).not.toContain("Khaki, Red");
     expect(page).not.toMatch(/free (us )?shipping/i);
     expect(result).toMatchObject({ photos: 4, photosMissed: 0, remaining: 0, missing: [] });
   });
@@ -74,10 +78,13 @@ describe("adding a CJ product to a storefront", () => {
     expect(state.shipping_rates.find((r) => r.profile_id === state.products.find((p) => p.id === free.productId)!.shipping_profile_id)).toMatchObject({ amount: 0, name: "Free delivery", min_days: 7 });
     // CJ quotes a price but no time: no delivery promise is made up.
     freight = [{ logisticName: "CJPacket", logisticPrice: 6.49 }];
-    const second = await add({ url: url.replace("LS-1", "LS-2"), picks: picks.map((pick) => ({ ...pick, vid: pick.vid.replace("v", "w") })) });
+    const second = await add({ url: url.replace("LS-1", "LS-2"), images: manyPhotos, picks: picks.map((pick) => ({ ...pick, vid: pick.vid.replace("v", "w") })) });
     expect(state.products.find((p) => p.id === second.productId)!.slug).toBe("the-linen-shirt-2");
     expect(state.products.find((p) => p.id === second.productId)!.shipping_profile_id).toBeNull();
     expect(second.missing.join()).toContain("delivery time");
+    // A page holds 12 photos; the rest stay on their options.
+    expect(second.photos).toBe(12);
+    expect(state.product_variants.filter((v) => v.product_id === second.productId).every((v) => v.image_path)).toBe(true);
   });
 
   it("refuses sold-out options, a second copy, and another merchant's storefront", async () => {

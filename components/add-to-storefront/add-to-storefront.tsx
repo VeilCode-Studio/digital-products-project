@@ -11,7 +11,7 @@ import { supplierCall, useCjShipping } from "@/components/store-editor/cj-shippi
 import type { CjProductDetails, CjShippingQuote, CjVariant } from "@/lib/cj-options";
 import { unitEconomics, type CjProduct } from "@/lib/research.types";
 import type { AddChoices, AddResult, AddTarget } from "@/lib/storefront-add";
-import { MAX_VARIANTS, moneyInput, parseMoney } from "@/lib/store-input";
+import { MAX_GALLERY, MAX_VARIANTS, moneyInput, parseMoney } from "@/lib/store-input";
 import { unitMargin } from "@/lib/unit-margin";
 import "./add-to-storefront.css";
 
@@ -64,7 +64,7 @@ export function AddToStorefront({ source, storefrontId, storefrontName, onClose,
       </header>
       {added ? <Added result={added} inStorefront={!!storefrontId} onAnother={() => { setAdded(null); setPicked(null); }} onClose={onClose} />
         : picked ? <Choose key={picked.url ?? source.ideaId} url={picked.url} ideaId={source.ideaId} fixed={storefrontId} fixedName={storefrontName} onBusy={setBusy}
-            onSearch={(words) => { setQuery((now) => now || words); setPicked(null); }} canGoBack={!source.url}
+            onSearch={(words) => { setQuery((now) => now || words); setPicked(null); }} canGoBack={source.search !== undefined || !!query}
             onDone={(result) => { setAdded(result); onAdded?.(result); }} />
           : <Find query={query} setQuery={setQuery} onPick={(product) => setPicked({ url: product.url })} />}
     </DialogContent>
@@ -176,19 +176,21 @@ function CjForm({ product, idea, place, picker, canGoBack, onBack, onDone, onBus
 
   const rows = all ? product.variants : product.variants.slice(0, FIRST_ROWS);
   const shipping = useCjShipping(product.pid, undefined, "US", [...rows.filter((variant) => vids.has(variant.vid)), ...sellable.filter((variant) => vids.has(variant.vid)).slice(0, 1)]);
+  const chosen = product.variants.filter((variant) => vids.has(variant.vid));
+  const quoted = chosen.flatMap((variant) => shipping.quoteFor(variant) ?? []);
+  // A store that charges set rates but has none yet starts with CJ's dearest price among these options.
+  const terms = place?.rule === "rates" && place.ownRate === null && quoted.length ? { ...place, ownRate: Math.max(...quoted.map((quote) => quote.amount)) } : place;
   const priceOf = (variant: CjVariant) => parseMoney(own[variant.vid] ?? price);
   const keepOf = (variant: CjVariant) => {
     const quote = shipping.quoteFor(variant), amount = priceOf(variant);
-    return quote && Number.isFinite(amount) && amount > 0 ? unitMargin(amount, variant.cost, quote.amount, charged(place, quote)) : null;
+    return quote && Number.isFinite(amount) && amount > 0 ? unitMargin(amount, variant.cost, quote.amount, charged(terms, quote)) : null;
   };
-  const chosen = product.variants.filter((variant) => vids.has(variant.vid));
-  const quoted = chosen.flatMap((variant) => shipping.quoteFor(variant) ?? []);
   const kept = chosen.flatMap((variant) => keepOf(variant)?.profit ?? []);
   const delivery = quoted[0];
   const toggle = (list: CjVariant[], on: boolean) => setVids((now) => { const next = new Set(now); for (const variant of list) if (on && variant.stock !== 0) next.add(variant.vid); else next.delete(variant.vid); return next; });
   /** One price for every option, from the dearest one, so none earns less than the share asked for. */
   function suggest(share: number) {
-    const known = chosen.flatMap((variant) => { const quote = shipping.quoteFor(variant); return quote ? [priceFor(share, variant.cost, quote.amount, charged(place, quote))] : []; });
+    const known = chosen.flatMap((variant) => { const quote = shipping.quoteFor(variant); return quote ? [priceFor(share, variant.cost, quote.amount, charged(terms, quote))] : []; });
     if (known.length) { setPrice(moneyInput(Math.max(...known))); setOwn({}); }
   }
   const badPrice = chosen.some((variant) => !(priceOf(variant) >= 50));
@@ -212,8 +214,8 @@ function CjForm({ product, idea, place, picker, canGoBack, onBack, onDone, onBus
       <section className="ats-side" aria-label="Photos and wording">
         {canGoBack && <button type="button" className="ats-link ats-back" onClick={onBack} disabled={pending}><ArrowLeft size={14} aria-hidden />Search results</button>}
         <label>Product name<input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} /></label>
-        <fieldset><legend>Photos <span>{images.size} of {gallery.length} chosen</span></legend>
-          <div className="ats-photos">{gallery.map((image, index) => <button type="button" key={image} aria-pressed={images.has(image)} aria-label={`Photo ${index + 1}`} onClick={() => setImages((now) => { const next = new Set(now); if (!next.delete(image)) next.add(image); return next; })}>
+        <fieldset><legend>Photos <span>{images.size} of {gallery.length} chosen{gallery.length > MAX_GALLERY ? `, up to ${MAX_GALLERY}` : ""}</span></legend>
+          <div className="ats-photos">{gallery.map((image, index) => <button type="button" key={image} aria-pressed={images.has(image)} aria-label={`Photo ${index + 1}`} onClick={() => setImages((now) => { const next = new Set(now); if (!next.delete(image) && next.size < MAX_GALLERY) next.add(image); return next; })}>
             {/* eslint-disable-next-line @next/next/no-img-element -- supplier photo from CJ's own CDN */}
             <img src={image} alt="" loading="lazy" referrerPolicy="no-referrer" />{images.has(image) && <i><Check size={12} aria-hidden /></i>}
           </button>)}</div>
@@ -255,7 +257,7 @@ function CjForm({ product, idea, place, picker, canGoBack, onBack, onDone, onBus
       </section>
     </div>
     <footer className="ats-foot">
-      <p>{error ? <span className="form-error" role="alert">{error}</span> : place ? <><Truck size={15} aria-hidden /><span>{RULE_TEXT[place.rule]}{delivery ? `, ${dollars(charged(place, delivery))}${time(delivery) ? ` in about ${time(delivery)} plus your processing time` : ""}` : ""}.{kept.length > 0 ? ` You keep ${kept.length > 1 && Math.min(...kept) !== Math.max(...kept) ? `${dollars(Math.min(...kept))} to ${dollars(Math.max(...kept))}` : dollars(kept[0])} a sale.` : ""}</span></> : null}</p>
+      <p>{error ? <span className="form-error" role="alert">{error}</span> : place ? <><Truck size={15} aria-hidden /><span>{place.rule === "rates" && place.ownRate === null ? "Buyers pay a set delivery rate, from CJ’s price today" : RULE_TEXT[place.rule]}{delivery ? `, ${dollars(charged(terms, delivery))}${time(delivery) ? ` in about ${time(delivery)} plus your processing time` : ""}` : ""}.{kept.length > 0 ? ` You keep ${kept.length > 1 && Math.min(...kept) !== Math.max(...kept) ? `${dollars(Math.min(...kept))} to ${dollars(Math.max(...kept))}` : dollars(kept[0])} a sale.` : ""}</span></> : null}</p>
       <button type="button" className="button primary" onClick={add} disabled={!!why || pending}>{pending ? <><Loader2 className="ats-spin" size={16} aria-hidden />Copying photos and options…</> : why || <>Add {chosen.length > 1 ? `${chosen.length} options` : "it"} as a draft<ArrowRight size={16} aria-hidden /></>}</button>
     </footer>
   </>;

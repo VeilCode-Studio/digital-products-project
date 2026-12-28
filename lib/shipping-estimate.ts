@@ -27,7 +27,7 @@ export async function estimateShipping(storeId: string, storefrontId: string | u
   let processing: DayRange | null = { min: 0, max: 0 };
   for (const item of items) {
     const product = await getPublishedProductById(item.productId);
-    if (!product || product.store_id !== storeId) throw new HttpError(409, "An item is no longer available from this store.");
+    if (!product || product.store_id !== storeId) throw new HttpError(409, "An item isn't on sale in this store right now.");
     if (product.kind !== "physical" || !item.variantId || !product.shipping_profile_id) continue;
     const { data: variant, error } = await getSupabase().from("product_variants").select("*")
       .eq("id", item.variantId).eq("product_id", product.id).eq("store_id", storeId).eq("active", true).maybeSingle();

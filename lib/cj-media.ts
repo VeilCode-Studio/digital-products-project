@@ -45,22 +45,24 @@ async function importPhotos(raw: Record<string, unknown>, max: number, budgetMs:
   const saved: StoreMediaFile[] = [];
   const sources: Record<string, string> = {};
   let skipped = 0;
-  // Fetched four at a time and saved in the order asked for.
-  const fetched = new Map<string, Promise<Uint8Array | null>>();
-  for (const [index, image] of images.entries()) {
-    if (Date.now() - started > budgetMs) { skipped += 1; continue; }
-    if (!fetched.has(image)) for (const next of images.slice(index, index + 4)) fetched.set(next, download(next));
-    const bytes = await fetched.get(image)!;
-    fetched.delete(image);
-    if (!bytes) { skipped += 1; continue; }
-    try {
-      const file = await importStoreMediaBytes(productId, bytes, storeId);
+  // Copied six at a time, and listed in the order asked for.
+  for (let index = 0; index < images.length; index += 6) {
+    const group = images.slice(index, index + 6);
+    if (Date.now() - started > budgetMs) { skipped += group.length; continue; }
+    const files = await Promise.all(group.map(async (image) => {
+      const bytes = await download(image);
+      if (!bytes) return null;
+      try { return await importStoreMediaBytes(productId, bytes, storeId); }
+      catch (error) {
+        // The product itself is wrong (or gone): stop. A single odd file is just skipped.
+        if (error instanceof HttpError && error.status === 404) throw error;
+        return null;
+      }
+    }));
+    for (const [i, file] of files.entries()) {
+      if (!file) { skipped += 1; continue; }
       saved.push({ path: file.path, kind: file.kind, size: file.size, createdAt: file.createdAt, poster: null });
-      sources[image] = file.path;
-    } catch (error) {
-      // The product itself is wrong (or gone): stop. A single odd file is just skipped.
-      if (error instanceof HttpError && error.status === 404) throw error;
-      skipped += 1;
+      sources[group[i]] = file.path;
     }
   }
   if (!saved.length) throw new HttpError(502, "None of CJ's photos for that product could be imported. Try again, or upload them yourself.");

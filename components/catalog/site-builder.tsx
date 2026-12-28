@@ -247,10 +247,13 @@ export function SiteBuilder({
       change({ bagOffer: { productId: offer.id, headline: "" } });
       toast.message(`${offer.name} is picked as your bag offer`, { description: `${initial.site.bagOffer ? "It replaces the one you had. " : ""}Save, then publish to show it to shoppers.` });
     }
-    const at = window.setTimeout(() => document.getElementById("builder-bag-offer")?.scrollIntoView({ block: "center" }), 300);
-    return () => window.clearTimeout(at);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only what the page opened with
   }, []);
+  useEffect(() => {
+    if (!openOffer) return;
+    const at = window.setTimeout(() => document.getElementById("builder-bag-offer")?.scrollIntoView({ block: "center" }), 300);
+    return () => window.clearTimeout(at);
+  }, [openOffer]);
   // Search & sharing: the pages that take their own settings, and what Google would mind.
   const [openSearch, setOpenSearch] = useState<string | null>("home");
   const searchPages = storefrontSeoPages(site);
@@ -683,7 +686,8 @@ export function SiteBuilder({
                     storefrontName={savedName}
                     onAdded={() => setFinding({ added: true })}
                     onClose={() => {
-                      // A new product moved the storefront on, so the studio starts again from what's saved.
+                      // A new product moved the storefront on, so the studio starts again from what's saved: a full load, not a soft one.
+                      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
                       if (finding.added) window.location.assign(`/admin/site/${initial.storefrontId}?step=products`);
                       else setFinding(null);
                     }}

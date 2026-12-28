@@ -12,7 +12,7 @@ import { createStoreFromResearch, linkResearch, loadResearch } from "./research"
 import type { ResearchProduct } from "./research.types";
 import { effectiveRule } from "./storefront-details";
 import { detailsComplete, makesPromise, parseStoreDetails } from "./store-details";
-import { MAX_STOCK, MAX_VARIANTS, slugify, type VariantInput } from "./store-input";
+import { MAX_GALLERY, MAX_STOCK, MAX_VARIANTS, slugify, type VariantInput } from "./store-input";
 import type { StorePage } from "./store-page";
 import { listStorefronts } from "./storefronts";
 import type { UsRule } from "./shipping-countries";
@@ -128,16 +128,25 @@ function choiceOf(image: string, picked: CjVariant[], names: string[]) {
 }
 
 /** The supplier's wording as page sections, without any promise about delivery or returns the store doesn't make. */
-function describe(page: StorePage, name: string, description: string, media: { path: string; choice: { name: string; value: string } | null }[], materials: string[]) {
-  const words = description.split("\n").map((line) => line.trim()).filter((line) => line && !makesPromise(line)).join("\n");
+function describe(page: StorePage, name: string, description: string, media: { path: string; choice: { name: string; value: string } | null }[], materials: string[], optionNames: string[]) {
+  const lines = description.split("\n").map((line) => line.trim()).filter((line) => line && !makesPromise(line) && !/^product (information|images?|description)\s*:?$/i.test(line));
+  // "Sleeve length: short sleeve" belongs in the details table. The options have their own buttons, and the
+  // supplier's list of them would name ones this store doesn't sell.
+  const choices = new Set(optionNames.map((option) => option.toLowerCase())), rows = materials.length ? [{ label: "Material", value: materials.join(", ").slice(0, 300) }] : [];
+  const words = lines.filter((line) => {
+    const [, label, value] = /^([^:.]{2,60}):\s*(\S.{0,299})$/.exec(line) ?? [];
+    if (!label || /^(note|notes|packing list|package includes?)$/i.test(label) || rows.length >= 25) return true;
+    if (!choices.has(label.trim().toLowerCase()) && !rows.some((row) => row.label.toLowerCase() === label.trim().toLowerCase())) rows.push({ label: label.trim(), value });
+    return false;
+  }).join("\n");
   return {
     ...page,
     sections: page.sections.map((section) => {
       if (section.type === "hero") return { ...section, data: { ...section.data, headline: name,
         media: media.map(({ path, choice }) => ({ path, kind: "image" as const, alt: `${name}${choice ? `, ${choice.value}` : ""}`.slice(0, 160), poster: null, ...(choice ? { forOption: choice } : {}) })) } };
-      if (section.type === "features" && words) return { ...section, data: { items: (words.match(/[\s\S]{1,600}(?:\s|$)|[\s\S]{1,600}/g) ?? []).slice(0, 8)
+      if (section.type === "features" && words) return { ...section, data: { items: (words.match(/[\s\S]{1,600}(?:(?<=[.!?\n])\s|$)|[\s\S]{1,600}(?:\s|$)|[\s\S]{1,600}/g) ?? []).slice(0, 8)
         .map((part, index) => ({ eyebrow: "", title: index === 0 ? "Product details" : "More details", text: part.trim(), media: null })).filter((item) => item.text) } };
-      if (section.type === "specs" && materials.length) return { ...section, enabled: true, data: { ...section.data, rows: [{ label: "Material", value: materials.join(", ").slice(0, 300) }] } };
+      if (section.type === "specs" && rows.length) return { ...section, enabled: true, data: { ...section.data, rows } };
       return section;
     }),
   } as StorePage;
@@ -205,8 +214,9 @@ async function add(storeId: string, body: Record<string, unknown>): Promise<AddR
       stock: variant.stock === null ? null : Math.min(variant.stock, MAX_STOCK), stock_seen: null,
     }));
     const chosen = picks.map((pick) => pick.variant);
-    const media = wanted.flatMap((url) => sources[url] ? [{ path: sources[url], choice: choiceOf(url, chosen, product.optionNames) }] : []);
-    const page = describe(editor.product.page, name, description, media, product.materials);
+    // The gallery holds so many; an option's own photo still shows when it's chosen.
+    const media = wanted.filter((url) => sources[url]).slice(0, MAX_GALLERY).map((url) => ({ path: sources[url], choice: choiceOf(url, chosen, product.optionNames) }));
+    const page = describe(editor.product.page, name, description, media, product.materials, product.optionNames);
     // What CJ says about who it's for goes to Google with it; the merchant can change it in the editor.
     const google = suggestedListing({ name, tagline: "", supplier: [product.name, product.category ?? ""], variants }, page);
     await saveStore({

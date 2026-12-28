@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { monaSans } from "@/app/studio-fonts";
 import { Checkbox } from "@/components/ui/checkbox";
-import { findCjVariant, sameChoices, type CjProductDetails, type CjShippingQuote, type CjShippingQuotes, type CjVariant } from "@/lib/cj-options";
+import { findCjVariant, sameChoices, type CjProductDetails, type CjShippingQuote, type CjVariant } from "@/lib/cj-options";
 import { COUNTRY_NAMES, inCountry, SHIP_COUNTRIES, type ShipCountry } from "@/lib/shipping-countries";
 import { describeVariant, MAX_VARIANTS, parseMoney } from "@/lib/store-input";
 import { marginBothWays, type PaidBy } from "@/lib/unit-margin";

@@ -70,5 +70,6 @@ it("keeps legacy support credentials and platform CJ credentials away from merch
   const legacy = await legacyResend(new Request("https://delivery.example.com/api/admin/resend", { method: "POST", headers: { "x-admin-secret": "a-long-test-admin-secret", "Content-Type": "application/json" }, body: JSON.stringify({ stripe_session_id: order.stripe_session_id }) }));
   expect(legacy.status).toBe(404); expect(sendEmail).not.toHaveBeenCalled();
   ownerMoves();
-  expect((await cjFulfillment(post({ action: "sync" }))).status).toBe(503);
+  // Without a CJ account of their own, merchants are asked to connect one: PodStore's is never used for them.
+  expect((await cjFulfillment(post({ action: "sync" }))).status).toBe(409);
 });

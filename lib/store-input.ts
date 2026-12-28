@@ -5,6 +5,8 @@ import { MEDIA_EXTENSIONS, mediaPrefix } from "./store-page";
 import { parseStorePolicies, POLICY_KINDS } from "./store-policies";
 
 export const MAX_VARIANTS = 50;
+/** Photos and videos in one product page's gallery (lib/store-page.ts). */
+export const MAX_GALLERY = 12;
 export const MAX_OPTIONS = 3;
 export const MAX_PROFILES_PER_SAVE = 10;
 export const MAX_RATES = 10;

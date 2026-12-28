@@ -72,7 +72,12 @@ export function LaunchPanel({ productId, refresh = 0, products, onState }: {
       const response = await fetch("/api/admin/launch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "publish-storefront", storefrontId: data.storefront.id }) })
         .catch(() => { throw new Error("You seem to be offline. Check your connection and try again."); });
       const result = await response.json().catch(() => ({})) as { error?: string; held?: { name: string }[] };
-      if (!response.ok) throw new Error(result.error || "It couldn't be published. Please try again.");
+      if (!response.ok) {
+        // What's missing, with the way to fix it.
+        const fix = response.status === 402 ? { label: "See plans", href: "/admin/billing" } : /stripe/i.test(result.error ?? "") ? { label: "Open payments", href: "/admin/settings" } : null;
+        toast.error(result.error || "It couldn't be published. Please try again.", { duration: 15000, ...(fix && { action: { label: fix.label, onClick: () => router.push(fix.href) } }) });
+        return;
+      }
       const held = result.held?.length ?? 0;
       toast.success(`${data.storefront.name} is published`, { description: held ? `${held} product${held === 1 ? " isn't" : "s aren't"} ready to sell yet and stay${held === 1 ? "s" : ""} hidden.` : undefined });
       await load(); router.refresh();
@@ -88,29 +93,29 @@ export function LaunchPanel({ productId, refresh = 0, products, onState }: {
   const hidden = shown && shown.state !== "live" && shown.state !== "draft" ? HIDDEN[shown.state](shown.storefront?.name ?? "Its storefront") : null;
   const canPublish = shown?.state === "storefront_off" || shown?.state === "storefront_update";
   const steps = shown?.steps ?? [], done = steps.filter((step) => step.status === "done").length;
-  return <section className="launch" aria-labelledby={`launch-${productId}`}>
+  return <section className="fsale" aria-labelledby={`launch-${productId}`}>
     <header>
       <div><h3 id={`launch-${productId}`}>Get your first sale</h3><p>{shown ? done ? `${done} of ${steps.filter((step) => step.status !== "none").length} done. Each one opens with this product chosen.` : "Pick one to start. Each opens with this product chosen." : "Ways to bring shoppers to this product."}</p></div>
       {products && products.length > 1 && <Select items={products.map((entry) => ({ value: entry.id, label: entry.name }))} value={id} onValueChange={(value) => { if (value) setChosen(value); }}>
-        <SelectTrigger className="launch-pick" aria-label="Product to promote"><SelectValue /></SelectTrigger>
+        <SelectTrigger className="fsale-pick" aria-label="Product to promote"><SelectValue /></SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>{products.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.name}</SelectItem>)}</SelectContent>
       </Select>}
     </header>
-    {error && <p className="form-error" role="alert">{error} <button type="button" className="launch-link" onClick={() => void load()}>Try again</button></p>}
-    {hidden && shown && <div className="launch-hidden" role="status"><EyeOff size={17} aria-hidden />
+    {error && <p className="form-error" role="alert">{error} <button type="button" className="fsale-link" onClick={() => void load()}>Try again</button></p>}
+    {hidden && shown && <div className="fsale-hidden" role="status"><EyeOff size={17} aria-hidden />
       <div><strong>{hidden.title}</strong><span>{hidden.text}</span></div>
       {canPublish ? <button type="button" className="button primary small" disabled={!!busy} onClick={() => setConfirm(true)}><Rocket size={14} aria-hidden />{shown.state === "storefront_off" ? "Publish storefront" : "Publish again"}</button>
         : <Link className="button secondary small" href={`/admin/site/${shown.storefront?.id}?step=products`}>Open the storefront</Link>}
     </div>}
-    {shown ? <ul className="launch-steps">{steps.map((step) => { const { title, icon: Icon } = TITLES[step.key]; return <li key={step.key} className={`is-${step.status}`}>
-      <span className="launch-icon" aria-hidden>{step.status === "done" ? <Check size={16} /> : <Icon size={16} />}</span>
-      <div className="launch-copy"><strong>{title}{STATUS[step.status] && <em>{STATUS[step.status]}</em>}</strong><p>{step.text}</p>
-        {step.copy && <button type="button" className="launch-address" onClick={() => copy(step.copy!)}><span>{step.copy.replace(/^https?:\/\//, "")}</span><Copy size={13} aria-hidden /><span className="sr-only">Copy link</span></button>}
+    {shown ? <ul className="fsale-steps">{steps.map((step) => { const { title, icon: Icon } = TITLES[step.key]; return <li key={step.key} className={`is-${step.status}`}>
+      <span className="fsale-icon" aria-hidden>{step.status === "done" ? <Check size={16} /> : <Icon size={16} />}</span>
+      <div className="fsale-copy"><strong>{title}{STATUS[step.status] && <em>{STATUS[step.status]}</em>}</strong><p>{step.text}</p>
+        {step.copy && <button type="button" className="fsale-address" onClick={() => copy(step.copy!)}><span>{step.copy.replace(/^https?:\/\//, "")}</span><Copy size={13} aria-hidden /><span className="sr-only">Copy link</span></button>}
       </div>
-      {step.install ? <button type="button" className="launch-link" disabled={!!busy} onClick={() => install(step)}>{busy === step.key ? <LoaderCircle className="launch-spin" size={14} aria-hidden /> : <Plus size={14} aria-hidden />}{busy === step.key ? "Installing…" : `Install ${APPS[step.install].name}`}</button>
-        : step.action && <Link className="launch-link" href={step.action.href}>{step.action.label}<ArrowRight size={14} aria-hidden /></Link>}
+      {step.install ? <button type="button" className="fsale-link" disabled={!!busy} onClick={() => install(step)}>{busy === step.key ? <LoaderCircle className="fsale-spin" size={14} aria-hidden /> : <Plus size={14} aria-hidden />}{busy === step.key ? "Installing…" : `Install ${APPS[step.install].name}`}</button>
+        : step.action && <Link className="fsale-link" href={step.action.href}>{step.action.label}<ArrowRight size={14} aria-hidden /></Link>}
     </li>; })}</ul>
-      : !error && <ul className="launch-steps" role="status" aria-label="Checking your promotion tools">{Array.from({ length: 6 }, (_, i) => <li key={i} className="is-loading" />)}</ul>}
+      : !error && <ul className="fsale-steps" role="status" aria-label="Checking your promotion tools">{Array.from({ length: 6 }, (_, i) => <li key={i} className="is-loading" />)}</ul>}
     <AlertDialog open={confirm} onOpenChange={(open) => { if (!open && !busy) setConfirm(false); }}>
       <AlertDialogContent>
         <AlertDialogHeader><AlertDialogTitle>Publish {shown?.storefront?.name}?</AlertDialogTitle>

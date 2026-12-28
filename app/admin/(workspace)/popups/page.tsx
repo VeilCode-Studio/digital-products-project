@@ -32,7 +32,8 @@ export default async function PopupsPage({ searchParams }: { searchParams: Promi
   catch (error) { console.error("Pop-ups unavailable", error instanceof Error ? error.message.slice(0, 200) : ""); }
   const [storefronts, products, codes] = await Promise.all([
     listStorefronts(storeId).catch(() => []),
-    listProducts(true, undefined, storeId).catch(() => []),
+    // Every published product: listProducts(true) alone means the single-product stores only.
+    listProducts(false, undefined, storeId).then((rows) => rows.filter((row) => row.status === "published")).catch(() => []),
     listDiscountCodes(storeId).catch(() => []),
   ]);
   const feature = products.find((p) => p.id === chosen);

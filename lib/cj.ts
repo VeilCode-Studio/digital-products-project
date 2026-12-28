@@ -478,8 +478,10 @@ export async function cjProductDetails(pid: string): Promise<CjProductDetails> {
   );
   if (!raw.length) throw new HttpError(404, "CJ has no options for sale on that product.");
   const inventory = await cjInventory(pid);
-  const names = texts(product.productKeyEnSet);
-  const optionNames = names.length ? names : text(product.productKeyEn).split("-").filter(Boolean);
+  // "Color-Size" is in the order the options' own text uses. CJ's list of the same names is in no particular
+  // order, so it only counts when there's one of them: a guess would file sizes under Color.
+  const inOrder = text(product.productKeyEn).split("-").map((part) => part.trim()).filter(Boolean), names = texts(product.productKeyEnSet);
+  const optionNames = inOrder.length && (!names.length || names.length === inOrder.length) ? inOrder : names.length === 1 ? names : [];
   const options = splitCjOptions(optionNames, raw.map((variant) => text(variant.variantKey, 200)));
   const name = text(product.productNameEn, 200) || "CJ product";
   return {

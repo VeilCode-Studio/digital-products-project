@@ -2,7 +2,7 @@
 /* Above the research drawer (1001). */
 .ats-overlay { z-index: 1011; }
 [data-slot="select-positioner"]:has(.ats-list) { z-index: 1013; }
-.ats-dialog { z-index: 1012; width: min(1080px, calc(100vw - 32px)); max-width: none; max-height: min(820px, calc(100dvh - 32px)); display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; border-radius: 18px; background: #fff; font-family: var(--font-mona-sans), system-ui, sans-serif; color: var(--foreground); }
+.ats-dialog { z-index: 1012; width: min(1080px, calc(100vw - 32px)); max-width: none; max-height: min(820px, calc(100dvh - 32px)); display: flex; flex-direction: column; gap: 0; padding: 0; overflow: hidden; border-radius: 18px; background: #fff; font-family: var(--font-mona), system-ui, sans-serif; color: var(--foreground); }
 .ats-dialog.is-small { width: min(480px, calc(100vw - 32px)); }
 .ats-head { padding: 22px 60px 16px 26px; border-bottom: 1px solid var(--line); }
 .ats-head [data-slot="dialog-title"] { font-size: 18px; font-weight: 650; letter-spacing: -.02em; }
@@ -11,7 +11,7 @@
 .ats-columns { grid-template-columns: minmax(0, 330px) minmax(0, 1fr); gap: 28px; }
 .ats-side, .ats-main { display: grid; gap: 16px; align-content: start; min-width: 0; }
 .ats-dialog :is(.ats-side, .ats-idea) > label, .ats-label { display: grid; gap: 7px; margin: 0; font-size: 12.5px; font-weight: 600; }
-.ats-dialog label .optional { font-weight: 450; color: var(--muted); }
+.ats-dialog label .optional { margin: 0; font-size: 12px; font-weight: 450; color: var(--muted); }
 .ats-dialog :is(input:not([type="checkbox"]), textarea) { width: 100%; min-width: 0; height: 42px; margin: 0; padding: 0 12px; border: 1px solid #d5dbe7; border-radius: 10px; background: #fff; font-size: 13.5px; font-weight: 450; }
 .ats-dialog textarea { height: auto; padding: 10px 12px; line-height: 1.6; resize: vertical; }
 .ats-dialog :is(input, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -37,7 +37,7 @@
 .ats-place small .ats-link, .ats-price small .ats-link { font-size: 12px; }
 .ats-fixed { display: flex; align-items: center; gap: 8px; height: 42px; margin: 0; font-size: 14px; font-weight: 600; }
 .ats-select { width: 100%; height: 42px; border: 1px solid #d5dbe7; border-radius: 10px; background: #fff; font-size: 13.5px; font-weight: 550; }
-.ats-list { font-family: var(--font-mona-sans), system-ui, sans-serif; }
+.ats-list { font-family: var(--font-mona), system-ui, sans-serif; }
 .ats-money { position: relative; display: block; }
 .ats-money i { position: absolute; left: 11px; top: 50%; translate: 0 -50%; color: var(--muted); font-style: normal; font-size: 13px; pointer-events: none; }
 .ats-dialog .ats-money input { padding-left: 23px; font-weight: 580; }
