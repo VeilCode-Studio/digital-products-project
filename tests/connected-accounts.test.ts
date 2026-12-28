@@ -20,7 +20,7 @@ describe("the accounts a workspace works with", () => {
     state.workspace_apps.push({ store_id: OTHER, app_key: "pinterest" });
     state.pinterest_connections.push({ store_id: OTHER, username: "hearthoak", account_type: "BUSINESS", status: "connected", last_error: null, connected_at: "2026-12-01T10:00:00Z", access_token: "never-shown" });
     const accounts = await connectedAccounts(OTHER);
-    expect(accounts.map((a) => a.key)).toEqual(["stripe", "pinterest"]);
+    expect(accounts.map((a) => a.key)).toEqual(["stripe", "pinterest", "cj"]);
     const pinterest = accounts.find((a) => a.key === "pinterest")!;
     expect(pinterest).toMatchObject({ state: "connected", action: { href: "/admin/pinterest" } });
     expect(pinterest.detail).toContain("@hearthoak");
@@ -39,6 +39,7 @@ describe("the accounts a workspace works with", () => {
     const platform = await connectedAccounts(STORE_ID);
     expect(platform.find((a) => a.key === "cj")?.state).toBe("built_in");
     expect(platform.find((a) => a.key === "meta")?.state).toBe("not_connected");
-    expect((await connectedAccounts(OTHER)).some((a) => a.key === "cj" || a.key === "meta")).toBe(false);
+    expect((await connectedAccounts(OTHER)).find((a) => a.key === "cj")?.state).toBe("not_connected");
+    expect((await connectedAccounts(OTHER)).some((a) => a.key === "meta")).toBe(false);
   });
 });

@@ -362,13 +362,16 @@ export function storePageReadiness(page: StorePage, variantPhoto = false) {
   return problems;
 }
 
-/** A sensible starting page for a new physical product, in the recommended order. */
-export function starterStorePage(): StorePage {
+/**
+ * A sensible starting page for a new physical product, in the recommended order. It makes no promise about
+ * delivery or returns except `claims`, the ones the store's settings make true (trueClaims in lib/store-details.ts).
+ */
+export function starterStorePage(claims: string[] = []): StorePage {
   return {
     version: STORE_PAGE_VERSION,
     sections: [
-      { id: "announcement", type: "announcement", enabled: true, data: { text: "Free shipping on every US order" } },
-      { id: "hero", type: "hero", enabled: true, data: { headline: "", subheadline: "", media: [], highlights: [], badges: ["Free US shipping", "30-day returns", "Secure checkout"], offers: [] } },
+      ...(claims.includes("Free US shipping") ? [{ id: "announcement", type: "announcement" as const, enabled: true, data: { text: "Free shipping on every US order" } }] : []),
+      { id: "hero", type: "hero", enabled: true, data: { headline: "", subheadline: "", media: [], highlights: [], badges: [...claims, "Secure checkout"], offers: [] } },
       { id: "benefits", type: "benefits", enabled: true, data: { title: "Why you'll love it", layout: "grid", media: null, items: [] } },
       { id: "features", type: "features", enabled: true, data: { items: [] } },
       { id: "how-it-works", type: "how_it_works", enabled: false, data: { title: "How it works", steps: [] } },

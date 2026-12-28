@@ -6,10 +6,11 @@ import { NavSection } from "@/components/admin-nav";
 import { ShortLinks, type LinkRow } from "@/components/short-links";
 
 export const dynamic = "force-dynamic";
-export default async function LinksPage() {
+export default async function LinksPage({ searchParams }: { searchParams: Promise<{ product?: string | string[] }> }) {
   const owner = await ownerPage();
   const { storeId } = await workspaceForUser(owner.id);
   const products = await listProducts(false, undefined, storeId);
+  const { product: chosen } = await searchParams;
   let rows: LinkRow[] | null = null;
   try {
     const links = await listShortLinks(storeId);
@@ -23,7 +24,7 @@ export default async function LinksPage() {
     <div className="admin-page-heading">
       <div><span className="eyebrow">LINKS PEOPLE CAN TYPE</span><h1>Short links</h1><p>Readable links for videos and captions, with the clicks and sales each one brings in.</p></div>
     </div>
-    {rows ? <ShortLinks links={rows} base={shortLinkBase()} products={products.map((product) => ({ id: product.id, name: product.name, kind: product.kind === "physical" ? "physical" : "digital", live: product.status === "published" }))} />
+    {rows ? <ShortLinks key={String(chosen ?? "")} initialProduct={typeof chosen === "string" ? chosen : undefined} links={rows} base={shortLinkBase()} products={products.map((product) => ({ id: product.id, name: product.name, kind: product.kind === "physical" ? "physical" : "digital", live: product.status === "published" }))} />
       : <section className="workspace-panel workspace-error" role="alert"><span className="eyebrow">ONE STEP LEFT</span><h1>Short links aren&apos;t set up on this database yet.</h1><p>The short links database update needs to be applied before links can be created here.</p></section>}
   </>;
 }

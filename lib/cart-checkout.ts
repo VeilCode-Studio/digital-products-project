@@ -26,7 +26,7 @@ import {
 } from "./store-page";
 import { variantLabel, storefrontMediaBase } from "./storefront";
 import { shipsFree } from "./free-shipping";
-import { inCountry, isShipCountry, parseShippingSettings, shipsTo } from "./shipping-countries";
+import { inCountry, isShipCountry, parseShippingSettings, settingsFor, shipsTo } from "./shipping-countries";
 import { quoteShipping, type QuoteLine } from "./shipping-quote";
 import type { CartSelection, CartSnapshot } from "./cart-types";
 import type { Checkout, PhysicalSnapshot } from "./catalog.types";
@@ -150,8 +150,8 @@ export async function startCartCheckout(
       shippingOptions: [],
     };
     const settings = parseShippingSettings(store.shipping_settings);
-    // Priced live by the supplier abroad, and in the US when the store chose that; otherwise the store's rates.
-    const live = country !== "US" || settings.usLive;
+    // Priced live by the supplier abroad, and in the US when the store or a product chose that; otherwise the store's rates.
+    let live = country !== "US" || settings.usLive;
     const quoteLines: QuoteLine[] = [];
     const shippingProfiles = new Set<string>();
     let minDays = 1,
@@ -278,7 +278,9 @@ export async function startCartCheckout(
           supplierUrl: v.supplier_url,
           supplierSku: v.supplier_sku,
         });
-        quoteLines.push({ name: p.name, profileId: p.shipping_profile_id, quantity: item.quantity, supplierSku: v.supplier_sku, supplierUrl: v.supplier_url });
+        quoteLines.push({ name: p.name, profileId: p.shipping_profile_id, quantity: item.quantity, supplierSku: v.supplier_sku, supplierUrl: v.supplier_url, us: p.us_shipping });
+        const rule = settingsFor(settings, p.us_shipping);
+        if (rule.usLive || rule.usFree) live = true;
         if (!live && !shippingProfiles.has(p.shipping_profile_id)) {
           const { data: rates, error } = await db
             .from("shipping_rates")

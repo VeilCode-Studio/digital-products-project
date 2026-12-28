@@ -61,7 +61,7 @@ export default async function ProductsPage({
   const page = Math.max(1, Math.min(last, Math.floor(Number(params.page)) || 1));
   const start = (page - 1) * size;
   const slice = shown.slice(start, start + size);
-  const live = items.filter((i) => i.product.status === "published").length;
+  const live = items.filter((i) => i.state === "live").length;
   const state = {
     type: filters.type,
     in: filters.place,
@@ -112,7 +112,7 @@ export default async function ProductsPage({
         <header className="ws-title">
           <h1>Products</h1>
           <span>
-            {live} live · {items.length - live} drafts
+            {live} live · {items.filter((i) => i.state === "draft").length} drafts{items.some((i) => i.state !== "live" && i.state !== "draft") && ` · ${items.filter((i) => i.state !== "live" && i.state !== "draft").length} hidden`}
           </span>
           <NewProductMenu storefronts={flags.storefronts} />
         </header>
@@ -162,7 +162,7 @@ export default async function ProductsPage({
                 <WorkspaceFilter
                   label="Status"
                   value={filters.status}
-                  options={options("status", { all: "All statuses", published: "Live", draft: "Draft" })}
+                  options={options("status", { all: "All statuses", published: "Published", draft: "Draft" })}
                 />
                 <WorkspaceFilter
                   label="Sort products"
@@ -187,7 +187,7 @@ export default async function ProductsPage({
                         new Map(
                           slice.map((i) => [
                             i.product.id,
-                            { type: i.type, typeLabel: PRODUCT_TYPE_LABELS[i.type], placeName: i.placeName },
+                            { type: i.type, typeLabel: PRODUCT_TYPE_LABELS[i.type], placeName: i.placeName, hidden: i.state !== "live" && i.state !== "draft" },
                           ]),
                         )
                       }
@@ -205,6 +205,7 @@ export default async function ProductsPage({
                           type: PRODUCT_TYPE_LABELS[i.type],
                           store: p.storefront_id ? i.placeName : "Standalone",
                           live: p.status === "published",
+                          hidden: i.state !== "live" && i.state !== "draft",
                           physical,
                           manage: physical && !p.storefront_id,
                           revision: p.revision,

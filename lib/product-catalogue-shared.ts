@@ -1,10 +1,11 @@
 /** The products list’s types and filters, without the database, so tests and pages share them. */
 import type { CatalogProduct } from "./catalog.types";
+import type { ShopState } from "./shop-state";
 
 export type ProductType = "digital" | "physical" | "pod";
 export const PRODUCT_TYPE_LABELS: Record<ProductType, string> = { digital: "Digital", physical: "Physical", pod: "Print on demand" };
 export type CatalogueFilters = { type: ProductType | "all"; place: string; status: "all" | "published" | "draft"; q: string };
-export type CatalogueItem = { product: CatalogProduct; skus?:string[]; type: ProductType; place: string; placeName: string };
+export type CatalogueItem = { product: CatalogProduct; skus?:string[]; type: ProductType; place: string; placeName: string; /** Whether shoppers can really open it. */ state: ShopState };
 
 const one = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value) ?? "";
 

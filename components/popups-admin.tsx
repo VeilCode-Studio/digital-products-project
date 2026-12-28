@@ -150,12 +150,21 @@ const nextAt = (days: number, hour: number, minute = 0) => { const d = new Date(
 const endOfWeek = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7)); d.setHours(23, 59, 0, 0); return d; };
 
 /** /admin/popups: start from a template, edit with a live preview, schedule, go live, and see results. */
-export function PopupsAdmin({ initial, brands, products, codes: initialCodes, mediaBase, fontClass }: {
+export function PopupsAdmin({ initial, brands, products, codes: initialCodes, mediaBase, fontClass, feature }: {
   initial: PopupRow[]; brands: BrandOption[]; products: ProductOption[]; codes: CodeOption[]; mediaBase: string; fontClass: string;
+  /** A product chosen elsewhere (?product=): its unfinished pop-up opens, or a new one starts with it. */
+  feature?: { productId: string; storefrontId: string | null };
 }) {
   const [popups, setPopups] = useState(initial);
   const [codes, setCodes] = useState(initialCodes);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(() => {
+    if (!feature) return null;
+    const waiting = initial.find((p) => p.status === "draft" && (p.content.productId === feature.productId || p.content.buttonTarget === `product:${feature.productId}`));
+    if (waiting) return draftFrom(waiting);
+    const t = fromTemplate("new_arrivals");
+    return { template: t.template, name: t.name, status: "draft", rules: t.rules, startsAt: t.startsAt, endsAt: t.endsAt, discountCode: null, priority: 0,
+      content: { ...t.content, productId: feature.productId, buttonTarget: `product:${feature.productId}` }, storefrontIds: feature.storefrontId ? [feature.storefrontId] : [] };
+  });
   const [pending, setPending] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<PopupRow | null>(null);
 

@@ -19,6 +19,7 @@ import {
   Plus,
   Rocket,
   Save,
+  ScrollText,
   Search,
   ShoppingBag,
   Smartphone,
@@ -60,6 +61,9 @@ import { APPS, withApps, type AppKey } from "@/lib/apps";
 import { InstallAppButton } from "@/components/apps-view";
 import { DeleteStoreButton } from "@/components/delete-store-button";
 import { Choice, LayoutPicker, Segmented } from "./builder-controls";
+import { AddToStorefront } from "@/components/add-to-storefront/add-to-storefront";
+import { LaunchPanel } from "@/components/launch/launch-panel";
+import { StoreDetailsForm } from "@/components/store-details/store-details-form";
 import { SavedBlocksProvider } from "./saved-blocks";
 import { PreviewStorefrontButton } from "./storefront-actions";
 import { SearchChecklist, SearchConsoleSetup, SearchSettings, ShoppingFeedSetup } from "@/components/seo/search-settings";
@@ -68,6 +72,7 @@ import { seoChecks, storefrontSeoPages, type SeoSettings } from "@/lib/seo-setti
 const STEPS = [
   { id: "design", label: "Choose a design", icon: LayoutGrid },
   { id: "basics", label: "Name & logo", icon: Sparkles },
+  { id: "details", label: "Store details", icon: ScrollText },
   { id: "products", label: "Products", icon: ShoppingBag },
   { id: "collections", label: "Collections", icon: FolderOpen },
   { id: "pages", label: "Pages & navigation", icon: FileText },
@@ -101,6 +106,9 @@ export function SiteBuilder({
   liveUrl,
   feedUrl,
   pickedTemplate,
+  openStep,
+  openOffer,
+  canFind,
 }: {
   initial: Awaited<ReturnType<typeof loadSiteEditor>>;
   storeId: string;
@@ -109,12 +117,18 @@ export function SiteBuilder({
   feedUrl?: string;
   /** A design chosen in the template library; the studio opens on it, ready to confirm. */
   pickedTemplate?: string;
+  /** A step to open on, from a link elsewhere (?step=details). */
+  openStep?: string;
+  /** A product to pick as the bag offer (?offer=), left unsaved for the merchant to check. */
+  openOffer?: string;
+  /** Product research and CJ are available, so products can be found from here. */
+  canFind?: boolean;
 }) {
   const router = useRouter();
   const picked = findTemplate(pickedTemplate) ?? null;
   const [site, setSite] = useState(initial.site),
     [revision, setRevision] = useState(initial.revision),
-    [step, setStep] = useState(picked || !initial.site.template ? "design" : "basics"),
+    [step, setStep] = useState(STEPS.some((s) => s.id === openStep) ? openStep! : picked || !initial.site.template ? "design" : "basics"),
     [focusSection, setFocusSection] = useState(""),
     // The homepage block whose settings are open; the rest show as one row each.
     [openBlock, setOpenBlock] = useState<string | null>(null),
@@ -129,6 +143,7 @@ export function SiteBuilder({
     // Products that couldn't go on sale when publishing, each with a link to where it's fixed.
     [fixes, setFixes] = useState<{ id: string; name: string; reason: string; href: string }[]>([]),
     [published, setPublished] = useState(initial.published),
+    [finding, setFinding] = useState<{ added: boolean } | null>(null),
     [savedName, setSavedName] = useState(initial.site.name);
   const products = initial.products,
     base = initial.storefrontId
@@ -220,6 +235,22 @@ export function SiteBuilder({
     setError("");
     setMessage("");
   }
+  // From "Get your first sale": the product arrives picked, and nothing changes until the merchant saves.
+  const offerPicked = useRef(false);
+  useEffect(() => {
+    if (!openOffer || offerPicked.current) return;
+    offerPicked.current = true;
+    const offer = products.find((p) => p.id === openOffer && p.price != null && initial.site.productIds.includes(p.id));
+    if (!offer || !initial.apps.includes("order_bump")) return;
+    if (initial.site.bagOffer?.productId !== offer.id) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- one change taken from the address, once
+      change({ bagOffer: { productId: offer.id, headline: "" } });
+      toast.message(`${offer.name} is picked as your bag offer`, { description: `${initial.site.bagOffer ? "It replaces the one you had. " : ""}Save, then publish to show it to shoppers.` });
+    }
+    const at = window.setTimeout(() => document.getElementById("builder-bag-offer")?.scrollIntoView({ block: "center" }), 300);
+    return () => window.clearTimeout(at);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only what the page opened with
+  }, []);
   // Search & sharing: the pages that take their own settings, and what Google would mind.
   const [openSearch, setOpenSearch] = useState<string | null>("home");
   const searchPages = storefrontSeoPages(site);
@@ -574,10 +605,25 @@ export function SiteBuilder({
                 </div>
               </>
             )}
+            {step === "details" && (
+              <>
+                <span className="builder-kicker">03 / Once, for everything</span>
+                <h2>Your store details.</h2>
+                <p>
+                  Who sells, returns, processing time and delivery. Every
+                  product follows these, and any product can have its own.
+                </p>
+                {initial.storefrontId ? (
+                  <StoreDetailsForm storefrontId={initial.storefrontId} />
+                ) : (
+                  <p className="builder-hint">Save your storefront first, then add its details here.</p>
+                )}
+              </>
+            )}
             {step === "products" && (
               <>
                 <span className="builder-kicker">
-                  03 / Something worth sharing
+                  04 / Something worth sharing
                 </span>
                 <h2>Fill your shelves.</h2>
                 <p>
@@ -587,6 +633,22 @@ export function SiteBuilder({
                 {tip(template?.tips.photos)}
                 {tip(template?.tips.products)}
                 <div className="builder-add-products">
+                  {canFind && initial.storefrontId && (
+                    <Button
+                      variant="outline"
+                      className="builder-find"
+                      disabled={pending || uploads > 0}
+                      // Adding changes the saved storefront, so what's being edited is saved first.
+                      onClick={async () => {
+                        if (dirty && !(await save())) return;
+                        setFinding({ added: false });
+                      }}
+                    >
+                      <Search size={22} />
+                      <strong>Find a product</strong>
+                      <span>Search CJ, see your profit and add it as a draft</span>
+                    </Button>
+                  )}
                   <Button
                     variant="outline"
                     onClick={() =>
@@ -614,6 +676,19 @@ export function SiteBuilder({
                     <Plus size={16} />
                   </Button>
                 </div>
+                {finding && initial.storefrontId && (
+                  <AddToStorefront
+                    source={{ search: "" }}
+                    storefrontId={initial.storefrontId}
+                    storefrontName={savedName}
+                    onAdded={() => setFinding({ added: true })}
+                    onClose={() => {
+                      // A new product moved the storefront on, so the studio starts again from what's saved.
+                      if (finding.added) window.location.assign(`/admin/site/${initial.storefrontId}?step=products`);
+                      else setFinding(null);
+                    }}
+                  />
+                )}
                 <div className="builder-inventory">
                   {members.map((p) => (
                     <Button
@@ -698,7 +773,7 @@ export function SiteBuilder({
                     ? "Leave the selection empty to show your latest products automatically."
                     : "Your single-product page will focus on this product."}
                 </p>
-                <h3>Offer one more thing in the bag</h3>
+                <h3 id="builder-bag-offer">Offer one more thing in the bag</h3>
                 {hasApp("order_bump") ? (
                   <>
                 <Choice
@@ -851,7 +926,7 @@ export function SiteBuilder({
             )}
             {step === "collections" && (
               <>
-                <span className="builder-kicker">04 / Make discovery easy</span>
+                <span className="builder-kicker">05 / Make discovery easy</span>
                 <h2>Give everything a place.</h2>
                 <p>
                   Collections are your categories. A product can belong to more
@@ -1023,7 +1098,7 @@ export function SiteBuilder({
             {step === "pages" && (
               <SavedBlocksProvider>
                 <span className="builder-kicker">
-                  05 / Tell the whole story
+                  06 / Tell the whole story
                 </span>
                 <h2>More than a product grid.</h2>
                 <p>
@@ -1170,7 +1245,7 @@ export function SiteBuilder({
             )}
             {step === "look" && (
               <>
-                <span className="builder-kicker">06 / Your signature</span>
+                <span className="builder-kicker">07 / Your signature</span>
                 <h2>A look of your own.</h2>
                 <p>
                   Every color, type pairing and shape is yours to set. The
@@ -1488,7 +1563,7 @@ export function SiteBuilder({
             {step === "home" && (
               <SavedBlocksProvider>
                 <span className="builder-kicker">
-                  07 / A welcome worth remembering
+                  08 / A welcome worth remembering
                 </span>
                 <h2>Compose your homepage.</h2>
                 <p>
@@ -1577,7 +1652,7 @@ export function SiteBuilder({
             )}
             {step === "search" && (
               <>
-                <span className="builder-kicker">08 / Found on Google</span>
+                <span className="builder-kicker">09 / Found on Google</span>
                 <h2>How shoppers find you.</h2>
                 {hasApp("seo") ? (
                   <p>
@@ -1666,7 +1741,7 @@ export function SiteBuilder({
             )}
             {step === "publish" && (
               <>
-                <span className="builder-kicker">09 / Ready for the world</span>
+                <span className="builder-kicker">10 / Ready for the world</span>
                 <h2>Your store, ready to share.</h2>
                 <p>
                   Save a private draft as often as you like. Publish when your
@@ -1714,6 +1789,13 @@ export function SiteBuilder({
                       ? "Publish updates"
                       : "Publish my store"}
                 </Button>
+                {published && members.length > 0 && (
+                  <LaunchPanel
+                    productId={site.heroProductId ?? site.featuredIds[0] ?? members[0].id}
+                    products={site.mode === "spotlight" ? undefined : members.map((p) => ({ id: p.id, name: p.name }))}
+                    refresh={revision}
+                  />
+                )}
                 <Link href="/admin/settings" className="text-link">
                   Manage payments
                   <ArrowUpRight size={14} />

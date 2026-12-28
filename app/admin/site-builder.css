@@ -412,6 +412,22 @@
   position: relative;
   border-radius: 13px;
 }
+.builder-add-products > .builder-find {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 12px;
+  row-gap: 3px;
+  padding: 15px 16px;
+  background: linear-gradient(135deg, #f1f4ff, #e9eeff);
+  border-color: #cdd8ff;
+  text-align: left;
+}
+.builder-add-products > .builder-find > svg:first-child {
+  grid-row: span 2;
+  align-self: center;
+  color: var(--accent);
+}
 .builder-add-products strong {
   font-size: 11px;
   font-weight: 650;

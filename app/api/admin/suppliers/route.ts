@@ -1,6 +1,7 @@
 import { requireWorkspace } from "@/lib/workspace";
 import { apiError, HttpError, jsonObject, sameOrigin } from "@/lib/http";
 import { enforceScopedRateLimit } from "@/lib/rate-limit";
+import { withCjLookups } from "@/lib/cj-connections";
 import { cjDetailsFromLink, cjQuotes, recordSupplierCosts } from "@/lib/supplier-costs";
 
 export const runtime = "nodejs";
@@ -15,9 +16,9 @@ export async function POST(req: Request) {
     await enforceScopedRateLimit("supplier-lookup", storeId);
     let result: object;
     switch (body.action) {
-      case "cj-product": result = { product: await cjDetailsFromLink(body.url, body.fresh) }; break;
-      case "cj-shipping": result = await cjQuotes(storeId, body.pid, body.country, body.vids, body.productId); break;
-      case "record-costs": result = await recordSupplierCosts(storeId, body.productId, body.mode, body.changed, undefined, body.start); break;
+      case "cj-product": result = { product: await withCjLookups(storeId, () => cjDetailsFromLink(body.url, body.fresh)) }; break;
+      case "cj-shipping": result = await withCjLookups(storeId, () => cjQuotes(storeId, body.pid, body.country, body.vids, body.productId)); break;
+      case "record-costs": result = await withCjLookups(storeId, () => recordSupplierCosts(storeId, body.productId, body.mode, body.changed, undefined, body.start)); break;
       default: throw new HttpError(400, "Unknown action.");
     }
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });

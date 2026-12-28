@@ -5,6 +5,7 @@ import { getSupabase } from "./supabase";
 import { printfulVariantId } from "./printful-shared";
 import type { CatalogProduct } from "./catalog.types";
 
+import { shopState } from "./shop-state";
 import type { CatalogueItem } from "./product-catalogue-shared";
 export * from "./product-catalogue-shared";
 
@@ -27,6 +28,7 @@ export async function loadCatalogue(storeId: string) {
     if (row.active) prices.set(row.product_id, Math.min(row.price_amount, prices.get(row.product_id) ?? Infinity));
   }
   const names = new Map(storefronts.map((s) => [s.id, (s.site_draft ?? s.site_published)?.name || "Untitled storefront"]));
+  const fronts = new Map(storefronts.map((s) => [s.id, s]));
   const items: CatalogueItem[] = (products as CatalogProduct[])
     // Products of a storefront that is gone or switched off are left out, as their storefront is.
     .filter((p) => !p.storefront_id || names.has(p.storefront_id))
@@ -36,6 +38,7 @@ export async function loadCatalogue(storeId: string) {
       type: p.kind !== "physical" ? "digital" : printed.has(p.id) ? "pod" : "physical",
       place: p.storefront_id ?? "standalone",
       placeName: p.storefront_id ? names.get(p.storefront_id)! : p.kind === "physical" ? "Single-product store" : "Standalone page",
+      state: shopState(p, p.storefront_id ? fronts.get(p.storefront_id) : null),
     }));
   return { items, prices, storefronts: storefronts.map((s) => ({ id: s.id, name: names.get(s.id)! })) };
 }

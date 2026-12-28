@@ -8,6 +8,11 @@ import { FREE_SHIPPING_MAX, FREE_SHIPPING_MIN } from "@/lib/free-shipping";
 import { formatMoney } from "@/lib/store-config";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch, TextField } from "./fields";
+import { effectiveRuleOf } from "@/lib/store-details";
+import type { StoreDetails } from "@/lib/store-details";
+import type { UsRule } from "@/lib/shipping-countries";
+import { Inherited } from "./inherited";
+import { RuleChoice, ruleOf } from "./policy-fields";
 import { blankRate, type Draft, type ProfileDraft, type RateDraft } from "./draft";
 
 type Props = {
@@ -17,6 +22,10 @@ type Props = {
   apps?: readonly AppKey[] | null;
   /** A single-product store (not part of a storefront, whose bag has its own goal). */
   standalone?: boolean;
+  /** The storefront and its details; its delivery rule applies unless this product sets its own. */
+  storefront?: { id: string; details: StoreDetails } | null;
+  /** The account's delivery rule, from Settings. */
+  accountRule?: UsRule;
 };
 
 function rateLine(rate: RateDraft) {
@@ -25,7 +34,11 @@ function rateLine(rate: RateDraft) {
   return `${rate.name || "Unnamed rate"} · ${days} · ${amount === 0 ? "Free" : Number.isNaN(amount) ? "—" : formatMoney(amount, "usd")}`;
 }
 
-export function ShippingTab({ draft, update, apps = null, standalone = false }: Props) {
+export function ShippingTab({ draft, update, apps = null, standalone = false, storefront = null, accountRule = "rates" }: Props) {
+  const own = !storefront || (draft.own ?? []).includes("shipping");
+  const rule = effectiveRuleOf(own ? draft.usShipping : storefront?.details.shipping, accountRule);
+  const setRule = (usShipping: UsRule | null) => update((current) => ({ ...current, usShipping }));
+  const choice = <RuleChoice name="se-us-rule" value={rule} onChange={setRule} />;
   const profile = draft.profiles.find((entry) => entry.id === draft.shippingProfileId) ?? null;
   const setProfile = (change: (profile: ProfileDraft) => ProfileDraft) => update((current) => ({
     ...current, profiles: current.profiles.map((entry) => entry.id === current.shippingProfileId ? change(entry) : entry),
@@ -47,12 +60,19 @@ export function ShippingTab({ draft, update, apps = null, standalone = false }: 
     const id = crypto.randomUUID();
     update((current) => ({
       ...current, shippingProfileId: id,
-      profiles: [...current.profiles, { id, name: `${current.name || "Store"} shipping`.slice(0, 80), usedBy: [], rates: [{ ...blankRate(), name: "Free tracked shipping" }] }],
+      profiles: [...current.profiles, { id, name: `${current.name || "Store"} shipping`.slice(0, 80), usedBy: [], rates: [{ ...blankRate(), name: "Standard delivery", amount: "", minDays: "", maxDays: "" }] }],
     }));
   };
 
   return <section className="workspace-panel form-panel">
     <div className="form-section-heading"><span className="step-number"><Truck size={15} aria-hidden /></span><div><h2>Shipping to the United States</h2><p>The options and delivery times buyers choose from at checkout. Your shipping policy is written from these.</p></div></div>
+    {storefront ? <Inherited label="Who pays US delivery" summary={`${ruleOf(rule).label}. ${ruleOf(rule).text}`} own={own} storefrontId={storefront.id}
+      onOwn={() => update((current) => ({ ...current, own: [...(current.own ?? []), "shipping"], usShipping: rule }))}
+      onFollow={() => update((current) => ({ ...current, own: (current.own ?? []).filter((key) => key !== "shipping"), usShipping: storefront.details.shipping }))}>{choice}</Inherited>
+      : <div className="se-field"><span className="se-label"><span className="se-label-text">Who pays US delivery</span></span>{choice}</div>}
+    {rule !== "rates" && <p className="se-note"><Info size={15} aria-hidden /><span>{rule === "free"
+      ? "Shoppers see free delivery with the times below. The prices below aren't charged."
+      : "Shoppers pay the supplier's live price. The rates below are only used for items no supplier ships, and to show delivery times if the supplier can't be reached."}</span></p>}
     <div className="se-field">
       <span className="se-label"><label className="se-label-text" htmlFor="se-profile">Shipping profile</label></span>
       <div className="se-inline">
@@ -89,7 +109,7 @@ export function ShippingTab({ draft, update, apps = null, standalone = false }: 
             </div>
           </li>)}
         </ol>
-        {profile.rates.length < MAX_RATES && <button type="button" className="se-add" onClick={() => setProfile((current) => ({ ...current, rates: [...current.rates, { ...blankRate(), name: usRates.length ? "Express" : "Free tracked shipping", amount: usRates.length ? "9.95" : "0", minDays: usRates.length ? "4" : "7", maxDays: usRates.length ? "6" : "12" }] }))}><Plus size={14} aria-hidden />Add a rate</button>}
+        {profile.rates.length < MAX_RATES && <button type="button" className="se-add" onClick={() => setProfile((current) => ({ ...current, rates: [...current.rates, { ...blankRate(), name: usRates.length ? "Express" : "Standard delivery", amount: "", minDays: "", maxDays: "" }] }))}><Plus size={14} aria-hidden />Add a rate</button>}
         {activeCount > MAX_ACTIVE_RATES && <p className="form-error" role="alert">Checkout can offer at most {MAX_ACTIVE_RATES} options. Switch some off.</p>}
       </div>
       <p className="field-help">Delivery times are counted from when an order ships. Your processing time (Policies tab) is added on top in the shipping policy and on the order confirmation. Be honest: buyers can see these before they pay.</p>

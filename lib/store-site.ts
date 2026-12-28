@@ -283,6 +283,8 @@ export type SiteProduct = {
   offers?: import("./store-page").QuantityOffer[];
   /** Every option's counted stock ran out (lib/stock.ts). */
   soldOut?: boolean;
+  /** Its US delivery is the supplier's price or free, so the bag asks for the price (lib/shipping-countries.ts). */
+  quoted?: boolean;
   variants: {
     id: string;
     label: string;

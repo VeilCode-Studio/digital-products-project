@@ -6,6 +6,8 @@ import { BrandError, parseBrand, type ThemeId } from "@/lib/store-themes";
 import { POLICY_KINDS, readinessTab, storeReadinessProblems, type PolicyKind } from "@/lib/store-policies";
 import { combinationKey, combinations, moneyInput, parseMoney, parseShippingProfile, parseVariants, StoreInputError, type ProfileInput, type VariantInput } from "@/lib/store-input";
 import type { StoreEditorData } from "@/lib/manage-stores";
+import type { OwnKey } from "@/lib/store-details";
+import type { UsRule } from "@/lib/shipping-countries";
 import { describePageError } from "./section-specs";
 import { galleryLinkProblems, relinkGallery } from "@/lib/product-gallery";
 
@@ -28,6 +30,10 @@ export type Draft = {
   brand: { name: string; logoPath: string | null; faviconPath?: string | null; accent: string | null; supportEmail: string; tiktokPixelId: string; metaPixelId: string; look?: import("@/lib/store-site").SiteLook | null };
   page: StorePage; options: OptionDraft[]; variants: VariantDraft[];
   shippingProfileId: string | null; profiles: ProfileDraft[]; policies: PoliciesDraft;
+  /** What this product sets itself instead of following its storefront (lib/store-details.ts). */
+  own?: OwnKey[];
+  /** Who pays US delivery; null follows the account's setting. */
+  usShipping?: UsRule | null;
 };
 export type TabId = "product" | "page" | "brand" | "shipping" | "policies" | "media" | "search" | "publish";
 
@@ -52,11 +58,23 @@ export function optionsFromVariants(variants: { options: Record<string, string> 
   return options.sort((a, b) => optionRank(a.name) - optionRank(b.name) || a.name.localeCompare(b.name));
 }
 
-export function toDraft(data: StoreEditorData): Draft {
-  const { product } = data;
-  const raw = product.policies as Record<string, unknown>;
+/** Policy settings as the form holds them. */
+export function policiesDraft(raw: Record<string, unknown>): PoliciesDraft {
   const processing = (raw.processingDays && typeof raw.processingDays === "object" ? raw.processingDays : {}) as Record<string, unknown>;
   const extra = (raw.extra && typeof raw.extra === "object" ? raw.extra : {}) as Record<string, unknown>;
+  return {
+    sellerName: typeof raw.sellerName === "string" ? raw.sellerName : "", sellerAddress: typeof raw.sellerAddress === "string" ? raw.sellerAddress : "",
+    processingMin: numberText(processing.min, 1), processingMax: numberText(processing.max, 3),
+    returnWindowDays: numberText(raw.returnWindowDays, 30), returnShippingPaidBy: raw.returnShippingPaidBy === "store" ? "store" : "customer",
+    refundDays: numberText(raw.refundDays, 5), lostParcelDays: numberText(raw.lostParcelDays, 14),
+    responseTime: typeof raw.responseTime === "string" && raw.responseTime ? raw.responseTime : "within 1–2 business days",
+    governingLaw: typeof raw.governingLaw === "string" ? raw.governingLaw : "",
+    extra: Object.fromEntries(POLICY_KINDS.map((kind) => [kind, typeof extra[kind] === "string" ? extra[kind] : ""])) as Record<PolicyKind, string>,
+  };
+}
+
+export function toDraft(data: StoreEditorData): Draft {
+  const { product } = data;
   return {
     name: product.name, slug: product.slug, tagline: product.tagline, status: product.status, theme: product.theme,
     brand: { name: product.brand.name, logoPath: product.brand.logoPath, faviconPath: product.brand.faviconPath ?? null, accent: product.brand.accent, supportEmail: product.brand.supportEmail ?? "", tiktokPixelId: product.brand.tiktokPixelId ?? "", metaPixelId: product.brand.metaPixelId ?? "", ...(product.brand.look ? {look:product.brand.look} : {}) },
@@ -72,15 +90,8 @@ export function toDraft(data: StoreEditorData): Draft {
       id: profile.id, name: profile.name, usedBy: profile.usedBy,
       rates: profile.rates.map((rate) => ({ id: rate.id, market: rate.market, name: rate.name, amount: moneyInput(rate.amount), minDays: String(rate.min_days), maxDays: String(rate.max_days), active: rate.active })),
     })),
-    policies: {
-      sellerName: typeof raw.sellerName === "string" ? raw.sellerName : "", sellerAddress: typeof raw.sellerAddress === "string" ? raw.sellerAddress : "",
-      processingMin: numberText(processing.min, 1), processingMax: numberText(processing.max, 3),
-      returnWindowDays: numberText(raw.returnWindowDays, 30), returnShippingPaidBy: raw.returnShippingPaidBy === "store" ? "store" : "customer",
-      refundDays: numberText(raw.refundDays, 5), lostParcelDays: numberText(raw.lostParcelDays, 14),
-      responseTime: typeof raw.responseTime === "string" && raw.responseTime ? raw.responseTime : "within 1–2 business days",
-      governingLaw: typeof raw.governingLaw === "string" ? raw.governingLaw : "",
-      extra: Object.fromEntries(POLICY_KINDS.map((kind) => [kind, typeof extra[kind] === "string" ? extra[kind] : ""])) as Record<PolicyKind, string>,
-    },
+    policies: policiesDraft(product.policies),
+    own: product.ownDetails ?? [], usShipping: product.usShipping ?? null,
   };
 }
 
@@ -215,6 +226,6 @@ export function saveRequest(draft: Draft, productId: string, revision: number, c
     brand: { ...draft.brand, supportEmail: draft.brand.supportEmail.trim() || null, tiktokPixelId: draft.brand.tiktokPixelId.trim() || null, metaPixelId: draft.brand.metaPixelId.trim() || null },
     page: draft.page, variants: variantInputs(draft) as unknown as VariantInput[],
     profiles: changedProfiles.map(profileInput) as unknown as ProfileInput[], shippingProfileId: draft.shippingProfileId,
-    policies: policiesInput(draft.policies),
+    policies: policiesInput(draft.policies), ownDetails: draft.own ?? [], usShipping: draft.usShipping ?? null,
   };
 }

@@ -1,11 +1,12 @@
 import "server-only";
 import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
-import { cjConfigured, cjPidFromUrl, cjShippingQuotes, cjVariantPrices, type CjVariantPrice } from "./cj";
+import { withCjLookups } from "./cj-connections";
+import { cjCacheKey, cjConfigured, cjPidFromUrl, cjShippingQuotes, cjVariantPrices, type CjVariantPrice } from "./cj";
 import { matchCjVariant } from "./margins";
 import { printfulShippingRate } from "./printful";
 import { printfulVariantId } from "./printful-shared";
-import { inCountry, type ShipCountry, type ShippingSettings } from "./shipping-countries";
+import { inCountry, settingsFor, type ShipCountry, type ShippingSettings, type UsRule } from "./shipping-countries";
 
 // The delivery price for a set of items to one country, from whoever ships them: Printful for printed
 // items, CJ for CJ items, and the store's own US rates for everything else. In the US the store's own rates
@@ -15,6 +16,8 @@ import { inCountry, type ShipCountry, type ShippingSettings } from "./shipping-c
 
 export type QuoteLine = {
   name: string; profileId: string; quantity: number; supplierSku: string | null; supplierUrl: string | null;
+  /** The product's own rule for US delivery (products.us_shipping); without one the account's setting applies. */
+  us?: UsRule | null;
 };
 /** Days are the supplier's own transit estimate, or null when it gave none: a date is never made up. */
 export type ShippingQuote = { amount: number; minDays: number | null; maxDays: number | null };
@@ -24,11 +27,11 @@ const quotes = new Map<string, { at: number; quote: ShippingQuote }>();
 const variants = new Map<string, { at: number; prices: CjVariantPrice[] | null }>();
 
 async function cjPrices(pid: string) {
-  const saved = variants.get(pid);
+  const key = cjCacheKey(pid), saved = variants.get(key);
   if (saved && Date.now() - saved.at < CACHE_MS * 6) return saved.prices;
   const prices = await cjVariantPrices(pid);
   if (variants.size > 500) variants.clear();
-  variants.set(pid, { at: Date.now(), prices });
+  variants.set(key, { at: Date.now(), prices });
   return prices;
 }
 
@@ -77,14 +80,15 @@ async function ownUsPart(storeId: string, lines: QuoteLine[]): Promise<ShippingQ
 
 /** `alreadyFree`: the order earned free delivery (lib/free-shipping.ts), so the price is only for reference. */
 export async function quoteShipping(storeId: string, country: ShipCountry, lines: QuoteLine[], settings: ShippingSettings, alreadyFree = false): Promise<ShippingQuote> {
-  const key = JSON.stringify([storeId, country, settings, lines.map((line) => [line.profileId, line.supplierSku, line.supplierUrl, line.quantity])]);
+  const key = JSON.stringify([storeId, country, settings, lines.map((line) => [line.profileId, line.supplierSku, line.supplierUrl, line.quantity, ...(line.us ? [line.us] : [])])]);
   const saved = quotes.get(key);
   if (saved && Date.now() - saved.at < CACHE_MS) return saved.quote;
 
-  const printed: QuoteLine[] = [], cj: QuoteLine[] = [], own: QuoteLine[] = [];
-  const live = country !== "US" || settings.usLive;
+  const printed: QuoteLine[] = [], cj: QuoteLine[] = [], own: QuoteLine[] = [], paid: QuoteLine[] = [];
   for (const line of lines) {
-    if (!live) own.push(line);
+    const { usLive, usFree } = settingsFor(settings, line.us);
+    if (country === "US" && usFree) paid.push(line);
+    else if (country === "US" && !usLive) own.push(line);
     else if (printfulVariantId(line.supplierSku)) printed.push(line);
     else if (cjPidFromUrl(line.supplierUrl)) cj.push(line);
     else own.push(line);
@@ -106,8 +110,10 @@ export async function quoteShipping(storeId: string, country: ShipCountry, lines
   };
   const parts: ShippingQuote[] = [];
   if (printed.length) parts.push(await fromSupplier(printed, () => printfulPart(storeId, country, printed)));
-  if (cj.length) parts.push(await fromSupplier(cj, () => cjPart(country, cj)));
+  if (cj.length) parts.push(await fromSupplier(cj, () => withCjLookups(storeId, () => cjPart(country, cj))));
   if (own.length) parts.push(await ownUsPart(storeId, own));
+  // The store pays for these, so only their delivery time is needed.
+  if (paid.length) parts.push({ ...(await ownUsPart(storeId, paid)), amount: 0 });
 
   const free = country !== "US" && settings.countries[country]?.free === true;
   // The order has arrived when its slowest part has, which nobody knows if one supplier gave no estimate.

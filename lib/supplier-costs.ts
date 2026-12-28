@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { cjConfigured, cjPidFromUrl, cjProductDetails, cjShippingQuotes } from "./cj";
+import { cjCacheKey, cjConfigured, cjPidFromUrl, cjProductDetails, cjShippingQuotes } from "./cj";
 import { findCjVariant, type CjProductDetails, type CjShippingQuote, type CjShippingQuotes, type CjVariant } from "./cj-options";
 import type { ProductVariant } from "./catalog.types";
 import { getCatalogProduct, getStore } from "./catalog";
@@ -8,8 +8,9 @@ import { freeShippingGoals } from "./delivery-terms";
 import { HttpError } from "./http";
 import { printfulShippingRate } from "./printful";
 import { printfulVariantId } from "./printful-shared";
-import { isShipCountry, parseShippingSettings, type ShipCountry } from "./shipping-countries";
+import { isShipCountry, parseShippingSettings, settingsFor, type ShipCountry, type ShippingSettings, type UsRule } from "./shipping-countries";
 import { getSupabase } from "./supabase";
+import { withCjLookups } from "./cj-connections";
 import { whoPays } from "./unit-margin";
 
 // Supplier details for any workspace's products: a CJ product's options, stock and live delivery prices, and
@@ -26,11 +27,11 @@ const requireCj = () => { if (!cjConfigured()) throw new HttpError(503, "CJ look
 /** `fresh` skips the saved copy, for the owner's Refresh button. */
 export async function cjDetails(pid: string, fresh = false) {
   requireCj();
-  const saved = details.get(pid);
+  const key = cjCacheKey(pid), saved = details.get(key);
   if (!fresh && saved && Date.now() - saved.at < DETAILS_MS) return saved.value;
   const value = await cjProductDetails(pid);
   if (details.size > 300) details.clear();
-  details.set(pid, { at: Date.now(), value });
+  details.set(key, { at: Date.now(), value });
   return value;
 }
 
@@ -42,7 +43,7 @@ export async function cjDetailsFromLink(url: unknown, fresh: unknown) {
 
 /** The cheapest delivery of one unit, as checkout prices it: from CJ's US warehouse when it holds it, else from China. */
 async function quoteOne(pid: string, variant: CjVariant, country: ShipCountry): Promise<CjShippingQuote | null> {
-  const key = `${pid}:${country}:${variant.parcel}`;
+  const key = cjCacheKey(`${pid}:${country}:${variant.parcel}`);
   const saved = quotes.get(key);
   if (saved && Date.now() - saved.at < QUOTE_MS) return saved.value;
   let value: CjShippingQuote | null = null;
@@ -72,7 +73,7 @@ export async function cjQuotes(storeId: string, rawPid: unknown, country: unknow
   const result: CjShippingQuotes["quotes"] = Object.fromEntries(wanted.map((variant) => [variant.vid, priced.get(variant.parcel) ?? null]));
   const own = country === "US" && typeof productId === "string" ? await getCatalogProduct(productId, storeId) : null;
   const freeFrom = own ? (await freeShippingGoals(storeId, [own])).get(own.id) ?? null : null;
-  return { quotes: result, freeFrom, paidBy: whoPays(parseShippingSettings((await getStore(storeId))?.shipping_settings), country) };
+  return { quotes: result, freeFrom, paidBy: whoPays(settingsFor(parseShippingSettings((await getStore(storeId))?.shipping_settings), own?.us_shipping), country) };
 }
 
 /** A new order each day, so when there's more than one run can do, every product still gets its turn. */
@@ -87,17 +88,17 @@ const dailyTurn = (id: string, day: string) => createHash("sha256").update(`${da
 export async function refreshSupplierShipping(budgetMs = 240_000, now = new Date()) {
   const db = getSupabase(), started = Date.now(), day = now.toISOString().slice(0, 10), PAGE = 1000, AT_ONCE = 10;
   const late = () => Date.now() - started > budgetMs;
-  const products: { id: string; store_id: string }[] = [];
+  const products: { id: string; store_id: string; us_shipping?: UsRule | null }[] = [];
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await db.from("products").select("id,store_id").eq("kind", "physical").eq("status", "published").is("deleted_at", null).order("id").range(from, from + PAGE - 1);
+    const { data, error } = await db.from("products").select("id,store_id,us_shipping").eq("kind", "physical").eq("status", "published").is("deleted_at", null).order("id").range(from, from + PAGE - 1);
     if (error) throw new Error("Could not load products");
     products.push(...((data ?? []) as typeof products));
     if ((data ?? []).length < PAGE) break;
   }
   const queue = products.map((product) => ({ ...product, turn: dailyTurn(product.id, day) })).sort((a, b) => a.turn.localeCompare(b.turn));
-  const live = new Map<string, boolean>(), printfulRates = new Map<string, number | null>(), printfulDown = new Set<string>();
+  const live = new Map<string, ShippingSettings>(), printfulRates = new Map<string, number | null>(), printfulDown = new Set<string>();
   const result = { products: 0, changed: 0, failed: 0, remaining: 0 };
-  let cjFailures = cjConfigured() ? 0 : Infinity;
+  let cjFailures = 0;
 
   const printfulShipping = async (storeId: string, printed: number) => {
     const key = `${storeId}:${printed}`;
@@ -112,12 +113,14 @@ export async function refreshSupplierShipping(budgetMs = 240_000, now = new Date
     }
     return printfulRates.get(key) ?? null;
   };
-  const cjShipping = async (pid: string, sku: string | null) => {
+  const cjShipping = async (storeId: string, pid: string, sku: string | null) => {
     // CJ is down when several products in a row fail; the rest keep their figures until tomorrow.
     if (cjFailures >= 3) return null;
     try {
-      const match = findCjVariant((await cjDetails(pid)).variants, sku);
-      const quote = match ? await quoteOne(pid, match, "US") : null;
+      const quote = await withCjLookups(storeId, async () => {
+        const match = findCjVariant((await cjDetails(pid)).variants, sku);
+        return match ? quoteOne(pid, match, "US") : null;
+      });
       cjFailures = 0;
       return quote?.amount ?? null;
     } catch (cause) {
@@ -135,13 +138,14 @@ export async function refreshSupplierShipping(budgetMs = 240_000, now = new Date
       if (late()) { result.remaining += 1; continue; }
       const variants = ((data ?? []) as ProductVariant[]).filter((variant) => variant.product_id === product.id && variant.store_id === product.store_id);
       if (!variants.some((variant) => printfulVariantId(variant.supplier_sku) || cjPidFromUrl(variant.supplier_url))) continue;
-      if (!live.has(product.store_id)) live.set(product.store_id, parseShippingSettings((await getStore(product.store_id))?.shipping_settings).usLive);
+      if (!live.has(product.store_id)) live.set(product.store_id, parseShippingSettings((await getStore(product.store_id))?.shipping_settings));
+      const { usLive } = settingsFor(live.get(product.store_id)!, product.us_shipping);
       result.products += 1;
       for (const variant of variants) {
         const printed = printfulVariantId(variant.supplier_sku), pid = cjPidFromUrl(variant.supplier_url), saved = variant.supplier_shipping ?? null;
         if ((!printed && !pid) || late()) continue;
-        if (variant.cost_source === "manual" && saved !== null && !live.get(product.store_id)) continue;
-        const amount = printed ? await printfulShipping(product.store_id, printed) : await cjShipping(pid!, variant.supplier_sku);
+        if (variant.cost_source === "manual" && saved !== null && !usLive) continue;
+        const amount = printed ? await printfulShipping(product.store_id, printed) : await cjShipping(product.store_id, pid!, variant.supplier_sku);
         if (amount === null) { result.failed += 1; continue; }
         if (amount === saved) continue;
         const { error: failed } = await db.from("product_variants").update({ supplier_shipping: amount }).eq("id", variant.id).eq("store_id", product.store_id);
@@ -166,7 +170,7 @@ export async function recordSupplierCosts(storeId: string, productId: unknown, m
   const printfulRates = new Map<number, number>();
   const variants = ((data ?? []) as ProductVariant[]).sort((a, b) => a.position - b.position || a.id.localeCompare(b.id));
   const from = Number.isInteger(start) && (start as number) > 0 ? start as number : 0, refresh = mode === "refresh";
-  const usLive = refresh && parseShippingSettings((await getStore(storeId))?.shipping_settings).usLive;
+  const usLive = refresh && settingsFor(parseShippingSettings((await getStore(storeId))?.shipping_settings), product.us_shipping).usLive;
   let updated = 0, unmatched = 0, remaining = 0, kept = 0, next = 0;
   for (const [index, variant] of variants.entries()) {
     if (index < from) continue;

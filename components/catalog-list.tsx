@@ -28,7 +28,7 @@ export function artwork(product: CatalogProduct): string | null {
 export function CatalogList({ products, prices, details }: {
   products: CatalogProduct[]; prices?: Map<string, number>;
   /** On the all-products list: each product’s type and where it sells. */
-  details?: Map<string, { type: "digital" | "physical" | "pod"; typeLabel: string; placeName: string }>;
+  details?: Map<string, { type: "digital" | "physical" | "pod"; typeLabel: string; placeName: string; hidden?: boolean }>;
 }) {
   return <div className="catalog-list">{products.map((product) => {
     const physical = product.kind === "physical";
@@ -43,7 +43,7 @@ export function CatalogList({ products, prices, details }: {
       <div className="catalog-card-body">
         <div className="catalog-card-meta">
           <span className="catalog-tags">
-            <span className={`badge ${product.status}`}>{product.status === "published" ? (physical ? "Live" : "Published") : "Draft"}</span>
+            <span className={`badge ${details?.get(product.id)?.hidden ? "draft" : product.status}`}>{details?.get(product.id)?.hidden ? "Hidden" : product.status === "published" ? (physical ? "Live" : "Published") : "Draft"}</span>
             {detail && <span className={`catalog-type is-${detail.type}`}>{detail.typeLabel}</span>}
           </span>
           <strong className="catalog-price">{price}</strong>

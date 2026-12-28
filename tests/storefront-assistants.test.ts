@@ -352,3 +352,18 @@ it("deleting a storefront requires owner, exact name and current revision and pr
   expect(state.stores[0].site_draft).toBeNull();
   expect(state.products).toHaveLength(1);
 });
+
+it("adds a CJ product or a draft store to a storefront only with build permission, and only in its own workspace", async () => {
+  const reader = await token(["read"]);
+  const readNames = (await rpc(reader, "tools/list")).body.result.tools.map((v: { name: string }) => v.name);
+  expect(readNames).not.toContain("add_cj_product_to_storefront");
+  const t = await token(["read", "build"]);
+  const names = (await rpc(t, "tools/list")).body.result.tools.map((v: { name: string }) => v.name);
+  expect(names).toEqual(expect.arrayContaining(["add_cj_product_to_storefront", "move_store_to_storefront", "save_storefront_details"]));
+  const front = seedStorefront(starterSite("Mine", "catalog"), STORE_ID, false);
+  const foreign = seedStorefront(starterSite("Theirs", "catalog"), "5e46ab45-1909-4087-81f2-1004d7c46689", false);
+  const draft = seedProduct({ storefront_id: null, kind: "physical", status: "draft" });
+  expect((await call(t, "move_store_to_storefront", { product_id: draft.id, storefront_id: foreign.id })).isError).toBe(true);
+  expect((await call(t, "move_store_to_storefront", { product_id: draft.id, storefront_id: front.id })).isError).toBeFalsy();
+  expect(state.products.find((p) => p.id === draft.id)!.storefront_id).toBe(front.id);
+});

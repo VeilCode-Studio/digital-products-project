@@ -19,6 +19,8 @@ type Row = {
   store: string;
   price: string;
   live: boolean;
+  /** Published, but its storefront isn't showing it. */
+  hidden?: boolean;
   physical: boolean;
   manage: boolean;
   revision: number;
@@ -87,7 +89,7 @@ export function ProductRows({ rows }: { rows: Row[] }) {
               <TableCell>{r.store}</TableCell>
               <TableCell>{r.price}</TableCell>
               <TableCell>
-                <span className={r.live ? "ws-good" : "ws-draft"}>{r.live ? "Live" : "Draft"}</span>
+                <span className={r.live && !r.hidden ? "ws-good" : "ws-draft"} title={r.hidden ? "Shoppers can’t see it until its storefront is published with it" : undefined}>{r.hidden ? "Hidden" : r.live ? "Live" : "Draft"}</span>
               </TableCell>
               <TableCell>
                 <div className="ws-actions">

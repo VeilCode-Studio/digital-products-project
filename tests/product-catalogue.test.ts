@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { filterCatalogue, parseCatalogueFilters, type CatalogueItem } from "../lib/product-catalogue-shared";
 
 const item = (id: string, type: CatalogueItem["type"], place: string, status: string, name = id): CatalogueItem =>
-  ({ product: { id, name, slug: id, status } as CatalogueItem["product"], type, place, placeName: place });
+  ({ product: { id, name, slug: id, status } as CatalogueItem["product"], type, place, placeName: place, state: status === "published" ? "live" : "draft" });
 
 const items = [
   item("guide", "digital", "standalone", "published", "Lead guide"),

@@ -8,6 +8,7 @@ import { applyFulfillment, parseFulfillmentAction } from "./fulfillment";
 import { matchCjVariant } from "./margins";
 import { COUNTRY_NAMES, isShipCountry } from "./shipping-countries";
 import { cjBalance, cjConfigured, cjCreateOrder, cjOrderDetail, cjPidFromUrl, cjShippingQuotes, cjVariantPrices, type CjQuote } from "./cj";
+import { cjWorkspaces, withCjOrders } from "./cj-connections";
 import type { Order } from "./database.types";
 import type { ProductVariant } from "./catalog.types";
 
@@ -54,8 +55,8 @@ export type CjPlan = {
 
 const sandboxMode = () => !getDeployment().production;
 
-async function loadOrder(orderId: string) {
-  const { data, error } = await getSupabase().from("orders").select("*").eq("id", orderId).eq("store_id", STORE_ID).eq("kind", "physical").maybeSingle();
+async function loadOrder(orderId: string, storeId: string) {
+  const { data, error } = await getSupabase().from("orders").select("*").eq("id", orderId).eq("store_id", storeId).eq("kind", "physical").maybeSingle();
   if (error) throw new Error("Could not load order");
   if (!data) throw new HttpError(404, "Order not found.");
   return data as Order;
@@ -69,10 +70,11 @@ export function suggestMethod(methods: CjQuote[], promisedDays: number | null) {
   return [...methods].sort((a, b) => (a.maxDays ?? 999) - (b.maxDays ?? 999) || a.cost - b.cost)[0].name;
 }
 
-/** What placing this order with CJ would involve. Places nothing. */
-export async function planCjOrder(orderId: string): Promise<CjPlan> {
+/** What placing this order with CJ would involve, with the workspace's own CJ account. Places nothing. */
+export const planCjOrder = (orderId: string, storeId = STORE_ID): Promise<CjPlan> => withCjOrders(storeId, () => plan(orderId, storeId));
+async function plan(orderId: string, storeId: string): Promise<CjPlan> {
   if (!cjConfigured()) throw new HttpError(503, "Add CJ_API_KEY to this environment to order from CJ here.");
-  const order = await loadOrder(orderId);
+  const order = await loadOrder(orderId, storeId);
   const problems: string[] = [];
   if ((order.fulfillment_status ?? "needs_ordering") !== "needs_ordering") problems.push("This order isn't waiting to be ordered any more.");
   const pendingSince = order.supplier_order_ref === CJ_PENDING ? Date.parse(order.ordered_at ?? "") || 0 : null;
@@ -85,7 +87,7 @@ export async function planCjOrder(orderId: string): Promise<CjPlan> {
 
   const items = order.physical_snapshot?.items ?? [];
   const { data: rows } = items.length
-    ? await getSupabase().from("product_variants").select("*").eq("store_id", STORE_ID).in("id", items.map((item) => item.variantId))
+    ? await getSupabase().from("product_variants").select("*").eq("store_id", storeId).in("id", items.map((item) => item.variantId))
     : { data: [] };
   const current = new Map(((rows ?? []) as ProductVariant[]).map((variant) => [variant.id, variant]));
   const lines: CjPlanLine[] = [];
@@ -123,26 +125,27 @@ export async function planCjOrder(orderId: string): Promise<CjPlan> {
 }
 
 /** Places the order with CJ using the chosen shipping method, then marks it ordered with CJ's code and cost. */
-export async function placeCjOrder(orderId: string, logisticName: unknown) {
+export const placeCjOrder = (orderId: string, logisticName: unknown, storeId = STORE_ID) => withCjOrders(storeId, () => place(orderId, logisticName, storeId));
+async function place(orderId: string, logisticName: unknown, storeId: string) {
   if (typeof logisticName !== "string" || !logisticName.trim()) throw new HttpError(400, "Choose a shipping method.");
-  const plan = await planCjOrder(orderId);
+  const quoted = await plan(orderId, storeId);
   // A stale attempt is the owner's call: retrying is allowed once they've checked CJ.
-  const blocking = plan.problems.filter((problem) => !problem.startsWith("An earlier attempt"));
+  const blocking = quoted.problems.filter((problem) => !problem.startsWith("An earlier attempt"));
   if (blocking.length) throw new HttpError(409, blocking[0]);
-  const method = plan.methods.find((option) => option.name === logisticName.trim());
+  const method = quoted.methods.find((option) => option.name === logisticName.trim());
   if (!method) throw new HttpError(409, "That shipping method isn't available for this order any more. Get the CJ price again.");
-  const estimate = plan.productTotal + method.cost;
-  if (plan.balance !== null && plan.balance < estimate) {
+  const estimate = quoted.productTotal + method.cost;
+  if (quoted.balance !== null && quoted.balance < estimate) {
     // Tell the owner everywhere (banner, email), not only in this dialog: the next order would fail too.
-    await reportIntegrationFailure("cj_wallet", `Your CJ balance is ${(plan.balance / 100).toFixed(2)}; an order waiting in Fulfilment needs about ${(estimate / 100).toFixed(2)}. Add at least ${(Math.ceil((estimate - plan.balance) / 500) * 5).toFixed(2)}.`);
-    throw new HttpError(409, `Your CJ balance is $${(plan.balance / 100).toFixed(2)}; this order needs about $${(estimate / 100).toFixed(2)}. Top up your CJ wallet, then try again.`);
+    if (storeId === STORE_ID) await reportIntegrationFailure("cj_wallet", `Your CJ balance is ${(quoted.balance / 100).toFixed(2)}; an order waiting in Fulfilment needs about ${(estimate / 100).toFixed(2)}. Add at least ${(Math.ceil((estimate - quoted.balance) / 500) * 5).toFixed(2)}.`);
+    throw new HttpError(409, `Your CJ balance is $${(quoted.balance / 100).toFixed(2)}; this order needs about $${(estimate / 100).toFixed(2)}. Top up your CJ wallet, then try again.`);
   }
 
-  const order = await loadOrder(orderId);
+  const order = await loadOrder(orderId, storeId);
   const db = getSupabase();
   // Claim the order: only one request may get past here.
   const claim = db.from("orders").update({ supplier_order_ref: CJ_PENDING, ordered_at: new Date().toISOString() })
-    .eq("id", order.id).eq("store_id", STORE_ID).eq("fulfillment_status", "needs_ordering");
+    .eq("id", order.id).eq("store_id", storeId).eq("fulfillment_status", "needs_ordering");
   const { data: claimed, error } = await (order.supplier_order_ref ? claim.eq("supplier_order_ref", order.supplier_order_ref) : claim.is("supplier_order_ref", null)).select("id").maybeSingle();
   if (error) throw new Error("Could not claim order");
   if (!claimed) throw new HttpError(409, "This order changed in another tab. Reload to see its latest status.");
@@ -153,14 +156,14 @@ export async function placeCjOrder(orderId: string, logisticName: unknown) {
   let placed: Awaited<ReturnType<typeof cjCreateOrder>>;
   try {
     placed = await cjCreateOrder({
-      orderNumber: order.id, logisticName: method.name, from: plan.from, sandbox: plan.sandbox,
+      orderNumber: order.id, logisticName: method.name, from: quoted.from, sandbox: quoted.sandbox,
       address: {
         name: address.name!, line1: address.line1!, line2: address.line2, city: address.city!, zip: address.postal_code!,
         // British addresses often have no county; CJ still needs something here.
         state: PROVINCES[code]?.[state.toUpperCase()] ?? (state || address.city!), phone: address.phone,
         ...(isShipCountry(code) && code !== "US" ? { country: { code, name: COUNTRY_NAMES[code] } } : {}),
       },
-      products: plan.lines.map((line, index) => ({ vid: line.vid!, quantity: line.quantity, lineId: `${order.id.slice(0, 8)}-${index + 1}` })),
+      products: quoted.lines.map((line, index) => ({ vid: line.vid!, quantity: line.quantity, lineId: `${order.id.slice(0, 8)}-${index + 1}` })),
     });
   } catch (failure) {
     // No answer (504): CJ may have placed it, so the claim stays and the owner checks CJ before retrying.
@@ -169,17 +172,17 @@ export async function placeCjOrder(orderId: string, logisticName: unknown) {
     }
     // CJ said no: nothing was placed, so release the claim and let the owner retry.
     await db.from("orders").update({ supplier_order_ref: order.supplier_order_ref ?? null, ordered_at: order.ordered_at ?? null })
-      .eq("id", order.id).eq("store_id", STORE_ID).eq("supplier_order_ref", CJ_PENDING);
+      .eq("id", order.id).eq("store_id", storeId).eq("supplier_order_ref", CJ_PENDING);
     throw failure;
   }
 
-  const cost = (placed.productAmount ?? plan.productTotal) + (placed.postageAmount ?? method.cost);
-  const updated = await applyFulfillment(order.id, "needs_ordering", { action: "ordered", supplierRef: placed.orderId, supplierCost: cost });
+  const cost = (placed.productAmount ?? quoted.productTotal) + (placed.postageAmount ?? method.cost);
+  const updated = await applyFulfillment(order.id, "needs_ordering", { action: "ordered", supplierRef: placed.orderId, supplierCost: cost }, storeId);
   // CJ's create answer leaves the status blank, so read the order back to see whether it was paid.
-  const status = plan.sandbox ? null : placed.status ?? (await cjOrderDetail(placed.orderId).catch(() => null))?.status ?? null;
+  const status = quoted.sandbox ? null : placed.status ?? (await cjOrderDetail(placed.orderId).catch(() => null))?.status ?? null;
   return {
-    order: updated, cjOrderId: placed.orderId, cost, sandbox: plan.sandbox,
-    message: plan.sandbox ? `Placed CJ sandbox order ${placed.orderId}. Sandbox orders are never paid or shipped.`
+    order: updated, cjOrderId: placed.orderId, cost, sandbox: quoted.sandbox,
+    message: quoted.sandbox ? `Placed CJ sandbox order ${placed.orderId}. Sandbox orders are never paid or shipped.`
       : !status ? `Placed CJ order ${placed.orderId}. Check it shows as paid in your CJ orders.`
         : ["CREATED", "IN_CART", "UNPAID"].includes(status.toUpperCase()) ? `Placed CJ order ${placed.orderId}, but CJ hasn't taken payment yet. Pay it in your CJ orders.`
           : `Placed and paid CJ order ${placed.orderId}.`,
@@ -187,11 +190,12 @@ export async function placeCjOrder(orderId: string, logisticName: unknown) {
 }
 
 /** Follows CJ orders: tracking moves an order to shipped (and emails the buyer), delivery to delivered. */
-export async function syncCjOrders(limit = 30, budgetMs = 15_000, only?: string[]) {
+export const syncCjOrders = (limit = 30, budgetMs = 15_000, only?: string[], storeId = STORE_ID) => withCjOrders(storeId, () => sync(limit, budgetMs, only, storeId));
+async function sync(limit: number, budgetMs: number, only: string[] | undefined, storeId: string) {
   if (!cjConfigured()) return { checked: 0, shipped: 0, delivered: 0, skipped: "CJ_API_KEY not set" };
   const started = Date.now();
   const { data, error } = await getSupabase().from("orders").select("*")
-    .eq("store_id", STORE_ID).eq("kind", "physical").in("fulfillment_status", ["ordered", "shipped"]).limit(500);
+    .eq("store_id", storeId).eq("kind", "physical").in("fulfillment_status", ["ordered", "shipped"]).limit(500);
   if (error) throw new Error("Could not load orders");
   // `only`: CJ order codes or our order ids (CJ's orderNumber) named in a CJ notification.
   const wanted = only ? new Set(only) : null;
@@ -211,11 +215,11 @@ export async function syncCjOrders(limit = 30, budgetMs = 15_000, only?: string[
       if (state.trackNumber && state.trackNumber !== order.tracking_number && /^[A-Za-z0-9-]{4,100}$/.test(state.trackNumber)) {
         await applyFulfillment(order.id, status, parseFulfillmentAction({
           action: "shipped", trackingNumber: state.trackNumber, carrier: state.carrier ?? "", trackingUrl: state.trackingUrl ?? "", notify: true,
-        }));
+        }), storeId);
         shipped += 1;
-        if (state.status === "DELIVERED") { await applyFulfillment(order.id, "shipped", { action: "delivered" }); delivered += 1; }
+        if (state.status === "DELIVERED") { await applyFulfillment(order.id, "shipped", { action: "delivered" }, storeId); delivered += 1; }
       } else if (state.status === "DELIVERED" && status === "shipped") {
-        await applyFulfillment(order.id, "shipped", { action: "delivered" });
+        await applyFulfillment(order.id, "shipped", { action: "delivered" }, storeId);
         delivered += 1;
       }
     } catch (failure) {
@@ -224,4 +228,20 @@ export async function syncCjOrders(limit = 30, budgetMs = 15_000, only?: string[
     }
   }
   return { checked, shipped, delivered };
+}
+
+/** The daily run for merchants with their own CJ account. CJ only notifies PodStore about its own orders. */
+export async function syncMerchantCjOrders(limit = 30, budgetMs = 12_000) {
+  const started = Date.now(), result = { workspaces: 0, checked: 0, shipped: 0, delivered: 0 };
+  const day = Math.floor(started / 86400_000), stores = await cjWorkspaces();
+  // Start somewhere else each day, so when there's more than one run can do, every workspace gets its turn.
+  const from = stores.length ? day % stores.length : 0;
+  for (const storeId of [...stores.slice(from), ...stores.slice(0, from)]) {
+    const left = budgetMs - (Date.now() - started);
+    if (left <= 0) break;
+    const synced = await syncCjOrders(limit, left, undefined, storeId).catch(() => null);
+    if (!synced) continue;
+    result.workspaces += 1; result.checked += synced.checked; result.shipped += synced.shipped; result.delivered += synced.delivered;
+  }
+  return result;
 }

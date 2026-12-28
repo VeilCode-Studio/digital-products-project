@@ -86,6 +86,7 @@ export async function siteProducts(
         draft: p.status !== "published",
         offers,
         ...(options.length && options.every((v) => v.soldOut) ? { soldOut: true } : {}),
+        ...(p.kind === "physical" && (p.us_shipping === "supplier" || p.us_shipping === "free") ? { quoted: true } : {}),
         variants: options,
       };
     });

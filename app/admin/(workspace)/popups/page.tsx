@@ -16,7 +16,7 @@ import "./popups-admin.css";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Pop-ups" };
 
-export default async function PopupsPage() {
+export default async function PopupsPage({ searchParams }: { searchParams: Promise<{ product?: string | string[] }> }) {
   const owner = await ownerPage();
   const { storeId } = await workspaceForUser(owner.id);
   const heading = (
@@ -26,6 +26,7 @@ export default async function PopupsPage() {
   );
   if (!(await appInstalled(storeId, "popups")))
     return <><NavSection href="/admin/apps" />{heading}<AppNotInstalled app="popups" /></>;
+  const { product: chosen } = await searchParams;
   let popups: PopupRow[] | null = null;
   try { popups = await listPopups(storeId); }
   catch (error) { console.error("Pop-ups unavailable", error instanceof Error ? error.message.slice(0, 200) : ""); }
@@ -34,6 +35,7 @@ export default async function PopupsPage() {
     listProducts(true, undefined, storeId).catch(() => []),
     listDiscountCodes(storeId).catch(() => []),
   ]);
+  const feature = products.find((p) => p.id === chosen);
   const brands: BrandOption[] = storefronts.flatMap((row) => {
     const site = row.site_published ?? row.site_draft;
     return site ? [{ id: row.id, name: site.name, vars: siteVariables(site.look) }] : [];
@@ -42,7 +44,9 @@ export default async function PopupsPage() {
     {heading}
     {popups ? (
       <PopupsAdmin
+        key={String(chosen ?? "")}
         initial={popups}
+        feature={feature ? { productId: feature.id, storefrontId: feature.storefront_id ?? null } : undefined}
         brands={brands}
         products={products.map((p) => ({ id: p.id, name: p.name, price: p.price_amount, currency: p.currency }))}
         codes={codes.map((c) => ({ code: c.code, label: `${c.code} · ${describeDiscount(c)}`, usable: c.usable }))}

@@ -1,6 +1,6 @@
 import "server-only";
 import { getStore, listProducts } from "./catalog";
-import { deliveryOptions, US_ONLY } from "./shipping-countries";
+import { deliveryOptions, ruleRates, US_ONLY } from "./shipping-countries";
 import { getSupabase } from "./supabase";
 import { parseStorePolicies } from "./store-policies";
 import type { ShippingRate } from "./catalog.types";
@@ -23,16 +23,18 @@ export async function storefrontGoods(storeId: string, site: StoreSite, publishe
       if (error) throw new Error("Could not load shipping rates");
       rates = (data ?? []) as ShippingRate[];
     }
+    const shipping = physical.length ? (await getStore(storeId))?.shipping_settings : null;
+    const delivery = physical.length ? deliveryOptions(shipping) : US_ONLY;
     const terms = physical.flatMap((product): PhysicalTerms[] => {
-      const own = rates.filter((rate) => rate.profile_id === product.shipping_profile_id)
+      const own = ruleRates(rates.filter((rate) => rate.profile_id === product.shipping_profile_id), product.us_shipping)
         .map((rate) => ({ name: rate.name, amount: rate.amount, minDays: rate.min_days, maxDays: rate.max_days }));
       try {
-        return own.length ? [{ name: product.name, currency: product.currency, rates: own, policies: parseStorePolicies(product.policies) }] : [];
+        return own.length ? [{ name: product.name, currency: product.currency, rates: own, policies: parseStorePolicies(product.policies),
+          ...(product.us_shipping ? { quotedUs: deliveryOptions(shipping, product.us_shipping).quotedUs } : {}) }] : [];
       } catch {
         return [];
       }
     });
-    const delivery = physical.length ? deliveryOptions((await getStore(storeId))?.shipping_settings) : US_ONLY;
     return { digital: listed.some((product) => product.kind === "digital"), physical: physical.length > 0, terms, abroad: delivery.abroad, quotedUs: delivery.quotedUs };
   } catch (cause) {
     console.error("Storefront policies unavailable", { storefrontId: site.id, cause: cause instanceof Error ? cause.message : cause });

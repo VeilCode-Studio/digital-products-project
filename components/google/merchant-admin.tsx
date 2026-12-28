@@ -37,8 +37,10 @@ function CopyBox({ text, label }: { text: string; label: string }) {
 
 type Dialog = { title: string; text: string; confirm: string; option?: string; danger?: boolean; run: (option: boolean) => void };
 
-export function GoogleMerchantAdmin({ initial, initialListings, notice, initialTab }: {
+export function GoogleMerchantAdmin({ initial, initialListings, notice, initialTab, find }: {
   initial: MerchantOverview; initialListings: ListingRow[] | null; notice: { ok: boolean; message: string } | null; initialTab: "connection" | "products";
+  /** A product to show first, chosen elsewhere (?product=). */
+  find?: string;
 }) {
   const [data, setData] = useState(initial);
   const [listings, setListings] = useState(initialListings);
@@ -133,7 +135,7 @@ export function GoogleMerchantAdmin({ initial, initialListings, notice, initialT
         <button type="button" aria-current={tab === "products" ? "page" : undefined} onClick={() => setTab("products")}>Product details{attention > 0 && <span className="gm-count" aria-label={`${attention} need details`}>{attention}</span>}</button>
       </nav>
 
-      {tab === "products" ? <ProductDetails rows={listings} onRows={setListings} />
+      {tab === "products" ? <ProductDetails find={find} rows={listings} onRows={setListings} />
         : !front ? <section className="workspace-panel gm-empty"><h2>Create a storefront first</h2><p>Merchant Center lists the products of a storefront.</p><Link className="action-btn is-primary" href="/admin/site">Open Storefronts</Link></section>
           : <>
             {data.storefronts.length > 1 && <div className="gm-shops" role="group" aria-label="Storefront">

@@ -21,6 +21,8 @@ export type CjVariant = {
 export type CjProductDetails = {
   pid: string; name: string; url: string; image: string | null; category: string | null;
   materials: string[]; packaging: string[]; hsCode: string | null; optionNames: string[]; variants: CjVariant[];
+  /** CJ's gallery, and its own description as plain text. */
+  images?: string[]; description?: string;
 };
 export type CjShippingQuote = { amount: number; name: string; minDays: number | null; maxDays: number | null; from: "US" | "CN" };
 export type CjShippingQuotes = { quotes: Record<string, CjShippingQuote | null>; paidBy: PaidBy;

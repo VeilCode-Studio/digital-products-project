@@ -92,8 +92,7 @@ describe("countdown timers", () => {
     expect(() => parseStoreSite({ ...starterSite("Avelune", "catalog"), countdown: { label: "x", endsAt: "soon" } })).toThrow("countdown");
     const product = seedProduct({ kind: "physical", slug: "lamp" });
     const page = starterStorePage();
-    const bar = page.sections.find((s) => s.type === "announcement")!;
-    (bar.data as { endsAt?: string }).endsAt = end;
+    page.sections.unshift({ id: "announcement", type: "announcement", enabled: true, data: { text: "Sale", endsAt: end } });
     const parsed = parseStorePage(page, STORE_ID, product.id).sections.find((s) => s.type === "announcement");
     expect(parsed?.type === "announcement" && parsed.data.endsAt).toBe(end);
   });

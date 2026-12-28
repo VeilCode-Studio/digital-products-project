@@ -73,6 +73,10 @@ export type CatalogProduct = {
   shipping_profile_id: string | null;
   /** Policy settings for physical stores; see lib/store-policies.ts. */
   policies?: Record<string, unknown>;
+  /** The storefront details this product sets itself; the rest follow its storefront (lib/store-details.ts). */
+  own_details?: string[];
+  /** Who pays US delivery for this product; null follows the account's setting (lib/shipping-countries.ts). */
+  us_shipping?: import("./shipping-countries").UsRule | null;
   /** Digital products suggested under this one's page, in order (lib/related-products.ts). */
   related_ids?: string[];
   /** The store editor's unsaved draft, shown only in the owner's live preview (lib/manage-stores.ts). */

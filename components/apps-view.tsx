@@ -18,7 +18,7 @@ import { APPS, APP_KEYS, type AppDefinition, type AppKey } from "@/lib/apps";
 
 const ICONS = { gift: Gift, users: UsersRound, timer: Timer, "shopping-bag": ShoppingBag, search: Search, truck: Truck, bell: BellRing, popup: AppWindow, printer: Printer, pin: Pin, workflow: Workflow, google: Store } as const;
 
-async function callApps(action: "install" | "remove", app: AppKey) {
+export async function callApps(action: "install" | "remove", app: AppKey) {
   const response = await fetch("/api/admin/apps", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

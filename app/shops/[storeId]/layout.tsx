@@ -79,13 +79,14 @@ export default async function ShopLayout({
   )
     return children;
   const baseForShop = siteBaseForRequest(storeId);
-  const delivery = deliveryOptions((await getStore(storeId).catch(() => null))?.shipping_settings);
+  const account = deliveryOptions((await getStore(storeId).catch(() => null))?.shipping_settings);
   const [base, products, pinterest, pixels] = await Promise.all([
     baseForShop,
     baseForShop.then((base) => siteProducts(storeId, true, base)),
     site.id ? pinterestForStorefront(storeId, site.id).catch(() => null) : null,
     site.id && site.checkoutEnabled !== false ? storefrontPixels(storeId, site.id) : null,
   ]);
+  const delivery = account.quoted || !products.some((product) => product.quoted) ? account : { ...account, quoted: true };
   const pinTag = pinterest?.tagId && site.checkoutEnabled !== false ? pinterestTagLoader(pinterest.tagId) : "";
   return (
     // The look's variables sit above the bag and saved-items drawers too, which render outside the frame.

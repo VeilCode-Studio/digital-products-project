@@ -1,3 +1,4 @@
+import { differingDetails, mergeDetails, sameDetail } from "@/lib/store-details";
 import {
   PLATFORM_FEATURES,
   type PlatformFeatureRow,
@@ -46,6 +47,21 @@ const featureDefaults = () =>
         }) as PlatformFeatureRow,
     ),
   );
+/** The database's follow_store_details trigger: storefront products follow their storefront's details. */
+function followStoreDetails(p: Row, joined: boolean) {
+  if (!p.storefront_id || p.kind !== "physical") return;
+  const f = state.storefronts.find((f) => f.id === p.storefront_id && f.store_id === p.store_id);
+  if (!f) return;
+  const saved = (f.selling_details ?? {}) as Row, details = (saved.policies ?? {}) as Row, policies = (p.policies ?? {}) as Row;
+  if (!Object.keys(details).length) {
+    if ("version" in policies) f.selling_details = { ...saved, policies: Object.fromEntries(Object.entries(policies).filter(([key]) => key !== "version" && key !== "updatedAt")) };
+  } else {
+    p.own_details = [...new Set([...((p.own_details ?? []) as string[]), ...differingDetails(policies, details)])].sort();
+    p.policies = mergeDetails(policies, details, p.own_details as string[], new Date().toISOString().slice(0, 10));
+  }
+  if (joined && !p.us_shipping && !((p.own_details ?? []) as string[]).includes("shipping")) p.us_shipping = saved.shipping ?? null;
+}
+
 export const state = {
   signup_events: [] as Record<string, unknown>[],
   billing_config: [false,true].map(livemode=>({livemode,enabled:false,prices:{},portal_configuration:null,grow_portal_configuration:null,founder_coupon:null,automatic_tax:false})) as Row[],
@@ -57,6 +73,7 @@ export const state = {
   platform_feature_audit: [] as PlatformFeatureAudit[],
   storefronts: [] as StorefrontRecord[],
   storefront_preview_links: [] as StorefrontPreviewLink[],
+  cj_connections: [] as Row[],
   cart_downloads: [] as Row[],
   stripe_onboarding_accounts: [] as Row[],
   v2Accounts: new Map<string, Row>(),
@@ -86,6 +103,8 @@ export const state = {
   subscriber_storefronts: [] as Row[],
   reviews: [] as Row[],
   email_campaigns: [] as Row[],
+  popup_campaigns: [] as Row[],
+  pinterest_pins: [] as Row[],
   email_campaign_sends: [] as Row[],
   email_senders: [] as Row[],
   email_automations: [] as Row[],
@@ -271,6 +290,8 @@ function rows(table: string): Row[] {
       "subscriber_storefronts",
       "reviews",
       "email_campaigns",
+      "popup_campaigns",
+      "pinterest_pins",
       "email_campaign_sends",
       "email_senders",
       "email_automations",
@@ -283,6 +304,7 @@ function rows(table: string): Row[] {
       "gift_card_redemptions",
       "workspace_apps",
       "printful_connections",
+      "cj_connections",
       "printful_mockup_jobs",
       "printful_products",
       "pinterest_connections",
@@ -543,6 +565,7 @@ class Query implements PromiseLike<Result> {
           download_filename: null,
           ...this.values,
         } as Partial<CatalogProduct>);
+        followStoreDetails(data as Row, true);
         if (f?.site_draft) {
           f.site_draft = {
             ...f.site_draft,
@@ -820,7 +843,11 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
     );
     if (ps.length !== site.productIds.length)
       return { data: null, error: { code: "PT409" } };
-    ps.forEach((p) => (p.storefront_id = f.id));
+    ps.forEach((p) => {
+      const joined = p.storefront_id !== f.id;
+      p.storefront_id = f.id;
+      if (joined) followStoreDetails(p as unknown as Row, true);
+    });
     f.site_draft = site;
     f.revision++;
     if (args.p_publish) {
@@ -1121,6 +1148,38 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
     ];
     return { data: profile.id, error: null };
   }
+  if (name === "save_store_details") {
+    const f = state.storefronts.find((f) => f.id === args.p_storefront_id && f.store_id === args.p_store_id && !f.deleted_at);
+    if (!f || !sameDetail(f.selling_details ?? {}, args.p_seen)) return { data: null, error: { code: "PT409" } };
+    const details = args.p_details as Row;
+    f.selling_details = details;
+    let changed = 0;
+    for (const p of state.products as unknown as Row[]) {
+      if (p.store_id !== args.p_store_id || p.storefront_id !== f.id || p.kind !== "physical" || p.deleted_at) continue;
+      const own = (p.own_details ?? []) as string[];
+      const policies = mergeDetails(p.policies as Row, (details.policies ?? {}) as Row, own, new Date().toISOString().slice(0, 10));
+      const us = own.includes("shipping") ? (p.us_shipping ?? null) : (details.shipping ?? null);
+      if (sameDetail(policies, p.policies) && us === (p.us_shipping ?? null)) continue;
+      Object.assign(p, { policies, us_shipping: us, revision: Number(p.revision) + 1 });
+      changed++;
+    }
+    return { data: changed, error: null };
+  }
+  if (name === "move_store_to_storefront") {
+    const f = state.storefronts.find((f) => f.id === args.p_storefront_id && f.store_id === args.p_store_id && !f.deleted_at && f.site_draft);
+    if (!f?.site_draft) return { data: null, error: { code: "PT404" } };
+    const p = state.products.find((p) => p.id === args.p_product_id && p.store_id === args.p_store_id && !p.storefront_id && p.status === "draft" && !p.deleted_at);
+    if (!p) return { data: null, error: { code: "PT409" } };
+    p.storefront_id = f.id;
+    p.revision++;
+    followStoreDetails(p as unknown as Row, true);
+    if (!f.site_draft.productIds.includes(p.id)) {
+      f.site_draft = { ...f.site_draft, productIds: [...f.site_draft.productIds, p.id] };
+      f.revision++;
+      mirrorStorefront(f);
+    }
+    return { data: null, error: null };
+  }
   if (name === "save_physical_store") {
     const product = state.products.find(
       (entry) =>
@@ -1154,6 +1213,7 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
       revision: product.revision + 1,
       updated_at: new Date().toISOString(),
     });
+    followStoreDetails(product as unknown as Row, false);
     const now = new Date().toISOString();
     // Like the database: stock is written only where the owner changed it (sent differs from seen).
     const before = new Map(state.product_variants.map((variant) => [variant.id, variant.stock ?? null]));
@@ -1370,6 +1430,7 @@ export function resetFakes() {
   state.subscriber_storefronts = [];
   state.reviews = [];
   state.email_campaigns = [];
+  state.popup_campaigns = []; state.pinterest_pins = [];
   state.email_campaign_sends = [];
   state.email_senders = [];
   state.email_automations = [];
@@ -1382,6 +1443,7 @@ export function resetFakes() {
   state.gift_card_redemptions = [];
   state.workspace_apps = [];
   state.printful_connections = [];
+  state.cj_connections = [];
   state.printful_mockup_jobs = [];
   state.printful_products = [];
   state.pinterest_connections = [];

@@ -18,18 +18,20 @@ export async function POST(req: Request) {
   try {
     sameOrigin(req);
     const { storeId } = await requireRecoveryWorkspace();
-    if (storeId !== STORE_ID) throw new HttpError(503, "CJ fulfilment is not configured for this workspace. Use manual fulfilment.");
     const body = await jsonObject(req);
     let result: unknown;
     switch (body.action) {
-      case "plan": result = { plan: await planCjOrder(orderId(body.orderId)) }; break;
+      case "plan": result = { plan: await planCjOrder(orderId(body.orderId), storeId) }; break;
       case "place": {
-        const placed = await placeCjOrder(orderId(body.orderId), body.logisticName);
+        const placed = await placeCjOrder(orderId(body.orderId), body.logisticName, storeId);
         result = { ok: true, cjOrderId: placed.cjOrderId, cost: placed.cost, sandbox: placed.sandbox, message: placed.message };
         break;
       }
-      case "sync": result = await syncCjOrders(30, 45_000); break;
-      case "connect-updates": result = await connectCjUpdates(); break;
+      case "sync": result = await syncCjOrders(30, 45_000, undefined, storeId); break;
+      case "connect-updates":
+        // CJ sends an account's notifications to one address, which is PodStore's own.
+        if (storeId !== STORE_ID) throw new HttpError(503, "CJ tracking is checked every day, and whenever you press Check CJ for tracking.");
+        result = await connectCjUpdates(); break;
       default: throw new HttpError(400, "Unknown action.");
     }
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });

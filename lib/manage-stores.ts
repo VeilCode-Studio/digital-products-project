@@ -1,4 +1,6 @@
 import "server-only";
+import { shopState, type ShopState } from "./shop-state";
+import { getStorefrontRecord } from "./storefronts";
 import { sendStockAlerts, waitingForStock } from "./stock-alerts";
 import { randomUUID } from "node:crypto";
 import { getSupabase } from "./supabase";
@@ -23,6 +25,9 @@ import {
   type ThemeId,
 } from "./store-themes";
 import { PoliciesError, policyProblemText, storeReadinessProblems } from "./store-policies";
+import { differingDetails, isOwnKey, mergeDetails, trueClaims, type OwnKey, type StoreDetails } from "./store-details";
+import { effectiveRule, shippedBySupplier, storeDetailsFor } from "./storefront-details";
+import { isUsRule, type UsRule } from "./shipping-countries";
 import {
   isUuid,
   MAX_PROFILES_PER_SAVE,
@@ -89,7 +94,17 @@ export type StoreEditorData = {
     page: StorePage;
     policies: Record<string, unknown>;
     shippingProfileId: string | null;
+    /** What this product sets itself; the rest follows its storefront's details (lib/store-details.ts). */
+    ownDetails?: OwnKey[];
+    /** Who pays US delivery; null follows the account's setting. */
+    usShipping?: UsRule | null;
   };
+  /** The storefront's details, entered once. Null for a single-product store. */
+  storeDetails?: StoreDetails | null;
+  /** Whether shoppers can open it, which for a storefront product also depends on its storefront. */
+  shop: ShopState;
+  /** The account's own delivery rule, used where nothing else is chosen. */
+  accountRule?: UsRule;
   /** Set when the saved page could not be read; the editor shows it and saving replaces the page. */
   pageProblem: string | null;
   /** A storefront product's orders use the workspace's support email when its own brand has none. */
@@ -263,8 +278,15 @@ export async function loadStoreEditor(
     "id" | "name" | "shipping_profile_id"
   >[];
   const allRates = (rates.data ?? []) as ShippingRate[];
+  const [storeDetails, workspace, front] = await Promise.all([
+    storeDetailsFor(storeId, product.storefront_id), getStore(storeId),
+    product.storefront_id ? getStorefrontRecord(storeId, product.storefront_id).catch(() => null) : null,
+  ]);
 
   return {
+    storeDetails,
+    shop: shopState(product, front),
+    accountRule: effectiveRule(workspace?.shipping_settings, null),
     product: {
       id: product.id,
       storeId,
@@ -281,6 +303,8 @@ export async function loadStoreEditor(
       page,
       policies: product.policies ?? {},
       shippingProfileId: product.shipping_profile_id,
+      ownDetails: (product.own_details ?? []).filter(isOwnKey),
+      usShipping: product.us_shipping ?? null,
     },
     pageProblem,
     sharedSupportEmail: await sharedSupportEmail(product, storeId),
@@ -377,6 +401,8 @@ export async function createStore(
     if (error instanceof BrandError) throw new HttpError(400, error.message);
     throw error;
   }
+  // A storefront product starts with its storefront's details, and promises only what they keep.
+  const details = await storeDetailsFor(storeId, storefrontId);
   const { error } = await getSupabase().from("products").insert({
     id,
     store_id: storeId,
@@ -388,8 +414,10 @@ export async function createStore(
     currency: "usd",
     theme,
     brand,
-    page: starterStorePage(),
-    policies: {},
+    page: starterStorePage(details ? trueClaims(details.policies, details.shipping) : []),
+    policies: details ? mergeDetails({}, details.policies, [], today()) : {},
+    us_shipping: details?.shipping ?? null,
+    ...(raw.supplied === true ? {} : { shipping_profile_id: details?.shippingProfileId ?? null }),
   });
   if (error) {
     throw error.code === "23505"
@@ -514,6 +542,8 @@ export async function duplicateStore(
     // A copy has its own address, so Google's verification for the original stays behind.
     page: withoutGoogleCode(moved(source.page)),
     policies: source.policies ?? {},
+    own_details: source.own_details ?? [],
+    us_shipping: source.us_shipping ?? null,
     shipping_profile_id: source.shipping_profile_id,
   });
   if (error)
@@ -594,6 +624,9 @@ export async function saveStore(
     variants: VariantInput[],
     profiles: ProfileInput[],
     policies: Record<string, unknown>;
+  const details = await storeDetailsFor(storeId, product.storefront_id);
+  let own: OwnKey[] = [];
+  let usShipping: UsRule | null;
   try {
     brand = parseBrand(raw.brand, storeId, product.id);
     brand.logoPath = storeImagePath(
@@ -611,8 +644,19 @@ export async function saveStore(
     if (!Array.isArray(submitted) || submitted.length > MAX_PROFILES_PER_SAVE)
       throw new StoreInputError("Too many shipping profiles in one save.");
     profiles = submitted.map(parseShippingProfile);
+    const asked = isUsRule(raw.usShipping) ? raw.usShipping : raw.usShipping === null ? null : product.us_shipping ?? null;
+    if (details) {
+      // The editor says which details are this product's own. Anything else that saves a product (an assistant,
+      // an approved suggestion) keeps its choices, and a value that differs from the storefront's becomes its own.
+      own = Array.isArray(raw.ownDetails) ? [...new Set(raw.ownDetails.filter(isOwnKey))]
+        : [...new Set<OwnKey>([...(product.own_details ?? []).filter(isOwnKey),
+          ...differingDetails(policiesForSave(raw.policies, product.policies, today(), false), details.policies),
+          ...(asked !== details.shipping && asked !== (product.us_shipping ?? null) ? ["shipping" as const] : [])])];
+    }
+    usShipping = details && !own.includes("shipping") ? details.shipping : asked;
+    const typed = raw.policies && typeof raw.policies === "object" ? raw.policies as Record<string, unknown> : {};
     policies = policiesForSave(
-      raw.policies,
+      details ? { ...typed, ...Object.fromEntries(Object.entries(details.policies).filter(([key]) => !own.includes(key as OwnKey))) } : typed,
       product.policies,
       today(),
       publishing,
@@ -640,7 +684,7 @@ export async function saveStore(
   }
 
   const db = getSupabase();
-  const shippingProfileId =
+  let shippingProfileId =
     raw.shippingProfileId === null || raw.shippingProfileId === undefined
       ? null
       : isUuid(raw.shippingProfileId)
@@ -648,6 +692,8 @@ export async function saveStore(
         : null;
   if (raw.shippingProfileId && !shippingProfileId)
     throw new HttpError(400, "Choose a shipping profile.");
+  // Something the merchant ships themselves takes the storefront's delivery option when it has none of its own.
+  if (!shippingProfileId && details?.shippingProfileId && variants.some((variant) => !shippedBySupplier(variant))) shippingProfileId = details.shippingProfileId;
   const { data: existing, error: profileError } = await db
     .from("shipping_profiles")
     .select("id")
@@ -725,6 +771,8 @@ export async function saveStore(
       page,
       policies,
       shipping_profile_id: shippingProfileId,
+      own_details: own,
+      us_shipping: usShipping,
     },
     p_variants: variants,
   });

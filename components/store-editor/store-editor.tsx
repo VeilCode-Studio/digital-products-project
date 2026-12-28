@@ -1,4 +1,6 @@
 "use client";
+import { LaunchPanel } from "@/components/launch/launch-panel";
+import type { ShopState } from "@/lib/shop-state";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -198,6 +200,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
     status: data.product.status,
   });
   const [tab, setTab] = useState<TabId>("product");
+  const [shop, setShop] = useState<ShopState>(data.shop);
   const [saving, setSaving] = useState<"save" | "publish" | "unpublish" | null>(
     null,
   );
@@ -265,6 +268,8 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
     [usage],
   );
   const published = saved.status === "published";
+  // Published isn't always on sale: a storefront product also needs its storefront, and shows as Hidden without it.
+  const hidden = published && shop !== "live" && shop !== "draft";
 
   // Open the tab named in the address (#page), and keep it there as tabs change.
   useEffect(() => {
@@ -291,6 +296,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
   /** A click in the preview opens what edits it. */
   const sections = draft.page.sections;
   const storefrontId = data.product.storefrontId;
+  const storefront = storefrontId && data.storeDetails ? { id: storefrontId, details: data.storeDetails } : null;
   const editFromPreview = useCallback((target: StudioTarget) => {
     setError(null);
     if (target.startsWith("section:")) {
@@ -461,14 +467,16 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
         setPreviewVersion((version) => version + 1);
         toast.success(
           status === "published" && saved.status !== "published"
-            ? "Your store is live"
+            ? data.product.storefrontId ? "Product published" : "Your store is live"
             : status === "draft" && saved.status === "published"
               ? "Store unpublished"
               : "Store saved",
           {
             description:
               status === "published"
-                ? "Visitors see these changes straight away."
+                ? data.product.storefrontId && shop !== "live"
+                  ? "The Publish step shows whether shoppers can open it."
+                  : "Visitors see these changes straight away."
                 : "Only you can see this draft.",
           },
         );
@@ -559,7 +567,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
             <h1>
               {draft.name || "Untitled store"}{" "}
               <span className={`badge ${published ? "published" : "draft"}`}>
-                {published ? "Live" : "Draft"}
+                {hidden ? "Hidden" : published ? "Live" : "Draft"}
               </span>
             </h1>
             <p>One product, one page. Every detail, your way.</p>
@@ -573,7 +581,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
                     ? "Unsaved · saving updates the live store"
                     : "Unsaved changes"
                   : published
-                    ? "Live · all changes saved"
+                    ? hidden ? "Not visible to shoppers yet" : "Live · all changes saved"
                     : "Draft · all changes saved"}
             </span>
             {dirty && (
@@ -659,7 +667,8 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
               type="button"
               className="button primary small"
               onClick={() => {
-                setDraft(restorable.draft);
+                // Drafts kept before a new field existed take that field from the saved product.
+                setDraft({ ...baseline, ...restorable.draft });
                 setRestorable(null);
                 toast.success("Changes restored", {
                   description: "Review them, then save.",
@@ -798,13 +807,14 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
               />
             )}
             {tab === "shipping" && (
-              <ShippingTab draft={draft} update={update} apps={apps} standalone={!data.product.storefrontId} />
+              <ShippingTab draft={draft} update={update} apps={apps} standalone={!data.product.storefrontId} storefront={storefront} accountRule={data.accountRule} />
             )}
             {tab === "policies" && (
               <PoliciesTab
                 draft={draft}
                 update={update}
                 previewBase={pagePath}
+                storefront={storefront}
               />
             )}
             {tab === "search" && (<>
@@ -875,11 +885,13 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
                   <div>
                     <h2>
                       {data.product.storefrontId
-                        ? published ? "On sale in your storefront" : "Sells with your storefront"
+                        ? hidden ? "Ready, but shoppers can’t see it" : published ? "On sale in your storefront" : "Sells with your storefront"
                         : published ? "Your store is live" : "Publish your store"}
                     </h2>
                     <p>
-                      {published
+                      {hidden
+                        ? "Its storefront decides when shoppers can open it. See below."
+                        : published
                         ? "Saved changes go live straight away."
                         : data.product.storefrontId
                           ? "No need to publish it here: publishing its storefront puts it on sale once everything below is in place."
@@ -941,12 +953,13 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
                     </button>
                   </p>
                 )}
+                {published && <LaunchPanel productId={productId} refresh={revision} onState={setShop} />}
                 {published ? (
                   <div className="se-live">
                     <p>
                       <Globe size={16} aria-hidden />
                       <span>
-                        Live at{" "}
+                        {hidden ? "Its address will be" : "Live at"}{" "}
                         <a
                           href={livePath}
                           target="_blank"

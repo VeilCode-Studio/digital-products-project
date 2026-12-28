@@ -15,12 +15,14 @@ import { publicProductUrl } from "@/lib/domains";
 import { productPath } from "@/lib/storefront-paths";
 import { storefrontName } from "@/lib/storefront-seo";
 import { NavSection } from "@/components/admin-nav";
+import { LaunchPanel } from "@/components/launch/launch-panel";
 import { ProductEditor } from "@/components/product-editor";
 import { StoreEditor } from "@/components/store-editor/store-editor";
 import { getDownloadAvailability } from "@/lib/product-files";
 import "../../../site-builder.css";
 import { listSuggestions } from "@/lib/change-suggestions";
 import "../../../store-editor.css";
+import "../../../store-details.css";
 import "../../../suggestions.css";
 
 export const dynamic = "force-dynamic";
@@ -117,6 +119,7 @@ export default async function EditProduct({
           </a>
         </div>
       </div>
+      {published && <section className="workspace-panel form-panel"><LaunchPanel productId={product.id} refresh={product.revision} /></section>}
       <ProductEditor
         key={`${product.id}-${product.revision}`}
         product={product}

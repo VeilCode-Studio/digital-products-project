@@ -12,7 +12,7 @@ export type DeliveryTerms = { paidBy: PaidBy; ownRate: number | null };
 
 /** Who pays delivery to a country under a workspace's settings. `free`: this order has earned free US delivery. */
 export function whoPays(settings: ShippingSettings, country: ShipCountry, free = false): PaidBy {
-  if (country === "US") return free ? "store" : settings.usLive ? "buyer" : "own-rate";
+  if (country === "US") return free || settings.usFree ? "store" : settings.usLive ? "buyer" : "own-rate";
   const abroad = settings.countries[country];
   return !abroad ? "off" : abroad.free ? "store" : "buyer";
 }

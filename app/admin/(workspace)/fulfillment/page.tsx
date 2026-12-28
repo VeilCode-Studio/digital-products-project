@@ -4,7 +4,6 @@ import Image from "next/image";
 import { Clock, ExternalLink, PackageOpen, Printer, RotateCcw, Truck, Landmark, TriangleAlert } from "lucide-react";
 import { ownerPage } from "@/lib/auth";
 import { workspaceForUser } from "@/lib/workspace";
-import { STORE_ID } from "@/lib/store-config";
 import { fulfillmentCounts, FULFILLMENT_STATUSES, listPhysicalOrders, printfulAttention, trackingLink } from "@/lib/fulfillment";
 import { printfulVariantId } from "@/lib/printful-shared";
 import { PrintfulOrderPanel } from "@/components/printful-order-panel";
@@ -14,7 +13,8 @@ import { formatMoney } from "@/lib/store-config";
 import { NavSection } from "@/components/admin-nav";
 import { CopyField, FulfillmentActions } from "@/components/fulfillment-actions";
 import { CjOrderPanel, CjSyncButton } from "@/components/cj-order-panel";
-import { cjConfigured, cjPidFromUrl } from "@/lib/cj";
+import { cjPidFromUrl } from "@/lib/cj";
+import { cjOrdering } from "@/lib/cj-connections";
 import type { FulfillmentStatus, Order } from "@/lib/database.types";
 
 export const dynamic = "force-dynamic";
@@ -113,7 +113,9 @@ export default async function FulfillmentPage({ searchParams }: { searchParams: 
   const status = FULFILLMENT_STATUSES.includes(requested as FulfillmentStatus) ? requested as FulfillmentStatus : "needs_ordering";
   const [counts, orders, attention] = await Promise.all([fulfillmentCounts(storeId), listPhysicalOrders(status, storeId), printfulAttention(storeId)]);
   const mediaBase = storefrontMediaBase();
-  const cj = storeId === STORE_ID && cjConfigured();
+  const ordering = await cjOrdering(storeId);
+  const cj = ordering === "ready";
+  const wantsCj = !cj && status === "needs_ordering" && orders.some((order) => order.physical_snapshot?.items.some((item) => cjPidFromUrl(item.supplierUrl)));
   return <><NavSection href="/admin/fulfillment" />
     <div className="admin-page-heading"><div><span className="eyebrow">FROM SUPPLIER TO DOORSTEP</span><h1>Fulfilment</h1><p>Every physical order in one queue: order from CJ or your supplier, follow Printful, add tracking, and we&apos;ll keep the customer updated.</p></div>{cj && (status === "ordered" || status === "shipped") && <CjSyncButton />}</div>
     {attention.length > 0 && <div className="fulfil-attention" role="status">
@@ -122,6 +124,11 @@ export default async function FulfillmentPage({ searchParams }: { searchParams: 
       {attention.map((o) => <Link key={o.id} href={`/admin/fulfillment?status=${o.fulfillment_status ?? "needs_ordering"}#order-${o.id}`}>
         Order {o.stripe_session_id.slice(-8).toUpperCase()} · {o.printful_status === "draft" ? "waiting for your approval" : "couldn't be sent"}
       </Link>)}
+    </div>}
+    {wantsCj && <div className="fulfil-attention" role="status">
+      <TriangleAlert size={17} aria-hidden="true" />
+      <strong>{ordering === "reconnect" ? "CJ stopped accepting your key" : "Order these from CJ without leaving PodStore"}</strong>
+      <Link href="/admin/connections#cj">{ordering === "reconnect" ? "Connect CJ again" : "Connect your CJ account"}</Link>
     </div>}
     <nav className="fulfil-tabs" aria-label="Order status">
       {FULFILLMENT_STATUSES.map((key) => <Link key={key} href={`/admin/fulfillment?status=${key}`} className={key === status ? "active" : ""} aria-current={key === status ? "page" : undefined}>{TABS[key].label}<span>{counts[key]}</span></Link>)}

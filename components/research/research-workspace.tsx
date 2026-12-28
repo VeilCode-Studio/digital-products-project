@@ -12,7 +12,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { dollars, metaLibraryUrl, researchApi } from "./api";
 import { ResearchDrawer } from "./research-drawer";
+import { AddToStorefront, type AddSource } from "@/components/add-to-storefront/add-to-storefront";
 import { PinterestResearch } from "@/components/pinterest-admin";
+
+const STATE_LABELS = { draft: "Draft", live: "Live", storefront_off: "Hidden", storefront_update: "Hidden", not_listed: "Hidden", not_hero: "Hidden" } as const;
 
 type Tab = "pinterest" | "meta" | "cj" | "manual";
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
@@ -96,6 +99,7 @@ export function ResearchWorkspace({ initialItems, meta, cj, pinterest, printful,
   const [items, setItems] = useState(initialItems);
   const [activeStage, setActiveStage] = useState<ResearchProduct["stage"]>(() => STAGES.find((stage) => initialItems.some((item) => item.stage === stage)) ?? "saved");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [adding, setAdding] = useState<AddSource | null>(null);
   const [tab, setTab] = useState<Tab>(() => tabs.find(([id]) => id === initialSource)?.[0] ?? (meta ? "meta" : cj ? "cj" : "manual"));
   const [query, setQuery] = useState("");
   const [searched, setSearched] = useState("");
@@ -106,6 +110,10 @@ export function ResearchWorkspace({ initialItems, meta, cj, pinterest, printful,
   const [cjResult, setCjResult] = useState<CjProduct[] | null>(null);
   const [usStock, setUsStock] = useState(false);
   const [manual, setManual] = useState<{ title: string; url: string; kind: "physical" | "digital" }>({ title: "", url: "", kind: "physical" });
+
+  // A product added or moved from here changes its idea on the server: show what it says now.
+  const [seen, setSeen] = useState(initialItems);
+  if (seen !== initialItems) { setSeen(initialItems); setItems(initialItems); }
 
   // The last filters used in this browser. localStorage is only readable after hydration.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -247,7 +255,7 @@ export function ResearchWorkspace({ initialItems, meta, cj, pinterest, printful,
           onIdeaSaved={(idea) => upsert(idea as ResearchProduct)} />
       </div>}
       {tab === "meta" && !meta && <p className="research-note">Meta search needs <code>META_ACCESS_TOKEN</code> in this environment. You can still open Meta&apos;s Ad Library below.</p>}
-      {tab === "cj" && !cj && <p className="research-note">CJ search needs <code>CJ_API_KEY</code> in this environment.</p>}
+      {tab === "cj" && !cj && <p className="research-note">CJ search isn&apos;t available right now. Connect your own CJ account under Connections to use it.</p>}
 
       {searched && (tab === "meta" || tab === "cj") && <div className="research-elsewhere">
         <span>Also check “{searched}” on</span>
@@ -303,9 +311,12 @@ export function ResearchWorkspace({ initialItems, meta, cj, pinterest, printful,
             </div>
             <footer>
               <a href={product.url} target="_blank" rel="noopener noreferrer">On CJ <ArrowUpRight size={13} /></a>
-              <button type="button" className="button secondary small" disabled={pending === `cj:${product.id}`} onClick={() => saveCj(product)}>
-                {pending === `cj:${product.id}` ? "Getting costs…" : <><Plus size={14} /> Save</>}
-              </button>
+              <span className="research-cj-actions">
+                <button type="button" className="button secondary small" disabled={pending === `cj:${product.id}`} onClick={() => saveCj(product)}>
+                  {pending === `cj:${product.id}` ? "Saving…" : "Save idea"}
+                </button>
+                <button type="button" className="button primary small" disabled={product.stock === 0} onClick={() => setAdding({ url: product.url })}>Add to storefront</button>
+              </span>
             </footer>
           </article>
         ))}</div>)}
@@ -341,7 +352,7 @@ export function ResearchWorkspace({ initialItems, meta, cj, pinterest, printful,
                   {days !== null && <span className={days >= 30 ? "signal strong" : "signal"}><Clock3 size={12} /> {days}d</span>}
                   {item.ads.length > 0 && <span className="signal"><Layers size={12} /> {item.ads.length} {item.ads.length === 1 ? "ad" : "ads"}</span>}
                   {economics && <span className={economics.margin >= 0.3 ? "signal good" : economics.margin < 0.15 ? "signal bad" : "signal"}>{Math.round(economics.margin * 100)}% margin</span>}
-                  {item.store && <span className="signal store"><Store size={12} /> {item.store.status === "published" ? "Live" : "Draft"} {item.store.kind === "digital" ? "product" : "store"}</span>}
+                  {item.store && <span className="signal store"><Store size={12} /> {STATE_LABELS[item.store.state ?? "draft"]}{item.store.storefront_name ? ` · ${item.store.storefront_name}` : item.store.kind === "digital" ? " product" : " store"}</span>}
                 </span>
               </button>;
             })}
@@ -350,6 +361,7 @@ export function ResearchWorkspace({ initialItems, meta, cj, pinterest, printful,
     </section>
 
     {open && <ResearchDrawer key={open.id} item={open} onClose={() => setOpenId(null)} onSaved={upsert}
-      onDeleted={(id) => { setItems((current) => current.filter((item) => item.id !== id)); setOpenId(null); }} cj={cj} printful={printful} pinterest={!!pinterest} />}
+      onDeleted={(id) => { setItems((current) => current.filter((item) => item.id !== id)); setOpenId(null); }} cj={cj} printful={printful} pinterest={!!pinterest} onAdd={() => setAdding({ ideaId: open.id })} />}
+    {adding && <AddToStorefront source={adding} onClose={() => setAdding(null)} onAdded={() => router.refresh()} />}
   </div>;
 }

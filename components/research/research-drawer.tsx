@@ -7,6 +7,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Loader2, Pin, Plus, Search, Shirt, Trash2, X } from "lucide-react";
 import { productFits } from "@/lib/pinterest-shared";
+import { MoveToStorefront } from "@/components/add-to-storefront/add-to-storefront";
+import type { ShopState } from "@/lib/shop-state";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { slugify } from "@/lib/store-input";
 import {
@@ -21,12 +23,24 @@ const supplierForm = (supplier: ResearchSupplier | null): SupplierForm => ({
   shippingName: supplier?.shippingName ?? "", days: supplier?.days ?? "", source: supplier?.source ?? "manual", id: supplier?.id ?? null,
 });
 
+/** What became of the idea, without calling anything live that shoppers can't open. */
+const STORE_TEXT: Record<ShopState, (storefront: string | null, digital: boolean) => string> = {
+  draft: (place, digital) => place ? `It's a draft in ${place}.` : `It has a draft ${digital ? "digital product" : "single-product store"}.`,
+  live: (place) => place ? `It's on sale in ${place}.` : "It's live and on sale.",
+  storefront_off: (place) => `It's ready, but shoppers can't see it: ${place} isn't published yet.`,
+  storefront_update: (place) => `It's ready, but shoppers can't see it: ${place} needs publishing again to show it.`,
+  not_listed: (place) => `It's published, but ${place} doesn't list it. Tick it under Products in the storefront.`,
+  not_hero: (place) => `It's published, but ${place} sells one product and it's another one.`,
+};
+
 const hostname = (url: string) => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return "Ad link"; } };
 
-export function ResearchDrawer({ item, onClose, onSaved, onDeleted, cj, printful, pinterest }: {
+export function ResearchDrawer({ item, onClose, onSaved, onDeleted, cj, printful, pinterest, onAdd }: {
   item: ResearchCard; onClose: () => void; onSaved: (item: ResearchProduct, store?: ResearchCard["store"]) => void; onDeleted: (id: string) => void; cj: boolean;
   /** Whether the Printful and Pinterest apps are installed: each adds a next step. */
   printful: boolean; pinterest: boolean;
+  /** Opens "Add to storefront" for this idea, as it is saved. */
+  onAdd: () => void;
 }) {
   const router = useRouter();
   const [title, setTitle] = useState(item.title);
@@ -44,6 +58,7 @@ export function ResearchDrawer({ item, onClose, onSaved, onDeleted, cj, printful
   const [pending, setPending] = useState<string | null>(null);
   const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [makingStore, setMakingStore] = useState(false), [moving, setMoving] = useState(false);
   const panel = useRef<HTMLElement>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
   const deleteRef = useRef<HTMLButtonElement>(null);
@@ -51,7 +66,7 @@ export function ResearchDrawer({ item, onClose, onSaved, onDeleted, cj, printful
   useEffect(() => {
     panel.current?.focus();
     // Escape closes the drawer, unless the delete confirmation is open: then it closes only that.
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !confirming) onClose(); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape" && !confirming && !document.querySelector('[data-slot="dialog-content"]')) onClose(); };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose, confirming]);
@@ -91,8 +106,14 @@ export function ResearchDrawer({ item, onClose, onSaved, onDeleted, cj, printful
   const createStore = () => run("store", async () => {
     // Save first, so the store and the idea agree on the name and nothing typed here is lost.
     onSaved((await researchApi<{ item: ResearchProduct }>({ action: "update", id: item.id, ...fields() })).item);
+    setMakingStore(false);
     const { productId } = await researchApi<{ productId: string }>({ action: digital ? "create-digital" : "create-store", id: item.id, slug });
     router.push(digital ? `/admin/products/${productId}` : `/admin/products/${productId}#product`);
+  });
+  const addToStorefront = () => run("add", async () => {
+    // Save first, so the draft starts from what's typed here.
+    onSaved((await researchApi<{ item: ResearchProduct }>({ action: "update", id: item.id, ...fields() })).item);
+    onAdd();
   });
   const remove = () => run("delete", async () => {
     try { await researchApi({ action: "delete", id: item.id }); } catch (failure) { setConfirming(false); throw failure; }
@@ -120,7 +141,7 @@ export function ResearchDrawer({ item, onClose, onSaved, onDeleted, cj, printful
       <div className="research-drawer-body">
         <div className="research-two">
           <label>Product<input value={title} onChange={(event) => setTitle(event.target.value)} maxLength={120} /></label>
-          <label>Stage<select value={stage} onChange={(event) => setStage(event.target.value as Stage)}>{STAGES.map((value) => <option key={value} value={value}>{STAGE_LABELS[value]}</option>)}</select></label>
+          <label>Stage<select value={stage} onChange={(event) => setStage(event.target.value as Stage)}>{(item.store ? [item.store.state === "live" ? "live" : "testing", "rejected"] as Stage[] : STAGES).map((value) => <option key={value} value={value}>{STAGE_LABELS[value]}{item.store && value !== "rejected" ? " (follows the product)" : ""}</option>)}</select></label>
           <label>Kind<select value={kind} onChange={(event) => setKind(event.target.value as ResearchKind)} disabled={!!item.store}><option value="physical">Physical (dropshipped)</option><option value="digital">Digital (download)</option></select></label>
         </div>
 
@@ -187,19 +208,24 @@ export function ResearchDrawer({ item, onClose, onSaved, onDeleted, cj, printful
         <section className="research-block research-next">
           <h3>Next step</h3>
           {item.store ? <div className="research-store-links">
-            <p>This idea has a {item.store.status === "published" ? "live" : "draft"} {item.store.kind === "digital" ? "digital product" : "store"}.</p>
+            <p>{STORE_TEXT[item.store.state ?? "draft"](item.store.storefront_name ?? null, item.store.kind === "digital")}</p>
             <Link className="button primary" href={item.store.kind === "digital" ? `/admin/products/${item.store_product_id}` : `/admin/products/${item.store_product_id}#product`}>Open the editor <ArrowRight size={16} /></Link>
+            {item.store.kind === "physical" && !item.store.storefront_id && item.store.status === "draft" && <button type="button" className="button secondary" onClick={() => setMoving(true)}>Move to a storefront</button>}
+            {(item.store.state === "storefront_off" || item.store.state === "storefront_update") && <Link className="button secondary" href={`/admin/site/${item.store.storefront_id}?step=publish`}>Publish the storefront</Link>}
             {item.store.kind === "digital"
               ? item.store.status === "published" && <a className="quiet-link" href={productPath({ ...item.store, kind: "digital" })} target="_blank" rel="noopener noreferrer">View the page <ArrowUpRight size={13} /></a>
               : <a className="quiet-link" href={`${productPath({ ...item.store, kind: "physical" })}${item.store.status === "published" ? "" : "?preview=1"}`} target="_blank" rel="noopener noreferrer">View the page <ArrowUpRight size={13} /></a>}
           </div> : <>
-            <p className="field-help">{digital
+            <p className="field-help">Goes straight into a storefront as a draft, with its price{digital ? "" : ", supplier and costs"} filled in. Nothing goes live until you publish.</p>
+            <div className="research-store-links"><button type="button" className="button primary" onClick={addToStorefront} disabled={!!pending || !title.trim()}>{pending === "add" ? "Saving…" : <>Add to storefront <ArrowRight size={16} /></>}</button>
+              <button type="button" className="button secondary" aria-expanded={makingStore} onClick={() => setMakingStore(!makingStore)}>{digital ? "Create a standalone product" : "Create a single-product store"}</button></div>
+            {makingStore && <><p className="field-help">{digital
               ? "Creates a draft digital product named after this idea, at your price (or $19 if none), and opens it in the editor to add the file and cover. Nothing goes live until you publish."
-              : "Creates a draft product store named after this idea and opens it in the editor. Nothing goes live until you publish."}</p>
+              : "A store of its own, with its own address and design, for selling just this product. Nothing goes live until you publish."}</p>
             <div className="research-store-create">
               <label>{digital ? "Product URL" : "Store URL"}<span className="research-prefix"><span>{digital ? "/p/" : "/s/"}</span><input value={slug} onChange={(event) => setSlug(event.target.value)} maxLength={80} /></span></label>
               <button type="button" className="button primary" onClick={createStore} disabled={!!pending || !slug || !title.trim()}>{pending === "store" ? "Creating…" : <>{digital ? "Create draft" : "Create store"} <ArrowRight size={16} /></>}</button>
-            </div>
+            </div></>}
           </>}
           {printful && !digital && <div className="research-make">
             <p><Shirt size={15} aria-hidden="true" /> <span><strong>Make it with Printful.</strong> Open the product builder on a print-on-demand type that fits this idea, design it, and it&apos;s added as a product.</span></p>
@@ -225,13 +251,19 @@ export function ResearchDrawer({ item, onClose, onSaved, onDeleted, cj, printful
       </footer>
     </aside>
 
+    {moving && item.store_product_id && <MoveToStorefront productId={item.store_product_id} onClose={() => setMoving(false)} onMoved={(id, name) => {
+      setMoving(false);
+      onSaved(item, { ...item.store!, storefront_id: id, storefront_name: name });
+      setMessage({ text: `Moved to ${name}.`, failed: false });
+      router.refresh();
+    }} />}
     <AlertDialog open={confirming} onOpenChange={(next) => { if (pending !== "delete") setConfirming(next); }}>
       <AlertDialogContent className="confirm-dialog research-confirm" initialFocus={keepRef} finalFocus={deleteRef}>
         <div className="confirm-dialog-icon danger" aria-hidden="true"><Trash2 size={22} /></div>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete “{item.title}”?</AlertDialogTitle>
           <AlertDialogDescription>
-            It comes off the board with its ads, supplier details and notes. This can&apos;t be undone.{item.store ? " Its store isn't deleted: it stays under Products." : ""}
+            It comes off the board with its ads, supplier details and notes. This can&apos;t be undone.{item.store ? " The product made from it isn't deleted: it stays under Products." : ""}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

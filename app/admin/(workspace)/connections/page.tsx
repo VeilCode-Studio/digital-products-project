@@ -9,6 +9,8 @@ import { NavSection } from "@/components/admin-nav";
 import { ConnectionsView } from "@/components/connections/connections-view";
 import { AccountsView } from "@/components/connections/accounts-view";
 import { SuppliersView } from "@/components/connections/suppliers-view";
+import { CjView } from "@/components/connections/cj-view";
+import { cjSummary } from "@/lib/cj-connections";
 import { supplierSummary } from "@/lib/suppliers";
 import { AssistantCluster } from "@/components/connections/assistant-cluster";
 import { SuggestionsPanel } from "@/components/change-suggestions";
@@ -49,8 +51,8 @@ export default async function ConnectionsPage({ searchParams }: { searchParams: 
 }
 
 async function accounts(storeId: string) {
-  const [list, suppliers] = await Promise.all([connectedAccounts(storeId), supplierSummary(storeId)]);
-  return <><AccountsView accounts={list} />{suppliers && <SuppliersView summary={suppliers} />}</>;
+  const [list, suppliers, cj] = await Promise.all([connectedAccounts(storeId), supplierSummary(storeId), cjSummary(storeId)]);
+  return <><AccountsView accounts={list} />{suppliers && <SuppliersView summary={suppliers} />}{cj && <CjView connection={cj.connection} balance={cj.balance} />}</>;
 }
 
 async function assistants(storeId: string) {

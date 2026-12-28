@@ -242,6 +242,7 @@ export type Database = {
       billing_founders: { Row: {store_id:string;livemode:boolean;reserved_until:string;paid_at:string|null}; Insert: {store_id:string;livemode:boolean;reserved_until:string;paid_at?:string|null}; Update: {reserved_until?:string;paid_at?:string}; Relationships: [] };
       billing_expiry_notices: { Row: {store_id:string;livemode:boolean;kind:string;period_end:string;sent_at:string}; Insert: {store_id:string;livemode:boolean;kind:string;period_end:string}; Update: never; Relationships: [] };
       integration_alerts: { Row: import("./integration-health").IntegrationAlert & {updated_at:string}; Insert: Partial<import("./integration-health").IntegrationAlert> & {provider:string;status:"ok"|"failing";updated_at?:string}; Update: Partial<import("./integration-health").IntegrationAlert> & {updated_at?:string}; Relationships: [] };
+      cj_connections: { Row: import("./cj-connections").CjConnectionRow; Insert: Partial<import("./cj-connections").CjConnectionRow> & Pick<import("./cj-connections").CjConnectionRow, "store_id" | "api_key">; Update: Partial<import("./cj-connections").CjConnectionRow>; Relationships: [] };
       printful_connections: { Row: import("./printful").PrintfulConnection; Insert: Partial<import("./printful").PrintfulConnection> & Pick<import("./printful").PrintfulConnection, "store_id" | "printful_store_id" | "access_token" | "refresh_token" | "expires_at">; Update: Partial<import("./printful").PrintfulConnection>; Relationships: [] };
       printful_products: { Row: import("./printful").PrintfulDesign; Insert: Omit<import("./printful").PrintfulDesign, "created_at"> & { created_at?: string }; Update: Partial<import("./printful").PrintfulDesign>; Relationships: [] };
       printful_mockup_jobs: {
@@ -792,6 +793,8 @@ export type Database = {
         };
         Returns: number;
       };
+      save_store_details: { Args: { p_store_id: string; p_storefront_id: string; p_seen: Record<string, unknown>; p_details: Record<string, unknown> }; Returns: number };
+      move_store_to_storefront: { Args: { p_store_id: string; p_product_id: string; p_storefront_id: string }; Returns: undefined };
       create_printful_draft: {
         Args: {
           p_store_id: string;

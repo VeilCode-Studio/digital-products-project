@@ -33,8 +33,10 @@ export async function editableStore(id: string, storeId = STORE_ID) {
       // into the per-save limit on) every profile in a workspace with many products.
       profiles: data.profiles.filter((profile) => profile.id === data.product.shippingProfileId)
         .map((profile) => ({ id: profile.id, name: profile.name, rates: profile.rates })),
-      shippingProfileId: data.product.shippingProfileId, policies: data.product.policies,
+      shippingProfileId: data.product.shippingProfileId, policies: data.product.policies, usShipping: data.product.usShipping ?? null,
     },
+    // Entered once for the storefront; the product follows them except the ones it sets itself.
+    ...(data.storeDetails ? { storefrontDetails: { policies: data.storeDetails.policies, usShipping: data.storeDetails.shipping, setByThisProduct: data.product.ownDetails ?? [] } } : {}),
     otherProfiles: data.profiles.filter((profile) => profile.id !== data.product.shippingProfileId).map((profile) => ({ id: profile.id, name: profile.name })),
     status: data.product.status,
     editable: true,
@@ -110,5 +112,6 @@ export const STORE_GUIDE = `How a store document works (save it back whole with 
 - variants: [{ id (uuid), options: { "Color": "Black" }, sku, price_amount (cents), compare_at_amount (cents or null), image_path, active, supplier_url, supplier_sku }]. New variants need a new uuid.
 - profiles: shipping profiles to save with the store: [{ id (uuid), name, rates: [{ id (uuid), market: "US"|"GB", name, amount (cents), currency: "usd"|"gbp", min_days, max_days, active }] }]. shippingProfileId picks the store's profile: the document holds that one, and otherProfiles lists the workspace's others by id, which shippingProfileId may also name.
 - page.google (what Google and Pinterest are told; shoppers never see it): { category (Google category id), gender: "female"|"male"|"unisex", ageGroup: "newborn"|"infant"|"toddler"|"kids"|"adult", colorOption and sizeOption (which option holds each, when not the one named Color or Size), color and size (only when no option holds it), sizes: { "M Recommended 85kg": "M" } }. To change only these, send save_store_draft { id, google: {…} }, or use suggest_google_details for several products. Never guess who a product is for.
-- policies: { version: 1, sellerName, sellerAddress, processingDays: { min, max }, returnWindowDays, returnShippingPaidBy: "customer"|"store", refundDays, lostParcelDays, responseTime, governingLaw, extra: {}, updatedAt } (or {} until known).
+- policies: { version: 1, sellerName, sellerAddress, processingDays: { min, max }, returnWindowDays, returnShippingPaidBy: "customer"|"store", refundDays, lostParcelDays, responseTime, governingLaw, extra: {}, updatedAt } (or {} until known). In a storefront these come from its store details (storefrontDetails in the response): leave them alone unless this one product really differs, and use save_storefront_details to change them for every product. A value you change here becomes this product's own; send ownDetails (the full list of names it sets itself, [] for none) to make it follow the storefront again.
+- usShipping: who pays US delivery: "supplier" (buyers pay the supplier's live price), "free" (the store pays), "rates" (the shipping profile's own rates), or null to follow the account's setting. Never write "free shipping" or a returns period on a page unless these settings make it true.
 All text is plain text. Unknown fields are dropped. The owner reviews and publishes in the admin.`;

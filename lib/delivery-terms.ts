@@ -3,7 +3,7 @@ import { getStore } from "./catalog";
 import type { CatalogProduct } from "./catalog.types";
 import { HttpError } from "./http";
 import { parseFreeShipping } from "./free-shipping";
-import { parseShippingSettings, type ShipCountry } from "./shipping-countries";
+import { parseShippingSettings, settingsFor, type ShipCountry } from "./shipping-countries";
 import { getSupabase } from "./supabase";
 import { publishedSite } from "./storefronts";
 import { shopperApps } from "./workspace-apps";
@@ -12,7 +12,7 @@ import { whoPays, type DeliveryTerms } from "./unit-margin";
 // Who pays delivery for one of a product, read from its own workspace's settings the way checkout reads
 // them: supplier prices or the store's own US rates, free countries, and the free-shipping goal.
 
-type Product = Pick<CatalogProduct, "id" | "storefront_id" | "page"> & { shipping_profile_id?: string | null };
+type Product = Pick<CatalogProduct, "id" | "storefront_id" | "page" | "us_shipping"> & { shipping_profile_id?: string | null };
 
 /** The store's cheapest active US rate in each shipping profile, which is the one checkout charges. */
 export async function ownUsRates(storeId: string): Promise<Map<string, number>> {
@@ -51,6 +51,6 @@ export async function deliveryTerms(storeId: string, products: Product[], countr
   const byId = new Map(products.map((product) => [product.id, product]));
   return (productId, price) => {
     const goal = goals.get(productId), profile = byId.get(productId)?.shipping_profile_id;
-    return { paidBy: whoPays(settings, country, goal !== undefined && price >= goal), ownRate: profile ? rates.get(profile) ?? null : null };
+    return { paidBy: whoPays(settingsFor(settings, byId.get(productId)?.us_shipping), country, goal !== undefined && price >= goal), ownRate: profile ? rates.get(profile) ?? null : null };
   };
 }

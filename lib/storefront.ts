@@ -9,7 +9,7 @@ import { STORE_UUID } from "./storefront-paths";
 import { parseStorePage, type StorePage } from "./store-page";
 import { parseBrand, THEMES, type ThemeId } from "./store-themes";
 import { parseStorePolicies, type StorePolicies } from "./store-policies";
-import { deliveryOptions, type DeliveryOptions } from "./shipping-countries";
+import { deliveryOptions, ruleRates, type DeliveryOptions } from "./shipping-countries";
 import { cjPidFromUrl } from "./cj";
 import { printfulVariantId } from "./printful-shared";
 import type {
@@ -325,7 +325,7 @@ export async function getStorefront(
     policies = null;
   }
   const order = options.map((option) => option.name);
-  const delivery = deliveryOptions((await import("./catalog").then(({ getStore }) => getStore(storeId)).catch(() => null))?.shipping_settings);
+  const delivery = deliveryOptions((await import("./catalog").then(({ getStore }) => getStore(storeId)).catch(() => null))?.shipping_settings, product.us_shipping);
   const liveUs = !!delivery.quotedUs && rows.length > 0 && rows.every(supplierShips);
 
   return {
@@ -372,7 +372,7 @@ export async function getStorefront(
     options,
     policies,
     delivery: liveUs ? { ...delivery, liveUs } : delivery,
-    shipping: ((ratesResult.data ?? []) as ShippingRate[]).map((rate) => ({
+    shipping: ruleRates((ratesResult.data ?? []) as ShippingRate[], product.us_shipping).map((rate) => ({
       name: rate.name,
       amount: rate.amount,
       minDays: rate.min_days,

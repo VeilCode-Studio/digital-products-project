@@ -6,6 +6,7 @@ import { printfulAccount, printfulConfigured } from "./printful";
 import { pinterestAccount, pinterestConfigured } from "./pinterest";
 import { googleMerchantAccount, googleMerchantConfigured } from "./google-merchant";
 import { cjConfigured } from "./cj";
+import { cjConnection } from "./cj-connections";
 import { metaConfigured } from "./meta-ads";
 
 export type AccountKey = "stripe" | "printful" | "pinterest" | "google_merchant" | "cj" | "meta";
@@ -82,7 +83,16 @@ export async function connectedAccounts(storeId: string): Promise<ConnectedAccou
     else accounts.push({ ...base, state: "attention", detail: google.a.lastError ?? "Google's approval has ended.", action: { label: "Reconnect", href: connect } });
   }
 
-  // CJ and Meta read with PodStore's own keys, so they exist only for the platform workspace for now.
+  // A merchant's own CJ account pays for their CJ orders; searching and pricing work without one.
+  if (!platform) {
+    const base = { key: "cj" as const, name: "CJ Dropshipping", purpose: "Finds, prices and ships dropshipped products." };
+    const cj = await cjConnection(storeId).then((c) => ({ ok: true as const, c }), () => ({ ok: false as const }));
+    if (!cj.ok) accounts.push({ ...base, state: "attention", detail: "Your CJ connection couldn't be read just now. Reload in a moment.", action: null });
+    else if (!cj.c) accounts.push({ ...base, state: "not_connected", detail: "Search and prices work already. Connect your account to order from CJ here.", action: { label: "Connect CJ", href: "/admin/connections#cj" } });
+    else if (cj.c.status === "connected") accounts.push({ ...base, state: "connected", detail: `Key ending ${cj.c.keyHint} · connected ${since(cj.c.connectedAt)}`, action: { label: "Manage", href: "/admin/connections#cj" } });
+    else accounts.push({ ...base, state: "attention", detail: cj.c.lastError ?? "CJ stopped accepting your key.", action: { label: "Connect again", href: "/admin/connections#cj" } });
+  }
+  // PodStore's own CJ account and Meta access exist only for the platform workspace.
   if (platform) {
     accounts.push({ key: "cj", name: "CJ Dropshipping", purpose: "Supplier costs, stock and fulfilment for dropshipped products.", state: cjConfigured() ? "built_in" : "not_connected",
       detail: cjConfigured() ? "Uses PodStore's CJ account." : "CJ needs its API key set for this environment.", action: cjConfigured() ? { label: "Open fulfilment", href: "/admin/fulfillment" } : null });

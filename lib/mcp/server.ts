@@ -1,3 +1,4 @@
+import { addCjProduct, moveToStorefront } from "../storefront-add";
 import {
   requireFeature,
   requireCatalogFeature,
@@ -27,6 +28,7 @@ import {
 import { RESEARCH_KINDS, STAGES } from "../research.types";
 import { searchMetaAds } from "../meta-ads";
 import { cjDetail, searchCj } from "../cj";
+import { withCjLookups } from "../cj-connections";
 import { enforceScopedRateLimit } from "../rate-limit";
 import { cjDetailsFromLink } from "../supplier-costs";
 import { assistantDecideSuggestion, offerCjOptions, waitingForAssistant } from "../change-suggestions";
@@ -67,6 +69,7 @@ import type { Caller } from "./oauth";
 import {
   assistantStorefront,
   assistantSaveSite,
+  assistantSaveDetails,
   assistantCreateSite,
   assistantManageSite,
   assistantSiteImage,
@@ -95,7 +98,7 @@ Use these tools to report on the store, research products, and build drafts:
 - Pop-up campaigns (if the Pop-up campaigns app is installed): list_popups, then save_popup_draft from a template (Black Friday, Christmas, sign-up offer, exit offer, flash sale, new arrivals, free shipping, announcement) with dates, storefronts, a discount code and display rules. Drafts only: the owner goes live from the admin.
 - Email campaigns: list_email_campaigns (with digital/physical list and brand sizes), save_email_campaign_draft (subject, body, lists, brands, optional button, up to 3 published products to showcase). Drafts only: the owner sends from the admin.
 
-Storefront Studio supports MULTIPLE branded storefronts per workspace. Start with list_storefronts and pass storefront_id on reads, edits, previews and publishing; never overwrite another brand. Use create_storefront_product for catalog items; create_store is only for standalone product stores. site.productIds is the complete membership list; featuredIds is only homepage curation, never the shop catalog. Categories must select from productIds. create_storefront_preview_link returns an external, login-free draft URL. get_storefront reads the Spotlight/Catalog design and its revision. create_storefront_draft starts a brand site; save_storefront_draft edits colors, fonts, layout, homepage, products, collections, pages and navigation. generate_storefront_look composes a custom look. Add logos/photos with import_storefront_image (or start_storefront_image_upload, upload_file_part, import_storefront_image for larger files). Call preview_storefront to show the design inside assistants supporting MCP Apps; other clients receive a text result.
+Storefront Studio supports MULTIPLE branded storefronts per workspace. Start with list_storefronts and pass storefront_id on reads, edits, previews and publishing; never overwrite another brand. Use add_cj_product_to_storefront for a product from CJ and create_storefront_product for any other catalog item; create_store is only for standalone product stores, and move_store_to_storefront brings a draft one into a storefront. site.productIds is the complete membership list; featuredIds is only homepage curation, never the shop catalog. Categories must select from productIds. create_storefront_preview_link returns an external, login-free draft URL. get_storefront reads the Spotlight/Catalog design, its revision and its store details (seller, returns, processing, delivery), which save_storefront_details sets once for every product. create_storefront_draft starts a brand site; save_storefront_draft edits colors, fonts, layout, homepage, products, collections, pages and navigation. generate_storefront_look composes a custom look. Add logos/photos with import_storefront_image (or start_storefront_image_upload, upload_file_part, import_storefront_image for larger files). Call preview_storefront to show the design inside assistants supporting MCP Apps; other clients receive a text result.
 
 Live products: you can suggest changes to one with save_store_draft or suggest_cj_options. The live product stays the same until the suggestion is approved, so say it is waiting, never that it is done. The merchant approves it in the admin. Only with the manage grant can you approve or decline one yourself, with list_product_suggestions and decide_product_suggestion: show the merchant what changes first, and decide a product only when they ask for that product. Never approve your own suggestion unasked. Read the product again before suggesting, and do not change prices unless asked.
 
@@ -528,7 +531,7 @@ export function buildMcpServer(
         "Products in CJ Dropshipping's catalogue: lowest price and how many stores list each (a rough demand signal).",
       input: { query: z.string().min(2).max(100) },
     },
-    async ({ query }) => ({ products: await searchCj(query) }),
+    async ({ query }) => ({ products: await withCjLookups(storeId, () => searchCj(query)) }),
   );
 
   tool(
@@ -541,7 +544,7 @@ export function buildMcpServer(
         "A CJ product's cheapest variant cost and cheapest shipping to the US, in cents, ready to save as a research idea's supplier.",
       input: { cj_product_id: z.string() },
     },
-    async ({ cj_product_id }) => ({ supplier: await cjDetail(cj_product_id) }),
+    async ({ cj_product_id }) => ({ supplier: await withCjLookups(storeId, () => cjDetail(cj_product_id)) }),
   );
 
   tool(
@@ -556,7 +559,7 @@ export function buildMcpServer(
     },
     async ({ url }) => {
       await enforceScopedRateLimit("supplier-lookup", storeId);
-      return { product: await cjDetailsFromLink(url, false) };
+      return { product: await withCjLookups(storeId, () => cjDetailsFromLink(url, false)) };
     },
   );
 
@@ -1182,6 +1185,42 @@ export function buildMcpServer(
   );
   tool(
     "build",
+    "save_storefront_details",
+    {
+      title: "Save a storefront's store details",
+      annotations: write,
+      description:
+        "Set seller name, address, governing law, processing time, returns, support and who pays US delivery once for a storefront. Every draft product follows them unless it sets its own. Send only what changes. Ask the merchant for these facts; never invent them. If a live product would change, this is refused and the merchant changes it in the storefront editor.",
+      input: {
+        storefront_id: z.string().uuid(),
+        seller_name: z.string().max(120).optional(),
+        seller_address: z.string().max(300).optional(),
+        governing_law: z.string().max(120).optional(),
+        processing_days: z.object({ min: z.number().int(), max: z.number().int() }).optional(),
+        return_window_days: z.number().int().optional().describe("0 means only damaged, faulty or wrong items"),
+        return_shipping_paid_by: z.enum(["customer", "store"]).optional(),
+        refund_days: z.number().int().optional(),
+        lost_parcel_days: z.number().int().optional(),
+        response_time: z.string().max(80).optional(),
+        us_shipping: z.enum(["supplier", "free", "rates"]).nullable().optional().describe("supplier: buyers pay the supplier's live price; free: the store pays; rates: the store's own rate; null: follow the account's setting"),
+        own_delivery: z.object({ amount_cents: cents, min_days: z.number().int(), max_days: z.number().int() }).optional().describe("The US rate for products the merchant ships themselves"),
+      },
+    },
+    (input) => {
+      const policies = Object.fromEntries(Object.entries({
+        sellerName: input.seller_name, sellerAddress: input.seller_address, governingLaw: input.governing_law, processingDays: input.processing_days,
+        returnWindowDays: input.return_window_days, returnShippingPaidBy: input.return_shipping_paid_by, refundDays: input.refund_days,
+        lostParcelDays: input.lost_parcel_days, responseTime: input.response_time,
+      }).filter(([, value]) => value !== undefined));
+      const own = input.own_delivery;
+      return assistantSaveDetails(storeId, input.storefront_id, {
+        policies, usShipping: input.us_shipping,
+        ...(own ? { delivery: { amount: own.amount_cents, minDays: own.min_days, maxDays: own.max_days } } : {}),
+      });
+    },
+  );
+  tool(
+    "build",
     "start_storefront_image_upload",
     {
       title: "Start a storefront image upload",
@@ -1404,6 +1443,45 @@ export function buildMcpServer(
             undefined,
             storeId,
           ),
+  );
+  tool(
+    "build",
+    "add_cj_product_to_storefront",
+    {
+      title: "Add a CJ product to a storefront",
+      annotations: { ...write, openWorldHint: true },
+      description:
+        "Creates one draft straight in a storefront from a CJ product link, with the supplier's photos, options, SKUs, costs, stock and US delivery, and the storefront's own seller, returns and delivery rule. No single-product store is made. Call get_cj_product_options first and show the merchant the options, costs and photos; they choose what to sell and the prices. Tell them to use only photos they have the right to use. Nothing goes on sale until they publish.",
+      input: {
+        storefront_id: z.string().uuid(),
+        url: z.string().url().max(500).describe("The product's CJ page link"),
+        name: z.string().min(1).max(120).describe("The product's name in the shop"),
+        description: z.string().max(5000).optional().describe("Plain text. Never invent facts; leave out delivery and returns promises"),
+        options: z.array(z.object({ vid: z.string().max(100).describe("The option's vid from get_cj_product_options"), price_cents: z.number().int().min(50) })).min(1).max(50),
+        image_urls: z.array(z.string().url().max(1000)).max(24).optional().describe("Photos to use, from get_cj_product_options"),
+        research_idea_id: z.string().uuid().optional().describe("Links the saved idea to the new product"),
+        add_again: z.boolean().optional().describe("Only when the merchant wants a second copy of a product the storefront already has"),
+      },
+    },
+    async ({ storefront_id, url, name, description, options, image_urls, research_idea_id, add_again }) => {
+      await enforceScopedRateLimit("supplier-lookup", storeId);
+      return addCjProduct(storeId, {
+        storefrontId: storefront_id, url, name, description: description ?? "", images: image_urls ?? [],
+        picks: options.map((option) => ({ vid: option.vid, price: option.price_cents })), ideaId: research_idea_id, again: add_again === true,
+      });
+    },
+  );
+  tool(
+    "build",
+    "move_store_to_storefront",
+    {
+      title: "Move a draft store into a storefront",
+      annotations: write,
+      description:
+        "Turns a DRAFT single-product store into a product of a storefront. Its page, photos, options and prices stay, nothing is copied, and it follows the storefront's look and store details. Its address changes. Do it only when the merchant asks. A live store has to be unpublished by the merchant first.",
+      input: { product_id: z.string().max(100), storefront_id: z.string().uuid() },
+    },
+    async ({ product_id, storefront_id }) => moveToStorefront(storeId, { productId: product_id, storefrontId: storefront_id }),
   );
   tool(
     "build",

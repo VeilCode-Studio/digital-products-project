@@ -51,6 +51,8 @@
 .admin-shell .research-ad-text { margin: 0; font-size: 12.5px; color: var(--ad-soft); line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .admin-shell .research-ad footer, .admin-shell .research-cj footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: auto; padding-top: 4px; }
 .admin-shell .research-ad footer a, .admin-shell .research-cj footer a { display: inline-flex; align-items: center; gap: 3px; font-size: 12.5px; font-weight: 560; color: var(--ad-cobalt-deep); text-decoration: none; }
+.admin-shell .research-cj-actions { display: flex; gap: 6px; }
+.admin-shell .research-cj-actions .button { padding-inline: 11px; }
 .admin-shell .research-cj img, .admin-shell .research-cj-blank { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 11px; background: #eef0f5; }
 
 /* Signals: neutral by default, cobalt when strong, green/red only for profit */

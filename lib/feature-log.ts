@@ -14,6 +14,14 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Get your first sale", area: "Grow", added: "2026-12-28", href: "/admin/products",
+    summary: "Every published product now has a panel with a short link, a Pinterest Pin, an email to subscribers, a pop-up, a bag offer and its Google status. Each shows what's done and what's missing, and opens its tool with the product already chosen. Products whose storefront isn't published, or needs publishing again, now say Hidden instead of Live, with a button to publish it." },
+  { name: "Research straight into a storefront", area: "Build", added: "2026-12-28", href: "/admin/research",
+    summary: "Add a CJ product or a saved idea to a storefront in one window: check the supplier's photos and wording, choose the options, and set a price with your profit after product, delivery and card fees shown. It becomes one draft with its costs, stock and delivery filled in, and no single-product store is made. Find a product does the same from inside a storefront, and a draft single-product store can be moved into one." },
+  { name: "Store details entered once", area: "Setup", added: "2026-12-28", href: "/admin/site",
+    summary: "A storefront's seller, address, governing law, returns, processing time and who pays for delivery are now set once under Store details, and every product follows them. One product can still have its own, and you can see which do. New products no longer start with promises such as free shipping or 30-day returns unless your details make them true." },
+  { name: "Your own CJ Dropshipping account", area: "Setup", added: "2026-12-28", href: "/admin/connections",
+    summary: "Connect your own CJ account under Connections with the API key CJ gives you. Product searches, costs, stock and orders then use your account and your CJ balance, and your key is stored encrypted." },
   { name: "Product photos on your shop's own address", area: "Grow", added: "2026-12-28", href: "/admin/google-merchant",
     summary: "The photos sent to Google and Pinterest, and named in each product page's search data, now come from your shop's own web address. Our file storage asked search engines not to list them; that request is gone, so your photos can appear in Google Images. Nothing to set up." },
   { name: "Google details filled in for you", area: "Sell", added: "2026-12-28", href: "/admin/google-merchant?tab=products",

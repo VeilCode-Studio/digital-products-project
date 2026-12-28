@@ -1,3 +1,5 @@
+import type { ShopState } from "./shop-state";
+
 // Shared by the research board's server code (lib/research.ts) and its admin screen. No server imports.
 
 export const STAGES = ["saved", "researching", "sourcing", "testing", "live", "rejected"] as const;
@@ -25,7 +27,9 @@ export type ResearchProduct = {
   store_product_id: string | null; created_at: string; updated_at: string;
 };
 /** `store` is what was made from the idea: a physical store (/s/) or a digital product (/p/). */
-export type ResearchCard = ResearchProduct & { store: { store_id?: string; slug: string; status: string; kind: "digital" | "physical" } | null };
+export type ResearchCard = ResearchProduct & { store: { store_id?: string; slug: string; status: string; kind: "digital" | "physical";
+  /** The storefront it belongs to, if any, and whether shoppers can open it (lib/shop-state.ts). */
+  storefront_id?: string | null; storefront_name?: string | null; state?: ShopState } | null };
 
 /** A Meta Ad Library result, already summarised for the board. */
 export type MetaAd = {

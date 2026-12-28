@@ -46,7 +46,7 @@ export async function estimateShipping(storeId: string, storefrontId: string | u
       const { min, max } = parseStorePolicies(product.policies).processingDays;
       if (processing) processing = { min: Math.max(processing.min, min), max: Math.max(processing.max, max) };
     } catch { processing = null; }
-    lines.push({ name: product.name, profileId: product.shipping_profile_id, quantity: item.quantity, supplierSku: variant.supplier_sku, supplierUrl: variant.supplier_url });
+    lines.push({ name: product.name, profileId: product.shipping_profile_id, quantity: item.quantity, supplierSku: variant.supplier_sku, supplierUrl: variant.supplier_url, us: product.us_shipping });
   }
   if (!lines.length) return { countries, country, quote: null };
   if (storefrontId) goal = (await publishedSite(storeId, storefrontId))?.freeShipping ?? undefined;

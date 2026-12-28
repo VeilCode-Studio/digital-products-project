@@ -11,7 +11,7 @@ import { soldOut } from "./stock";
 import { supplierShips, variantLabel } from "./storefront";
 import { productPhotoUrl } from "./product-photos";
 import { getStore } from "./catalog";
-import { parseShippingSettings } from "./shipping-countries";
+import { parseShippingSettings, settingsFor } from "./shipping-countries";
 import { googleListingOf, googleVariant } from "./google-product";
 import type { ProductVariant, ShippingRate } from "./catalog.types";
 
@@ -24,7 +24,7 @@ import type { ProductVariant, ShippingRate } from "./catalog.types";
 type ProductRow = {
   id: string; store_id: string; storefront_id: string | null; kind: string; slug: string; name: string;
   tagline: string | null; description: string | null; currency: string; page: unknown; brand: unknown;
-  shipping_profile_id: string | null;
+  shipping_profile_id: string | null; us_shipping?: import("./shipping-countries").UsRule | null;
 };
 export type FeedItem = {
   id: string; groupId: string | null; title: string; description: string; link: string; image: string | null;
@@ -36,7 +36,7 @@ export type FeedItem = {
   soldOut: boolean;
 };
 
-const COLUMNS = "id,store_id,storefront_id,kind,slug,name,tagline,description,currency,page,brand,shipping_profile_id";
+const COLUMNS = "id,store_id,storefront_id,kind,slug,name,tagline,description,currency,page,brand,shipping_profile_id,us_shipping";
 const MAX_ITEMS = 5000;
 
 export type FeedApp = "seo" | "pinterest" | "google_merchant";
@@ -73,7 +73,7 @@ async function itemsFor(products: ProductRow[], link: (product: ProductRow) => P
     getStore(products[0].store_id),
   ]);
   if (rates.error) throw new Error("Could not load products for the feed");
-  const usLive = parseShippingSettings(workspace?.shipping_settings).usLive;
+  const settings = parseShippingSettings(workspace?.shipping_settings);
   const items: FeedItem[] = [];
   for (const product of products) {
     const own = variants.filter((variant) => variant.product_id === product.id && variant.store_id === product.store_id);
@@ -95,6 +95,7 @@ async function itemsFor(products: ProductRow[], link: (product: ProductRow) => P
       .filter((rate) => rate.profile_id === product.shipping_profile_id && rate.store_id === product.store_id && rate.currency === product.currency)
       .reduce<number | null>((low, rate) => (low === null || rate.amount < low ? rate.amount : low), null);
     const google = googleListingOf(product.page);
+    const { usLive, usFree } = settingsFor(settings, product.us_shipping);
     const description = clip(plain(product.description) || plain(product.tagline) || plain(subheadline) || product.name, 5000);
     for (const variant of own) {
       const options = variant.options ?? {};
@@ -120,7 +121,7 @@ async function itemsFor(products: ProductRow[], link: (product: ProductRow) => P
         ageGroup: google.ageGroup ?? null,
         // With live US prices the buyer pays the supplier's, so send the one saved for this option, or none at all:
         // the store's own rates don't apply, and a wrong price can get a product turned down.
-        shipping: usLive && supplierShips(variant) ? variant.supplier_shipping ?? null : cheapest,
+        shipping: usFree ? 0 : usLive && supplierShips(variant) ? variant.supplier_shipping ?? null : cheapest,
         soldOut: soldOut(variant),
       });
       if (items.length >= MAX_ITEMS) return items;

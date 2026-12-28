@@ -45,6 +45,7 @@ export async function createDigitalFromResearch(
       tagline: "",
       description: idea.notes.slice(0, 10000),
       price: idea.target_price ?? 1900,
+      storefrontId: typeof raw.storefrontId === "string" ? raw.storefrontId : undefined,
     },
     idea.id,
     storeId,

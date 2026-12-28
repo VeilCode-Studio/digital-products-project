@@ -38,6 +38,10 @@ const blank = {
   /** Until the owner picks lists themselves, they follow the products being showcased. */
   listsChosen: false,
 };
+const draftOf = (c: EmailCampaign): typeof blank => ({
+  id: c.id, subject: c.subject, body: c.body, buttonLabel: c.button_label ?? "", buttonUrl: c.button_url ?? "", productIds: c.product_ids ?? [],
+  lists: c.audience?.lists ?? ALL_LISTS, buyersOnly: c.audience?.buyersOnly ?? false, brands: c.audience?.brands ?? [], listsChosen: true,
+});
 export type PickableProduct = {
   id: string; name: string; price: number | null; currency: string; image: string | null; kind?: "digital" | "physical";
   /** Its storefront, or "standalone" for the workspace's own shop. */
@@ -70,17 +74,25 @@ function Reached({ campaign: c }: { campaign: EmailCampaign }) {
 }
 
 /** The Email campaigns page (/admin/campaigns): write an email, check it in your inbox, send it to your list. */
-export function CampaignsView({ campaigns, audience: summary, ownerEmail, products = [], sending = { live: false, ready: [] } }: {
+export function CampaignsView({ campaigns, audience: summary, ownerEmail, products = [], sending = { live: false, ready: [] }, initialProduct }: {
   campaigns: EmailCampaign[]; audience: AudienceSummary; ownerEmail: string | null;
   /** Live products the owner can showcase in an email. */
   products?: PickableProduct[];
   /** Once shops send from their own domains (`live`), the ones that have a working address. */
   sending?: { live: boolean; ready: string[] };
+  /** A product chosen elsewhere (?product=): its draft opens, or a new email starts with it showcased. */
+  initialProduct?: string;
 }) {
   const router = useRouter();
   // With one brand there is nothing to choose between, so the brand row stays out of the way.
   const multiBrand = summary.brands.length > 1;
-  const [draft, setDraft] = useState(blank);
+  const [draft, setDraft] = useState(() => {
+    const product = products.find((p) => p.id === initialProduct);
+    if (!product) return blank;
+    const waiting = campaigns.find((c) => c.status === "draft" && c.product_ids?.includes(product.id));
+    if (waiting) return draftOf(waiting);
+    return { ...blank, productIds: [product.id], ...(product.kind ? { lists: [product.kind] as AudienceList[] } : {}), ...(multiBrand && product.brand ? { brands: [product.brand] } : {}) };
+  });
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState<{ kind: "send" | "delete"; campaign: EmailCampaign } | null>(null);
@@ -146,10 +158,7 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
     router.refresh();
   });
   const edit = (c: EmailCampaign) => {
-    setDraft({
-      id: c.id, subject: c.subject, body: c.body, buttonLabel: c.button_label ?? "", buttonUrl: c.button_url ?? "", productIds: c.product_ids ?? [],
-      lists: c.audience?.lists ?? ALL_LISTS, buyersOnly: c.audience?.buyersOnly ?? false, brands: c.audience?.brands ?? [], listsChosen: true,
-    });
+    setDraft(draftOf(c));
     document.getElementById("campaign-editor")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 

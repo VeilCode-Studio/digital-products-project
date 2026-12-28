@@ -8,6 +8,7 @@ import { findCompleteTheme, type CompleteTheme, type ThemeProduct } from "./comp
 import { applyTemplate, findTemplate } from "./site-templates";
 import { themeSections } from "./theme-homepage";
 import { parseStoreSite, siteSlug, starterSite, type StoreSite } from "./store-site";
+import { makesPromise } from "./store-details";
 import { parseStorePage, starterStorePage, type Section, type StorePage } from "./store-page";
 import { parseBrand } from "./store-themes";
 import { createStorefront, saveStoreSite } from "./storefronts";
@@ -39,8 +40,6 @@ function productPage(theme: CompleteTheme, product: ThemeProduct, gallery: { pat
   const page = starterStorePage();
   const sections = page.sections.map((section): Section => {
     switch (section.type) {
-      case "announcement":
-        return { ...section, data: { ...section.data, text: theme.badges[0] } };
       case "hero":
         return {
           ...section,
@@ -50,7 +49,8 @@ function productPage(theme: CompleteTheme, product: ThemeProduct, gallery: { pat
             subheadline: product.description,
             media: gallery.map((photo) => ({ path: photo.path, kind: "image", alt: photo.alt, poster: null })),
             highlights: product.highlights.slice(0, 6),
-            badges: theme.badges.slice(0, 4),
+            // Delivery and returns promises wait until the merchant's own settings make them true.
+            badges: theme.badges.filter((badge) => !makesPromise(badge)).slice(0, 4),
           },
         };
       case "benefits":
@@ -64,9 +64,9 @@ function productPage(theme: CompleteTheme, product: ThemeProduct, gallery: { pat
         // Reviews must come from real customers, so the block starts hidden and empty.
         return { ...section, enabled: false, data: { ...section.data, items: [] } };
       case "guarantee":
-        return { ...section, data: { ...section.data, text: theme.guarantee } };
+        return { ...section, data: { ...section.data, text: makesPromise(theme.guarantee) ? "" : theme.guarantee } };
       case "faq":
-        return { ...section, data: { ...section.data, items: product.faq } };
+        return { ...section, data: { ...section.data, items: product.faq.filter((item) => !makesPromise(`${JSON.stringify(item)}`)) } };
       case "final_cta":
         return { ...section, data: { ...section.data, headline: product.headline, text: product.tagline } };
       default:

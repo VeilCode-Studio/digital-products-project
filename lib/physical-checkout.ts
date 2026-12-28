@@ -17,7 +17,7 @@ import { discountedUnit, offerFor, parseStorePage, storePageReadiness, type Quan
 import { parseStorePolicies, storeReadinessProblems } from "./store-policies";
 import { publicOptions, storefrontMediaBase, variantLabel } from "./storefront";
 import { shipsFree, type FreeShipping } from "./free-shipping";
-import { inCountry, isShipCountry, parseShippingSettings, shipsTo, type ShipCountry } from "./shipping-countries";
+import { inCountry, isShipCountry, parseShippingSettings, ruleRates, settingsFor, shipsTo, type ShipCountry } from "./shipping-countries";
 import { quoteShipping } from "./shipping-quote";
 import { shopperApps } from "./workspace-apps";
 import type { AdAttribution, Checkout, PhysicalSnapshot, ProductVariant, ShippingRate } from "./catalog.types";
@@ -101,7 +101,9 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
     } catch {
       throw new HttpError(503, "This store is being updated. Please try again shortly.");
     }
-    const [variant, rates] = await Promise.all([loadVariant(product.id, input.variantId, storeId), loadRates(product.shipping_profile_id, storeId)]);
+    const [variant, savedRates] = await Promise.all([loadVariant(product.id, input.variantId, storeId), loadRates(product.shipping_profile_id, storeId)]);
+    // With free US delivery, the product's cheapest option at no charge.
+    const rates = ruleRates(savedRates, product.us_shipping);
     if (!variant) throw new HttpError(409, "That option is no longer available. Please reload the page.");
     // Counted stock (lib/stock.ts): no more than are left.
     const short = stockProblem(variant, input.quantity, variantLabel(variant.options ?? {}) || product.name);
@@ -122,7 +124,7 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
     const order = publicOptions((siblings ?? []) as Pick<ProductVariant, "options">[]).map((option) => option.name);
 
     const country = input.country ?? "US";
-    const settings = parseShippingSettings((await getStore(storeId))?.shipping_settings);
+    const settings = settingsFor(parseShippingSettings((await getStore(storeId))?.shipping_settings), product.us_shipping);
     const offered = shipsTo(settings);
     if (!offered.includes(country)) throw new HttpError(409, `This store doesn't deliver to ${inCountry(country)}.`);
     // A bundle tier the quantity reaches discounts every unit; the browser's own maths is never trusted.

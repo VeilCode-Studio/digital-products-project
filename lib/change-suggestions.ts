@@ -89,7 +89,8 @@ function reviewOf(row: ProductChangeSuggestion, data: Awaited<ReturnType<typeof 
   const { google: googleWas, ...pageWas } = record(product.page), { google: googleNow, ...pageNow } = record(document.page);
   const google = stable(googleWas ?? null) === stable(googleNow ?? null) ? [] : googleWords(googleListingOf({ google: googleNow }));
   const other = ([["Name", product.name, document.name], ["Web address", product.slug, document.slug], ["Tagline", product.tagline, document.tagline], ["Theme", product.theme, document.theme],
-    ["Page content", pageWas, pageNow], ["Google details", googleWas, googleNow], ["Brand and contact details", product.brand, document.brand], ["Store policies", product.policies, document.policies], ["Shipping profile", product.shippingProfileId, document.shippingProfileId]] as const)
+    ["Page content", pageWas, pageNow], ["Google details", googleWas, googleNow], ["Brand and contact details", product.brand, document.brand], ["Store policies", product.policies, document.policies], ["Shipping profile", product.shippingProfileId, document.shippingProfileId],
+    ["Who pays US delivery", product.usShipping ?? null, document.usShipping === undefined ? product.usShipping ?? null : document.usShipping]] as const)
     .filter(([, was, now]) => stable(was ?? null) !== stable(now ?? null)).map(([label]) => label);
   const removed = data.variants.filter((variant) => !ids.has(variant.id)).map((variant) => describeVariant(variant.options) || "The single option");
   return {

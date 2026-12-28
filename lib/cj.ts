@@ -1,5 +1,6 @@
 import { requireFeature } from "./platform-features";
 import "server-only";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
 import type { CjDetail, CjProduct } from "./research.types";
@@ -23,7 +24,17 @@ type Envelope<T> = {
   data?: T;
 };
 
-export const cjConfigured = () => !!process.env.CJ_API_KEY?.trim();
+/** A merchant's own CJ account, used for everything asked inside `runWithCjAccount` (lib/cj-connections.ts). */
+export type CjAccount = { id: string; token(fresh: boolean): Promise<string>; failed(message: string): Promise<void> };
+const merchant = new AsyncLocalStorage<CjAccount>();
+export const runWithCjAccount = <T>(account: CjAccount, work: () => Promise<T>) => merchant.run(account, work);
+/** Saved CJ answers belong to the account that asked: CJ's prices can differ between accounts. */
+export const cjCacheKey = (key: string) => `${merchant.getStore()?.id ?? ""}|${key}`;
+
+/** PodStore's own key is set in this environment. */
+export const cjPlatformConfigured = () => !!process.env.CJ_API_KEY?.trim();
+/** CJ can be asked here: with the merchant's account, or with PodStore's key. */
+export const cjConfigured = () => !!merchant.getStore() || cjPlatformConfigured();
 
 /** "12.5", 12.5 or a range like "3.20-4.10" (the lowest variant price) to cents. */
 export function toCents(value: unknown): number | null {
@@ -36,7 +47,7 @@ export function toCents(value: unknown): number | null {
   return Number.isFinite(first) && first >= 0 ? Math.round(first * 100) : null;
 }
 
-async function requestToken(apiKey: string) {
+export async function requestCjToken(apiKey: string) {
   const response = await fetch(`${API}/authentication/getAccessToken`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -52,16 +63,13 @@ async function requestToken(apiKey: string) {
   // A CJ outage or the token rate limit isn't a key problem: say so, and don't raise the access alert.
   if (response.status >= 500 || response.status === 429 || body.code === 1600200)
     throw new HttpError(504, "CJ couldn't issue an access token right now. Try again in a moment.");
-  if (!response.ok || !body.result || !token) {
-    const error = new HttpError(
+  if (!response.ok || !body.result || !token)
+    throw new HttpError(
       502,
       body.message
         ? `CJ didn't accept the API key: ${body.message.slice(0, 160)}`
-        : "CJ didn't accept the API key. Check CJ_API_KEY in this environment.",
+        : "CJ didn't accept the API key.",
     );
-    await reportIntegrationFailure("cj", error.message);
-    throw error;
-  }
   const expiry = Date.parse(body.data?.accessTokenExpiryDate ?? "");
   // CJ's tokens last 180 days; assume 14 if it doesn't say, so a bad date never pins a dead token.
   return {
@@ -73,6 +81,8 @@ async function requestToken(apiKey: string) {
 }
 
 async function accessToken(forceNew = false) {
+  const own = merchant.getStore();
+  if (own) return own.token(forceNew);
   const apiKey = process.env.CJ_API_KEY?.trim();
   if (!apiKey)
     throw new HttpError(
@@ -90,7 +100,11 @@ async function accessToken(forceNew = false) {
     if (saved && Date.parse(saved.expires_at) - Date.now() > REFRESH_MARGIN)
       return saved.access_token;
   }
-  const fresh = await requestToken(apiKey);
+  const fresh = await requestCjToken(apiKey).catch(async (error) => {
+    // Refused, not a passing outage: tell the platform owner.
+    if (error instanceof HttpError && error.status === 502) await reportIntegrationFailure("cj", error.message);
+    throw error;
+  });
   await supabase.from("integration_tokens").upsert({
     provider: "cj",
     access_token: fresh.token,
@@ -104,12 +118,15 @@ async function accessToken(forceNew = false) {
 // Calls from one server instance are spaced out, and a rate-limited call waits once and tries again.
 const SPACING = process.env.NODE_ENV === "test" ? 0 : 1100;
 const RATE_WAIT = process.env.NODE_ENV === "test" ? 0 : 2000;
-let nextSlot = 0;
+// Each CJ account has its own allowance.
+const nextSlot = new Map<string, number>();
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 async function takeSlot() {
   const now = Date.now();
-  const wait = Math.max(0, nextSlot - now);
-  nextSlot = Math.max(now, nextSlot) + SPACING;
+  const account = merchant.getStore()?.id ?? "", next = nextSlot.get(account) ?? 0;
+  const wait = Math.max(0, next - now);
+  if (nextSlot.size > 1000) nextSlot.clear();
+  nextSlot.set(account, Math.max(now, next) + SPACING);
   if (wait) await sleep(wait);
 }
 
@@ -165,10 +182,10 @@ async function cj<T>(
     );
     // Rejected even with a fresh token, or CJ says the account's API access is off: alert the platform owner.
     if (response.status === 401 || response.status === 403 || body.code === 1600001 || isAccessFailure(error))
-      await reportIntegrationFailure("cj", error.message);
+      await (merchant.getStore()?.failed(error.message) ?? reportIntegrationFailure("cj", error.message));
     throw error;
   }
-  await reportIntegrationOk("cj");
+  if (!merchant.getStore()) await reportIntegrationOk("cj");
   return body.data;
 }
 
@@ -416,6 +433,22 @@ export function cjPidFromUrl(url: string | null) {
   }
 }
 
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", rsquo: "’", lsquo: "‘", ldquo: "“", rdquo: "”", ndash: "–", mdash: "—", deg: "°", times: "×" };
+/** CJ writes descriptions in HTML. Only the words are kept, one line per paragraph. */
+export function plainText(html: unknown) {
+  if (typeof html !== "string") return "";
+  return html
+    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ")
+    .replace(/<(?:br|\/p|\/div|\/li|\/tr|\/h[1-6])\b[^>]*>/gi, "\n")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&(?:#(\d{1,6})|#x([0-9a-f]{1,5})|([a-z]+));/gi, (whole, dec, hex, named) => {
+      const code = dec ? Number(dec) : hex ? parseInt(hex, 16) : 0;
+      return named ? ENTITIES[named.toLowerCase()] ?? " " : code > 31 && code < 0x110000 ? String.fromCodePoint(code) : " ";
+    })
+    .split("\n").map((line) => line.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n")
+    .slice(0, 5000).trim();
+}
+
 const text = (value: unknown, max = 120) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 const texts = (value: unknown) =>
   Array.isArray(value) ? value.map((entry) => text(entry, 60)).filter(Boolean).slice(0, 8) : [];
@@ -432,7 +465,7 @@ export async function cjProductDetails(pid: string): Promise<CjProductDetails> {
   if (!/^[A-Za-z0-9-]{1,64}$/.test(pid))
     throw new HttpError(400, "That CJ product id isn't valid.");
   type Raw = Omit<Detail, "variants"> & {
-    categoryName?: string; entryCode?: string; productKeyEn?: string;
+    description?: string; productImageSet?: unknown; categoryName?: string; entryCode?: string; productKeyEn?: string;
     productKeyEnSet?: unknown; materialNameEnSet?: unknown; packingNameEnSet?: unknown;
     variants?: (DetailVariant & {
       variantKey?: string; variantImage?: string; variantWeight?: number | string;
@@ -456,6 +489,8 @@ export async function cjProductDetails(pid: string): Promise<CjProductDetails> {
     materials: texts(product.materialNameEnSet), packaging: texts(product.packingNameEnSet),
     hsCode: text(product.entryCode, 20) || null,
     optionNames: Object.keys(options[0]),
+    images: [...new Set([product.bigImage, ...(Array.isArray(product.productImageSet) ? product.productImageSet : [])].filter(cjImage))].slice(0, 30),
+    description: plainText(product.description),
     variants: raw.map((variant, index) => {
       const stock = stockFor(variant, inventory);
       const weight = positive(variant.variantWeight);

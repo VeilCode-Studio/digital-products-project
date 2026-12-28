@@ -4,7 +4,10 @@ import { randomUUID } from "node:crypto";
 import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
 import { STORE_ID } from "./store-config";
+import { getCatalogProduct } from "./catalog";
 import { createStore } from "./manage-stores";
+import { shopState } from "./shop-state";
+import { listStorefronts } from "./storefronts";
 import {
   RESEARCH_KINDS,
   STAGES,
@@ -147,7 +150,7 @@ function researchId(value: unknown) {
   return value;
 }
 
-async function loadResearch(id: unknown, storeId: string) {
+export async function loadResearch(id: unknown, storeId: string) {
   const { data, error } = await getSupabase()
     .from("research_products")
     .select(COLUMNS)
@@ -174,7 +177,7 @@ export async function listResearch(
   await requireFeature("research");
 
   const supabase = getSupabase();
-  const [ideas, stores] = await Promise.all([
+  const [ideas, stores, storefronts] = await Promise.all([
     supabase
       .from("research_products")
       .select(COLUMNS)
@@ -183,8 +186,10 @@ export async function listResearch(
       .limit(500),
     supabase
       .from("products")
-      .select("id, slug, status, kind")
-      .eq("store_id", storeId),
+      .select("id, slug, status, kind, storefront_id")
+      .eq("store_id", storeId)
+      .is("deleted_at", null),
+    listStorefronts(storeId),
   ]);
   if (ideas.error || stores.error)
     throw new Error("Could not load the research board");
@@ -195,6 +200,7 @@ export async function listResearch(
         slug: string;
         status: string;
         kind: "digital" | "physical";
+        storefront_id: string | null;
       }[]
     ).map((store) => [store.id, store]),
   );
@@ -202,18 +208,44 @@ export async function listResearch(
     const store = idea.store_product_id
       ? byId.get(idea.store_product_id)
       : undefined;
+    const storefront = storefronts.find((row) => row.id === store?.storefront_id);
+    const state = store ? shopState(store, storefront) : null;
     return {
       ...idea,
-      store: store
+      // Once it has a product, the idea's stage is the product's: selling, or not yet.
+      stage: state && idea.stage !== "rejected" ? (state === "live" ? "live" : "testing") : idea.stage,
+      store: store && state
         ? {
             store_id: storeId,
             slug: store.slug,
             status: store.status,
             kind: store.kind,
+            storefront_id: store.storefront_id,
+            storefront_name: (storefront?.site_draft ?? storefront?.site_published)?.name ?? null,
+            state,
           }
         : null,
     };
   });
+}
+
+/** Links an idea to the product made from it; from then on the idea follows the product's status. */
+export async function linkResearch(storeId: string, idea: Pick<ResearchProduct, "id" | "stage">, productId: string) {
+  const { error } = await getSupabase()
+    .from("research_products")
+    .update({
+      store_product_id: productId,
+      updated_at: new Date().toISOString(),
+      ...(BEFORE_TESTING.includes(idea.stage) ? { stage: "testing" } : {}),
+    })
+    .eq("store_id", storeId)
+    .eq("id", idea.id);
+  // The product exists either way; the owner can still find it under Products.
+  if (error)
+    throw new HttpError(
+      500,
+      "The product was created, but linking it to this idea failed. Find it under Products.",
+    );
 }
 
 export async function createResearch(
@@ -309,7 +341,8 @@ export async function createStoreFromResearch(
       400,
       "Stores are for physical products. Create a digital product draft instead.",
     );
-  if (idea.store_product_id)
+  // A deleted product no longer holds its idea.
+  if (idea.store_product_id && await getCatalogProduct(idea.store_product_id, storeId))
     throw new HttpError(
       409,
       "This idea already has a store. Open it from the card.",
@@ -324,20 +357,6 @@ export async function createStoreFromResearch(
     },
     storeId,
   );
-  const { error } = await getSupabase()
-    .from("research_products")
-    .update({
-      store_product_id: productId,
-      updated_at: new Date().toISOString(),
-      ...(BEFORE_TESTING.includes(idea.stage) ? { stage: "testing" } : {}),
-    })
-    .eq("store_id", storeId)
-    .eq("id", idea.id);
-  // The store exists either way; the owner can still find it under Products.
-  if (error)
-    throw new HttpError(
-      500,
-      "The store was created, but linking it to this idea failed. Find it under Products.",
-    );
+  await linkResearch(storeId, idea, productId);
   return { productId };
 }

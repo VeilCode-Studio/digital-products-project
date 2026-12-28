@@ -30,10 +30,10 @@ function Choice({ label, items, value, onChange }: { label: string; items: Item[
 }
 
 /** What each product still needs for Google, and one change applied to many. */
-export function ProductDetails({ rows, onRows }: { rows: ListingRow[] | null; onRows: (rows: ListingRow[]) => void }) {
+export function ProductDetails({ rows, onRows, find = "" }: { find?: string; rows: ListingRow[] | null; onRows: (rows: ListingRow[]) => void }) {
   const [shop, setShop] = useState(ALL);
-  const [show, setShow] = useState("todo");
-  const [query, setQuery] = useState("");
+  const [show, setShow] = useState(find ? "all" : "todo");
+  const [query, setQuery] = useState(find);
   const [page, setPage] = useState(0);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [category, setCategory] = useState<GoogleCategory | null>(null);

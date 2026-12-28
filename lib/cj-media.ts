@@ -2,6 +2,7 @@ import "server-only";
 import { HttpError } from "./http";
 import { importStoreMediaBytes } from "./manage-stores";
 import { cjConfigured, cjPidFromUrl, cjProductImages } from "./cj";
+import { withCjLookups } from "./cj-connections";
 import type { StoreMediaFile } from "./store-media";
 import { STORE_ID } from "./store-config";
 import { getCatalogProduct } from "./catalog";
@@ -26,7 +27,10 @@ async function download(url: string): Promise<Uint8Array | null> {
  * Imports photos of the CJ product a variant links to: the ones in `raw.images` when given, else its gallery.
  * Any workspace can use it. Returns the files that were saved, and which CJ photo each came from.
  */
-export async function importCjPhotos(raw: Record<string, unknown>, max = 10, budgetMs = 45_000, storeId = STORE_ID) {
+export const importCjPhotos = (raw: Record<string, unknown>, max = 10, budgetMs = 45_000, storeId = STORE_ID) =>
+  withCjLookups(storeId, () => importPhotos(raw, max, budgetMs, storeId));
+
+async function importPhotos(raw: Record<string, unknown>, max: number, budgetMs: number, storeId: string) {
   if (!cjConfigured()) throw new HttpError(503, "CJ photos can't be imported right now. Upload product photos instead.");
   const productId = typeof raw.productId === "string" ? raw.productId : "";
   const product = await getCatalogProduct(productId, storeId);
@@ -41,9 +45,13 @@ export async function importCjPhotos(raw: Record<string, unknown>, max = 10, bud
   const saved: StoreMediaFile[] = [];
   const sources: Record<string, string> = {};
   let skipped = 0;
-  for (const image of images) {
+  // Fetched four at a time and saved in the order asked for.
+  const fetched = new Map<string, Promise<Uint8Array | null>>();
+  for (const [index, image] of images.entries()) {
     if (Date.now() - started > budgetMs) { skipped += 1; continue; }
-    const bytes = await download(image);
+    if (!fetched.has(image)) for (const next of images.slice(index, index + 4)) fetched.set(next, download(next));
+    const bytes = await fetched.get(image)!;
+    fetched.delete(image);
     if (!bytes) { skipped += 1; continue; }
     try {
       const file = await importStoreMediaBytes(productId, bytes, storeId);

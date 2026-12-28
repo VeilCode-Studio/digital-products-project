@@ -22,6 +22,7 @@ import {
 } from "../storefronts";
 import { publicSiteUrl } from "../site-domains";
 import { createStorefrontPreview } from "../storefront-previews";
+import { loadStoreDetails, saveStoreDetails } from "../storefront-details";
 
 export const STOREFRONT_GUIDE = `A workspace can have multiple independent brand storefronts. Select storefront_id from list_storefronts; the document site.id also identifies it. site.productIds is the full catalog membership, not featuredIds. Featured IDs and collection IDs must be subsets. Use create_storefront_product to add an item to this catalog; never create a standalone store for each catalog item. create_storefront_preview_link provides a seven-day external draft URL without admin login. document={revision,site}. Keep revision from get_storefront; changes in another tab return a conflict. site.version=1; mode=spotlight (one hero product) or catalog (many). Set name, description, announcement, logoPath and heroImagePath (owned uploads or null). heroProductId is required for Spotlight. featuredIds and collections[].productIds use IDs from this workspace only. collections=[{id,slug,name,description,productIds}]; pages=[{id,slug,title,body,sections?,plain?}]: body is plain text; give a page sections (the same blocks as the homepage, up to 16, usually starting with one hero) to design it, and they show instead of body. plain=true keeps the blocks but shows body. navigation=[{label,target}] where target is home, shop, collection:<id>, or page:<id>. sections=[{id,type,enabled,title,text,imagePath?,videoPath?,show?,tone?,spacing?,align?,layout?,button?,productId?,items?,label?,italicWords?,italicColor?,link?,productIds?,note? (newsletter small print under the form, or a smaller paragraph in feature)}] with type hero (layout left|right puts a plain rounded photo on that side; omit it on the homepage for the store's own hero style; on a custom page imagePath is the hero's own photo), collections, products (layout simple = photo, name and a View product link without prices; productIds = up to 12 products to show in that order, otherwise the featured ones; button = a centred button under the row), story (layout editorial = arched photo on the right, a thin line beside the heading and button shown as a plain text link; omit layout for the classic look), values (one promise per line of text; or layout columns with items title=a value, text=a short line), banner, quote, newsletter, feature (photo with text; layout left|right), gallery (items with imagePath and optional target; layout grid|mosaic), spotlight (productId), testimonials (items: title=customer name, text=their real words), faq (items: title=question, text=answer) or stats (items: title=fact, text=label). tone=soft|accent|dark, spacing=compact|roomy, align=center, show=desktop|mobile (omit for every screen). videoPath (an uploaded MP4/WebM owned by the workspace, uploaded in the studio) is allowed only on hero, banner and feature; the photo is its poster. label is a small line above the heading; italicWords lists heading words to set in italic, as positions from 0 or as phrases copied from the title (["yourself."]), in the accent colour unless italicColor=text (the heading's colour) or second (look.accent2). button={label,target}, link={label,target} (a second action shown as a text link; hero, feature, story and banner) and item targets use navigation targets, product:<id>, policy:support|refunds|privacy|terms, or section:<id> to scroll to another block on the same page. Never invent quotes or statistics; reorder the array to rearrange the page. look={background,surface,text,muted,accent (#rrggbb),font (inter|space|fraunces|bricolage|manrope|jakarta|playfair|cormorant|dmserif|syne|outfit),bodyFont (inter|manrope|jakarta|dmsans|outfit|lora),radius (0..40),layout (editorial|gallery|boutique|studio),columns (2|3|4),imageRatio (square|portrait|landscape), headerLayout? (classic|left|centered|minimal), footerLayout? (columns|centered|minimal|statement|row: row = logo, thin line, footerNote and links in one row), pills? (wrap|wrap-phone|scroll: whether the collection buttons on the shop and collection pages wrap everywhere (the default), wrap on phones only, or stay on one swipeable line), stickyHeader? (false lets the header scroll away), accent2? (#rrggbb second accent: value-column headings and italicColor=second words), menuLine? (true underlines the current page in the menu), announcementItalic? (true), buttonArrows? (false leaves the arrow off buttons)}. site.search? (multi-product stores: popup|top|side show matching products as shoppers type, in a centred pop-up or a panel from the top or side; bar puts a search box in the header that opens the pop-up; omit it to open the shop page). site.freeShipping={threshold} (cents, 100..1000000) gives free US shipping once the bag reaches it; it shows only while the workspace has the Free-shipping goal app. site.social=[{network (instagram|tiktok|facebook|youtube|pinterest|x|threads|linkedin),url}] must be the store's real profile addresses on that network; site.footerNote is an optional footer line (200 characters). Text and muted colors need 4.5:1 contrast on background AND surface. Use generate_storefront_look for an accessible starting direction, then customize it. import_storefront_image returns paths for logoPath/heroImagePath. Save drafts with save_storefront_draft; call preview_storefront to show the design inside compatible assistants. Publishing/deletion require the separate manage permission and exact revision/name confirmation. Never invent product facts or reviews. Product publishing requires real files/delivery details and the merchant's ready Stripe account. No tool can charge a customer, buy a domain, refund money or change account credentials.`;
 
@@ -32,17 +33,38 @@ export async function assistantStorefront(
 ) {
   const data = await loadSiteEditor(storeId, storefrontId, includeWorkspaceCatalog);
   const members = new Set(data.site.productIds);
+  const details = data.storefrontId ? await loadStoreDetails(storeId, data.storefrontId) : null;
   return {
     document: { revision: data.revision, site: data.site },
     storefrontId: data.storefrontId,
     products: includeWorkspaceCatalog ? data.products : data.products.filter((product) => members.has(product.id)),
     published: data.published,
+    // Seller, returns, processing and delivery, entered once; save_storefront_details changes them.
+    storeDetails: details && {
+      ...details.details.policies, usShipping: details.details.shipping, accountUsShipping: details.accountRule, delivery: details.delivery, complete: details.complete,
+      productsWithTheirOwn: details.products.filter((product) => product.own.length).map(({ id, name, own }) => ({ id, name, own })),
+    },
     editorUrl: `${getEnv().APP_URL}/admin/site${data.storefrontId ? "/" + data.storefrontId : ""}`,
     publicUrl: data.storefrontId
       ? await publicSiteUrl(storeId, data.storefrontId)
       : null,
     guide: STOREFRONT_GUIDE + " Set site.checkoutEnabled=false for a public showroom with checkout blocked at the server. Omit it to allow selling.",
   };
+}
+/** Changes only the details given. Live products never change from here: the merchant does that in the editor. */
+export async function assistantSaveDetails(
+  storeId: string,
+  storefrontId: string,
+  change: { policies?: Record<string, unknown>; usShipping?: string | null; delivery?: { amount: number; minDays: number; maxDays: number } },
+) {
+  const now = await loadStoreDetails(storeId, storefrontId);
+  const saved = await saveStoreDetails(storeId, {
+    storefrontId, seen: now.seen,
+    policies: { ...now.details.policies, ...change.policies },
+    shipping: change.usShipping === undefined ? now.details.shipping : change.usShipping,
+    ...(change.delivery ? { delivery: change.delivery } : {}),
+  }, { liveUnchanged: true });
+  return { saved: true, productsUpdated: saved.updated, complete: saved.complete, storeDetails: { ...saved.details.policies, usShipping: saved.details.shipping, delivery: saved.delivery } };
 }
 async function ownerId(storeId: string) {
   const store = await getStore(storeId);

@@ -6,6 +6,7 @@ import { createResearch, createStoreFromResearch, deleteResearch, updateResearch
 import { searchMetaAds } from "@/lib/meta-ads";
 import { metaFilters } from "@/lib/research.types";
 import { cjDetail, searchCj } from "@/lib/cj";
+import { withCjLookups } from "@/lib/cj-connections";
 import { createDigitalFromResearch } from "@/lib/research-digital";
 
 export const runtime = "nodejs";
@@ -33,8 +34,8 @@ export async function POST(req: Request) {
       case "create-store": result = await createStoreFromResearch(body, storeId); break;
       case "create-digital": result = await createDigitalFromResearch(body, storeId); break;
       case "meta-search": result = await searchMetaAds(query(), metaFilters(body.filters)); break;
-      case "cj-search": result = { products: await searchCj(query(), body.usStock === true) }; break;
-      case "cj-detail": result = { supplier: await cjDetail(typeof body.pid === "string" ? body.pid : "") }; break;
+      case "cj-search": result = { products: await withCjLookups(storeId, () => searchCj(query(), body.usStock === true)) }; break;
+      case "cj-detail": result = { supplier: await withCjLookups(storeId, () => cjDetail(typeof body.pid === "string" ? body.pid : "")) }; break;
       default: throw new HttpError(400, "Unknown action.");
     }
     return Response.json({ ok: true, ...(result as object) }, { headers: { "Cache-Control": "no-store" } });

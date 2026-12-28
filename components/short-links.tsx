@@ -22,11 +22,11 @@ async function call(body: Record<string, unknown>) {
 }
 
 /** The Links page (/admin/links): make a readable link for a video, copy it, and see what it earns. */
-export function ShortLinks({ links, products, base }: { links: LinkRow[]; products: ProductChoice[]; base: string }) {
+export function ShortLinks({ links, products, base, initialProduct }: { links: LinkRow[]; products: ProductChoice[]; base: string; /** Chosen elsewhere (?product=). */ initialProduct?: string }) {
   const router = useRouter();
   const display = base.replace(/^https?:\/\//, "");
   const taken = useMemo(() => new Set(links.map((link) => link.slug)), [links]);
-  const [productId, setProductId] = useState(products.find((product) => product.live)?.id ?? "home");
+  const [productId, setProductId] = useState(products.find((product) => product.id === initialProduct)?.id ?? products.find((product) => product.live)?.id ?? "home");
   const [slug, setSlug] = useState("");
   const [source, setSource] = useState<LinkSource>("tiktok");
   const [label, setLabel] = useState("");

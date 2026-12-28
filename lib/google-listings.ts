@@ -5,7 +5,7 @@ import { listStorefronts } from "./storefronts";
 import { activeVariants } from "./google-feed";
 import { googleCategoryPath } from "./google-taxonomy";
 import { googleListingOf, googleProblems, parseGoogleListing, GoogleListingError, type AgeGroup, type Gender, type GoogleListing, type GoogleProblem } from "./google-product";
-import { parseShippingSettings } from "./shipping-countries";
+import { parseShippingSettings, settingsFor } from "./shipping-countries";
 import { getStore } from "./catalog";
 import { supplierShips } from "./storefront";
 import { suggestGoogle, supplierWords, type GoogleSuggestion } from "./google-suggest";
@@ -24,14 +24,14 @@ export type ListingRow = {
   /** What PodStore can fill in from the product itself. Never saved until the merchant agrees. */
   suggested: GoogleSuggestion | null;
 };
-type Row = { id: string; name: string; tagline: string | null; status: string; storefront_id: string | null; page: unknown; currency: string; shipping_profile_id: string | null; revision: number };
+type Row = { id: string; name: string; tagline: string | null; status: string; storefront_id: string | null; page: unknown; currency: string; shipping_profile_id: string | null; us_shipping?: import("./shipping-countries").UsRule | null; revision: number };
 
 const MAX_PRODUCTS = 2000, MAX_BULK = 500;
 
 async function physicalProducts(storeId: string) {
   const rows: Row[] = [];
   for (let from = 0; from < MAX_PRODUCTS; from += 1000) {
-    const { data, error } = await getSupabase().from("products").select("id,name,tagline,status,storefront_id,page,currency,shipping_profile_id,revision")
+    const { data, error } = await getSupabase().from("products").select("id,name,tagline,status,storefront_id,page,currency,shipping_profile_id,us_shipping,revision")
       .eq("store_id", storeId).eq("kind", "physical").is("deleted_at", null).order("name").order("id").range(from, from + 999);
     if (error) throw new HttpError(503, "Your products couldn't be loaded. Please try again.");
     rows.push(...((data ?? []) as Row[]));
@@ -68,7 +68,7 @@ export async function googleListings(storeId: string): Promise<ListingRow[]> {
       : Promise.resolve({ data: [] as { profile_id: string; currency: string }[], error: null }),
   ]);
   if (rates.error) throw new HttpError(503, "Your shipping rates couldn't be loaded. Please try again.");
-  const usLive = parseShippingSettings(store?.shipping_settings).usLive;
+  const settings = parseShippingSettings(store?.shipping_settings);
   const sites = new Map(fronts.map((front) => [front.id, { live: front.site_published as StoreSite | null, name: ((front.site_published ?? front.site_draft) as { name?: string } | null)?.name ?? "Storefront" }]));
   const own = new Map<string, typeof variants>();
   for (const variant of variants) own.set(variant.product_id, [...(own.get(variant.product_id) ?? []), variant]);
@@ -84,7 +84,8 @@ export async function googleListings(storeId: string): Promise<ListingRow[]> {
     if (noPhoto) problems.push({ field: "photo", text: noPhoto === options.length ? "Add a photo." : `Add a photo for ${noPhoto} of ${options.length} options.` });
     // The same rule as the feed: live US prices send the supplier's cost for that option, or nothing.
     const flat = (rates.data ?? []).some((rate) => rate.profile_id === product.shipping_profile_id && rate.currency === product.currency);
-    const unshipped = options.filter((v) => (usLive && supplierShips(v) ? v.supplier_shipping == null : !flat)).length;
+    const { usLive, usFree } = settingsFor(settings, product.us_shipping);
+    const unshipped = usFree ? 0 : options.filter((v) => (usLive && supplierShips(v) ? v.supplier_shipping == null : !flat)).length;
     if (unshipped) problems.push({ field: "shipping", text: `No US shipping price${unshipped === options.length ? "" : ` for ${unshipped} of ${options.length} options`}. Google needs one here or in Merchant Center.` });
     if (product.currency !== "usd") problems.push({ field: "currency", text: `Priced in ${product.currency.toUpperCase()}. Listings in the United States need US dollars.` });
     return {
