@@ -9,6 +9,8 @@ import { importCjPhotos } from "./cj-media";
 import { loadStoreEditor, saveStore } from "./manage-stores";
 import { combinationKey, describeVariant, MAX_VARIANTS, type VariantInput } from "./store-input";
 import { marginBothWays } from "./unit-margin";
+import { AGE_LABELS, GENDER_LABELS, googleListingOf, type GoogleListing } from "./google-product";
+import { googleCategoryPath } from "./google-taxonomy";
 import type { ProductChangeSuggestion } from "./database.types";
 import type { SuggestionDecision, SuggestionLine, SuggestionReview } from "./change-suggestions-shared";
 import { applyCjOptions, defaultCjOptions } from "@/components/store-editor/cj-draft";
@@ -19,6 +21,15 @@ import { saveRequest, toDraft } from "@/components/store-editor/draft";
 
 type Costs = Record<string, { cost: number; shipping: number | null }>;
 const record = (value: unknown) => (value && typeof value === "object" && !Array.isArray(value) ? value : {}) as Record<string, unknown>;
+
+/** Google details in the words the merchant uses. */
+const googleWords = (listing: GoogleListing) => [
+  listing.category ? googleCategoryPath(listing.category)?.split(" > ").at(-1) ?? `Category ${listing.category}` : "",
+  listing.gender ? GENDER_LABELS[listing.gender] : "", listing.ageGroup ? AGE_LABELS[listing.ageGroup].split(" (")[0] : "",
+  listing.colorOption ? `Colour from “${listing.colorOption}”` : "", listing.color ? `Colour: ${listing.color}` : "",
+  listing.sizeOption ? `Size from “${listing.sizeOption}”` : "", listing.size ? `Size: ${listing.size}` : "",
+  listing.sizes ? `Sizes sent as ${Object.values(listing.sizes).join(", ")}` : "",
+].filter(Boolean);
 
 /** The same text for the same content, whatever order the database returned its keys in. */
 const stable = (value: unknown): string => JSON.stringify(value, (_key, entry) =>
@@ -75,12 +86,16 @@ function reviewOf(row: ProductChangeSuggestion, data: Awaited<ReturnType<typeof 
     return { id: variant.id, label: describeVariant(variant.options) || "Your product", isNew: !was, price: variant.price_amount, was: was && was.price_amount !== variant.price_amount ? was.price_amount : null, cost: known?.cost ?? null, keep: kept?.profit ?? null, margin: kept?.margin ?? null, changes };
   });
   const ids = new Set(next.map((variant) => variant.id)), { product } = data;
+  const { google: googleWas, ...pageWas } = record(product.page), { google: googleNow, ...pageNow } = record(document.page);
+  const google = stable(googleWas ?? null) === stable(googleNow ?? null) ? [] : googleWords(googleListingOf({ google: googleNow }));
   const other = ([["Name", product.name, document.name], ["Web address", product.slug, document.slug], ["Tagline", product.tagline, document.tagline], ["Theme", product.theme, document.theme],
-    ["Page content", product.page, document.page], ["Brand and contact details", product.brand, document.brand], ["Store policies", product.policies, document.policies], ["Shipping profile", product.shippingProfileId, document.shippingProfileId]] as const)
+    ["Page content", pageWas, pageNow], ["Google details", googleWas, googleNow], ["Brand and contact details", product.brand, document.brand], ["Store policies", product.policies, document.policies], ["Shipping profile", product.shippingProfileId, document.shippingProfileId]] as const)
     .filter(([, was, now]) => stable(was ?? null) !== stable(now ?? null)).map(([label]) => label);
+  const removed = data.variants.filter((variant) => !ids.has(variant.id)).map((variant) => describeVariant(variant.options) || "The single option");
   return {
     id: row.id, productId: row.product_id, productName: product.name, assistant, note: row.note, createdAt: row.created_at,
-    outOfDate: product.revision !== row.revision, lines, removed: data.variants.filter((variant) => !ids.has(variant.id)).map((variant) => describeVariant(variant.options) || "The single option"), other,
+    outOfDate: product.revision !== row.revision, lines, removed, other, google,
+    googleOnly: other.length === 1 && other[0] === "Google details" && !removed.length && !lines.some((line) => line.isNew || line.was !== null || line.changes.length),
     document,
   };
 }
@@ -155,7 +170,7 @@ export async function waitingForAssistant(storeId: string, productId?: string) {
       suggestion_id: review.id, product_id: review.productId, product_name: review.productName, suggested_by: review.assistant, note: review.note, suggested_at: review.createdAt,
       can_approve: !review.outOfDate, ...(review.outOfDate ? { out_of_date: "The product was changed after this was suggested. Decline it and suggest it again." } : {}),
       options: review.lines.map((line) => ({ option: line.label, is_new: line.isNew, price: line.price, price_before: line.was, supplier_cost: line.cost, merchant_keeps: line.keep, changes: line.changes })),
-      options_removed: review.removed, also_changes: review.other,
+      options_removed: review.removed, also_changes: review.other, ...(review.google.length ? { google_details: review.google } : {}),
     })),
     next: reviews.length ? "Show the merchant what changes, above all what is removed or repriced, and decide one only when they ask for that product." : "Nothing is waiting for approval.",
   };

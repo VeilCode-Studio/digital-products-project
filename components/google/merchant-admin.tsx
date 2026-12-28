@@ -279,7 +279,7 @@ function ProductsStep({ front, busy, go, missing, goToProducts }: { front: Merch
     <div className="gm-split">
       <div className="gm-lead"><h3>{front.dataSource ? "Google reads your products every day" : "Send your products to Google"}</h3>
         <p>{front.dataSource ? "New products, prices and stock reach Google at its next read. Sync again if the feed was removed in Merchant Center." : "PodStore adds a product feed to your Merchant Center account. Google reads it straight away, then once a day, so new products, prices and stock follow by themselves."}</p>
-        {missing > 0 && <p className="gm-notice"><CircleAlert size={15} aria-hidden /><span>{plural(missing, "product")} {missing === 1 ? "is" : "are"} missing details Google asks for. <button type="button" className="gm-inline" onClick={goToProducts}>Add them first</button> to avoid refusals.</span></p>}
+        {missing > 0 && <p className="gm-notice"><CircleAlert size={15} aria-hidden /><span>{plural(missing, "product")} {missing === 1 ? "is" : "are"} missing details Google asks for. <button type="button" className="gm-inline" onClick={goToProducts}>See what&apos;s missing</button>. PodStore can fill in most of it for you.</span></p>}
         <div className="gm-row"><button type="button" className={`action-btn ${front.dataSource ? "is-neutral" : "is-primary"}`} disabled={!!busy || !front.claimed} onClick={() => void go("sync", { storefrontId: front.id }, "Google is reading your products.")}>{busy === "sync" ? <LoaderCircle className="spin" aria-hidden /> : <RefreshCw aria-hidden />}Sync products</button></div>
       </div>
       <dl className="gm-facts"><div><dt>Sold in</dt><dd>United States</dd></div><div><dt>Language</dt><dd>English</dd></div><div><dt>Currency</dt><dd>US dollars</dd></div><div><dt>Google reads it</dt><dd>Every day</dd></div><div className="is-wide"><dt>Feed address</dt><dd><CopyBox text={front.feedUrl} label="the feed address" /></dd></div></dl>
@@ -287,7 +287,7 @@ function ProductsStep({ front, busy, go, missing, goToProducts }: { front: Merch
   );
 }
 
-const SEVERITY = { stops: "Not shown", limits: "Shown less", note: "Note" } as const;
+const SEVERITY = { stops: "Not shown", limits: "Shown less", note: "Note", waiting: "In review" } as const;
 function ReviewStep({ front, busy, act, failed }: { front: MerchantStorefront; busy: string | null; act: Act; failed: (message: string) => void }) {
   const [status, setStatus] = useState<MerchantStatus | null>(null);
   const [error, setError] = useState("");
@@ -319,19 +319,20 @@ function ReviewStep({ front, busy, act, failed }: { front: MerchantStorefront; b
       </dl>
       {status && <p className="gm-fine">Each colour and size counts once, for free listings in the United States.{status.ads ? ` In Shopping ads: ${status.ads.approved} approved, ${status.ads.pending} pending, ${status.ads.disapproved} disapproved.` : ""}{status.partial ? " Your account is large, so this covers its first 5,000 products." : ""}</p>}
       {!!fetched?.problems.length && <ul className="gm-problems" aria-label="Problems reading the feed">{fetched.problems.map((problem) => <li key={problem.title}><strong>{problem.title}{problem.count > 0 && ` (${problem.count})`}</strong><p>{problem.detail}</p>{problem.docs && <Out href={problem.docs}>Google&apos;s help</Out>}</li>)}</ul>}
+      {!!status?.waiting && <div className="gm-review-wait"><Clock size={18} aria-hidden /><div><strong>Google is checking {plural(status.waiting, "new product")}. There&apos;s nothing for you to do.</strong><p>Google checks every new product before showing it, which usually takes up to 3 business days. They move to Approved by themselves, and anything that does need fixing will be listed here.</p></div></div>}
       {status && (status.products.length ? <>
         <ul className="gm-issues">
           {status.products.slice(0, shown).map((product) => (
             <li key={product.id ?? product.name}>
               <div className="gm-issue-head"><div><strong>{product.name}</strong><small>{plural(product.options, "option")}{product.disapproved ? ` · ${product.disapproved} disapproved` : ""}{product.pending ? ` · ${product.pending} pending` : ""}</small></div>
-                {product.id && <Link className="action-btn is-neutral" href={`/admin/products/${encodeURIComponent(product.id)}#google`}>Fix product</Link>}</div>
+                {product.id && product.issues.some((issue) => issue.severity !== "waiting") && <Link className="action-btn is-neutral" href={`/admin/products/${encodeURIComponent(product.id)}#google`}>Fix product</Link>}</div>
               {product.issues.length ? <ul>{product.issues.map((issue) => <li key={issue.title}><span className={`gm-tag is-${issue.severity}`}>{SEVERITY[issue.severity]}</span><div><strong>{issue.title}</strong>{issue.detail && <p>{issue.detail}</p>}{issue.fix && <p className="gm-fix">{issue.fix}</p>}{issue.docs && <Out href={issue.docs}>Google&apos;s help</Out>}</div></li>)}</ul>
                 : <p className="gm-fine">Google didn&apos;t give a reason. Open the product in Merchant Center for more.</p>}
             </li>
           ))}
         </ul>
         {status.products.length > shown && <button type="button" className="action-btn is-neutral gm-more" onClick={() => setShown((n) => n + 8)}>Show more ({status.products.length - shown})</button>}
-      </> : status.total > 0 ? <p className="gm-notice is-ok"><Check size={15} aria-hidden />Google hasn&apos;t reported any problems.</p>
+      </> : status.waiting ? null : status.total > 0 ? <p className="gm-notice is-ok"><Check size={15} aria-hidden />Google hasn&apos;t reported any problems.</p>
         : fetched?.state === "done" && <p className="gm-notice"><Clock size={15} aria-hidden />Google has read the feed but isn&apos;t showing its products yet. Refresh in a few minutes.</p>)}
     </>
   );

@@ -18,6 +18,13 @@
 .cs-table td { padding: 10px 12px 10px 0; border-bottom: 1px solid #eef0f5; font-size: 13.5px; vertical-align: top; }
 .cs-table td strong { font-weight: 600; }
 .cs-table .is-low { color: #b42318; }
+.cs-card .cs-google { margin: 12px 0 0; color: #3f4656; font-size: 13.5px; line-height: 1.6; }
+.cs-google strong { margin-right: 6px; font-weight: 600; color: #20232b; }
+.cs-google-table { max-height: 460px; overflow: auto; }
+.cs-google-table a { color: #20232b; font-weight: 600; }
+.cs-google-table a:hover { color: #2f55e8; }
+.cs-google-table .cs-more { margin: 0; padding: 0; }
+.cs-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .cs-more { margin-top: 10px; padding: 4px 0; border: 0; background: none; color: #2f55e8; font-size: 13px; font-weight: 550; }
 .cs-more:hover { text-decoration: underline; text-underline-offset: 3px; }
 .cs-card footer { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }

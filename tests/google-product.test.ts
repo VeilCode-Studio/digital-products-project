@@ -4,7 +4,7 @@ import { STORE_ID } from "../lib/store-config";
 import { colorProblem, googleListingOf, googleNeeds, googleProblems, googleVariant, parseGoogleListing } from "../lib/google-product";
 import { googleCategoryPath, searchGoogleCategories } from "../lib/google-taxonomy";
 import { parseStorePage } from "../lib/store-page";
-import { applyGoogleListing, googleListings } from "../lib/google-listings";
+import { applyGoogleListing, applySuggested, googleListings } from "../lib/google-listings";
 import { storefrontFeed, standaloneFeed, feedXml } from "../lib/google-feed";
 
 vi.setConfig({ testTimeout: 20_000 });
@@ -123,6 +123,15 @@ describe("many products at once", () => {
     await expect(applyGoogleListing(STORE_ID, { ids: [product.id] })).rejects.toThrow("Choose a category");
     await expect(applyGoogleListing(STORE_ID, { ids: [product.id], category: 123456 })).rejects.toThrow("from the list");
     await expect(applyGoogleListing(STORE_ID, { ids: [], gender: "male" })).rejects.toThrow("at least one product");
+  });
+  it("saves its own suggestions only for the products ticked, keeping what was set", async () => {
+    const { product } = seedPhysicalStore({ name: "Glow Mug" });
+    expect((await googleListings(STORE_ID))[0].suggested).toMatchObject({ listing: { category: MUGS } });
+    expect(googleListingOf(state.products[0].page)).toEqual({});
+    expect(await applySuggested("11111111-1111-4111-8111-111111111111", { ids: [product.id] })).toEqual({ updated: 0, failed: 1 });
+    expect(await applySuggested(STORE_ID, { ids: [product.id] })).toEqual({ updated: 1, failed: 0 });
+    expect(googleListingOf(state.products.find((p) => p.id === product.id)!.page)).toEqual({ category: MUGS });
+    expect((await googleListings(STORE_ID))[0]).toMatchObject({ suggested: null, problems: [] });
   });
   it("shows what each product still needs", async () => {
     const { product } = seedPhysicalStore();

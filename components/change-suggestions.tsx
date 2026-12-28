@@ -41,7 +41,7 @@ export function SuggestionCard({ review, onEdit, blocked, onDone }: {
     try {
       await sendDecision(review.id, decision);
       if (decision === "approve") {
-        toast.success(`${review.productName} updated`, { description: "Shoppers see the change now." });
+        toast.success(`${review.productName} updated`, { description: review.googleOnly ? "Google gets the details the next time it reads your products." : "Shoppers see the change now." });
         // Fill in the supplier's costs for Margins. Never holds up the approval.
         void fetch("/api/admin/suppliers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "record-costs", productId: review.productId, changed: review.lines.filter((line) => line.changes.includes("supplier match")).map((line) => line.id) }) }).catch(() => {});
       } else toast.success("Suggestion declined", { description: "Your product stays as it was." });
@@ -55,6 +55,7 @@ export function SuggestionCard({ review, onEdit, blocked, onDone }: {
       <div><strong>{onEdit ? "A change waiting for your approval" : review.productName}</strong><small>Suggested by {review.assistant ?? "an assistant"} · {day.format(new Date(review.createdAt))}</small></div>
       <ul>{added > 0 && <li>{plural(added, "option")} added</li>}{review.removed.length > 0 && <li className="is-warn">{review.removed.length} removed</li>}{repriced > 0 && <li>{plural(repriced, "price")} changed</li>}{review.other.map((label) => <li key={label}>{label}</li>)}</ul>
     </header>
+    {review.google.length > 0 && <p className="cs-google"><strong>For Google</strong> {review.google.join(" · ")}</p>}
     {review.note && <p className="cs-note"><Bot size={15} aria-hidden="true" /><span>{review.note}</span></p>}
     {!!touched && <div className="cs-table"><table>
       <thead><tr><th>Option</th><th>Price</th>{costed && <><th>Supplier cost</th><th>You keep</th></>}</tr></thead>
@@ -77,7 +78,7 @@ export function SuggestionCard({ review, onEdit, blocked, onDone }: {
       <AlertDialogContent className={`${monaSans.variable} cs-dialog`}>
         <AlertDialogHeader>
           <AlertDialogTitle>{asking === "decline" ? "Decline this suggestion?" : `Update ${review.productName}?`}</AlertDialogTitle>
-          <AlertDialogDescription>{asking === "decline" ? "Your product stays as it is. Your assistant can suggest something else later." : `Shoppers will see this straight away.${review.removed.length ? ` ${plural(review.removed.length, "option")} will be removed.` : ""}`}</AlertDialogDescription>
+          <AlertDialogDescription>{asking === "decline" ? "Your product stays as it is. Your assistant can suggest something else later." : `${review.googleOnly ? "Only Google and Pinterest get these details. Your product page doesn't change." : "Shoppers will see this straight away."}${review.removed.length ? ` ${plural(review.removed.length, "option")} will be removed.` : ""}`}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
@@ -88,12 +89,58 @@ export function SuggestionCard({ review, onEdit, blocked, onDone }: {
   </article>;
 }
 
+/** Google details for several products: shoppers see no difference, so they can be approved together. */
+function GoogleGroup({ reviews }: { reviews: SuggestionReview[] }) {
+  const router = useRouter(), [asking, setAsking] = useState(false), [done, setDone] = useState<number | null>(null);
+  const approve = async () => {
+    setAsking(false); setDone(0);
+    let failed = 0, reason = "";
+    for (let at = 0; at < reviews.length; at += 3) {
+      await Promise.all(reviews.slice(at, at + 3).map((review) => sendDecision(review.id, "approve").catch((error: Error) => { failed++; reason = error.message; })));
+      setDone(Math.min(reviews.length, at + 3));
+    }
+    if (failed) toast.error(`${plural(failed, "product")} couldn't be updated`, { description: reason });
+    if (failed < reviews.length) toast.success(`${plural(reviews.length - failed, "product")} updated`, { description: "Google gets the details the next time it reads your products." });
+    setDone(null); router.refresh();
+  };
+  return <article className="cs-card">
+    <header>
+      <div><strong>Google details for {plural(reviews.length, "product")}</strong><small>Only Google and Pinterest get these. Your product pages don&apos;t change.</small></div>
+      <button type="button" className="button primary small" disabled={done !== null} onClick={() => setAsking(true)}>{done === null ? <><Check size={15} aria-hidden="true" /> Approve all {reviews.length}</> : <><Loader2 className="spin" size={15} aria-hidden="true" /> {done} of {reviews.length}</>}</button>
+    </header>
+    <div className="cs-table cs-google-table"><table>
+      <thead><tr><th>Product</th><th>What Google will be told</th><th><span className="cs-hidden">Decide</span></th></tr></thead>
+      <tbody>{reviews.map((review) => <GoogleRow key={review.id} review={review} busy={done !== null} />)}</tbody>
+    </table></div>
+    <AlertDialog open={asking} onOpenChange={setAsking}>
+      <AlertDialogContent className={`${monaSans.variable} cs-dialog`}>
+        <AlertDialogHeader><AlertDialogTitle>Update {plural(reviews.length, "product")}?</AlertDialogTitle><AlertDialogDescription>Google and Pinterest get these details the next time they read your products. Shoppers see no difference.</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogFooter><AlertDialogCancel>Cancel</AlertDialogCancel><AlertDialogAction onClick={(event) => { event.preventDefault(); void approve(); }}>Approve all</AlertDialogAction></AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  </article>;
+}
+function GoogleRow({ review, busy }: { review: SuggestionReview; busy: boolean }) {
+  const router = useRouter(), [closing, setClosing] = useState(false);
+  const decline = async () => {
+    setClosing(true);
+    try { await sendDecision(review.id, "decline"); toast.success("Suggestion declined", { description: "Your product stays as it was." }); router.refresh(); }
+    catch (failure) { toast.error((failure as Error).message); setClosing(false); }
+  };
+  return <tr>
+    <td><Link href={`/admin/products/${encodeURIComponent(review.productId)}#google`}>{review.productName}</Link></td>
+    <td>{review.google.join(" · ")}{review.note && <small>{review.note}</small>}</td>
+    <td><button type="button" className="cs-more" disabled={busy || closing} aria-label={`Decline ${review.productName}`} onClick={() => void decline()}>Decline</button></td>
+  </tr>;
+}
+
 /** Everything waiting for the merchant, on Connections, and what was decided lately. */
 export function SuggestionsPanel({ reviews, decisions = [] }: { reviews: SuggestionReview[]; decisions?: SuggestionDecision[] }) {
   if (!reviews.length && !decisions.length) return null;
+  const google = reviews.filter((review) => review.googleOnly && !review.outOfDate), together = google.length > 1, single = together ? reviews.filter((review) => !google.includes(review)) : reviews;
   return <section className="workspace-panel cs-panel" id="suggestions">
     <div className="panel-heading"><div><h2>{reviews.length ? "Waiting for your approval" : "Suggested changes"}</h2><p>{reviews.length ? "Your assistants suggested these changes to products that are on sale. Shoppers see nothing until one is approved." : "Nothing is waiting. New suggestions from your assistants appear here."}</p></div></div>
-    {reviews.length > 0 && <div className="cs-list">{reviews.map((review) => <SuggestionCard key={review.id} review={review} />)}</div>}
+    {reviews.length > 0 && <div className="cs-list">{together && <GoogleGroup reviews={google} />}{single.map((review) => <SuggestionCard key={review.id} review={review} />)}</div>}
     {decisions.length > 0 && <div className="cs-history">
       <h3>Recent decisions</h3>
       <ul>{decisions.map((entry) => <li key={entry.id}>

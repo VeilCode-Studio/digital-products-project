@@ -132,3 +132,35 @@ describe("assistants and live products", () => {
     expect(product().tagline).not.toBe("Mine");
   });
 });
+
+describe("Google details from an assistant", () => {
+  const google = () => (product().page as { google?: object }).google;
+  it("wait for approval on a live product, say what Google is told, and change nothing else", async () => {
+    const before = structuredClone(product());
+    const sent = await assistant("suggest_google_details", { products: [{ product_id: id, category: 2169, gender: "unisex" }, { product_id: "not-yours", category: 2169 }], note: "From the name" });
+    expect(sent.structuredContent).toMatchObject({ results: [{ product_id: id, done: "waiting_for_approval" }, { done: "failed" }] });
+    expect(google()).toBeUndefined();
+    const [review] = await listSuggestions(OTHER);
+    expect(review).toMatchObject({ googleOnly: true, other: ["Google details"], google: ["Mugs", "Unisex"] });
+    expect((await decide(review.id, "approve")).status).toBe(200);
+    expect(google()).toEqual({ category: 2169, gender: "unisex" });
+    expect((product().page as { sections: unknown[] }).sections).toHaveLength((before.page as { sections: unknown[] }).sections.length);
+    // The short form, for assistants connected before the new tools existed, keeps what's already set.
+    await assistant("save_store_draft", { document: { id, google: { ageGroup: "adult" } } });
+    const [next] = await listSuggestions(OTHER);
+    await decide(next.id, "approve");
+    expect(google()).toEqual({ category: 2169, gender: "unisex", ageGroup: "adult" });
+  });
+  it("never push out another change that can still be approved", async () => {
+    await saveStoreDraft(await edited((d) => { d.tagline = "Brighter"; }), OTHER);
+    const refused = await assistant("save_store_draft", { document: { id, google: { category: 2169 } } });
+    expect(refused).toMatchObject({ isError: true, content: [{ text: expect.stringContaining("Another change") }] });
+    expect((await listSuggestions(OTHER))[0].other).toEqual(["Tagline"]);
+  });
+  it("save a draft straight away and refuse a wrong category or option", async () => {
+    for (const bad of [{ category: 123456 }, { colorOption: "Finish" }, { gender: "women" }, {}]) expect((await assistant("save_store_draft", { document: { id, google: bad } })).isError).toBe(true);
+    product().status = "draft";
+    expect((await assistant("suggest_google_details", { products: [{ product_id: id, category: 2169 }] })).structuredContent).toMatchObject({ results: [{ done: "saved" }] });
+    expect(google()).toEqual({ category: 2169 });
+  });
+});

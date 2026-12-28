@@ -6,7 +6,7 @@ import {
   claimWebsite, disconnectGoogleMerchant, fetchNow, googleMerchantOverview, linkAccount, merchantAccounts, merchantStatus,
   platformRegistration, registerPlatform, saveVerifyCode, syncProducts, unlinkAccount,
 } from "@/lib/google-merchant";
-import { applyGoogleListing, googleListings } from "@/lib/google-listings";
+import { applyGoogleListing, applySuggested, googleListings } from "@/lib/google-listings";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -33,6 +33,7 @@ export async function POST(req: Request) {
       case "disconnect": result = { ...(await disconnectGoogleMerchant(storeId, body)), ...(await overview()) }; break;
       case "listings": result = { listings: await googleListings(storeId) }; break;
       case "apply": result = { ...(await applyGoogleListing(storeId, body)), listings: await googleListings(storeId) }; break;
+      case "applySuggested": result = { ...(await applySuggested(storeId, body)), listings: await googleListings(storeId) }; break;
       case "registration": result = await platformRegistration(storeId, ownerId); break;
       case "register": result = await registerPlatform(storeId, ownerId, body); break;
       default: throw new HttpError(400, "Unknown action.");

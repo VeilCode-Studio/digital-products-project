@@ -3,7 +3,9 @@ import { productPath } from "../storefront-paths";
 import "server-only";
 import { HttpError } from "../http";
 import { getCatalogProduct } from "../catalog";
-import { suggestChange } from "../change-suggestions";
+import { listSuggestions, suggestChange } from "../change-suggestions";
+import { requireGoogleCategory, saveGoogleListing } from "../google-listings";
+import { googleListingOf, GoogleListingError, parseGoogleListing } from "../google-product";
 import { importStoreMediaBytes, loadStoreEditor, saveStore } from "../manage-stores";
 import { THEMES } from "../store-themes";
 import { ICONS } from "../store-page";
@@ -56,10 +58,30 @@ export async function publishPhysicalProduct(id: string, storeId = STORE_ID) {
 
 /** Saves the whole document as a draft; for a live store, keeps it as a suggestion for the merchant to approve. */
 export async function saveStoreDraft(document: Record<string, unknown>, storeId = STORE_ID, connectionId: string | null = null, note = "") {
+  // Google's details alone don't need the whole page sent back.
+  if (document.google !== undefined && Object.keys(document).every((key) => ["id", "revision", "google"].includes(key))) return saveGoogleDetails(document.id, document.google, storeId, connectionId, note);
   const product = await draftStore(document.id, storeId);
   if (product.status !== "draft") return suggestChange(storeId, connectionId, document, note);
   const result = await saveStore({ ...document, status: "draft" }, storeId);
   return { revision: result.revision, slug: result.slug, status: result.status, previewUrl: `${productPath({ ...product, slug: result.slug })}?preview=1`, editorUrl: `/admin/products/${product.id}#product` };
+}
+
+/** Adds Google details to one product, keeping those already there unless given again. A draft is saved; a live one waits for approval. */
+export async function saveGoogleDetails(id: unknown, google: unknown, storeId = STORE_ID, connectionId: string | null = null, note = ""): Promise<{ applied: boolean; waitingForApproval: boolean; suggestionId?: string }> {
+  const product = await draftStore(id, storeId);
+  let change;
+  try { change = parseGoogleListing(google); }
+  catch (error) { throw new HttpError(400, error instanceof GoogleListingError ? error.message : "Check the Google details."); }
+  if (!change) throw new HttpError(400, "Give at least one Google detail to set.");
+  requireGoogleCategory(change);
+  const { document } = await editableStore(product.id, storeId);
+  const options = new Set(document.variants.flatMap((variant) => Object.keys(variant.options)));
+  for (const name of [change.colorOption, change.sizeOption]) if (name && !options.has(name)) throw new HttpError(400, `This product has no option called “${name}”. It has: ${[...options].join(", ") || "none"}.`);
+  if (product.status === "draft") { await saveGoogleListing(storeId, product.id, change); return { applied: true, waitingForApproval: false }; }
+  // One suggestion waits per product: never push out another change the merchant can still approve.
+  const [waiting] = await listSuggestions(storeId, product.id);
+  if (waiting && !waiting.outOfDate && !waiting.googleOnly) throw new HttpError(409, "Another change to this product is waiting for approval. The merchant should decide that one first.");
+  return suggestChange(storeId, connectionId, { ...document, page: { ...document.page, google: { ...googleListingOf(document.page), ...change } } }, note);
 }
 
 export async function addStoreMedia(productId: string, bytes: Uint8Array, storeId = STORE_ID) {
@@ -87,5 +109,6 @@ export const STORE_GUIDE = `How a store document works (save it back whole with 
   icon: ${ICONS.join(", ")}.
 - variants: [{ id (uuid), options: { "Color": "Black" }, sku, price_amount (cents), compare_at_amount (cents or null), image_path, active, supplier_url, supplier_sku }]. New variants need a new uuid.
 - profiles: shipping profiles to save with the store: [{ id (uuid), name, rates: [{ id (uuid), market: "US"|"GB", name, amount (cents), currency: "usd"|"gbp", min_days, max_days, active }] }]. shippingProfileId picks the store's profile: the document holds that one, and otherProfiles lists the workspace's others by id, which shippingProfileId may also name.
+- page.google (what Google and Pinterest are told; shoppers never see it): { category (Google category id), gender: "female"|"male"|"unisex", ageGroup: "newborn"|"infant"|"toddler"|"kids"|"adult", colorOption and sizeOption (which option holds each, when not the one named Color or Size), color and size (only when no option holds it), sizes: { "M Recommended 85kg": "M" } }. To change only these, send save_store_draft { id, google: {…} }, or use suggest_google_details for several products. Never guess who a product is for.
 - policies: { version: 1, sellerName, sellerAddress, processingDays: { min, max }, returnWindowDays, returnShippingPaidBy: "customer"|"store", refundDays, lostParcelDays, responseTime, governingLaw, extra: {}, updatedAt } (or {} until known).
 All text is plain text. Unknown fields are dropped. The owner reviews and publishes in the admin.`;

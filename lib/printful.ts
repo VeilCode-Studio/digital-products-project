@@ -12,6 +12,7 @@ import type { Order } from "./database.types";
 import { parseStorePage, starterStorePage, StorePageError } from "./store-page";
 import { parseVariants, StoreInputError } from "./store-input";
 import { parseBrand } from "./store-themes";
+import { suggestedListing } from "./google-suggest";
 import { assertStorefrontProductTarget } from "./storefronts";
 import {
   MAX_MOCKUP_COLORS, MAX_PRINTFUL_VARIANTS, PRINTFUL_STATUS_LABELS, printfulSku, printfulVariantId,
@@ -357,6 +358,17 @@ async function catalogPrintAreas(storeId: string, id: number): Promise<PrintArea
   }, 1800_000);
 }
 
+/** Printful's own names for some catalogue products, e.g. "Unisex Heavy Blend Hoodie | Gildan 18500". Ones it can't give are left out. */
+export async function catalogNames(storeId: string, ids: number[]): Promise<Map<number, string>> {
+  const names = new Map<number, string>(), wanted = [...new Set(ids)].slice(0, 40);
+  for (let start = 0; start < wanted.length; start += 5)
+    await Promise.all(wanted.slice(start, start + 5).map(async (id) => {
+      const name = await cached(`name:${id}`, async () => (await pf<RawProduct>(storeId, "GET", `/v2/catalog-products/${id}`)).name, 24 * 3600_000).catch(() => null);
+      if (name) names.set(id, name);
+    }));
+  return names;
+}
+
 export async function catalogProduct(storeId: string, rawId: unknown): Promise<CatalogProductDetail> {
   const id = Number(rawId);
   if (!Number.isSafeInteger(id) || id <= 0) throw new HttpError(400, "Choose a Printful product.");
@@ -595,6 +607,9 @@ export async function createPrintfulProduct(storeId: string, body: Record<string
       specs.enabled = true;
       specs.data.rows = [{ label: "Product", value: model.slice(0, 300) }];
     }
+    // What Printful says about the blank (unisex, adult sizes) goes to Google with it; the merchant can change it in Search.
+    const google = suggestedListing({ name, tagline, supplier: [detail.product.name], variants }, page);
+    if (google) page.google = google;
     const product = {
       status: "draft", name, slug, tagline, description, theme: "clean-minimal",
       brand: parseBrand({ name: name.slice(0, 40).trim() }, storeId, productId),

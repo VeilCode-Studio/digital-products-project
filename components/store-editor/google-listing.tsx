@@ -1,6 +1,6 @@
 "use client";
 import { useId } from "react";
-import { Check, CircleAlert, ShoppingBag } from "lucide-react";
+import { Check, CircleAlert, ShoppingBag, Sparkles } from "lucide-react";
 import { monaSans } from "@/app/studio-fonts";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { GoogleCategoryPicker } from "@/components/google/category-picker";
@@ -8,6 +8,7 @@ import {
   AGE_GROUPS, AGE_LABELS, colorProblem, GENDER_LABELS, GENDERS, googleNeeds, googleOptions, googleProblems, parseGoogleListing, sizeProblem, wordySize,
   type AgeGroup, type Gender, type GoogleListing,
 } from "@/lib/google-product";
+import { suggestGoogle, supplierWords } from "@/lib/google-suggest";
 import { TextField } from "./fields";
 import type { Draft } from "./draft";
 
@@ -55,6 +56,10 @@ export function GoogleListingPanel({ draft, update }: { draft: Draft; update: (c
     const kept = Object.fromEntries(Object.entries(listing.sizes ?? {}).filter(([value]) => sizes.includes(value) && value !== shown));
     set({ sizes: label ? { ...kept, [shown]: label } : kept });
   };
+  const suggested = suggestGoogle({
+    name: draft.name, tagline: draft.tagline, variants: active,
+    supplier: [...new Set(active.map((variant) => supplierWords(variant.supplierUrl)))].filter((words): words is string => !!words),
+  }, listing);
   const optionItems = options.map((option) => ({ value: option.name, label: `The “${option.name}” option` }));
   const refused = (() => { try { parseGoogleListing(listing); return null; } catch (error) { return (error as Error).message; } })();
 
@@ -71,6 +76,15 @@ export function GoogleListingPanel({ draft, update }: { draft: Draft; update: (c
       {active.length > 0 && (problems.length
         ? <ul className="gl-check" aria-label="What Google still needs">{problems.map((problem) => <li key={problem.text}><CircleAlert size={15} aria-hidden />{problem.text}</li>)}</ul>
         : <p className="gl-check is-ready" role="status"><span><Check size={15} aria-hidden /> Google has the details it needs for this category.</span></p>)}
+
+      {problems.length > 0 && suggested && (
+        <div className="gl-suggest">
+          <Sparkles size={16} aria-hidden />
+          <div><strong>PodStore can fill this in</strong>
+            <ul>{suggested.lines.map((line) => <li key={line.what}><b>{line.what}</b> <span>{line.why}</span></li>)}</ul></div>
+          <button type="button" className="action-btn is-primary" onClick={() => set(suggested.listing)}>Use these</button>
+        </div>
+      )}
 
       <div className="se-field">
         <span className="se-label"><span className="se-label-text" id={`${id}-category`}>Google category</span></span>

@@ -8,6 +8,7 @@ import { googleListingOf, googleProblems, parseGoogleListing, GoogleListingError
 import { parseShippingSettings } from "./shipping-countries";
 import { getStore } from "./catalog";
 import { supplierShips } from "./storefront";
+import { suggestGoogle, supplierWords, type GoogleSuggestion } from "./google-suggest";
 import type { StoreSite } from "./store-site";
 
 // The Google Merchant Center app's product list: what each product still needs before Google can list it, and
@@ -20,15 +21,17 @@ export type ListingRow = {
   options: number;
   category: { id: number; path: string | null } | null; gender: Gender | null; ageGroup: AgeGroup | null;
   problems: GoogleProblem[];
+  /** What PodStore can fill in from the product itself. Never saved until the merchant agrees. */
+  suggested: GoogleSuggestion | null;
 };
-type Row = { id: string; name: string; status: string; storefront_id: string | null; page: unknown; currency: string; shipping_profile_id: string | null; revision: number };
+type Row = { id: string; name: string; tagline: string | null; status: string; storefront_id: string | null; page: unknown; currency: string; shipping_profile_id: string | null; revision: number };
 
 const MAX_PRODUCTS = 2000, MAX_BULK = 500;
 
 async function physicalProducts(storeId: string) {
   const rows: Row[] = [];
   for (let from = 0; from < MAX_PRODUCTS; from += 1000) {
-    const { data, error } = await getSupabase().from("products").select("id,name,status,storefront_id,page,currency,shipping_profile_id,revision")
+    const { data, error } = await getSupabase().from("products").select("id,name,tagline,status,storefront_id,page,currency,shipping_profile_id,revision")
       .eq("store_id", storeId).eq("kind", "physical").is("deleted_at", null).order("name").order("id").range(from, from + 999);
     if (error) throw new HttpError(503, "Your products couldn't be loaded. Please try again.");
     rows.push(...((data ?? []) as Row[]));
@@ -37,15 +40,30 @@ async function physicalProducts(storeId: string) {
   return rows;
 }
 
+/** The Printful catalogue name of each product made there. Printful being slow or down only means fewer suggestions. */
+async function printfulNames(storeId: string): Promise<Map<string, string>> {
+  try {
+    const { data } = await getSupabase().from("printful_products").select("product_id,catalog_product_id").eq("store_id", storeId).limit(MAX_PRODUCTS);
+    const made = (data ?? []) as { product_id: string; catalog_product_id: number }[];
+    if (!made.length) return new Map();
+    const names = await Promise.race([
+      import("./printful").then(({ catalogNames }) => catalogNames(storeId, made.map((entry) => entry.catalog_product_id))),
+      new Promise<Map<number, string>>((resolve) => setTimeout(() => resolve(new Map()), 4_000)),
+    ]);
+    return new Map(made.flatMap((entry) => { const name = names.get(entry.catalog_product_id); return name ? [[entry.product_id, name] as const] : []; }));
+  } catch { return new Map(); }
+}
+
 /** Every physical product with what Google is missing, by shop then name. */
 export async function googleListings(storeId: string): Promise<ListingRow[]> {
   const products = await physicalProducts(storeId);
   if (!products.length) return [];
   const profiles = [...new Set(products.map((p) => p.shipping_profile_id).filter((id): id is string => !!id))];
-  const [variants, fronts, store, rates] = await Promise.all([
+  const [variants, fronts, store, printful, rates] = await Promise.all([
     activeVariants(products.map((p) => p.id)).catch(() => { throw new HttpError(503, "Your products couldn't be loaded. Please try again."); }),
     listStorefronts(storeId),
     getStore(storeId),
+    printfulNames(storeId),
     profiles.length ? getSupabase().from("shipping_rates").select("profile_id,currency").eq("store_id", storeId).in("profile_id", profiles).eq("market", "US").eq("active", true)
       : Promise.resolve({ data: [] as { profile_id: string; currency: string }[], error: null }),
   ]);
@@ -74,6 +92,7 @@ export async function googleListings(storeId: string): Promise<ListingRow[]> {
       state: !sold ? "draft" : page?.seo?.hidden === true ? "hidden" : "live", options: options.length,
       category: listing.category ? { id: listing.category, path: googleCategoryPath(listing.category) } : null,
       gender: listing.gender ?? null, ageGroup: listing.ageGroup ?? null, problems,
+      suggested: options.length ? suggestGoogle({ name: product.name, tagline: product.tagline, supplier: [printful.get(product.id), ...new Set(options.map((v) => supplierWords(v.supplier_url)))].filter((words): words is string => !!words), variants: options }, listing) : null,
     };
   }).sort((a, b) => a.shop.localeCompare(b.shop) || a.name.localeCompare(b.name));
 }
@@ -97,6 +116,25 @@ export async function applyGoogleListing(storeId: string, input: Record<string, 
   if (!change) throw new HttpError(400, "Choose a category, who it's for or an age group to apply.");
   requireGoogleCategory(change);
 
+  return saveMany(storeId, ids, (_id, now) => ({ ...now, ...change }));
+}
+
+/** Saves what PodStore suggested for the products the merchant ticked, worked out again here. Only empty fields change. */
+export async function applySuggested(storeId: string, input: Record<string, unknown>) {
+  const ids = Array.isArray(input.ids) ? [...new Set(input.ids.filter((id): id is string => typeof id === "string" && id.length <= 100))] : [];
+  if (!ids.length) throw new HttpError(400, "Choose at least one product.");
+  if (ids.length > MAX_BULK) throw new HttpError(400, `Change up to ${MAX_BULK} products at a time.`);
+  const found = new Map((await googleListings(storeId)).flatMap((row) => (row.suggested ? [[row.id, row.suggested.listing] as const] : [])));
+  return saveMany(storeId, ids, (id, now) => { const add = found.get(id); return add ? { ...add, ...now } : null; });
+}
+
+/** One product's Google details, for a draft an assistant fills in. */
+export async function saveGoogleListing(storeId: string, id: string, listing: GoogleListing) {
+  requireGoogleCategory(listing);
+  if (!(await saveMany(storeId, [id], (_id, now) => ({ ...now, ...listing }))).updated) throw new HttpError(409, "The product was changed at the same moment. Try again.");
+}
+
+async function saveMany(storeId: string, ids: string[], next: (id: string, now: GoogleListing) => GoogleListing | null) {
   const db = getSupabase();
   const apply = async (id: string): Promise<boolean> => {
     // A save from the editor in between changes the revision: read again and try once more, so neither is lost.
@@ -104,7 +142,9 @@ export async function applyGoogleListing(storeId: string, input: Record<string, 
       const { data, error } = await db.from("products").select("id,page,revision").eq("store_id", storeId).eq("id", id).eq("kind", "physical").is("deleted_at", null).maybeSingle();
       const row = data as Pick<Row, "id" | "page" | "revision"> | null;
       if (error || !row || !row.page || typeof row.page !== "object" || Array.isArray(row.page)) return false;
-      const page = { ...(row.page as Record<string, unknown>), google: { ...googleListingOf(row.page), ...change } };
+      const google = next(id, googleListingOf(row.page));
+      if (!google) return false;
+      const page = { ...(row.page as Record<string, unknown>), google };
       const saved = await db.from("products").update({ page, revision: row.revision + 1, updated_at: new Date().toISOString() } as never)
         .eq("store_id", storeId).eq("id", id).eq("revision", row.revision).select("id");
       if (!saved.error && (saved.data as unknown[] | null)?.length) return true;

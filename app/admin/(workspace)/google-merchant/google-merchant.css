@@ -136,6 +136,30 @@
 .gm-register-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 14px; align-items: end; width: 100%; }
 .gm-register-form label { display: grid; gap: 5px; font-size: 13px; font-weight: 550; }
 
+/* Nothing to do: Google is still checking */
+.gm-review-wait { display: flex; gap: 12px; align-items: flex-start; padding: 15px 18px; border: 1px solid #cfe0fb; border-radius: 12px; background: #f3f8ff; }
+.gm-review-wait > svg { flex: none; margin-top: 2px; color: #1a67d2; }
+.gm-review-wait strong { font-size: 14px; font-weight: 600; }
+.gm-review-wait p { max-width: 90ch; margin: 3px 0 0; color: #4b5466; font-size: 13.5px; line-height: 1.55; }
+
+/* Details PodStore can fill in */
+.gs { overflow: hidden; border: 1px solid #cfe0fb; border-radius: 16px; background: #fff; }
+.gs > header { display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: center; padding: 18px 22px; background: linear-gradient(90deg, #f3f8ff, #fff 70%); }
+.gs > header > div:nth-child(2) { flex: 1 1 320px; min-width: 0; }
+.gs-icon { display: grid; flex: none; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: #1a67d2; color: #fff; }
+.gs h2 { margin: 0 0 3px; font-size: 16px; font-weight: 600; letter-spacing: -0.015em; }
+.gs header p { margin: 0; color: #4b5466; font-size: 13.5px; line-height: 1.5; }
+.gs .action-btn .is-up { transform: rotate(180deg); }
+.gs-table { max-height: 460px; overflow-y: auto; border-top: 1px solid #e6e9f0; }
+.gs-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) minmax(0, 2.6fr) 150px; gap: 16px; align-items: start; padding: 13px 22px; border-bottom: 1px solid #eef1f5; font-size: 13.5px; line-height: 1.45; }
+.gs-row:last-child { border-bottom: 0; }
+.gs-head { grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr) 150px; padding: 10px 22px 10px 58px; color: #5b6475; font-size: 12.5px; font-weight: 600; }
+.gs-values { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding: 0; list-style: none; }
+.gs-values li { display: grid; gap: 1px; min-width: 0; }
+.gs-values strong { font-weight: 600; }
+.gs-values small { color: #5b6475; font-size: 12.5px; }
+.gs-more { color: #8a5a06; }
+
 /* Product details */
 .gm .gd { display: grid; gap: 16px; padding: 20px 24px 22px; }
 .gd-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -175,7 +199,9 @@
   .gm-three { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .gm-three li { padding: 20px 0 0; border: 0; border-top: 1px solid #e6e9f0; }
   .gm-three li:first-child { padding-top: 0; border-top: 0; }
-  .gd-head { display: none; }
+  .gd-head, .gs-head { display: none; }
+  .gs-row { grid-template-columns: 20px minmax(0, 1fr); gap: 6px 12px; padding: 14px 18px; }
+  .gs-row > span:nth-child(n + 3) { grid-column: 2; }
   .gd-row { grid-template-columns: 24px minmax(0, 1fr) auto; gap: 6px 12px; }
   .gd-row > .gd-cat, .gd-row > .gd-for, .gd-row > .gd-needs { grid-column: 2 / -1; }
   .gd-row > span:last-child { grid-column: 3; grid-row: 1; }

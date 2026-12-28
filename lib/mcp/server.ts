@@ -42,7 +42,10 @@ import {
   researchBoard,
   storeOverview,
 } from "./insights";
-import { addStoreMedia, editableStore, saveStoreDraft } from "./stores";
+import { addStoreMedia, editableStore, saveGoogleDetails, saveStoreDraft } from "./stores";
+import { googleListings } from "../google-listings";
+import { searchGoogleCategories } from "../google-taxonomy";
+import { AGE_GROUPS, GENDERS } from "../google-product";
 import { assistantCampaigns, assistantSaveCampaign } from "./campaigns";
 import { assistantPopups, assistantSavePopup } from "./popups";
 import { POPUP_DECORATIONS, POPUP_DEVICES, POPUP_FREQUENCIES, POPUP_IMAGE_PLACEMENTS, POPUP_LAYOUTS, POPUP_OFFERS, POPUP_PAGES, POPUP_POSITIONS, POPUP_TEMPLATES, POPUP_THEMES, POPUP_TRIGGERS, POPUP_VISITORS } from "../popups-shared";
@@ -88,6 +91,7 @@ Use these tools to report on the store, research products, and build drafts:
 - Performance and orders: get_store_overview, list_orders, get_order. Lists leave out customer names and addresses; get_order shows them for one order.
 - Research: search_meta_ads (UK/EU only — for US ads use another Meta Ad Library source and save what you find), search_cj_products and get_cj_product_costs for supplier costs, then save_research_idea. Before building a product from CJ, call get_cj_product_options and give it every size and colour the merchant sells, each with its own CJ SKU; never save a CJ product as one unconfirmed option. Research done anywhere (web, TikTok, Amazon, other tools) belongs on the board too: save it with save_research_idea and keep it current with update_research_idea.
 - Building: create_store (optionally from a research idea), get_store, edit the document, save_store_draft. Add images with import_file (a link, an uploaded file, or pieces via start_file_upload/upload_file_part). Digital products: create_digital_product_draft, update_digital_product_draft, and import_file for the cover and the PDF/ZIP.
+- Google and Pinterest listings: list_google_details shows what each product is missing and what PodStore can already read from it; search_google_categories finds a category; suggest_google_details fills them in for many products. Use only what the product or its supplier states, and ask the merchant who it's for when nothing says so.
 - Pop-up campaigns (if the Pop-up campaigns app is installed): list_popups, then save_popup_draft from a template (Black Friday, Christmas, sign-up offer, exit offer, flash sale, new arrivals, free shipping, announcement) with dates, storefronts, a discount code and display rules. Drafts only: the owner goes live from the admin.
 - Email campaigns: list_email_campaigns (with digital/physical list and brand sizes), save_email_campaign_draft (subject, body, lists, brands, optional button, up to 3 published products to showcase). Drafts only: the owner sends from the admin.
 
@@ -687,11 +691,87 @@ export function buildMcpServer(
       input: {
         document: z
           .record(z.string(), z.unknown())
-          .describe("The full document from get_store, edited"),
+          .describe("The full document from get_store, edited. To change only the Google details: { id, google }"),
         note: z.string().max(500).optional().describe("For a live store: what you changed and why, in plain words for the merchant"),
       },
     },
     ({ document, note }) => saveStoreDraft(document, storeId, caller.connection.id, note),
+  );
+
+  tool(
+    "read",
+    "list_google_details",
+    {
+      title: "What Google still needs",
+      annotations: read,
+      description:
+        "Each physical product's Google category, who it's for and age group, what Google is still missing in plain words, and the values PodStore can read from the product itself with the words it read them from. Read it before suggest_google_details.",
+      input: { only_missing: z.boolean().optional().describe("Only products with something missing (default true)") },
+    },
+    async ({ only_missing }) => {
+      const rows = (await googleListings(storeId)).filter((row) => only_missing === false || row.problems.length);
+      return {
+        products: rows.map((row) => ({
+          product_id: row.id, name: row.name, store: row.shop, status: row.state, options: row.options, category: row.category, gender: row.gender, age_group: row.ageGroup,
+          missing: row.problems.map((problem) => problem.text),
+          ...(row.suggested ? { podstore_can_fill_in: { ...row.suggested.listing, because: row.suggested.lines.map((line) => `${line.what}: ${line.why}`) } } : {}),
+        })),
+      };
+    },
+  );
+
+  tool(
+    "read",
+    "search_google_categories",
+    {
+      title: "Find a Google category",
+      annotations: read,
+      description: "Searches Google's product category list and returns ids and full paths for suggest_google_details.",
+      input: { query: z.string().min(2).max(80) },
+    },
+    async ({ query }) => ({ categories: searchGoogleCategories(query) }),
+  );
+
+  tool(
+    "build",
+    "suggest_google_details",
+    {
+      title: "Fill in Google details",
+      annotations: write,
+      description:
+        "Sets what Google and Pinterest are told about up to 30 products. Shoppers never see it. Drafts are saved; for live products each one waits for the merchant's approval. Only what the product or its supplier states: never guess who it's for. Fields left out stay as they are.",
+      input: {
+        products: z.array(z.object({
+          product_id: z.string(),
+          category: z.number().int().positive().optional().describe("Google category id from search_google_categories"),
+          gender: z.enum(GENDERS).optional(), age_group: z.enum(AGE_GROUPS).optional(),
+          color_option: z.string().max(30).optional().describe("The option that holds the colour, when it isn't the one named Color"),
+          size_option: z.string().max(30).optional().describe("The option that holds the size, when it isn't the one named Size"),
+          color: z.string().max(100).optional().describe("Only when no option holds the colour"),
+          size: z.string().max(100).optional().describe("Only when no option holds the size"),
+          size_labels: z.record(z.string(), z.string().max(100)).optional().describe('Short labels, for example {"M Recommended 85 105kg":"M"}'),
+        })).min(1).max(30),
+        note: z.string().max(500).optional().describe("For live products: where the details came from, in plain words"),
+      },
+    },
+    async ({ products, note }) => {
+      const results: { product_id: string; done: "saved" | "waiting_for_approval" | "failed"; problem?: string }[] = [];
+      for (let start = 0; start < products.length; start += 3)
+        results.push(...(await Promise.all(products.slice(start, start + 3).map(async (entry) => {
+          try {
+            await requireCatalogFeature((await getCatalogProduct(entry.product_id, storeId))?.storefront_id);
+            const saved = await saveGoogleDetails(entry.product_id, {
+              category: entry.category, gender: entry.gender, ageGroup: entry.age_group, colorOption: entry.color_option, sizeOption: entry.size_option,
+              color: entry.color, size: entry.size, sizes: entry.size_labels,
+            }, storeId, caller.connection.id, note);
+            return { product_id: entry.product_id, done: saved.waitingForApproval ? "waiting_for_approval" as const : "saved" as const };
+          } catch (error) {
+            if (!(error instanceof HttpError)) console.error("Google details not suggested");
+            return { product_id: entry.product_id, done: "failed" as const, problem: error instanceof HttpError ? error.message : "It couldn't be saved. Try again." };
+          }
+        }))));
+      return { results, next: "Live products have NOT changed yet. Tell the merchant they can approve them together under Connections, Assistants." };
+    },
   );
 
   tool(

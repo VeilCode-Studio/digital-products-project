@@ -11,7 +11,7 @@ import { isPlatformAdmin } from "./platform-admin";
 import { STORE_ID } from "./store-config";
 import type { StoreSite } from "./store-site";
 import {
-  issueFix, sameWebsite,
+  awaitingReview, issueFix, sameWebsite,
   type MerchantAccount, type MerchantIssue, type MerchantOverview, type MerchantProduct, type MerchantQuestion, type MerchantStatus, type StatusCounts,
 } from "./google-merchant-shared";
 
@@ -438,7 +438,7 @@ type ApiUpload = {
 };
 const docsLink = (url: string | undefined) => (url && /^https:\/\/(?:[\w-]+\.)*google\.com\//.test(url) ? url : null);
 const SEVERITY: Record<string, MerchantIssue["severity"]> = { DISAPPROVED: "stops", DEMOTED: "limits" };
-const RANK = { stops: 0, limits: 1, note: 2 };
+const RANK = { stops: 0, limits: 1, note: 2, waiting: 3 };
 
 /** One option's state in a place Google shows products, for the United States. */
 function stateIn(product: ApiProduct, context: string): keyof StatusCounts | null {
@@ -489,7 +489,7 @@ export async function merchantStatus(storeId: string, input: Record<string, unkn
     const counted = new Set<string>();
     for (const raw of item.productStatus?.itemLevelIssues ?? []) {
       if (raw.applicableCountries?.length && !raw.applicableCountries.includes("US")) continue;
-      const title = (raw.description || raw.code?.replace(/_/g, " ") || "Google reported a problem").slice(0, 200), severity = SEVERITY[raw.severity ?? ""] ?? "note";
+      const title = (raw.description || raw.code?.replace(/_/g, " ") || "Google reported a problem").slice(0, 200), severity = awaitingReview(raw) ? "waiting" : SEVERITY[raw.severity ?? ""] ?? "note";
       // The same problem comes once per place it's shown; count each option once and keep the worst.
       const same = row.issues.find((entry) => entry.title === title);
       if (same) {
@@ -499,12 +499,14 @@ export async function merchantStatus(storeId: string, input: Record<string, unkn
       counted.add(title);
     }
   }
-  const listed = [...products.values()].filter((row) => row.issues.length || row.disapproved);
+  // New products carry Google's own unfinished review as an "issue". That isn't something to fix.
+  const flagged = [...products.values()].filter((row) => row.issues.length || row.disapproved), onlyWaiting = (row: MerchantProduct) => !row.disapproved && row.issues.every((issue) => issue.severity === "waiting");
+  const listed = flagged.filter((row) => !onlyWaiting(row)), quiet = [...products.values()].filter((row) => row.pending && onlyWaiting(row)).length;
   for (const row of listed) row.issues.sort((a, b) => RANK[a.severity] - RANK[b.severity]);
   listed.sort((a, b) => b.disapproved - a.disapproved || RANK[a.issues[0]?.severity ?? "note"] - RANK[b.issues[0]?.severity ?? "note"] || a.name.localeCompare(b.name));
   const state = upload?.processingState;
   return {
-    listings, ads: ads.approved + ads.pending + ads.disapproved ? ads : null, total: found.length, partial, products: listed.slice(0, 200),
+    listings, ads: ads.approved + ads.pending + ads.disapproved ? ads : null, total: found.length, partial, products: listed.slice(0, 200), waiting: quiet,
     fetch: {
       state: state === "SUCCEEDED" ? "done" : state === "FAILED" ? "failed" : state === "IN_PROGRESS" ? "running" : "none",
       at: upload?.uploadTime ?? null, items: Number(upload?.itemsTotal) || 0,

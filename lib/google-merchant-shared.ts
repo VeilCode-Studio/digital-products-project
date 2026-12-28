@@ -35,13 +35,15 @@ export type MerchantQuestion =
 export type StatusCounts = { approved: number; pending: number; disapproved: number };
 export type MerchantIssue = {
   title: string; detail: string; fix: string | null; docs: string | null;
-  /** stops: Google won't show it; limits: shown less; note: worth fixing. */
-  severity: "stops" | "limits" | "note"; options: number;
+  /** stops: Google won't show it; limits: shown less; note: worth fixing; waiting: only Google's own review. */
+  severity: "stops" | "limits" | "note" | "waiting"; options: number;
 };
 export type MerchantProduct = { id: string | null; name: string; options: number; disapproved: number; pending: number; issues: MerchantIssue[] };
 export type MerchantStatus = {
   listings: StatusCounts; ads: StatusCounts | null; total: number; partial: boolean;
   products: MerchantProduct[];
+  /** Products with nothing wrong that Google simply hasn't finished checking. */
+  waiting: number;
   fetch: { state: "none" | "running" | "failed" | "done"; at: string | null; items: number; problems: { title: string; detail: string; count: number; docs: string | null }[] };
   checkedAt: string;
 };
@@ -52,8 +54,13 @@ export const sameWebsite = (a: string | null | undefined, b: string | null | und
   return !!a && !!b && tidy(a) === tidy(b);
 };
 
+/** Google lists its own unfinished review as a problem ("Pending initial review"). There's nothing to fix. */
+export const awaitingReview = (issue: { code?: string; description?: string }) =>
+  /\b(?:pending|awaiting|under)\s(?:\w+\s){0,3}review\b|\breview\s(?:is\s)?(?:pending|in progress)\b/i.test(`${issue.code ?? ""} | ${issue.description ?? ""}`.replace(/[_-]+/g, " "));
+
 /** What to do in PodStore about a problem Google reports, or null when Google's own words are all there is. */
 export function issueFix(issue: { code?: string; attribute?: string; description?: string }): string | null {
+  if (awaitingReview(issue)) return "Nothing to do yet: Google is still reviewing it.";
   const text = `${issue.code ?? ""} ${issue.attribute ?? ""} ${issue.description ?? ""}`.toLowerCase().replace(/[_-]+/g, " ");
   const has = (...terms: string[]) => terms.some((term) => text.includes(term));
   if (has("age group")) return "Set the age group under Google product details.";

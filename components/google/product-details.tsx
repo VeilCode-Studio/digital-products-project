@@ -14,6 +14,7 @@ import type { GoogleCategory } from "@/lib/google-taxonomy";
 import type { ListingRow } from "@/lib/google-listings";
 import { CategoryName, GoogleCategoryPicker } from "./category-picker";
 import { callMerchant } from "./merchant-admin";
+import { SuggestedDetails } from "./suggested-details";
 
 const ALL = "all", KEEP = "keep", PAGE = 15;
 const STATES = { live: null, draft: "Not live", hidden: "Hidden from search" } as const;
@@ -69,7 +70,8 @@ export function ProductDetails({ rows, onRows }: { rows: ListingRow[] | null; on
     finally { setBusy(false); }
   }
 
-  return (
+  return (<>
+    <SuggestedDetails rows={found} onRows={onRows} />
     <section className="workspace-panel gd">
       <div className="gd-filters">
         <div className="gm-shops" role="group" aria-label="Which products">
@@ -115,5 +117,5 @@ export function ProductDetails({ rows, onRows }: { rows: ListingRow[] | null; on
         </AlertDialogContent>
       </AlertDialog>
     </section>
-  );
+  </>);
 }

@@ -12,6 +12,10 @@ export type SuggestionReview = {
   /** The product was saved after this was suggested, so it can't be approved. */
   outOfDate: boolean;
   lines: SuggestionLine[]; removed: string[]; other: string[];
+  /** What Google would be told, in plain words; empty when that doesn't change. */
+  google: string[];
+  /** Nothing else changes, so shoppers see no difference. */
+  googleOnly: boolean;
   document: Record<string, unknown>;
 };
 /** A suggestion already approved or declined. `by` is the assistant that did it; null when it was the merchant. */

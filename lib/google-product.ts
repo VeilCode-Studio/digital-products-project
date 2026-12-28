@@ -168,9 +168,11 @@ export type GoogleField = "category" | "gender" | "ageGroup" | "color" | "size" 
 export type GoogleProblem = { field: GoogleField; text: string };
 
 /** A value that is only a clothing size, or starts with one: "M", "2XL Recommended 130 145kg". */
-const SIZE_LIKE = /^(?:x{0,5}s|m|x{0,5}l|\d{1,2}xl)(?:$|\s)/i;
+export const SIZE_LIKE = /^(?:x{0,5}s|m|x{0,5}l|\d{1,2}xl)(?:$|\s)/i;
 /** A size with advice mixed in: "M Recommended 85 105kg". */
 export const wordySize = (size: string) => size.length > 20 || /recommend|suggest|\d\s?(?:kg|lbs?|cm)\b/i.test(size);
+/** "M" for "M Recommended 85 105kg"; null when the size is already short or doesn't start with one. */
+export const sizeOfWordy = (size: string) => (wordySize(size) && SIZE_LIKE.test(size) ? size.trim().split(/\s/)[0].toUpperCase() : null);
 const some = (values: string[]) => {
   const list = [...new Set(values)];
   return list.slice(0, 2).map((value) => `“${value}”`).join(" and ") + (list.length > 2 ? ` and ${list.length - 2} more` : "");
