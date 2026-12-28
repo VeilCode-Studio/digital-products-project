@@ -1,17 +1,17 @@
 import type { ChannelKey, TrackedSite } from "./ads-tracking";
 
-// What the Ads tracking list is showing, held in the URL so a page, filter or search can be shared and survives a refresh.
+// What the Channels list is showing, held in the URL so a page, filter or search can be shared and survives a refresh.
 // Client-safe: the server filters with it and the page builds its links with it.
 
-export const TRACKING_KEYS: ChannelKey[] = ["tiktok", "meta", "pinterest", "google"];
-export const CHANNEL_NAMES: Record<ChannelKey, string> = { tiktok: "TikTok pixel", meta: "Meta pixel", pinterest: "Pinterest tag", google: "Google feed" };
+export const TRACKING_KEYS: ChannelKey[] = ["google", "pinterest", "console", "tiktok", "meta"];
+export const CHANNEL_NAMES: Record<ChannelKey, string> = { google: "Google Merchant", pinterest: "Pinterest", console: "Search Console", tiktok: "TikTok pixel", meta: "Meta pixel" };
 export const PAGE_SIZES = [5, 10, 25, 50] as const;
 export const DEFAULT_PAGE_SIZE = 10;
 
 export type TrackingTab = "all" | "storefronts" | "stores";
 export type TrackingQuery = {
   tab: TrackingTab; q: string;
-  platform: "all" | ChannelKey; setup: "all" | "on" | "off"; pub: "all" | "published" | "draft";
+  platform: "all" | ChannelKey; setup: "all" | "on" | "off" | "attention"; pub: "all" | "published" | "draft";
   page: number; size: number;
 };
 type Params = Record<string, string | string[] | undefined>;
@@ -24,7 +24,7 @@ export function parseTrackingQuery(params: Params): TrackingQuery {
     tab: pick(one(params.tab), ["all", "storefronts", "stores"], "all"),
     q: (one(params.q) ?? "").trim().slice(0, 80),
     platform: pick(one(params.platform), ["all", ...TRACKING_KEYS], "all"),
-    setup: pick(one(params.setup), ["all", "on", "off"], "all"),
+    setup: pick(one(params.setup), ["all", "on", "off", "attention"], "all"),
     pub: pick(one(params.pub), ["all", "published", "draft"], "all"),
     page: Number.isFinite(page) && page > 1 ? page : 1,
     size: (PAGE_SIZES as readonly number[]).includes(size) ? size : DEFAULT_PAGE_SIZE,
@@ -47,7 +47,7 @@ export function trackingHref(path: string, query: TrackingQuery) {
 
 export const hasFilters = (query: TrackingQuery) => !!(query.q || query.platform !== "all" || query.setup !== "all" || query.pub !== "all");
 
-const isOn = (state: string) => state === "server" || state === "browser";
+export const isOn = (state: string) => state === "server" || state === "browser";
 
 /**
  * Search matches a name, a product name or an ID (with or without the leading #). A chosen platform keeps the places
@@ -64,8 +64,10 @@ export function filterSites(sites: TrackedSite[], query: TrackingQuery, options:
     if (query.platform !== "all") {
       const cell = site.channels[query.platform];
       if (cell.state === "none") return false;
+      if (query.setup === "attention") return cell.state === "attention";
       return query.setup === "all" || isOn(cell.state) === (query.setup === "on");
     }
+    if (query.setup === "attention") return cells.some((cell) => cell.state === "attention");
     if (query.setup === "on") return cells.length > 0 && cells.every((cell) => isOn(cell.state));
     if (query.setup === "off") return cells.some((cell) => !isOn(cell.state));
     return true;

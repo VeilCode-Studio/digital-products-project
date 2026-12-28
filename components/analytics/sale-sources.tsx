@@ -21,7 +21,7 @@ export function SaleSources({ rows, money }: { rows: SourceRow[]; money: (amount
   return <section className="workspace-panel an-sources">
     <div className="panel-heading">
       <div><h2>Where sales came from</h2><p>Each sale counts once, for the most specific thing that brought the shopper in.</p></div>
-      <Link className="an-sources-link" href="/admin/tracking">Ads tracking <ArrowRight size={14} aria-hidden /></Link>
+      <Link className="an-sources-link" href="/admin/channels">Channels <ArrowRight size={14} aria-hidden /></Link>
     </div>
     {rows.length ? <ol className="an-source-list">{rows.map((row) => {
       const Icon = ICONS[row.key];

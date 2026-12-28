@@ -13,6 +13,7 @@ import { getEnv } from "@/lib/env";
 import { storefrontName } from "@/lib/storefront-seo";
 import { snippet } from "@/lib/seo";
 import { GOOGLE_FILE } from "@/lib/seo-settings";
+import { searchConsoleCode } from "@/lib/search-console";
 import { shopperApps } from "@/lib/workspace-apps";
 import { siteProducts } from "@/lib/site-products";
 import { siteBaseForRequest } from "@/lib/site-domains";
@@ -37,16 +38,17 @@ async function load({ params, searchParams }: Params) {
 export async function generateMetadata(props: Params): Promise<Metadata> {
   const { store } = await load(props);
   if (!store) return { title: "Store not found" };
-  const [canonical, apps, storefrontBrand] = await Promise.all([
+  const [canonical, apps, storefrontBrand, consoleCode] = await Promise.all([
     publicProductUrl({ ...store.product, kind: "physical" }),
     store.product.store_id ? shopperApps(store.product.store_id) : null,
     storefrontName(store.product.store_id, store.product.storefront_id),
+    store.product.store_id && !store.product.storefront_id ? searchConsoleCode(store.product.store_id, store.product.id).catch(() => null) : null,
   ]);
   // The owner's own search settings apply while the workspace has the Search & SEO app.
   const seoApp = apps?.includes("seo");
   const seo = seoApp ? store.page.seo : undefined;
   // A standalone store's Google Search Console tag; storefront products carry their storefront's.
-  const google = seoApp && !store.product.storefront_id && store.page.googleVerification && !GOOGLE_FILE.test(store.page.googleVerification) ? store.page.googleVerification : undefined;
+  const google = [...new Set([seoApp && !store.product.storefront_id ? store.page.googleVerification : null, consoleCode])].filter((code): code is string => !!code && !GOOGLE_FILE.test(code));
   const photo = pagePhotos(store)[0];
   const image = seo?.image ? { url: store.mediaBase + seo.image, alt: store.product.name } : photo ? { url: store.mediaBase + photo.path, alt: photo.alt } : null;
   // A storefront product carries its storefront's name; a standalone store its own brand's.
@@ -60,7 +62,7 @@ export async function generateMetadata(props: Params): Promise<Metadata> {
     openGraph: { type: "website", siteName: brand || undefined, title, description, url: canonical, images: image ? [image] : undefined },
     twitter: { card: image ? "summary_large_image" : "summary", title, description },
     ...(store.product.draft ? { robots: { index: false, follow: false } } : seo?.hidden ? { robots: { index: false, follow: true } } : {}),
-    ...(google ? { verification: { google } } : {}),
+    ...(google.length ? { verification: { google } } : {}),
   };
 }
 

@@ -136,16 +136,19 @@ const hidden = (product: ProductRow) => {
   return page?.seo?.hidden === true;
 };
 
+const feedOn = async (storeId: string, app: FeedApp) => { const apps = await shopperApps(storeId); return apps.includes(app) || (app === "seo" && apps.includes("google_merchant")); };
+
 /**
  * A published storefront's feed. Null when there's no such storefront or its workspace hasn't the app.
  * Pinterest catalogues read the same Google-format RSS file, so /feeds/pinterest/<id>.xml is this feed
  * behind the Pinterest app instead of Search & SEO, and /feeds/google/<id>.xml is it behind the Google
- * Merchant Center app, for the data source PodStore sets up there.
+ * Merchant Center app, for the data source PodStore sets up there. The first Google addresses (/feeds/sites and
+ * /feeds/stores) came with Search & SEO; they answer while either that or Google Merchant Center is installed.
  */
 export async function storefrontFeed(storefrontId: string, app: FeedApp = "seo") {
   const { data: row, error } = await getSupabase().from("storefronts").select("id,store_id").eq("id", storefrontId).is("deleted_at", null).maybeSingle();
   if (error) throw new Error("Could not load the storefront for its feed");
-  if (!row || !(await shopperApps(row.store_id)).includes(app) || !(await storeOnline(row.store_id))) return null;
+  if (!row || !(await feedOn(row.store_id, app)) || !(await storeOnline(row.store_id))) return null;
   const site = await publishedSite(row.store_id, row.id);
   if (!site) return null;
   const { data, error: productError } = await getSupabase().from("products").select(COLUMNS)
@@ -168,7 +171,7 @@ export async function standaloneFeed(productId: string, app: FeedApp = "seo") {
     .eq("id", productId).eq("kind", "physical").eq("status", "published").is("storefront_id", null).is("deleted_at", null).maybeSingle();
   if (error) throw new Error("Could not load the store for its feed");
   const product = data as ProductRow | null;
-  if (!product || !(await shopperApps(product.store_id)).includes(app) || !(await storeOnline(product.store_id))) return null;
+  if (!product || !(await feedOn(product.store_id, app)) || !(await storeOnline(product.store_id))) return null;
   const link = await publicProductUrl({ ...product, kind: "physical" });
   const brand = (() => {
     try {

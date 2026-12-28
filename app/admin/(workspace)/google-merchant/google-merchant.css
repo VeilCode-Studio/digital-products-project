@@ -85,6 +85,15 @@
 .gm-three h4 { margin: 0; font-size: 14px; font-weight: 600; }
 .gm-three h4::before { content: counter(part) ". "; }
 .gm-three p { margin: 0; color: #4b5466; font-size: 13.5px; line-height: 1.55; }
+.gm-singles { display: grid; margin: 0; padding: 0; list-style: none; }
+.gm-singles-panel { scroll-margin-top: 90px; }
+.gm-singles > li { display: grid; gap: 14px; padding: 14px 24px; border-top: 1px solid #e6e9f0; }
+.gm-singles > li > button { display: flex; align-items: baseline; gap: 10px; width: 100%; padding: 4px 0; border: 0; background: none; color: #0f172a; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.gm-singles small { color: #5b6475; font-size: 12.5px; }
+.gm-singles > li > button span { margin-left: auto; color: #3458ee; font-weight: 600; font-size: 13.5px; }
+.gm-byhand { width: 100%; margin-top: 16px; }
+.gm-byhand summary { width: fit-content; color: #3458ee; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.gm-byhand .gm-three { margin-top: 18px; }
 .gm-copy { display: flex; align-items: center; width: 100%; min-width: 0; border: 1px solid #d9dee8; border-radius: 9px; background: #fafbfd; }
 .gm-copy code { flex: 1; min-width: 0; padding: 8px 11px; overflow-x: auto; background: none; color: #0f172a; font-family: ui-monospace, Consolas, monospace; font-size: 12px; white-space: nowrap; }
 .gm-copy button { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border: 0; border-left: 1px solid #d9dee8; border-radius: 0 9px 9px 0; background: #fff; color: #3458ee; cursor: pointer; }

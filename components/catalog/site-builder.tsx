@@ -66,7 +66,7 @@ import { ReadyList } from "@/components/checklist/ready-list";
 import { StoreDetailsForm } from "@/components/store-details/store-details-form";
 import { SavedBlocksProvider } from "./saved-blocks";
 import { PreviewStorefrontButton } from "./storefront-actions";
-import { SearchChecklist, SearchConsoleSetup, SearchSettings, ShoppingFeedSetup } from "@/components/seo/search-settings";
+import { GoogleConnections, SearchChecklist, SearchSettings } from "@/components/seo/search-settings";
 import { seoChecks, storefrontSeoPages, type SeoSettings } from "@/lib/seo-settings";
 
 const STEPS = [
@@ -104,7 +104,6 @@ export function SiteBuilder({
   initial,
   storeId,
   liveUrl,
-  feedUrl,
   pickedTemplate,
   openStep,
   openOffer,
@@ -113,8 +112,6 @@ export function SiteBuilder({
   initial: Awaited<ReturnType<typeof loadSiteEditor>>;
   storeId: string;
   liveUrl?: string;
-  /** The storefront's Google Shopping product feed (lib/google-feed.ts). */
-  feedUrl?: string;
   /** A design chosen in the template library; the studio opens on it, ready to confirm. */
   pickedTemplate?: string;
   /** A step to open on, from a link elsewhere (?step=details). */
@@ -1714,31 +1711,14 @@ export function SiteBuilder({
                       Product pages have their own search settings in each
                       product&apos;s editor, under Search.
                     </p>
-                    <h3 className="seo-section-title">Connect Google Search Console</h3>
-                    <p className="builder-hint">
-                      Free from Google: see which searches bring shoppers to your
-                      store, and ask Google to read new pages sooner.
-                    </p>
-                    <SearchConsoleSetup
-                      address={liveUrl ?? base}
-                      value={site.googleVerification}
-                      onChange={(googleVerification) => change({ googleVerification })}
-                      published={!!published}
-                    />
-                    {feedUrl ? (
-                      <>
-                        <h3 className="seo-section-title">List your products on Google Shopping</h3>
-                        <p className="builder-hint">
-                          Free listings put your products, with photo and price, in Google&apos;s Shopping tab and
-                          image results. Physical products only: Google doesn&apos;t list downloads there.
-                        </p>
-                        <ShoppingFeedSetup address={liveUrl ?? base} feedUrl={feedUrl} published={!!published} />
-                      </>
-                    ) : null}
                   </>
                 ) : (
                   <AppOffer app="seo" />
                 )}
+                {initial.storefrontId && <>
+                  <h3 className="seo-section-title">Connect to Google</h3>
+                  <GoogleConnections place={initial.storefrontId} />
+                </>}
               </>
             )}
             {step === "publish" && (

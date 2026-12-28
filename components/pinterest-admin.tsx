@@ -212,10 +212,11 @@ function OverviewTab({ data, goTo }: { data: Overview; goTo: (tab: Tab) => void 
             {data.storefronts.map((s) => {
               const host = (() => { try { return new URL(s.url).host + new URL(s.url).pathname.replace(/\/$/, ""); } catch { return s.url; } })();
               const claim = websites.find((w) => host.startsWith(w.website.replace(/^https?:\/\//, "").replace(/\/$/, "")));
+              const claimed = s.claimed || claim?.status === "verified";
               const steps = [
                 { done: s.published, label: "Published storefront", hint: "Pinterest only lists published products." },
                 { done: s.published, label: "Catalogue feed ready", hint: "Add its address in Pinterest: Catalogue tab." },
-                { done: !!s.verifyCode, label: claim?.status === "verified" ? "Website claimed and verified" : s.verifyCode ? "Claim code added" : "Claim your website", hint: s.verifyCode && claim?.status !== "verified" ? "Press Verify in Pinterest's Claim website screen." : "Settings tab" },
+                { done: claimed, label: claimed ? "Website claimed" : "Claim your website", hint: "Channels" },
                 { done: !!s.tagId, label: "Pinterest tag", hint: "Settings tab" },
                 { done: !!(s.tagId && s.adAccountId && s.hasConversionToken), label: "Server-side purchases", hint: "Settings tab" },
               ];
@@ -672,7 +673,7 @@ function CatalogueTab({ data, connected }: { data: Overview; connected: boolean 
         <div className="pn-head"><span className="pn-step">Shoppable Pins</span><h2>Your catalogue feed</h2>
           <p className="pn-muted">Each storefront has a feed of its published products: one item per colour and size, with live prices and stock. Pinterest reads it daily and turns each item into a Product Pin.</p></div>
         <ol className="pn-steps">
-          <li>Claim your storefront&apos;s website first (Settings tab).</li>
+          <li>Claim your storefront&apos;s website first, in <Link href="/admin/channels">Channels</Link>.</li>
           <li>In Pinterest, open <a href="https://www.pinterest.com/business/catalogs/" target="_blank" rel="noreferrer">Catalogues <ExternalLink size={12} /></a> and choose <b>Add data source</b>.</li>
           <li>Paste the feed address below, choose <b>XML</b>, your currency and country, and save.</li>
         </ol>
@@ -986,13 +987,12 @@ function SettingsTab({ data, busy, act }: { data: Overview; busy: string | null;
 }
 
 function StorefrontSettings({ s, busy, act }: { s: Overview["storefronts"][number]; busy: string | null; act: (action: string, body?: Record<string, unknown>, key?: string, success?: string) => Promise<boolean> }) {
-  const [verifyCode, setVerifyCode] = useState(s.verifyCode);
   const [saveButton, setSaveButton] = useState(s.saveButton);
   const [tagId, setTagId] = useState(s.tagId);
   const [adAccountId, setAdAccountId] = useState(s.adAccountId);
   const [token, setToken] = useState("");
   const [clearToken, setClearToken] = useState(false);
-  const dirty = verifyCode !== s.verifyCode || saveButton !== s.saveButton || tagId !== s.tagId || adAccountId !== s.adAccountId || !!token || clearToken;
+  const dirty = saveButton !== s.saveButton || tagId !== s.tagId || adAccountId !== s.adAccountId || !!token || clearToken;
   const key = `sf${s.id}`;
   return (
     <section className="workspace-panel">
@@ -1000,8 +1000,8 @@ function StorefrontSettings({ s, busy, act }: { s: Overview["storefronts"][numbe
       <div className="pn-settings">
         <div>
           <h3><BadgeCheck size={15} /> Claim this website</h3>
-          <p className="pn-fine">In Pinterest: Settings › Claimed accounts › Websites › Claim, enter <b>{s.url.replace(/^https:\/\//, "")}</b>, choose <b>Add HTML tag</b> and paste the tag or its code here. Save, then press Verify in Pinterest. A custom domain is the strongest claim; a storefront address on PodStore is claimed as a subpath. A claimed website doesn&apos;t by itself make you a Verified Merchant: Pinterest reviews that separately.</p>
-          <label className="pn-field"><span>Verification code</span><input className="pn-input" value={verifyCode} maxLength={200} placeholder='<meta name="p:domain_verify" content="…"/> or just the code' onChange={(e) => setVerifyCode(e.target.value)} /></label>
+          <p className="pn-fine">{s.claimed ? <>Pinterest confirmed <b>{s.url.replace(/^https?:\/\//, "")}</b> is yours.</> : <>PodStore adds Pinterest&apos;s tag to your storefront; you confirm the claim in Pinterest.</>} A claimed website doesn&apos;t by itself make you a Verified Merchant: Pinterest reviews that separately.</p>
+          <Link className="action-btn is-neutral" href={`/admin/channels?store=${s.id}`}>{s.claimed ? "See it in Channels" : "Claim it in Channels"}</Link>
         </div>
         <div>
           <h3><Pin size={15} /> Save button</h3>
@@ -1023,7 +1023,7 @@ function StorefrontSettings({ s, busy, act }: { s: Overview["storefronts"][numbe
         </div>
       </div>
       <div className="pn-row-actions">
-        <button type="button" className="action-btn is-primary" disabled={!!busy || !dirty} onClick={() => void act("storefront", { storefrontId: s.id, verifyCode, saveButton, tagId, adAccountId, conversionToken: token, clearConversionToken: clearToken }, key, "Saved.").then((ok) => { if (ok) { setToken(""); setClearToken(false); } })}>{busy === key ? <LoaderCircle size={15} className="spin" /> : <Check size={15} />} Save settings</button>
+        <button type="button" className="action-btn is-primary" disabled={!!busy || !dirty} onClick={() => void act("storefront", { storefrontId: s.id, saveButton, tagId, adAccountId, conversionToken: token, clearConversionToken: clearToken }, key, "Saved.").then((ok) => { if (ok) { setToken(""); setClearToken(false); } })}>{busy === key ? <LoaderCircle size={15} className="spin" /> : <Check size={15} />} Save settings</button>
       </div>
     </section>
   );

@@ -89,16 +89,14 @@ export const APPS = {
   seo: {
     name: "Search & SEO",
     category: "Marketing",
-    tagline: "Your own Google titles and descriptions, a checklist of fixes, and Google Search Console connected in minutes.",
+    tagline: "Your own Google titles and descriptions for every page, and a checklist of what to fix.",
     adds: [
       "A Search & sharing step in the storefront studio and a Search tab for each product",
       "Your own search title, description and shared-link photo for every page, with a Google preview",
       "A switch to keep a page out of Google, and a checklist of what to fix",
-      "Step-by-step Google Search Console setup, with a sitemap for each storefront",
-      "A Google Shopping product feed for each storefront and store, for free listings in Merchant Center",
     ],
     setup: { label: "Open Search & sharing in the storefront studio", href: "/admin/site" },
-    stops: "Pages go back to their automatic titles and descriptions, hidden pages can be listed in search again, Google Search Console's verification is no longer shown, and the Google Shopping feeds stop answering.",
+    stops: "Pages go back to their automatic titles and descriptions, hidden pages can be listed in search again, a Search Console code pasted in the studio is no longer shown (one added in Channels stays), and Google Shopping feed addresses copied from the studio stop answering unless Google Merchant Center is installed.",
     keeps: "Every title, description, photo and verification code you wrote is kept for when you install it again. Automatic search data stays on for every store.",
     icon: "search",
     added: "2026-12-05",

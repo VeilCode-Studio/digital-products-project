@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { publicSiteUrl } from "./site-domains";
 import { requestedStorefrontId } from "./storefront-request";
 import { merchantVerifyCode } from "./google-merchant-verify";
+import { searchConsoleCode } from "./search-console";
 import { siteMediaSrc, type StoreSite } from "./store-site";
 import { breadcrumbLd, snippet } from "./seo";
 import { GOOGLE_FILE, type SeoSettings } from "./seo-settings";
@@ -40,10 +41,10 @@ export async function storefrontMetadata(
 ): Promise<Metadata> {
   const base = await storefrontUrl(storeId);
   const canonical = `${base}${page.path}` || base;
-  // Google checks the home page only: Search Console's code, and the one from the Google Merchant Center app.
+  // Google checks the home page only: the codes from the studio, the Google Merchant Center app and Channels.
   const storefrontId = page.path ? null : await requestedStorefrontId();
-  const merchantCode = storefrontId ? await merchantVerifyCode(storeId, storefrontId).catch(() => null) : null;
-  const googleCodes = [...new Set([site.googleVerification, merchantCode])].filter((code): code is string => !!code && !GOOGLE_FILE.test(code));
+  const [merchantCode, consoleCode] = storefrontId ? await Promise.all([merchantVerifyCode(storeId, storefrontId).catch(() => null), searchConsoleCode(storeId, storefrontId).catch(() => null)]) : [null, null];
+  const googleCodes = [...new Set([site.googleVerification, merchantCode, consoleCode])].filter((code): code is string => !!code && !GOOGLE_FILE.test(code));
   const seo = page.seo;
   const title = seo?.title ? { absolute: seo.title } : page.title;
   const description = (seo?.description ?? snippet(page.description || site.description)) || undefined;

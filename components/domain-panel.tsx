@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CopyValue } from "@/components/email-sender-panel";
 import { OWN_SHOP } from "@/lib/email-automations-shared";
+import type { ChannelAlert } from "@/lib/ads-tracking";
 import type { DomainQuote, DomainRow, DomainStage, DomainTarget } from "@/lib/domain-types";
 
 export type DomainPanelMode = "details" | "connect" | "buy" | "help";
@@ -55,7 +56,7 @@ function Health({ label, good, value }: { label: string; good: boolean; value: s
   return <li className={good ? "is-good" : undefined}><span aria-hidden="true">{good ? <Check size={13} strokeWidth={3} /> : <Clock size={13} />}</span>{label}<em>{value}</em></li>;
 }
 
-function Details({ domain, target, now, busy, ready, onCheck }: { domain: DomainRow; target?: DomainTarget; now: number; busy: boolean; ready: boolean; onCheck: () => void }) {
+function Details({ domain, target, alert, now, busy, ready, onCheck }: { alert?: ChannelAlert; domain: DomainRow; target?: DomainTarget; now: number; busy: boolean; ready: boolean; onCheck: () => void }) {
   const id = useId(), stage = domainStage(domain), live = stage === "connected", published = target?.status === "published";
   const [records, setRecords] = useState(!live);
   const sender = domain.storefront_id ?? OWN_SHOP;
@@ -76,6 +77,11 @@ function Details({ domain, target, now, busy, ready, onCheck }: { domain: Domain
         {live ? <a className="button secondary dm-open" href={`https://${domain.hostname}`} target="_blank" rel="noopener noreferrer"><ExternalLink size={17} aria-hidden="true" />Open storefront</a>
           : <button type="button" className="button primary dm-open" disabled={busy || !ready} onClick={onCheck}><RefreshCw className={busy ? "spin" : undefined} size={16} aria-hidden="true" />{busy ? "Checking…" : "Check connection"}</button>}
       </section>
+      {alert && <section className="dm-channels">
+        <h4>Connections to check</h4>
+        <ul>{alert.channels.map((c) => <li key={c.name}><strong>{c.name}</strong><span>{c.next}</span></li>)}</ul>
+        <Link href={`/admin/channels?store=${encodeURIComponent(alert.id)}`}>Open Channels<ChevronRight size={16} aria-hidden="true" /></Link>
+      </section>}
       <section className="dm-records">
         <button type="button" className="dm-line" aria-expanded={records} aria-controls={`${id}-records`} onClick={() => setRecords(!records)}><Layers size={21} strokeWidth={1.7} aria-hidden="true" /><strong>DNS records</strong><ChevronDown size={18} aria-hidden="true" /></button>
         <div id={`${id}-records`} hidden={!records}>
@@ -135,9 +141,9 @@ function Help() {
 const TITLES: Record<DomainPanelMode, string> = { details: "Domain details", connect: "Connect domain", buy: "Buy a domain", help: "Connecting a domain" };
 
 /** Beside the list on a wide screen, over it on a small one. Dialogs opened from it are passed as children, so they stack on top. */
-export function DomainPanel({ mode, open, docked, container, onClose, domain, target, now, busy, ready, onCheck, onRemove, connect, buy, error, onConnectInstead, children }: {
+export function DomainPanel({ mode, open, docked, container, onClose, domain, target, alert, now, busy, ready, onCheck, onRemove, connect, buy, error, onConnectInstead, children }: {
   mode: DomainPanelMode; open: boolean; docked: boolean; container: HTMLDivElement | null; onClose: () => void;
-  domain: DomainRow | null; target?: DomainTarget; now: number; busy: string | null; ready: boolean; onCheck: () => void; onRemove: () => void;
+  domain: DomainRow | null; target?: DomainTarget; alert?: ChannelAlert; now: number; busy: string | null; ready: boolean; onCheck: () => void; onRemove: () => void;
   connect: Omit<Parameters<typeof Connect>[0], "id">; error: string; onConnectInstead: () => void; children?: ReactNode;
   buy: { text: string; onText: (value: string) => void; onSearch: () => void; intro: string; result: ReactNode };
 }) {
@@ -154,7 +160,7 @@ export function DomainPanel({ mode, open, docked, container, onClose, domain, ta
             <DialogPrimitive.Close className="es-icon-button" aria-label="Close"><X size={20} aria-hidden="true" /></DialogPrimitive.Close>
           </header>
           <div className="es-panel-body">
-            {mode === "details" && domain && <Details key={`${domain.id}-${domain.status}`} domain={domain} target={target} now={now} busy={busy === domain.id} ready={ready} onCheck={onCheck} />}
+            {mode === "details" && domain && <Details key={`${domain.id}-${domain.status}`} domain={domain} target={target} alert={alert} now={now} busy={busy === domain.id} ready={ready} onCheck={onCheck} />}
             {mode === "connect" && <Connect id={`${id}-connect`} {...connect} />}
             {mode === "help" && <Help />}
             {mode === "buy" && <div className="es-form">

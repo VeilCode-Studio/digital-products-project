@@ -1,11 +1,11 @@
-/* Ads tracking: compact channel cards, one searchable table with a sticky header, and a side drawer to configure a place. */
+/* Channels: compact channel cards, one searchable table with a sticky header, and a side drawer to configure a place. */
 
 /* Summary cards: 110px, one row of identity and count, the bar, one line of context */
-.admin-shell .trk-channels { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
-.admin-shell .trk-channel { display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; height: 110px; padding: 16px 18px 14px; border: 1px solid var(--ad-edge); border-radius: 12px; background: #fff; }
-.admin-shell .trk-channel header { display: flex; align-items: center; gap: 12px; min-width: 0; }
-.admin-shell .trk-channel-icon { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 10px; background: #f6f7fa; border: 1px solid #eef0f5; }
-.admin-shell .trk-channel h2 { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 620; letter-spacing: -.015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.admin-shell .trk-channels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 18px; }
+.admin-shell .trk-channel { display: flex; flex-direction: column; justify-content: space-between; box-sizing: border-box; height: 110px; padding: 16px 16px 14px; border: 1px solid var(--ad-edge); border-radius: 12px; background: #fff; }
+.admin-shell .trk-channel header { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.admin-shell .trk-channel-icon { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 10px; background: #f6f7fa; border: 1px solid #eef0f5; }
+.admin-shell .trk-channel h2 { flex: 1; min-width: 0; margin: 0; font-size: 14px; font-weight: 620; line-height: 1.2; letter-spacing: -.015em; }
 .admin-shell .trk-channel-count { margin: 0; white-space: nowrap; font-size: 14px; color: var(--ad-soft); }
 .admin-shell .trk-channel-count strong { font-size: 17px; font-weight: 650; letter-spacing: -.02em; color: var(--ad-text); }
 .admin-shell .trk-meter { height: 6px; border-radius: 99px; background: #eceef3; overflow: hidden; }
@@ -13,6 +13,7 @@
 .admin-shell .trk-channel-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; min-height: 16px; font-size: 12.5px; line-height: 1.3; color: var(--ad-soft); }
 .admin-shell .trk-channel-note .is-server { color: #067647; font-weight: 600; }
 .admin-shell .trk-channel-note .is-browser { color: #93610a; font-weight: 600; }
+.admin-shell .trk-channel-note .is-attention { color: #b42318; font-weight: 600; }
 .admin-shell .trk-channel-note a { font-weight: 600; color: var(--ad-cobalt); white-space: nowrap; text-decoration: none; }
 .admin-shell .trk-channel-note a:hover { text-decoration: underline; }
 
@@ -45,7 +46,7 @@
   .admin-shell .trk-scroll { overflow-x: auto; overflow-y: hidden; }
 }
 .admin-shell .trk-scroll[data-pending] { opacity: .55; }
-.admin-shell .trk-table { width: 100%; min-width: 820px; border-collapse: separate; border-spacing: 0; font-size: 14px; }
+.admin-shell .trk-table { width: 100%; min-width: 900px; border-collapse: separate; border-spacing: 0; font-size: 14px; }
 .admin-shell .trk-table thead th { position: sticky; top: 0; z-index: 2; height: 48px; padding: 0 14px; background: #fff; border-bottom: 1px solid var(--ad-edge); font-size: 14px; font-weight: 560; text-align: left; color: var(--ad-soft); white-space: nowrap; }
 @container (width > 950px) {
   .admin-shell .trk-table thead th { top: calc(66px + var(--env-banner, 0px)); }
@@ -54,7 +55,7 @@
 .admin-shell .trk-table tbody tr:hover > td { background: #fafbfd; }
 .admin-shell .trk-table td { height: 64px; padding: 0 14px; border-bottom: 1px solid #eef0f5; vertical-align: middle; font-size: 14px; background: #fff; }
 .admin-shell .trk-table tbody tr:last-child td { border-bottom: 0; }
-.admin-shell .trk-th-site, .admin-shell .trk-td-site { padding-left: 24px !important; min-width: 280px; }
+.admin-shell .trk-th-site, .admin-shell .trk-td-site { padding-left: 24px !important; min-width: 240px; }
 .admin-shell .trk-th-go, .admin-shell .trk-td-go { width: 52px; padding-right: 24px !important; text-align: right; color: #8a93a6; }
 .admin-shell .trk-td-go svg { vertical-align: middle; }
 
@@ -77,6 +78,10 @@
 .admin-shell .trk-status.is-server .trk-dot { background: #12b76a; }
 .admin-shell .trk-status.is-browser { color: #93610a; }
 .admin-shell .trk-status.is-browser .trk-dot { background: #e09a00; }
+.admin-shell .trk-status.is-partial { color: #1650e6; }
+.admin-shell .trk-status.is-partial .trk-dot { background: #2b59ff; }
+.admin-shell .trk-status.is-attention { color: #b42318; }
+.admin-shell .trk-status.is-attention .trk-dot { background: #d92d20; }
 .admin-shell .trk-status.is-off { color: #4b5466; }
 .admin-shell .trk-na { color: #8a93a6; font-weight: 500; }
 
@@ -97,7 +102,10 @@
 .admin-shell .trk-page.is-current { background: var(--ad-cobalt); border-color: var(--ad-cobalt); color: #fff; }
 .admin-shell .trk-gap { padding: 0 4px; color: #8a93a6; }
 
-@media (max-width: 1100px) {
+@media (max-width: 1240px) {
+  .admin-shell .trk-channels { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
   .admin-shell .trk-channels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 720px) {
@@ -124,6 +132,10 @@
 .trk-drawer-head > div { flex: 1; min-width: 0; }
 .trk-drawer-title { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.02em; overflow-wrap: anywhere; }
 .trk-drawer-head p { margin: 2px 0 0; font-size: 13px; color: #6b707b; }
+.trk-drawer-head a { display: inline-flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 13px; font-weight: 560; max-width: 100%; color: #1650e6; text-decoration: none; }
+.trk-drawer-head a span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trk-drawer-head a svg { flex: none; }
+.trk-drawer-head a:hover { text-decoration: underline; }
 .trk-drawer-close { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border: 0; border-radius: 10px; background: transparent; color: #6b707b; cursor: pointer; transition: background .15s ease; }
 .trk-drawer-close:hover { background: #f1f3f7; color: #20232b; }
 .trk-drawer-close:focus-visible { outline: 2px solid #2b59ff; outline-offset: 1px; }
@@ -140,6 +152,50 @@
 .trk-pill { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 999px; background: #f1f3f7; color: #4b5466; font-size: 12px; font-weight: 620; white-space: nowrap; }
 .trk-pill.is-server { background: #e3f6ea; color: #067647; }
 .trk-pill.is-browser { background: #fff3d6; color: #93610a; }
+.trk-pill.is-partial { background: #e8eeff; color: #1650e6; }
+.trk-pill.is-attention { background: #fdeceb; color: #b42318; }
+.trk-sec p.trk-next { color: #20232b; }
+.trk-sec-more { justify-self: start; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: #1650e6; text-decoration: none; cursor: pointer; }
+.trk-sec-more:hover { text-decoration: underline; }
+.trk-steps { display: grid; gap: 12px; min-width: 0; }
+.trk-steps ol { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; font-size: 13.5px; line-height: 1.5; color: #3f4658; }
+.trk-steps li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; }
+.trk-steps li > svg { margin-top: 3px; color: #067647; }
+.trk-steps li > span { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #eef0f5; font-size: 11.5px; font-weight: 650; }
+.trk-steps li > button { grid-column: 2; }
+.trk-steps li > div { display: grid; gap: 7px; min-width: 0; }
+.trk-steps a { color: #1650e6; font-weight: 600; text-decoration: none; }
+.trk-steps a:hover { text-decoration: underline; }
+.trk-steps a svg { display: inline; margin-left: 2px; }
+.trk-step-label { font-size: 12.5px; font-weight: 600; color: #20232b; }
+.trk-copy { display: flex; align-items: center; min-width: 0; border: 1px solid #d9dee8; border-radius: 9px; background: #fafbfd; }
+.trk-copy code { flex: 1; min-width: 0; padding: 7px 10px; overflow: hidden; background: none; font-family: ui-monospace, Consolas, monospace; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; color: #20232b; }
+.trk-copy button { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border: 0; border-left: 1px solid #d9dee8; background: none; color: #1650e6; cursor: pointer; }
+.trk-editor-actions.is-start { align-items: center; justify-content: flex-start; gap: 16px; }
+
+/* A connection that worked and needs another look */
+.admin-shell .trk-alert { display: flex; gap: 12px; margin-bottom: 18px; padding: 16px 18px; border: 1px solid #f6d0cc; border-radius: 12px; background: #fff8f7; color: #20232b; font-size: 14px; line-height: 1.5; }
+.admin-shell .trk-alert > svg { flex: none; margin-top: 2px; color: #d92d20; }
+.admin-shell .trk-alert > div { display: grid; gap: 6px; min-width: 0; }
+.admin-shell .trk-alert ul { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.admin-shell .trk-alert li { display: flex; flex-wrap: wrap; gap: 2px 16px; color: #5a6072; }
+.admin-shell .trk-alert a { font-weight: 600; color: #1650e6; }
+
+/* A workspace with one store sees its channels at once, side by side, instead of a table of one row */
+.admin-shell .trk-one > header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 14px; }
+.admin-shell .trk-one > header h2 { margin: 0; font-size: 18px; font-weight: 650; letter-spacing: -.02em; }
+.admin-shell .trk-one > header a { display: inline-flex; align-items: center; gap: 5px; font-size: 13.5px; color: #1650e6; overflow-wrap: anywhere; }
+.trk-one-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px; }
+.trk-one-grid > .trk-sec { grid-column: span 2; }
+.trk-one-grid > .trk-sec:nth-child(n+4) { grid-column: span 3; }
+@media (max-width: 1240px) {
+  .trk-one-grid > .trk-sec, .trk-one-grid > .trk-sec:nth-child(n+4) { grid-column: span 3; }
+}
+@media (max-width: 760px) {
+  .trk-one-grid > .trk-sec, .trk-one-grid > .trk-sec:nth-child(n+4) { grid-column: 1 / -1; }
+}
+.trk-one-grid .trk-sec { align-content: start; padding: 20px; }
+
 .trk-sec-link { justify-self: start; display: inline-flex; align-items: center; gap: 6px; }
 
 .trk-editor { display: grid; gap: 10px; }

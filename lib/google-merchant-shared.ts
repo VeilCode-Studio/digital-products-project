@@ -20,6 +20,8 @@ export type MerchantOverview = {
   /** Google granted the extra permission that lets PodStore verify a website by itself. */
   autoVerify: boolean;
   storefronts: MerchantStorefront[];
+  /** Single-product stores: PodStore has a feed for each, which the merchant adds in Merchant Center themselves. */
+  stores: { id: string; name: string; url: string; published: boolean; feedUrl: string }[];
   /** Shows PodStore's one-time registration with Google; only the platform owner ever gets true. */
   platformOwner: boolean;
 };

@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { canPreview, DomainPanel, DomainSearchResult, DomainStatus, domainStage, STAGE_LABELS, targetPart, type DomainPanelMode } from "@/components/domain-panel";
 import { DomainPurchaseDialog } from "@/components/domain-purchase-dialog";
 import { DomainRegistrationDialog } from "@/components/domain-registration-dialog";
+import type { ChannelAlert } from "@/lib/ads-tracking";
 import type { DomainQuote, DomainRow, DomainStage, DomainTarget } from "@/lib/domain-types";
 
 type Tab = "all" | "attention" | "connected";
@@ -42,9 +43,9 @@ function Filter({ label, value, items, onChange }: { label: string; value: strin
 }
 
 /** /admin/domains: every storefront address in the workspace, with a panel to connect, check and remove them. */
-export function DomainsView({ domains: saved, products: targets, ready, purchasePreview, selectedProduct, paymentTest = false, connectionNotice, purchaseMode = null, now: loadedAt, notice }: {
+export function DomainsView({ domains: saved, products: targets, ready, purchasePreview, selectedProduct, paymentTest = false, connectionNotice, purchaseMode = null, now: loadedAt, notice, alerts = [] }: {
   domains: DomainRow[]; products: DomainTarget[]; ready: boolean; purchasePreview: boolean; selectedProduct?: string; paymentTest?: boolean;
-  connectionNotice?: string; purchaseMode?: "sandbox" | "live" | null; now: number; notice?: ReactNode;
+  connectionNotice?: string; purchaseMode?: "sandbox" | "live" | null; now: number; notice?: ReactNode; alerts?: ChannelAlert[];
 }) {
   const router = useRouter(), [dock, setDock] = useState<HTMLDivElement | null>(null);
   const docked = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches, () => true);
@@ -131,6 +132,7 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
         </header>
         {!ready && connectionNotice && <p className="es-banner" role="status"><Info size={18} aria-hidden="true" />{connectionNotice}</p>}
         {notice && <div className="dm-notice">{notice}</div>}
+        {alerts.length > 0 && <p className="es-banner" role="status"><Info size={18} aria-hidden="true" /><span>{alerts.length === 1 ? <><strong>{alerts[0].name}</strong>: {alerts[0].channels.map((c) => c.name).join(", ")} {alerts[0].channels.length === 1 ? "needs" : "need"} attention. </> : <>{alerts.length} stores have connections that need attention. </>}<Link href={alerts.length === 1 ? `/admin/channels?store=${encodeURIComponent(alerts[0].id)}` : "/admin/channels?setup=attention"}>Open Channels</Link></span></p>}
 
         <div className="es-tabs" role="group" aria-label="Show domains">
           {TABS.map((t) => <button key={t.key} type="button" className={`is-${t.key}`} aria-pressed={tab === t.key} onClick={() => { setTab(t.key); setWantedPage(1); }}>{t.label}<span>{counts[t.key]}</span></button>)}
@@ -174,7 +176,7 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
       </div>
 
       <div className="es-dock" ref={setDock}>
-        <DomainPanel mode={panel.mode} open={panel.open} docked={docked} container={dock} onClose={close} domain={active} target={active ? find(active) : undefined} now={now} busy={busy} ready={ready}
+        <DomainPanel mode={panel.mode} open={panel.open} docked={docked} container={dock} onClose={close} domain={active} target={active ? find(active) : undefined} alert={active ? alerts.find((a) => a.id === (active.product_id ?? active.storefront_id)) : undefined} now={now} busy={busy} ready={ready}
           onCheck={() => { if (active) check(active); }} onRemove={() => { setError(""); setRemoving(true); }} error={review || removing ? "" : error} onConnectInstead={() => show("connect")}
           connect={{ free, targetId, onTarget: setChosen, hostname, onHostname: setHostname, notice: ready ? null : connectionNotice ?? "Domain connections need service configuration before a domain can be added.", onSubmit: connect }}
           buy={{ text: search, onText: (value) => { setSearch(value); setQuote(null); }, intro,

@@ -176,7 +176,7 @@ function settleSuggested(draft: Draft, baseline: Draft): Draft {
   return { ...draft, status: baseline.status, profiles: baseline.profiles, variants: draft.variants.map((variant) => ({ ...variant, stockSeen: seen.get(variant.id) ?? null })) };
 }
 
-export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, feedUrl }: {
+export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
   data: StoreEditorData;
   /** A change an assistant suggested to this live product, waiting for the owner. */
   suggestion?: SuggestionReview | null;
@@ -184,8 +184,6 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
   apps?: readonly AppKey[] | null;
   /** The store's public address when it loaded: its custom domain, or its page on the platform. */
   liveUrl?: string;
-  /** A single-product store's Google Shopping feed (lib/google-feed.ts). */
-  feedUrl?: string;
 }) {
   const productId = data.product.id;
   // The workspace whose folder the store's media sits in: checks against any other would refuse every file.
@@ -829,18 +827,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
                 url={livePath}
                 apps={apps}
                 // Storefront products are connected to Google with their storefront, in the studio.
-                searchConsole={
-                  !data.product.storefrontId && liveUrl
-                    ? {
-                        address:
-                          new URL(liveUrl).pathname === "/"
-                            ? liveUrl
-                            : new URL(livePath, liveUrl).toString(),
-                        published,
-                        feedUrl,
-                      }
-                    : undefined
-                }
+                place={data.product.storefrontId ? undefined : data.product.id}
               />
               <GoogleListingPanel draft={draft} update={update} />
             </>)}

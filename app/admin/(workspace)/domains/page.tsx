@@ -17,6 +17,7 @@ import { cookies } from "next/headers";
 import { DomainPaymentResult } from "@/components/domain-payment-result";
 import { HttpError } from "@/lib/http";
 import type { DomainTestPayment } from "@/lib/domain-types";
+import { adsTracking, channelAlerts } from "@/lib/ads-tracking";
 import { DomainsView } from "@/components/domains-view";
 import { DomainRegistrationResult } from "@/components/domain-registration-result";
 import {
@@ -94,9 +95,14 @@ export default async function DomainsPage({
           : "Payment status is unavailable. Check again shortly.";
     }
   }
-  const [products, service] = await Promise.all([
+  const [products, service, alerts] = await Promise.all([
     listProducts(false, undefined, storeId),
     domainServiceState(),
+    // What a new address leaves to do elsewhere: Google, Pinterest or Search Console claimed at the old one.
+    adsTracking(storeId).then(({ sites }) => channelAlerts(sites), (error: unknown) => {
+      console.error("Channels unavailable", error instanceof Error ? error.message.slice(0, 200) : "");
+      return [];
+    }),
   ]);
   let domains: DomainRow[] = [];
   let unavailable = false;
@@ -174,6 +180,7 @@ export default async function DomainsPage({
         ]}
         ready={!unavailable && domainsEnabled() && service.ready}
         connectionNotice={service.message}
+        alerts={alerts}
         purchasePreview={shopping && domainPurchasePreview()}
         selectedProduct={query.product}
         paymentTest={paymentTest}

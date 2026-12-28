@@ -35,7 +35,7 @@ export default async function GoogleMerchantPage({ searchParams }: { searchParam
   const chosen = listings?.find((row) => row.id === params.product);
   return <><NavSection href="/admin/google-merchant" />
     {heading}
-    {overview ? <GoogleMerchantAdmin initial={overview} initialListings={listings} notice={notice} find={chosen?.name} initialTab={params.tab === "products" ? "products" : "connection"} />
+    {overview ? <GoogleMerchantAdmin initial={overview} initialListings={listings} notice={notice} shop={typeof params.shop === "string" ? params.shop : undefined} find={chosen?.name} initialTab={params.tab === "products" ? "products" : "connection"} />
       : <section className="workspace-panel workspace-error" role="alert"><span className="eyebrow">TRY AGAIN SHORTLY</span><h1>Google Merchant Center couldn&apos;t load.</h1><p>Reload the page in a moment.</p></section>}
   </>;
 }

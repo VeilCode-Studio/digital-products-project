@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Channels", area: "Grow", added: "2026-12-28", href: "/admin/channels",
+    summary: "One place shows what each store is connected to: Google Merchant, Pinterest, Search Console, TikTok pixel and Meta pixel, each with its status and next step. It replaces Ads tracking. PodStore adds the verification tags for Google and Pinterest itself, and they go live without publishing again. When a store moves to a new domain, Channels and Domains show which connections need another look. The Google product feed is now set up only in Google Merchant; feed addresses you already use keep working." },
   { name: "Links that keep shoppers", area: "Grow", added: "2026-12-28", href: "/admin/links",
     summary: "Short links open a storefront, a collection or a product. Short links, affiliate links and Copy link use the store's own web address when it's connected, where any word is free to use. A paused link, or one mistyped on the store's address, opens that store. On PodStore's address a mistyped link shows a plain Link not found page. Sales made through a storefront's bag are now credited to the short link that brought the shopper." },
   { name: "One checklist for each store", area: "Setup", added: "2026-12-28", href: "/admin/setup",

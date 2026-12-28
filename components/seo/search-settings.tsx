@@ -1,7 +1,8 @@
 "use client";
-import { useId, useState, useSyncExternalStore, type ReactNode } from "react";
-import { ArrowUpRight, Check, CircleAlert, Copy, Lightbulb, Search } from "lucide-react";
-import { GOOGLE_FILE, parseGoogleVerification, SEO_LENGTH, SeoSettingsError, type SeoIssue, type SeoSettings } from "@/lib/seo-settings";
+import Link from "next/link";
+import { useId, useSyncExternalStore, type ReactNode } from "react";
+import { ArrowRight, CircleAlert, Lightbulb, Search } from "lucide-react";
+import { SEO_LENGTH, type SeoIssue, type SeoSettings } from "@/lib/seo-settings";
 import "./search-settings.css";
 
 // How one page appears on Google and when its link is shared, and the owner's own words for it.
@@ -135,148 +136,24 @@ export function SearchChecklist({ issues, onOpen }: { issues: SeoIssue[]; onOpen
   );
 }
 
-function CopyText({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
-  return (
-    <span className="seo-copy">
-      <code>{text}</code>
-      <button
-        type="button"
-        aria-label={`Copy ${text}`}
-        onClick={() => {
-          void navigator.clipboard?.writeText(text).then(() => {
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1600);
-          });
-        }}
-      >
-        {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}
-        {copied ? "Copied" : "Copy"}
-      </button>
-    </span>
-  );
-}
-
 /**
- * Connecting a store's address to Google Search Console: which address to add, where to paste
- * Google's verification code, and the sitemap to submit afterwards.
+ * Where a store is connected to Google. Search Console and the Google Shopping feed each have one home, in Channels
+ * and Google Merchant; the editors point there. A code pasted in an editor earlier stays saved and keeps working.
  */
-export function SearchConsoleSetup({ address, value, onChange, published, what = "storefront" }: {
-  /** The public address: a custom domain, or the /sites/<id> or /s/<slug> address. */
-  address: string;
-  value: string | undefined;
-  onChange: (next: string | undefined) => void;
-  published: boolean;
-  /** What is being connected, in the steps' wording. */
-  what?: "storefront" | "store";
-}) {
-  const id = useId();
-  const [text, setText] = useState(value ?? "");
-  const [problem, setProblem] = useState("");
-  const base = address.replace(/\/$/, "");
-  // A whole domain can use Google's HTML tag; an address with a path redirects, so it uses the HTML file.
-  const ownDomain = /^https?:\/\/[^/]+$/.test(base);
-  const property = `${base}/`;
-  const saved = value ? (GOOGLE_FILE.test(value) ? `HTML file ${value}` : "HTML tag") : "";
+export function GoogleConnections({ place }: { place: string }) {
+  const id = encodeURIComponent(place);
   return (
-    <div className="seo-console">
-      <ol>
-        <li>
-          <span>
-            Open{" "}
-            <a href="https://search.google.com/search-console/welcome" target="_blank" rel="noreferrer">
-              Google Search Console <ArrowUpRight size={13} aria-hidden />
-            </a>{" "}
-            and add a <strong>URL prefix</strong> property for your store&apos;s address:
-          </span>
-          <CopyText text={property} />
-          {ownDomain && <small>Prefer a Domain property? Add the TXT record Google gives you at your domain provider instead; nothing is needed here.</small>}
-        </li>
-        <li>
-          <span>
-            Under <strong>Other verification methods</strong>, choose{" "}
-            {ownDomain ? <><strong>HTML tag</strong> or <strong>HTML file</strong></> : <strong>HTML file</strong>}
-            {ownDomain ? ", copy the tag or the file's name" : " and copy the file's name (no need to download it)"}, and paste it here:
-          </span>
-          <input
-            id={`${id}-code`}
-            aria-label="Google verification code"
-            value={text}
-            placeholder={ownDomain ? '<meta name="google-site-verification" content="…" />' : "google1a2b3c4d5e6f7a8b.html"}
-            onChange={(event) => {
-              setText(event.target.value);
-              try {
-                const parsed = parseGoogleVerification(event.target.value);
-                setProblem("");
-                onChange(parsed || undefined);
-              } catch (error) {
-                setProblem(error instanceof SeoSettingsError ? error.message : "Check the code and try again.");
-              }
-            }}
-          />
-          {problem ? <small className="seo-error" role="alert">{problem}</small> : saved && <small className="seo-ok"><Check size={13} aria-hidden /> {saved} added.</small>}
-        </li>
-        <li>
-          <span>
-            {published ? "Publish" : `Publish your ${what}`} so the change goes live, then press <strong>Verify</strong> in Search Console.
-          </span>
-        </li>
-        <li>
-          <span>Once verified, open <strong>Sitemaps</strong> in Search Console and submit:</span>
-          <CopyText text={`${base}/sitemap.xml`} />
-          <small>{what === "storefront" ? "It lists every page and product of this storefront, and updates itself as you add more." : "It lists your store's page and keeps itself up to date."}</small>
-        </li>
-      </ol>
-    </div>
-  );
-}
-
-/**
- * Listing the products on Google Shopping: the store's product feed (lib/google-feed.ts) for Google
- * Merchant Center, which fetches it daily. Free listings need no ads account.
- */
-export function ShoppingFeedSetup({ address, feedUrl, published, what = "storefront" }: {
-  /** The public address the owner claims in Merchant Center: a custom domain, or the /sites/<id> or /s/<slug> address. */
-  address: string;
-  feedUrl: string;
-  published: boolean;
-  what?: "storefront" | "store";
-}) {
-  const base = address.replace(/\/$/, "");
-  return (
-    <div className="seo-console">
-      <ol>
-        <li>
-          <span>
-            Open{" "}
-            <a href="https://merchants.google.com/" target="_blank" rel="noreferrer">
-              Google Merchant Center <ArrowUpRight size={13} aria-hidden />
-            </a>{" "}
-            and add your {what}&apos;s address as your website:
-          </span>
-          <CopyText text={`${base}/`} />
-          <small>If Search Console already verified this address with the same Google account, Merchant Center accepts it straight away.</small>
-        </li>
-        <li>
-          <span>
-            Under <strong>Products</strong>, choose <strong>Add products from a file</strong>, then{" "}
-            <strong>Add a link to your file</strong>, and paste:
-          </span>
-          <CopyText text={feedUrl} />
-          <small>
-            {published ? "It" : `Once your ${what} is published, it`} lists every product option with its price, sale price,
-            photos and US shipping, and keeps itself up to date. Ask Google to fetch it daily. If your supplier prices US
-            delivery live, it sends the shipping cost saved for each option in Margins, which CJ and Printful products
-            refresh every day. Options without one need US shipping set in Merchant Center.
-          </small>
-        </li>
-        <li>
-          <span>
-            Turn on <strong>free listings</strong> when Merchant Center offers them. Google reviews new products
-            before they show, which usually takes a few days.
-          </span>
-        </li>
-      </ol>
+    <div className="seo-google">
+      <Link href={`/admin/channels?store=${id}`}>
+        <strong>Google Search Console</strong>
+        <span>See which searches bring shoppers to your store. PodStore adds Google&apos;s tag for you.</span>
+        <em>Open Channels <ArrowRight size={14} aria-hidden /></em>
+      </Link>
+      <Link href={`/admin/google-merchant?shop=${id}`}>
+        <strong>Google Shopping</strong>
+        <span>List your products on Google for free, with their photo and price. Downloads aren&apos;t listed there.</span>
+        <em>Open Google Merchant <ArrowRight size={14} aria-hidden /></em>
+      </Link>
     </div>
   );
 }

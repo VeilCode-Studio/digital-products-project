@@ -1,6 +1,6 @@
 "use client";
 // The Connect links are plain <a>: connecting must be a full page load, because the route redirects to Google.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { ArrowUpRight, Check, CircleAlert, Clock, Copy, LoaderCircle, Plug, RefreshCw, Store, Unplug } from "lucide-react";
@@ -37,10 +37,12 @@ function CopyBox({ text, label }: { text: string; label: string }) {
 
 type Dialog = { title: string; text: string; confirm: string; option?: string; danger?: boolean; run: (option: boolean) => void };
 
-export function GoogleMerchantAdmin({ initial, initialListings, notice, initialTab, find }: {
+export function GoogleMerchantAdmin({ initial, initialListings, notice, initialTab, find, shop }: {
   initial: MerchantOverview; initialListings: ListingRow[] | null; notice: { ok: boolean; message: string } | null; initialTab: "connection" | "products";
   /** A product to show first, chosen elsewhere (?product=). */
   find?: string;
+  /** A storefront or single-product store to show first (?shop=). */
+  shop?: string;
 }) {
   const [data, setData] = useState(initial);
   const [listings, setListings] = useState(initialListings);
@@ -48,7 +50,7 @@ export function GoogleMerchantAdmin({ initial, initialListings, notice, initialT
   const [busy, setBusy] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [option, setOption] = useState(false);
-  const [chosen, setChosen] = useState(data.storefronts[0]?.id ?? "");
+  const [chosen, setChosen] = useState(data.storefronts.find((entry) => entry.id === shop)?.id ?? data.storefronts[0]?.id ?? "");
   const connection = data.connection, live = connection?.status === "connected";
   const front = data.storefronts.find((entry) => entry.id === chosen) ?? data.storefronts[0];
   const attention = listings?.filter((row) => row.state === "live" && row.problems.length).length ?? 0;
@@ -136,7 +138,7 @@ export function GoogleMerchantAdmin({ initial, initialListings, notice, initialT
       </nav>
 
       {tab === "products" ? <ProductDetails find={find} rows={listings} onRows={setListings} />
-        : !front ? <section className="workspace-panel gm-empty"><h2>Create a storefront first</h2><p>Merchant Center lists the products of a storefront.</p><Link className="action-btn is-primary" href="/admin/site">Open Storefronts</Link></section>
+        : !front ? !data.stores.length && <section className="workspace-panel gm-empty"><h2>Create a storefront first</h2><p>Merchant Center lists the products of a storefront.</p><Link className="action-btn is-primary" href="/admin/site">Open Storefronts</Link></section>
           : <>
             {data.storefronts.length > 1 && <div className="gm-shops" role="group" aria-label="Storefront">
               {data.storefronts.map((entry) => <button key={entry.id} type="button" aria-pressed={entry.id === front.id} onClick={() => setChosen(entry.id)}>{entry.name}{entry.dataSource && <Check size={14} aria-label="set up" />}</button>)}
@@ -144,6 +146,7 @@ export function GoogleMerchantAdmin({ initial, initialListings, notice, initialT
             <StorefrontCard key={front.id} front={front} live={live} connected={!!connection} autoVerify={data.autoVerify} busy={busy} act={act} failed={failed} ask={ask} goToProducts={() => setTab("products")} missing={listings?.filter((row) => row.shopId === front.id && row.state === "live" && row.problems.length).length ?? 0} />
           </>}
 
+      {tab === "connection" && data.stores.length > 0 && <SingleStores stores={data.stores} first={shop} />}
       {data.platformOwner && live && tab === "connection" && <Registration ask={ask} />}
 
       <AlertDialog open={!!dialog} onOpenChange={(open) => { if (!open) setDialog(null); }}>
@@ -157,6 +160,34 @@ export function GoogleMerchantAdmin({ initial, initialListings, notice, initialT
         </AlertDialogContent>}
       </AlertDialog>
     </div>
+  );
+}
+
+/** Adding a feed in Merchant Center by hand: for single-product stores, and for anyone who'd rather not connect Google. */
+function FeedByHand({ id, url, feedUrl, published }: { id: string; url: string; feedUrl: string; published: boolean }) {
+  return (
+    <ol className="gm-three">
+      <li><h4>Add your website</h4><p>In <Out href="https://merchants.google.com/">Merchant Center</Out>, add this address, then verify and claim it. If Google gives you a tag, paste it in <Link href={`/admin/channels?store=${id}`}>Channels</Link>, under Search Console.</p><CopyBox text={`${url}/`} label="your store's address" /></li>
+      <li><h4>Add the product feed</h4><p>Under <strong>Products</strong>, choose <strong>Add products from a file</strong>, then <strong>Add a link to your file</strong>.</p><CopyBox text={feedUrl} label="the feed address" /></li>
+      <li><h4>Turn on free listings</h4><p>{published ? "" : "Publish the store first, so the feed has something in it. "}Ask Google to fetch the file daily. Reviews of new products usually take a few days.</p></li>
+    </ol>
+  );
+}
+
+function SingleStores({ stores, first }: { stores: MerchantOverview["stores"]; first?: string }) {
+  const [open, setOpen] = useState(stores.find((store) => store.id === first)?.id ?? (stores.length === 1 ? stores[0].id : ""));
+  const panel = useRef<HTMLElement>(null), asked = !!first && open === first;
+  // Arriving for one of these, its steps are what the merchant came for, below the storefronts.
+  const arrived = useRef(asked);
+  useEffect(() => { if (arrived.current) panel.current?.scrollIntoView({ block: "start" }); }, []);
+  return (
+    <section ref={panel} className="workspace-panel gm-card gm-singles-panel">
+      <header><div><h2>Single-product stores</h2><p className="gm-fine">Each has a product feed of its own, kept up to date by PodStore. You add it in Merchant Center yourself.</p></div></header>
+      <ul className="gm-singles">{stores.map((store) => <li key={store.id}>
+        <button type="button" aria-expanded={open === store.id} onClick={() => setOpen(open === store.id ? "" : store.id)}><strong>{store.name}</strong><small>{store.published ? "Live" : "Draft"}</small><span>{open === store.id ? "Hide steps" : "Add its feed"}</span></button>
+        {open === store.id && <FeedByHand id={store.id} url={store.url} feedUrl={store.feedUrl} published={store.published} />}
+      </li>)}</ul>
+    </section>
   );
 }
 
@@ -196,7 +227,8 @@ function StorefrontCard({ front, live, connected, autoVerify, busy, act, failed,
         ))}
       </ol>
       <div className="gm-body">
-        {!live ? <div className="gm-lead"><h3>{connected ? "Reconnect Google to carry on" : "Connect Google to start"}</h3><p>{connected ? "Everything you set up is still here." : "You sign in on Google's own page and choose what to allow. PodStore asks to manage your Merchant Center products and to verify your website."}</p><a className="action-btn is-primary" href={CONNECT}><Plug aria-hidden />{connected ? "Reconnect" : "Connect Google"}</a></div>
+        {!live ? <div className="gm-lead"><h3>{connected ? "Reconnect Google to carry on" : "Connect Google to start"}</h3><p>{connected ? "Everything you set up is still here." : "You sign in on Google's own page and choose what to allow. PodStore asks to manage your Merchant Center products and to verify your website."}</p><a className="action-btn is-primary" href={CONNECT}><Plug aria-hidden />{connected ? "Reconnect" : "Connect Google"}</a>
+          {!connected && <details className="gm-byhand"><summary>Rather not connect? Add the feed yourself</summary><FeedByHand id={front.id} url={front.url} feedUrl={front.feedUrl} published={front.published} /></details>}</div>
           : step === 0 ? <AccountStep front={front} busy={busy} go={go} failed={failed} />
             : step === 1 ? <WebsiteStep front={front} autoVerify={autoVerify} busy={busy} go={go} />
               : step === 2 ? <ProductsStep front={front} busy={busy} go={go} missing={missing} goToProducts={goToProducts} />

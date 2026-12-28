@@ -147,9 +147,9 @@ export async function launchSteps(facts: LaunchFacts, product: Pick<CatalogProdu
       const row = listings.find((entry) => entry.id === id), details = { label: "Fill in the details", href: `/admin/google-merchant?tab=products&product=${param}` };
       if (row?.state === "hidden") return { key: "google", status: "fix", text: "This product is hidden from search engines.", action: { label: "Change it", href: `/admin/products/${param}#search` } };
       if (row?.problems.length) return { key: "google", status: "fix", text: `Google needs ${row.problems.length === 1 ? "one more thing" : `${row.problems.length} more things`}. ${row.problems[0].text}`, action: details };
-      if (!front) return { key: "google", status: "todo", text: "Its details are ready. Add its product feed to Google Merchant Center.", action: { label: "Get the feed address", href: `/admin/products/${param}#search` } };
-      if (connection?.status !== "connected") return { key: "google", status: "fix", text: connection ? "Google needs connecting again." : "Its details are ready. Connect Google to list it.", action: { label: "Connect Google", href: "/admin/google-merchant" } };
-      if (!shops.find((shop) => shop.storefront_id === front.id)?.data_source) return { key: "google", status: "fix", text: "Its details are ready. Finish connecting this storefront to Google.", action: { label: "Finish setup", href: "/admin/google-merchant" } };
+      if (!front) return { key: "google", status: "todo", text: "Its details are ready. Add its product feed to Google Merchant Center.", action: { label: "Get the feed address", href: `/admin/google-merchant?shop=${param}` } };
+      if (connection?.status !== "connected") return { key: "google", status: "fix", text: connection ? "Google needs connecting again." : "Its details are ready. Connect Google to list it.", action: { label: "Connect Google", href: `/admin/google-merchant?shop=${front.id}` } };
+      if (!shops.find((shop) => shop.storefront_id === front.id)?.data_source) return { key: "google", status: "fix", text: "Its details are ready. Finish connecting this storefront to Google.", action: { label: "Finish setup", href: `/admin/google-merchant?shop=${front.id}` } };
       // In the feed isn't the same as approved: Google decides that, and its answer is on that page.
       return { key: "google", status: "done", text: "In the list Google reads every day.", action: { label: "See what Google says", href: "/admin/google-merchant" } };
     }),

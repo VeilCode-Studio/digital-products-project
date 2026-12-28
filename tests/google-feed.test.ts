@@ -21,6 +21,12 @@ describe("Google Shopping feeds", () => {
     expect(response.headers.get("x-robots-tag")).toBe("noindex");
   });
 
+  it("keep answering at the first address with Google Merchant instead of Search & SEO", async () => {
+    seedPhysicalStore();
+    expect((await ask(storeFeed, "glow-lamp.xml")).status).toBe(404);
+    state.workspace_apps.push({ store_id: STORE_ID, app_key: "google_merchant" });
+    expect((await ask(storeFeed, "glow-lamp.xml")).status).toBe(200);
+  });
   it("serve a single-product store to Pinterest only with the Pinterest app", async () => {
     seedPhysicalStore();
     state.workspace_apps.push({ store_id: STORE_ID, app_key: "seo" });

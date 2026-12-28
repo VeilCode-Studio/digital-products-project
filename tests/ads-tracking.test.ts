@@ -25,11 +25,12 @@ describe("ads tracking across storefronts and stores", () => {
     expect(channels.find((c) => c.key === "meta")).toMatchObject({ on: 0, of: 2 });
   });
 
-  it("offers the Google feed once Search & SEO is installed and the store is published", async () => {
+  it("sends a single-product store to Google Merchant for its feed, the one place it's set up", async () => {
     seedPhysicalStore({ status: "published" });
-    state.workspace_apps.push({ store_id: STORE_ID, app_key: "seo" });
-    const { sites } = await adsTracking(STORE_ID);
-    expect(sites[0].channels.google).toMatchObject({ state: "server", href: "/feeds/stores/glow-lamp.xml", external: true });
+    const href = "/admin/google-merchant?shop=glow-lamp";
+    expect((await adsTracking(STORE_ID)).sites[0].channels.google).toMatchObject({ state: "off", href });
+    state.workspace_apps.push({ store_id: STORE_ID, app_key: "google_merchant" });
+    expect((await adsTracking(STORE_ID)).sites[0].channels.google).toMatchObject({ state: "partial", label: "Feed ready", href });
   });
 
   it("saves, validates and clears a storefront's pixels, only in its own workspace", async () => {

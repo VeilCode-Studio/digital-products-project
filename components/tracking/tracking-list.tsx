@@ -33,12 +33,12 @@ function pageNumbers(page: number, pages: number): (number | "gap-a" | "gap-b")[
   return out;
 }
 
-/** Ads tracking's table: search, tabs and filters in the URL, one page of rows, and a drawer to edit a place's tracking. */
-export function TrackingList({ data, query }: { data: TrackingListData; query: TrackingQuery }) {
+/** Channels' table: search, tabs and filters in the URL, one page of rows, and a drawer with every channel for one store. `asked` opens its drawer. */
+export function TrackingList({ data, query, asked }: { data: TrackingListData; query: TrackingQuery; asked: TrackedSite | null }) {
   const router = useRouter(), path = usePathname();
   const [pending, startTransition] = useTransition();
   const [text, setText] = useState(query.q), [seenQ, setSeenQ] = useState(query.q);
-  const [drawer, setDrawer] = useState<{ id: string; channel: ChannelKey | null; open: boolean }>({ id: "", channel: null, open: false });
+  const [drawer, setDrawer] = useState<{ id: string; channel: ChannelKey | null; open: boolean }>({ id: asked?.id ?? "", channel: null, open: !!asked });
   // Back, forward and "Clear filters" change the URL from outside; the box follows without fighting what's being typed.
   if (query.q !== seenQ) { setSeenQ(query.q); if (query.q !== text.trim()) setText(query.q); }
 
@@ -56,14 +56,14 @@ export function TrackingList({ data, query }: { data: TrackingListData; query: T
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [text]);
 
-  const site = data.rows.find((row) => row.id === drawer.id) ?? null;
+  const site = data.rows.find((row) => row.id === drawer.id) ?? (asked?.id === drawer.id ? asked : null);
   const open = (row: TrackedSite, channel: ChannelKey | null) => setDrawer({ id: row.id, channel, open: true });
   const from = data.total ? (data.page - 1) * data.size + 1 : 0, to = Math.min(data.page * data.size, data.total);
   const filtered = hasFilters(query);
 
   return <section className="workspace-panel trk-panel" aria-labelledby="trk-sites">
     <div className="trk-bar">
-      <h2 id="trk-sites" className="sl-sr">Tracking by storefront and store</h2>
+      <h2 id="trk-sites" className="sl-sr">Channels by store</h2>
       <div className="trk-tabs" role="tablist" aria-label="Kind of place">
         {TABS.map((tab) => <button key={tab.key} type="button" role="tab" aria-selected={query.tab === tab.key} className={query.tab === tab.key ? "is-active" : ""} onClick={() => go({ tab: tab.key })}>
           {tab.label}<span>{data.counts[tab.count]}</span></button>)}
@@ -72,17 +72,17 @@ export function TrackingList({ data, query }: { data: TrackingListData; query: T
         <input type="search" value={text} onChange={(event) => setText(event.target.value)} placeholder="Search name, product or ID" aria-label="Search by name, product or ID" /></label>
     </div>
     <div className="trk-filters">
-      <label><span>Platform</span><select value={query.platform} onChange={(event) => go({ platform: event.target.value as TrackingQuery["platform"] })}>
-        <option value="all">All platforms</option>{TRACKING_KEYS.map((key) => <option key={key} value={key}>{CHANNEL_NAMES[key]}</option>)}</select></label>
+      <label><span>Channel</span><select value={query.platform} onChange={(event) => go({ platform: event.target.value as TrackingQuery["platform"] })}>
+        <option value="all">All channels</option>{TRACKING_KEYS.map((key) => <option key={key} value={key}>{CHANNEL_NAMES[key]}</option>)}</select></label>
       <label><span>Setup</span><select value={query.setup} onChange={(event) => go({ setup: event.target.value as TrackingQuery["setup"] })}>
-        <option value="all">Any setup</option><option value="on">Set up</option><option value="off">Not set up</option></select></label>
+        <option value="all">Any setup</option><option value="on">Set up</option><option value="off">Not set up</option><option value="attention">Needs attention</option></select></label>
       <label><span>Publication</span><select value={query.pub} onChange={(event) => go({ pub: event.target.value as TrackingQuery["pub"] })}>
         <option value="all">Live and draft</option><option value="published">Live</option><option value="draft">Draft</option></select></label>
       {filtered && <button type="button" className="trk-clear" onClick={() => { setText(""); go({ q: "", platform: "all", setup: "all", pub: "all" }); }}>Clear filters</button>}
     </div>
 
     <div className="trk-scroll" aria-busy={pending} data-pending={pending || undefined}>
-      <table className="trk-table" role="table" aria-label="Tracking by store">
+      <table className="trk-table" role="table" aria-label="Channels by store">
         <thead><tr>
           <th scope="col" className="trk-th-site">Store</th>
           {TRACKING_KEYS.map((key) => <th key={key} scope="col">{CHANNEL_NAMES[key]}</th>)}
@@ -91,7 +91,7 @@ export function TrackingList({ data, query }: { data: TrackingListData; query: T
         <tbody role="rowgroup">
           {data.rows.map((row) => <tr key={row.id} role="row" onClick={() => open(row, null)}>
             <td className="trk-td-site" role="cell">
-              <button type="button" className="trk-site" onClick={(event) => { event.stopPropagation(); open(row, null); }} aria-label={`Open tracking for ${row.name}, ${row.code}`}>
+              <button type="button" className="trk-site" onClick={(event) => { event.stopPropagation(); open(row, null); }} aria-label={`Open channels for ${row.name}, ${row.code}`}>
                 <span className="trk-site-icon" aria-hidden="true">{row.kind === "storefront" ? <LayoutGrid size={18} /> : <Store size={18} />}</span>
                 <span><strong>{row.name}</strong><small>{row.kind === "storefront" ? "Storefront" : "Single product"} · {row.published ? "Live" : "Draft"} · {row.code}</small></span>
               </button>
@@ -102,7 +102,7 @@ export function TrackingList({ data, query }: { data: TrackingListData; query: T
         </tbody>
       </table>
       {data.rows.length === 0 && <div className="trk-empty">
-        {data.everything === 0 ? <><Store size={26} aria-hidden="true" /><h3>Nothing to track yet</h3><p>Create a storefront or a single-product store, then add your pixels here.</p></>
+        {data.everything === 0 ? <><Store size={26} aria-hidden="true" /><h3>No stores yet</h3><p>Create a storefront or a single-product store, then connect it here.</p></>
           : <><Search size={26} aria-hidden="true" /><h3>No places match</h3><p>Try a different name, product or ID, or clear the filters.</p>
             <button type="button" className="button secondary small" onClick={() => { setText(""); go({ tab: "all", q: "", platform: "all", setup: "all", pub: "all" }); }}>Clear filters</button></>}
       </div>}

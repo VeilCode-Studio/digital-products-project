@@ -11,6 +11,7 @@ import { getEnv } from "@/lib/env";
 import { GOOGLE_FILE } from "@/lib/seo-settings";
 import { shopperApps } from "@/lib/workspace-apps";
 import { merchantVerifyCode } from "@/lib/google-merchant-verify";
+import { searchConsoleCode } from "@/lib/search-console";
 import { getSupabase } from "@/lib/supabase";
 import { STORE_ID } from "@/lib/store-config";
 import {
@@ -170,7 +171,8 @@ export async function proxy(request: NextRequest) {
     // publishedSite (custom domains) leaves out the settings of uninstalled apps; this raw row doesn't.
     if (GOOGLE_FILE.test(siteRoute[2]?.slice(1) ?? "")) {
       const googleFile = ((await shopperApps(data.store_id)).includes("seo") ? googleFileAnswer(siteRoute[2], data.site_published) : null)
-        ?? googleFileAnswer(siteRoute[2], { googleVerification: await merchantVerifyCode(data.store_id, data.id).catch(() => null) });
+        ?? googleFileAnswer(siteRoute[2], { googleVerification: await merchantVerifyCode(data.store_id, data.id).catch(() => null) })
+        ?? googleFileAnswer(siteRoute[2], { googleVerification: await searchConsoleCode(data.store_id, data.id).catch(() => null) });
       if (googleFile) return googleFile;
     }
     if (productWorkspace !== undefined && productWorkspace !== data.store_id)
@@ -229,7 +231,8 @@ export async function proxy(request: NextRequest) {
             return favicon(request, `site/${wholeStore.storefrontId}`);
           if (GOOGLE_FILE.test(path.slice(1))) {
             const answer = googleFileAnswer(path, await publishedSite(wholeStore.storeId, wholeStore.storefrontId).catch(() => null))
-              ?? googleFileAnswer(path, { googleVerification: await merchantVerifyCode(wholeStore.storeId, wholeStore.storefrontId).catch(() => null) });
+              ?? googleFileAnswer(path, { googleVerification: await merchantVerifyCode(wholeStore.storeId, wholeStore.storefrontId).catch(() => null) })
+              ?? googleFileAnswer(path, { googleVerification: await searchConsoleCode(wholeStore.storeId, wholeStore.storefrontId).catch(() => null) });
             if (answer) return answer;
           }
           if (
@@ -283,10 +286,9 @@ export async function proxy(request: NextRequest) {
         if (
           GOOGLE_FILE.test(path.slice(1)) &&
           product.kind === "physical" &&
-          !product.storefront_id &&
-          (await shopperApps(product.store_id)).includes("seo")
+          !product.storefront_id
         ) {
-          const answer = googleFileAnswer(path, product.page);
+          const answer = await standaloneFileAnswer(path, product.store_id, product.id, product.page);
           if (answer) return answer;
         }
         if (path.startsWith("/admin"))
@@ -388,11 +390,17 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-/** The file for a published single-product store whose workspace has the Search & SEO app. */
+/** A single-product store's file: saved in its editor (while Search & SEO is installed) or in Channels. */
+async function standaloneFileAnswer(path: string, storeId: string, productId: string, page: unknown) {
+  return ((await shopperApps(storeId)).includes("seo") ? googleFileAnswer(path, page) : null)
+    ?? googleFileAnswer(path, { googleVerification: await searchConsoleCode(storeId, productId).catch(() => null) });
+}
+
+/** The file for a published single-product store, under its /s/<slug> address. */
 async function standaloneGoogleFile(storeId: string, slug: string, name: string) {
   const { data } = await getSupabase()
     .from("products")
-    .select("store_id,page")
+    .select("id,store_id,page")
     .eq("store_id", storeId)
     .eq("slug", slug)
     .eq("kind", "physical")
@@ -400,8 +408,7 @@ async function standaloneGoogleFile(storeId: string, slug: string, name: string)
     .is("storefront_id", null)
     .is("deleted_at", null)
     .maybeSingle();
-  if (!data || !(await shopperApps(data.store_id)).includes("seo")) return null;
-  return googleFileAnswer(`/${name}`, data.page);
+  return data ? standaloneFileAnswer(`/${name}`, data.store_id, data.id, data.page) : null;
 }
 
 /**

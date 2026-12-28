@@ -19,6 +19,8 @@ import {
   type AudienceInsight, type AudienceValue, type CategoryDetail, type CategoryTrend, type Demographics, type FeaturedTopic,
   type KeywordTrend, type TrendResult,
 } from "./pinterest-shared";
+import { singleProductStores } from "./single-product-stores";
+import { sameWebsite } from "./google-merchant-shared";
 
 // Pinterest (developers.pinterest.com, API v5), an installable app.
 //
@@ -73,6 +75,8 @@ export type PinterestConnection = {
 export type PinterestStorefrontRow = {
   storefront_id: string; store_id: string; verify_code: string | null; save_button: boolean; tag_id: string | null;
   ad_account_id: string | null; conversion_token: string | null; updated_at: string;
+  /** The address Pinterest last said is claimed, and when (Channels). */
+  website: string | null; claimed_at: string | null;
 };
 export type PinterestPinRow = {
   id: string; store_id: string; storefront_id: string | null; product_id: string | null; image_url: string; title: string;
@@ -97,11 +101,11 @@ export async function pinterestAccount(storeId: string) {
   return row ? { username: row.username, accountType: row.account_type, status: row.status, lastError: row.last_error, connectedAt: row.connected_at } : null;
 }
 
-/** Each storefront's Pinterest tag, and whether purchases also go to Pinterest from the server (for Ads tracking). */
+/** Each storefront's website claim and Pinterest tag, and whether purchases also go to Pinterest from the server (for Channels). */
 export async function pinterestTracking(storeId: string) {
-  const { data } = await storefrontSettings().select("storefront_id,tag_id,ad_account_id,conversion_token").eq("store_id", storeId);
-  return new Map(((data ?? []) as { storefront_id: string; tag_id: string | null; ad_account_id: string | null; conversion_token: string | null }[])
-    .map((r) => [r.storefront_id, { tagId: r.tag_id, server: !!(r.tag_id && r.ad_account_id && r.conversion_token) }]));
+  const { data } = await storefrontSettings().select("storefront_id,verify_code,website,claimed_at,tag_id,ad_account_id,conversion_token").eq("store_id", storeId);
+  return new Map(((data ?? []) as PinterestStorefrontRow[])
+    .map((r) => [r.storefront_id, { tagId: r.tag_id, server: !!(r.tag_id && r.ad_account_id && r.conversion_token), verifyCode: r.verify_code, claimedAt: r.claimed_at ? r.website : null }]));
 }
 
 /** Whether the workspace's Pinterest account is connected and working (for pages outside the app). */
@@ -480,6 +484,39 @@ export async function claimedWebsites(storeId: string) {
   return (raw?.items ?? []).filter((w) => typeof w.website === "string").map((w) => ({ website: w.website!, status: w.status || "unverified", verifiedAt: w.verified_at || null }));
 }
 
+/** The tag Pinterest looks for on a website this account claims. Reading it changes nothing at Pinterest. */
+export async function fetchPinterestTag(storeId: string) {
+  const raw = await pin<{ verification_code?: string; metatag?: string }>(storeId, "GET", "/user_account/websites/verification");
+  const code = [raw?.metatag, raw?.verification_code].map((value) => verifyCodeFrom(value ?? "")).find((value) => VERIFY_CODE.test(value));
+  if (!code) throw new HttpError(502, "Pinterest didn't give PodStore a tag to add. Copy it from Pinterest's claim screen and paste it here.");
+  return code;
+}
+
+/** Puts Pinterest's tag on one storefront's pages, leaving its other Pinterest settings alone. */
+export async function savePinterestCode(storeId: string, storefrontId: string, raw: unknown) {
+  const code = verifyCodeFrom(typeof raw === "string" ? raw : "");
+  if (!VERIFY_CODE.test(code)) throw new HttpError(400, "Paste the tag from Pinterest's claim screen: the whole p:domain_verify line, or just its code.");
+  if (!(await listStorefronts(storeId)).some((front) => front.id === storefrontId)) throw new HttpError(404, "Choose one of your storefronts.");
+  const { error } = await storefrontSettings().upsert({ storefront_id: storefrontId, store_id: storeId, verify_code: code, updated_at: new Date().toISOString() }, { onConflict: "storefront_id" });
+  if (error) throw new HttpError(503, "The tag couldn't be saved. Please try again.");
+}
+
+/**
+ * Asks Pinterest whether the storefront's address is claimed by this account, and remembers a yes. A no only forgets a
+ * claim of this same address: one of an older address stays, so Channels keeps saying the store has moved.
+ */
+export async function checkPinterestClaim(storeId: string, storefrontId: string, url: string) {
+  // Claiming a whole domain covers it with or without www; an address on PodStore must match exactly.
+  const bare = (value: string) => value.replace(/^(https?:\/\/)?www\./i, "$1");
+  const claimed = (await claimedWebsites(storeId)).some((site) => /^verified$/i.test(site.status) && sameWebsite(bare(site.website), bare(url)));
+  const now = new Date().toISOString();
+  const { error } = claimed
+    ? await storefrontSettings().upsert({ storefront_id: storefrontId, store_id: storeId, website: url, claimed_at: now, updated_at: now }, { onConflict: "storefront_id" })
+    : await storefrontSettings().update({ website: null, claimed_at: null, updated_at: now }).eq("store_id", storeId).eq("storefront_id", storefrontId).eq("website", url);
+  if (error) throw new HttpError(503, "That couldn't be saved. Please try again.");
+  return claimed;
+}
+
 export async function catalogFeeds(storeId: string) {
   const raw = await pin<{ items?: { id?: string; name?: string; location?: string; status?: string; format?: string; default_country?: string }[] }>(storeId, "GET", "/catalogs/feeds", { query: { page_size: 25 } });
   return (raw?.items ?? []).map((f) => ({ id: f.id ?? "", name: f.name ?? "", location: f.location ?? "", status: f.status ?? "", format: f.format ?? "", country: f.default_country ?? null }));
@@ -515,7 +552,8 @@ export async function savePinterestStorefront(storeId: string, input: Record<str
   if (prev && prev.store_id !== storeId) throw new HttpError(404, "Choose one of your storefronts.");
 
   const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
-  const verify = verifyCodeFrom(text(input.verifyCode));
+  // Channels is where the website's tag is set; a save from here without one leaves it alone.
+  const verify = input.verifyCode === undefined ? prev?.verify_code ?? "" : verifyCodeFrom(text(input.verifyCode));
   if (verify && !VERIFY_CODE.test(verify)) throw new HttpError(400, "Paste the code from Pinterest's Claim website screen (the content of the p:domain_verify tag).");
   const tag = text(input.tagId).replace(/\s/g, "");
   if (tag && !TAG_ID.test(tag)) throw new HttpError(400, "The Pinterest tag ID is the number in Ads Manager › Conversions › Tag manager, like 2612345678901.");
@@ -925,11 +963,11 @@ export async function pinterestOverview(storeId: string) {
       id: front.id, name: (front.site_published as { name?: string } | null)?.name ?? (front.site_draft as { name?: string } | null)?.name ?? "Storefront",
       published: !!front.site_published, url: await publicSiteUrl(storeId, front.id),
       feedUrl: new URL(`/feeds/pinterest/${front.id}.xml`, getEnv().APP_URL).toString(),
-      verifyCode: s?.verify_code ?? "", saveButton: s?.save_button ?? false, tagId: s?.tag_id ?? "", adAccountId: s?.ad_account_id ?? "",
+      verifyCode: s?.verify_code ?? "", claimed: !!s?.claimed_at && sameWebsite(s.website, await publicSiteUrl(storeId, front.id)), saveButton: s?.save_button ?? false, tagId: s?.tag_id ?? "", adAccountId: s?.ad_account_id ?? "",
       hasConversionToken: !!s?.conversion_token,
     };
   }));
-  const stores = await singleProductStores(storeId);
+  const stores = await pinterestStores(storeId);
   const eventsList = (eventRows.data ?? []) as PinterestEventRow[];
   const live = connection?.status === "connected";
   const [account, websites, boards] = live
@@ -965,21 +1003,9 @@ export async function pinterestOverview(storeId: string) {
 }
 
 /** Physical single-product stores: each has its own Pinterest feed. Digital products never go in a feed. */
-async function singleProductStores(storeId: string) {
-  const { data, error } = await getSupabase().from("products").select("id,store_id,storefront_id,slug,kind,name,status,brand")
-    .eq("store_id", storeId).eq("kind", "physical").is("storefront_id", null).is("deleted_at", null).order("created_at", { ascending: true }).limit(100);
-  if (error) throw new HttpError(503, "Your single-product stores couldn't be loaded.");
-  const [{ publicProductUrl }, { parseBrand }] = await Promise.all([import("./domains"), import("./store-themes")]);
-  const rows = (data ?? []) as { id: string; store_id: string; storefront_id: null; slug: string; kind: "physical"; name: string; status: string; brand: unknown }[];
-  return Promise.all(rows.map(async (row) => {
-    let name = row.name;
-    try { name = parseBrand(row.brand, row.store_id, row.id).name || row.name; } catch { /* the product name stands in */ }
-    return {
-      id: row.id, name, productName: row.name, published: row.status === "published", url: await publicProductUrl(row),
-      feedUrl: new URL(`/feeds/pinterest/stores/${encodeURIComponent(row.id)}.xml`, getEnv().APP_URL).toString(),
-    };
-  }));
-}
+const pinterestStores = async (storeId: string) => (await singleProductStores(storeId)).map((store) => ({
+  ...store, feedUrl: new URL(`/feeds/pinterest/stores/${encodeURIComponent(store.id)}.xml`, getEnv().APP_URL).toString(),
+}));
 
 // ---------- Catalogue feed diagnostics ----------
 
@@ -988,7 +1014,7 @@ export async function feedDiagnostics(storeId: string, target: { storefrontId?: 
   const { storefrontFeed, standaloneFeed } = await import("./google-feed");
   let feed: Awaited<ReturnType<typeof storefrontFeed>>;
   if (typeof target.productId === "string") {
-    const store = (await singleProductStores(storeId)).find((s) => s.id === target.productId);
+    const store = (await pinterestStores(storeId)).find((s) => s.id === target.productId);
     if (!store) throw new HttpError(404, "Choose one of your single-product stores.");
     feed = await standaloneFeed(store.id, "pinterest");
     if (!feed) return { available: false as const, reason: store.published ? "The store is offline, so the feed is empty to Pinterest." : "Publish this store first: Pinterest only lists published products." };

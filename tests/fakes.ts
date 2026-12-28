@@ -75,6 +75,8 @@ export const state = {
   storefront_preview_links: [] as StorefrontPreviewLink[],
   cj_connections: [] as Row[],
   checklist_ticks: [] as Row[],
+  search_console_sites: [] as Row[],
+  pinterest_storefronts: [] as Row[],
   cart_downloads: [] as Row[],
   stripe_onboarding_accounts: [] as Row[],
   v2Accounts: new Map<string, Row>(),
@@ -307,6 +309,8 @@ function rows(table: string): Row[] {
       "printful_connections",
       "cj_connections",
       "checklist_ticks",
+      "search_console_sites",
+      "pinterest_storefronts",
       "printful_mockup_jobs",
       "printful_products",
       "pinterest_connections",
@@ -445,6 +449,12 @@ class Query implements PromiseLike<Result> {
     }
     if (this.operation === "upsert" && this.table === "checklist_ticks") {
       const existing = tableRows.find((row) => row.store_id === this.values.store_id && row.scope === this.values.scope && row.item === this.values.item);
+      if (existing) Object.assign(existing, this.values); else tableRows.push({ ...this.values });
+      return { data: null, error: null };
+    }
+    if (this.operation === "upsert" && (this.table === "search_console_sites" || this.table === "pinterest_storefronts")) {
+      const key = this.table === "pinterest_storefronts" ? "storefront_id" : "place";
+      const existing = tableRows.find((row) => row.store_id === this.values.store_id && row[key] === this.values[key]);
       if (existing) Object.assign(existing, this.values); else tableRows.push({ ...this.values });
       return { data: null, error: null };
     }
@@ -1456,6 +1466,8 @@ export function resetFakes() {
   state.printful_connections = [];
   state.cj_connections = [];
   state.checklist_ticks = [];
+  state.search_console_sites = [];
+  state.pinterest_storefronts = [];
   state.printful_mockup_jobs = [];
   state.printful_products = [];
   state.pinterest_connections = [];

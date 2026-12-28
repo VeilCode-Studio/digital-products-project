@@ -76,7 +76,7 @@ export const ADMIN_GROUPS = [
     label: "Grow",
     links: [
       { href: "/admin/analytics", label: "Analytics", Icon: BarChart3 },
-      { href: "/admin/tracking", label: "Ads tracking", Icon: Crosshair },
+      { href: "/admin/channels", label: "Channels", Icon: Crosshair },
       {
         href: "/admin/discounts",
         label: "Discount codes",

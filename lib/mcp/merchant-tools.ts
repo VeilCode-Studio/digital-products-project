@@ -219,17 +219,17 @@ export function registerMerchantTools(tool: MerchantTool, storeId: string) {
   });
 
   tool("read", "list_ads_tracking", {
-    title: "Inspect ad tracking", description: "See setup status for TikTok, Meta, Pinterest and Google by store. Returns statuses without pixel credentials.", annotations: read,
+    title: "Inspect channels", description: "See what each store is connected to: Google Merchant, Pinterest, Search Console, TikTok pixel and Meta pixel, with its status and next step. A state of attention means it worked and needs another look, for example after the store moved to a new domain. Returns no pixel IDs, codes or credentials. The merchant connects channels in the dashboard, under Channels.", annotations: read,
     input: { q: z.string().trim().max(80).optional(), page: z.number().int().min(1).max(500).default(1) },
   }, async ({ q, page }) => {
-    const { rows, ...rest } = await (await import("../ads-tracking")).adsTrackingPage(storeId, {
+    const { rows, channels, alerts, counts, total, page: at, pages } = await (await import("../ads-tracking")).adsTrackingPage(storeId, {
       tab: "all", q: q ?? "", platform: "all", setup: "all", pub: "all", page, size: 25,
     });
     return {
-      ...rest,
-      rows: rows.map(({ id, name, kind, published, channels }) => ({
-        id, name, kind, published,
-        channels: Object.fromEntries(Object.entries(channels).map(([key, cell]) => [key, { state: cell.state, label: cell.label }])),
+      channels, alerts, counts, total, page: at, pages,
+      rows: rows.map(({ id, name, kind, published, url, channels: cells }) => ({
+        id, name, kind, published, url,
+        channels: Object.fromEntries(Object.entries(cells).map(([key, cell]) => [key, { state: cell.state, label: cell.label, ...(cell.next ? { next: cell.next } : {}) }])),
       })),
     };
   });

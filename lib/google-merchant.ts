@@ -6,7 +6,8 @@ import { open, seal } from "./secret-box";
 import { listStorefronts } from "./storefronts";
 import { publicSiteUrl } from "./site-domains";
 import { parseGoogleVerification, SeoSettingsError } from "./seo-settings";
-import { activeVariants } from "./google-feed";
+import { activeVariants, feedPath } from "./google-feed";
+import { singleProductStores } from "./single-product-stores";
 import { isPlatformAdmin } from "./platform-admin";
 import { STORE_ID } from "./store-config";
 import type { StoreSite } from "./store-site";
@@ -69,6 +70,18 @@ async function loadConnection(storeId: string): Promise<GoogleMerchantConnection
 export async function googleMerchantAccount(storeId: string) {
   const row = await loadConnection(storeId);
   return row ? { status: row.status, lastError: row.last_error, connectedAt: row.connected_at } : null;
+}
+
+/** The saved state of every storefront's Merchant Center setup, for Channels: no call to Google, no tokens. */
+export async function googleMerchantLinks(storeId: string) {
+  if (!googleMerchantConfigured()) return { connection: null, links: new Map<string, GoogleMerchantStorefrontRow>(), canVerify: false };
+  const [connection, rows] = await Promise.all([loadConnection(storeId), links().select("*").eq("store_id", storeId)]);
+  if (rows.error) throw new HttpError(503, "Your Merchant Center settings couldn't be loaded. Please try again.");
+  return {
+    connection: connection ? { status: connection.status } : null,
+    links: new Map(((rows.data ?? []) as GoogleMerchantStorefrontRow[]).map((row) => [row.storefront_id, row])),
+    canVerify: connection?.status === "connected" && connection.scopes.includes(VERIFY_SCOPE),
+  };
 }
 
 // ---------- OAuth ----------
@@ -197,10 +210,11 @@ const trimmed = (url: string) => url.replace(/\/$/, "");
 /** Everything the page shows before asking Google anything. */
 export async function googleMerchantOverview(storeId: string, ownerId: string): Promise<MerchantOverview> {
   const configured = googleMerchantConfigured();
-  const [connection, rows, fronts] = await Promise.all([
+  const [connection, rows, fronts, stores] = await Promise.all([
     configured ? loadConnection(storeId) : null,
     links().select("*").eq("store_id", storeId),
     listStorefronts(storeId),
+    singleProductStores(storeId),
   ]);
   if (rows.error) throw new HttpError(503, "Your Merchant Center settings couldn't be loaded. Please try again.");
   const byId = new Map(((rows.data ?? []) as GoogleMerchantStorefrontRow[]).map((row) => [row.storefront_id, row]));
@@ -210,6 +224,7 @@ export async function googleMerchantOverview(storeId: string, ownerId: string): 
     connection: connection ? { status: connection.status, lastError: connection.last_error, connectedAt: connection.connected_at, expiresAt: connection.refresh_expires_at } : null,
     autoVerify: !!connection?.scopes.includes(VERIFY_SCOPE),
     platformOwner: isPlatformAdmin(ownerId) && storeId === STORE_ID,
+    stores: stores.map(({ id, name, url, published }) => ({ id, name, url: trimmed(url), published, feedUrl: new URL(feedPath({ productId: id }), getEnv().APP_URL).toString() })),
     storefronts: await Promise.all(fronts.map(async (front) => {
       const row = byId.get(front.id), url = trimmed(await publicSiteUrl(storeId, front.id));
       const claimed = !!row?.claimed_at && sameWebsite(row.website, url);
@@ -306,14 +321,17 @@ export async function saveVerifyCode(storeId: string, input: Record<string, unkn
 }
 
 /** Google's own check, when the connection includes that permission: get a tag, show it, ask Google to look. */
-async function verifyByItself(storeId: string, storefrontId: string, url: string) {
+const verifyByItself = (storeId: string, storefrontId: string, url: string) => verifyWithGoogle(storeId, url, (code) => saveLink(storeId, storefrontId, { verify_code: code }));
+
+/** `save` puts Google's tag on the page before Google is asked to look. Channels uses this for Search Console too. */
+export async function verifyWithGoogle(storeId: string, url: string, save: (code: string) => Promise<void>) {
   const site = { type: "SITE", identifier: `${url}/` }, api = "https://www.googleapis.com/siteVerification/v1";
   try {
     const { token } = await google<{ token?: string }>(storeId, "POST", `${api}/token`, { site, verificationMethod: "META" });
     let code = "";
     try { code = parseGoogleVerification(token); } catch { /* not a tag we know: reported below */ }
     if (!code) throw new HttpError(502, "Google didn't give PodStore a tag to add. Try again, or choose Do it yourself.");
-    await saveLink(storeId, storefrontId, { verify_code: code });
+    await save(code);
     await google(storeId, "POST", `${api}/webResource?verificationMethod=META`, { site });
   } catch (error) {
     if (error instanceof GoogleApiError && error.problem === "permission") throw new HttpError(503, "Google didn't let PodStore verify this website for you. Choose Do it yourself to finish.");
