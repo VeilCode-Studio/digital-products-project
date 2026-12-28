@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetFakes, seedPhysicalStore, state } from "./fakes";
 import { STORE_ID } from "../lib/store-config";
-import { productPhotoUrl } from "../lib/product-photos";
+import { pagePhotos, productPhotoUrl } from "../lib/product-photos";
 import { GET } from "../app/product-photos/[...path]/route";
 import { GET as storeFeed } from "../app/feeds/stores/[file]/route";
 import robots from "../app/robots";
@@ -53,6 +53,14 @@ describe("product photos for search engines", () => {
   it("use the shop's own domain", () => {
     expect(productPhotoUrl(PATH, "https://shop.example/s/lamp?variant=1")).toBe(`https://shop.example/product-photos/${PATH}`);
     expect(productPhotoUrl("odd path.png", "https://shop.example")).toContain("/storage/v1/object/public/storefront/odd path.png");
+  });
+
+  it("fall back to the options' photos when a product has no gallery", () => {
+    const store = (media: object[], images: (string | null)[]) => ({ product: { name: "Trousers" }, variants: images.map((image) => ({ image })), page: { sections: [{ type: "hero", data: { media } }] } }) as unknown as Parameters<typeof pagePhotos>[0];
+    expect(pagePhotos(store([], ["red.jpg", "red.jpg", null, "blue.jpg"]))).toEqual([{ path: "red.jpg", alt: "Trousers" }, { path: "blue.jpg", alt: "Trousers" }]);
+    expect(pagePhotos(store([{ kind: "video", path: "v.mp4", alt: "" }, { kind: "image", path: "main.jpg", alt: "Front" }], ["main.jpg", "red.jpg"])))
+      .toEqual([{ path: "main.jpg", alt: "Front" }, { path: "red.jpg", alt: "Trousers" }]);
+    expect(pagePhotos(store([], [null]))).toEqual([]);
   });
 
   it("are what the feeds list, and nothing there points at storage", async () => {

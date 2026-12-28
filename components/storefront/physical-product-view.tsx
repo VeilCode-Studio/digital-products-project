@@ -1,4 +1,4 @@
-import { productPhotoUrl } from "@/lib/product-photos";
+import { pagePhotos, productPhotoUrl } from "@/lib/product-photos";
 import { Fragment, Suspense } from "react";
 import { pinterestForStorefront } from "@/lib/pinterest";
 import { PinterestEvent, PinterestSave } from "@/components/storefront/pinterest";
@@ -165,7 +165,7 @@ async function PhysicalTracking({ store, storeId, liveBrand, lowest }: { store: 
 
 async function PhysicalSearchData({ store, canonical, ratings }: { store: Storefront; canonical: Promise<string>; ratings: Awaited<ReturnType<typeof approvedReviews>> | null }) {
   const url = await canonical;
-  const images = (heroOf(store)?.data.media ?? []).filter((item) => item.kind === "image").map((item) => productPhotoUrl(item.path, url)).slice(0, 6);
+  const images = pagePhotos(store).slice(0, 6).map((photo) => productPhotoUrl(photo.path, url));
   return <>
     <JsonLd data={physicalProductLd(store, images, ratings, url)} />
     <JsonLd data={await productBreadcrumb(store.product, url)} />

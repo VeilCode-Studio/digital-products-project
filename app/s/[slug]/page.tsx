@@ -1,3 +1,4 @@
+import { pagePhotos } from "@/lib/product-photos";
 import type { Metadata } from "next";
 import { STORE_ID } from "@/lib/store-config";
 import { productPath } from "@/lib/storefront-paths";
@@ -46,8 +47,8 @@ export async function generateMetadata(props: Params): Promise<Metadata> {
   const seo = seoApp ? store.page.seo : undefined;
   // A standalone store's Google Search Console tag; storefront products carry their storefront's.
   const google = seoApp && !store.product.storefront_id && store.page.googleVerification && !GOOGLE_FILE.test(store.page.googleVerification) ? store.page.googleVerification : undefined;
-  const photo = heroOf(store)?.data.media.find((item) => item.kind === "image");
-  const image = seo?.image ? { url: store.mediaBase + seo.image, alt: store.product.name } : photo ? { url: store.mediaBase + photo.path, alt: photo.alt || store.product.name } : null;
+  const photo = pagePhotos(store)[0];
+  const image = seo?.image ? { url: store.mediaBase + seo.image, alt: store.product.name } : photo ? { url: store.mediaBase + photo.path, alt: photo.alt } : null;
   // A storefront product carries its storefront's name; a standalone store its own brand's.
   const brand = storefrontBrand ?? store.brand.name;
   const title = seo?.title || (!brand || brand === store.product.name ? store.product.name : `${store.product.name} | ${brand}`);

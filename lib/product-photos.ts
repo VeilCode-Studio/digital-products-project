@@ -1,6 +1,6 @@
 import "server-only";
 import { getSupabase } from "./supabase";
-import { storefrontMediaBase } from "./storefront";
+import { storefrontMediaBase, type Storefront } from "./storefront";
 
 // Product photos for shopping feeds and search engines, on the shop's own address. File storage marks
 // every file "x-robots-tag: none", which asks search engines not to list it, so feeds and product data
@@ -12,6 +12,16 @@ const PHOTO = /^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\/([A-Za-z0-9_-]{1,
 /** A stored product photo's address on the shop that `shopUrl` belongs to. */
 export function productPhotoUrl(path: string, shopUrl: string) {
   return PHOTO.test(path) ? `${new URL(shopUrl).origin}/product-photos/${path}` : storefrontMediaBase() + path;
+}
+
+/** A product page's photos: its gallery, then its options' own photos, for products that only have those. */
+export function pagePhotos(store: Pick<Storefront, "page" | "variants" | "product">) {
+  const hero = store.page.sections.find((section) => section.type === "hero");
+  const gallery = hero?.type === "hero" ? hero.data.media.filter((item) => item.kind === "image").map((item) => ({ path: item.path, alt: item.alt })) : [];
+  const own = store.variants.flatMap((variant) => (variant.image ? [{ path: variant.image, alt: "" }] : []));
+  return [...gallery, ...own]
+    .filter((photo, index, all) => all.findIndex((other) => other.path === photo.path) === index)
+    .map((photo) => ({ ...photo, alt: photo.alt || store.product.name }));
 }
 
 /** The stored photo, or null when the address isn't a photo of a published product. */
