@@ -141,6 +141,12 @@
 .gm-review-wait > svg { flex: none; margin-top: 2px; color: #1a67d2; }
 .gm-review-wait strong { font-size: 14px; font-weight: 600; }
 .gm-review-wait p { max-width: 90ch; margin: 3px 0 0; color: #4b5466; font-size: 13.5px; line-height: 1.55; }
+.gm-review-wait > div { flex: 1; min-width: 0; }
+.gm-review-wait ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 0 28px; max-height: 300px; margin: 12px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.gm-review-wait li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #dfe9fa; font-size: 13.5px; }
+.gm-review-wait li span { overflow-wrap: anywhere; }
+.gm-review-wait li small { color: #5b6475; font-size: 12.5px; }
+.gm-tag.is-waiting { background: #dfeafc; color: #174ea6; font-style: normal; }
 
 /* Details PodStore can fill in */
 .gs { overflow: hidden; border: 1px solid #cfe0fb; border-radius: 16px; background: #fff; }
@@ -208,6 +214,7 @@
   .gd-row > .is-unset { display: none; }
 }
 @media (max-width: 560px) {
+  .gm-review-wait ul { grid-template-columns: minmax(0, 1fr); }
   .gm-body, .gm-card > header { padding-inline: 18px; }
   .gm .gd { padding: 16px; }
   .gd-bulk { grid-template-columns: minmax(0, 1fr); }

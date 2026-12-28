@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SUGGESTED_CATEGORIES, suggestGoogle, supplierWords } from "../lib/google-suggest";
 import { googleCategoryPath } from "../lib/google-taxonomy";
-import { awaitingReview, issueFix } from "../lib/google-merchant-shared";
+import { issueFix, waitingOnGoogle } from "../lib/google-merchant-shared";
 
 const grid = (a: [string, string[]], b?: [string, string[]]) => a[1].flatMap((x) => (b ? b[1].map((y) => ({ options: { [a[0]]: x, [b[0]]: y } })) : [{ options: { [a[0]]: x } }]));
 const cj = (slug: string) => [supplierWords(`https://cjdropshipping.com/product/${slug}-p-1670733105923100672.html`)!];
@@ -47,10 +47,10 @@ describe("details read from the product", () => {
 
 describe("Google's own unfinished review", () => {
   it("isn't something to fix", () => {
-    for (const issue of [{ description: "Pending initial review" }, { code: "pending_initial_policy_review_free_listings" }, { description: "Under review" }]) {
-      expect(awaitingReview(issue)).toBe(true);
+    for (const issue of [{ description: "Pending initial review" }, { code: "pending_initial_policy_review_free_listings" }, { description: "Under review" }, { code: "image_link_processing_delays", description: "Image processing or experiencing delays" }, { description: "Pending image crawl" }, { code: "landing_page_pending_crawl" }]) {
+      expect(waitingOnGoogle(issue)).not.toBeNull();
       expect(issueFix(issue)).toMatch(/^Nothing to do yet/);
     }
-    for (const issue of [{ description: "Policy violation: request a review" }, { description: "Missing product review data" }, { code: "policy_violation" }]) expect(awaitingReview(issue)).toBe(false);
+    for (const issue of [{ description: "Policy violation: request a review" }, { description: "Missing product review data" }, { code: "policy_violation" }, { description: "Low image quality" }, { description: "Image processing failed" }, { description: "Unable to process image" }, { description: "Invalid image [image link]" }]) expect(waitingOnGoogle(issue), JSON.stringify(issue)).toBeNull();
   });
 });

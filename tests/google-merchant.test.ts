@@ -276,6 +276,22 @@ describe("Google's review", () => {
     expect(result.products).toHaveLength(1);
     expect(result.products[0]).toMatchObject({ id: product.id, options: 2, disapproved: 1, issues: [{ severity: "stops", options: 1, title: "Missing value [age group]", fix: "Set the age group under Google product details." }] });
   });
+  it("keeps products Google is still processing or reviewing apart from real problems", async () => {
+    const { product } = seedPhysicalStore();
+    product.storefront_id = FRONT;
+    await connect(); link({ ...claimed(), data_source: SOURCE, data_source_ours: true });
+    const [a, b] = state.product_variants.map((v) => v.id as string);
+    const issue = (description: string) => ({ severity: "DISAPPROVED", reportingContext: "FREE_LISTINGS", description, applicableCountries: ["US"] });
+    const waiting = [issue("Image processing or experiencing delays"), issue("Pending initial review")];
+    const item = (offerId: string, issues: object[]) => ({ offerId, dataSource: SOURCE, productStatus: { destinationStatuses: [{ reportingContext: "FREE_LISTINGS", pendingCountries: ["US"] }], itemLevelIssues: issues } });
+    let extra: object[] = [];
+    answer = (call) => call.url.includes("fileUploads") ? { body: { processingState: "SUCCEEDED", itemsTotal: "2" } } : { body: { products: [item(a, waiting), item(b, [...waiting, ...extra])] } };
+    expect(await merchantStatus(STORE_ID, { storefrontId: FRONT })).toMatchObject({ listings: { pending: 2, disapproved: 0 }, products: [], waiting: [{ id: product.id, options: 2 }] });
+    extra = [issue("Missing value [age group]")];
+    const mixed = await merchantStatus(STORE_ID, { storefrontId: FRONT });
+    expect(mixed.waiting).toEqual([]);
+    expect(mixed.products[0].issues.map((entry) => [entry.severity, entry.fix])).toEqual([["stops", "Set the age group under Google product details."], ["waiting", "Nothing to do yet: Google is still processing it."], ["waiting", "Nothing to do yet: Google is still reviewing it."]]);
+  });
   it("suggests the right fix", () => {
     expect(issueFix({ attribute: "size", description: "Missing value [size]" })).toContain("size");
     expect(issueFix({ description: "Image size too small" })).toContain("photos");

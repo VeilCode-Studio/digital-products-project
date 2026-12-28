@@ -35,7 +35,7 @@ export type MerchantQuestion =
 export type StatusCounts = { approved: number; pending: number; disapproved: number };
 export type MerchantIssue = {
   title: string; detail: string; fix: string | null; docs: string | null;
-  /** stops: Google won't show it; limits: shown less; note: worth fixing; waiting: only Google's own review. */
+  /** stops: Google won't show it; limits: shown less; note: worth fixing; waiting: only Google's own review or processing. */
   severity: "stops" | "limits" | "note" | "waiting"; options: number;
 };
 export type MerchantProduct = { id: string | null; name: string; options: number; disapproved: number; pending: number; issues: MerchantIssue[] };
@@ -43,7 +43,7 @@ export type MerchantStatus = {
   listings: StatusCounts; ads: StatusCounts | null; total: number; partial: boolean;
   products: MerchantProduct[];
   /** Products with nothing wrong that Google simply hasn't finished checking. */
-  waiting: number;
+  waiting: { id: string | null; name: string; options: number }[];
   fetch: { state: "none" | "running" | "failed" | "done"; at: string | null; items: number; problems: { title: string; detail: string; count: number; docs: string | null }[] };
   checkedAt: string;
 };
@@ -54,13 +54,22 @@ export const sameWebsite = (a: string | null | undefined, b: string | null | und
   return !!a && !!b && tidy(a) === tidy(b);
 };
 
-/** Google lists its own unfinished review as a problem ("Pending initial review"). There's nothing to fix. */
-export const awaitingReview = (issue: { code?: string; description?: string }) =>
-  /\b(?:pending|awaiting|under)\s(?:\w+\s){0,3}review\b|\breview\s(?:is\s)?(?:pending|in progress)\b/i.test(`${issue.code ?? ""} | ${issue.description ?? ""}`.replace(/[_-]+/g, " "));
+/**
+ * Google lists its own unfinished work as problems: "Pending initial review", "Image processing or experiencing
+ * delays". Until it finishes there's nothing to fix; a check that failed is a real problem and stays one.
+ */
+export function waitingOnGoogle(issue: { code?: string; description?: string }): "review" | "processing" | null {
+  const text = `${issue.code ?? ""} | ${issue.description ?? ""}`.toLowerCase().replace(/[_-]+/g, " ");
+  if (/\b(?:fail(?:ed|ure)?|errors?|unable|can(?:no|')t|couldn't|not processed|invalid)\b/.test(text)) return null;
+  if (/\b(?:pending|awaiting|under)\s(?:\w+\s){0,3}review\b|\breview\s(?:is\s)?(?:pending|in progress)\b/.test(text)) return "review";
+  if (/\bprocessing\b.*\bdelays?\b|\b(?:is|still|being|currently)\sprocess(?:ing|ed)\b|\bprocessing\s(?:\w+\s){0,2}(?:images?|products?)\b|\b(?:images?|products?)\sprocessing\b|\bpending\s(?:\w+\s){0,3}(?:crawl|processing)\b|\b(?:crawl|processing)\s(?:is\s)?pending\b/.test(text)) return "processing";
+  return null;
+}
 
 /** What to do in PodStore about a problem Google reports, or null when Google's own words are all there is. */
 export function issueFix(issue: { code?: string; attribute?: string; description?: string }): string | null {
-  if (awaitingReview(issue)) return "Nothing to do yet: Google is still reviewing it.";
+  const waiting = waitingOnGoogle(issue);
+  if (waiting) return `Nothing to do yet: Google is still ${waiting === "review" ? "reviewing" : "processing"} it.`;
   const text = `${issue.code ?? ""} ${issue.attribute ?? ""} ${issue.description ?? ""}`.toLowerCase().replace(/[_-]+/g, " ");
   const has = (...terms: string[]) => terms.some((term) => text.includes(term));
   if (has("age group")) return "Set the age group under Google product details.";

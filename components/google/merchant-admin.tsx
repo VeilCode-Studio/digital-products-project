@@ -319,7 +319,8 @@ function ReviewStep({ front, busy, act, failed }: { front: MerchantStorefront; b
       </dl>
       {status && <p className="gm-fine">Each colour and size counts once, for free listings in the United States.{status.ads ? ` In Shopping ads: ${status.ads.approved} approved, ${status.ads.pending} pending, ${status.ads.disapproved} disapproved.` : ""}{status.partial ? " Your account is large, so this covers its first 5,000 products." : ""}</p>}
       {!!fetched?.problems.length && <ul className="gm-problems" aria-label="Problems reading the feed">{fetched.problems.map((problem) => <li key={problem.title}><strong>{problem.title}{problem.count > 0 && ` (${problem.count})`}</strong><p>{problem.detail}</p>{problem.docs && <Out href={problem.docs}>Google&apos;s help</Out>}</li>)}</ul>}
-      {!!status?.waiting && <div className="gm-review-wait"><Clock size={18} aria-hidden /><div><strong>Google is checking {plural(status.waiting, "new product")}. There&apos;s nothing for you to do.</strong><p>Google checks every new product before showing it, which usually takes up to 3 business days. They move to Approved by themselves, and anything that does need fixing will be listed here.</p></div></div>}
+      {!!status?.waiting.length && <div className="gm-review-wait"><Clock size={18} aria-hidden /><div><strong>Google is checking {plural(status.waiting.length, "new product")}. There&apos;s nothing for you to do.</strong><p>Google processes the photos and reviews every new product before showing it, which usually takes up to 3 business days. They move to Approved by themselves, and anything that does need fixing will be listed here.</p>
+        <ul>{status.waiting.map((product) => <li key={product.id ?? product.name}><span>{product.name}</span><small>{plural(product.options, "option")}</small><em className="gm-tag is-waiting">In review</em></li>)}</ul></div></div>}
       {status && (status.products.length ? <>
         <ul className="gm-issues">
           {status.products.slice(0, shown).map((product) => (
@@ -332,7 +333,7 @@ function ReviewStep({ front, busy, act, failed }: { front: MerchantStorefront; b
           ))}
         </ul>
         {status.products.length > shown && <button type="button" className="action-btn is-neutral gm-more" onClick={() => setShown((n) => n + 8)}>Show more ({status.products.length - shown})</button>}
-      </> : status.waiting ? null : status.total > 0 ? <p className="gm-notice is-ok"><Check size={15} aria-hidden />Google hasn&apos;t reported any problems.</p>
+      </> : status.waiting.length ? null : status.total > 0 ? <p className="gm-notice is-ok"><Check size={15} aria-hidden />Google hasn&apos;t reported any problems.</p>
         : fetched?.state === "done" && <p className="gm-notice"><Clock size={15} aria-hidden />Google has read the feed but isn&apos;t showing its products yet. Refresh in a few minutes.</p>)}
     </>
   );
