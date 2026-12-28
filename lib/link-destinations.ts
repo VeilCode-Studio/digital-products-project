@@ -123,11 +123,14 @@ export async function linkChoices(storeId: string, platform: string): Promise<Li
     }),
     ...(await Promise.all(products.map(async (product): Promise<LinkChoice> => {
       const front = product.storefront_id ? byId.get(product.storefront_id) : null;
-      const url = front ? urls.get(front.id)! : await publicProductUrl(product);
+      // Its storefront was deleted, so it has no address of its own. Links already on it open the main store.
+      const orphan = !!product.storefront_id && !front;
+      const url = front ? urls.get(front.id)! : orphan ? home : (await quietly(publicProductUrl(product))) ?? home;
       const state = shopState(product, front);
       return {
         value: `product:${product.id}`, group: "Products", label: several && front ? `${product.name} · ${name(front.id)}` : product.name, base: linkBase(url, platform),
         ...(state === "live" ? {} : { off: `Shoppers can't open this product yet, so the link opens ${front?.site_published ? "its storefront" : "your main store"} until they can.` }),
+        ...(orphan ? { hidden: true, off: "This product's storefront was deleted, so the link opens your main store." } : {}),
       };
     }))),
     ...((sales.data ?? []) as Sale[]).flatMap((sale): LinkChoice[] => byId.has(sale.storefront_id) ? [{

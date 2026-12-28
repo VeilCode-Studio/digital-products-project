@@ -248,6 +248,18 @@ describe("on a store's own domain", () => {
     expect(to(await type("https://lamphouse.com/via/mayaa"))).toBe("https://lamphouse.com/");
     expect((await viaRoute(new Request(`${ORIGIN}/via/mayaa`), { params: Promise.resolve({ code: "mayaa" }) })).status).toBe(404);
   });
+  it("still lists links and choices when a product's storefront was deleted", async () => {
+    shop("lamphouse.com");
+    const gone = seedStorefront({ ...starterSite("Gone", "catalog") }, STORE_ID);
+    const orphan = seedProduct({ name: "Old serum" }), kept = seedProduct({ name: "Lamp" });
+    orphan.storefront_id = gone.id; orphan.status = "draft"; gone.deleted_at = new Date().toISOString();
+    const link = seedLink({ slug: "serum", product_id: orphan.id });
+    const where = await linkAddresses(STORE_ID);
+    expect(where.address(link)).toMatch(/\/serum$/);
+    expect(where.choices.find((choice) => choice.value === `product:${orphan.id}`)).toMatchObject({ hidden: true });
+    expect(where.choices.find((choice) => choice.value === `product:${kept.id}`)?.hidden).toBeUndefined();
+    await expect(publicSiteUrl(STORE_ID, gone.id)).rejects.toMatchObject({ status: 404 });
+  });
   it("credits a bag's checkout to the link it came through, once", async () => {
     const id = randomUUID();
     state.checkouts.push({ id, store_id: STORE_ID } as never);
