@@ -696,6 +696,7 @@ class Query implements PromiseLike<Result> {
                                     email: null,
                                     product_id: null,
                                     storefront_id: null,
+                                    collection_id: null,
                                     active: true,
                                     clicks: 0,
                                     last_clicked_at: null,
@@ -810,6 +811,12 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
     const hits = (state.rateLimitHits.get(String(args.p_key)) ?? 0) + 1;
     state.rateLimitHits.set(String(args.p_key), hits);
     return { data: hits <= Number(args.p_limit), error: null };
+  }
+  if (name === "popup_campaign_count") {
+    const row = state.popup_campaigns.find((p) => p.id === args.p_id && p.store_id === args.p_store && p.status === "live") as Record<string, unknown> | undefined;
+    const column = `${args.p_kind}s`;
+    if (row) row[column] = Number(row[column] ?? 0) + 1;
+    return { data: null, error: null };
   }
   if (name === "record_affiliate_click") {
     const row = state.affiliates.find((a) => a.id === args.p_affiliate_id && a.active);

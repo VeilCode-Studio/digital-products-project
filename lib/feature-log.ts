@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Affiliate links to a collection", area: "Grow", added: "2026-12-29", href: "/admin/affiliates",
+    summary: "A creator's link can open one of a storefront's collections, as well as a storefront or a product. If the collection is taken down later, the link opens its storefront." },
   { name: "Change a store's domain", area: "Setup", added: "2026-12-28", href: "/admin/domains",
     summary: "Move a store to a new domain without going offline. PodStore lists what the change affects first, keeps the old domain until the new one is verified and secure, then switches in one step. Old pages and links open the same page on the new domain, with their clicks and sales kept, and emails keep sending from the old address until you move them. You can switch back, or use the store's PodStore address. The setup guide now shows each store's domain, whether it works, and what to fix when it doesn't." },
   { name: "Run a sale", area: "Grow", added: "2026-12-28", href: "/admin/discounts",

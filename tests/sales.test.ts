@@ -8,7 +8,7 @@ import { quoteBagCode } from "../lib/bag-codes";
 import { createDiscountCode, setDiscountCodeActive } from "../lib/discount-codes";
 import { deleteSale, getSale, listSales, runningSale, saleProfit, saveSale, startSale, stopSale } from "../lib/sales";
 import { campaignSaleBlock } from "../lib/campaigns";
-import { landingUrl } from "../lib/link-destinations";
+import { landingUrl, linkChoices } from "../lib/link-destinations";
 import { livePopupsFor, savePopup, setPopupStatus } from "../lib/popups";
 import { draftTexts, followTexts, type SaleFacts } from "../lib/sales-shared";
 import { freeShippingWords } from "../lib/free-shipping";
@@ -100,6 +100,26 @@ it("changes every part at once, and stops them all together", async () => {
   expect(await livePopupsFor(STORE_ID, site, "/shops/x", [])).toEqual([]);
   await expect(quoteBagCode(STORE_ID, shop, "WILLOW20", [item(tray)])).rejects.toMatchObject({ message: "WILLOW20 has ended." });
   await expect(saveSale({ id: live.id, value: 50, kind: "percent" }, STORE_ID)).rejects.toMatchObject({ status: 409 });
+});
+
+it("ends everywhere by itself, with only the clock moving", async () => {
+  const live = await started(), site = { ...starterSite("Willow", "catalog"), id: shop }, target = { product_id: null, storefront_id: shop, sale_id: live.id };
+  const seen = async () => ({
+    running: !!(await runningSale(STORE_ID, shop)), popups: (await livePopupsFor(STORE_ID, site, "/shops/x", [])).length,
+    link: (await landingUrl(STORE_ID, target)).includes("code="), email: await campaignSaleBlock(STORE_ID, live.id),
+    code: await quoteBagCode(STORE_ID, shop, "WILLOW20", [item(tray)]).then(() => "works", (error: Error) => error.message),
+    state: (await listSales(STORE_ID))[0].state, choice: (await linkChoices(STORE_ID, "https://x.test")).find((entry) => entry.value === `sale:${live.id}`)?.hidden ?? false,
+  });
+  const end = Date.parse(live.ends_at), rows = JSON.stringify([state.sales, state.popup_campaigns, state.discount_codes, state.short_links]);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(end - 1000);
+    expect(await seen()).toEqual({ running: true, popups: 1, link: true, email: null, code: "works", state: "Running", choice: false });
+    vi.setSystemTime(end + 1000);
+    expect(await seen()).toEqual({ running: false, popups: 0, link: false, email: expect.stringContaining("is over"), code: "WILLOW20 has ended.", state: "Ended", choice: true });
+    // Nothing had to run or be written for it to end.
+    expect(JSON.stringify([state.sales, state.popup_campaigns, state.discount_codes, state.short_links])).toBe(rows);
+  } finally { vi.useRealTimers(); }
 });
 
 it("ends by itself at its end time", async () => {

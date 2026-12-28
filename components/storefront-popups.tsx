@@ -20,6 +20,7 @@ type Seen = Record<string, number>;
 const read = <T,>(store: Storage | undefined, key: string, fallback: T): T => {
   try { const raw = store?.getItem(key); return raw ? (JSON.parse(raw) as T) : fallback; } catch { return fallback; }
 };
+const ended = (popup: PublicPopup) => !!popup.endsAt && Date.parse(popup.endsAt) <= Date.now();
 const write = (store: Storage | undefined, key: string, value: unknown) => { try { store?.setItem(key, JSON.stringify(value)); } catch {} };
 
 function send(storeId: string, popupId: string, action: "view" | "click") {
@@ -54,7 +55,7 @@ export function StorefrontPopups({ popups: all, storeId, storefrontId, base }: {
     const relativeHrefs = Object.fromEntries(Object.entries(productHrefs).map(([id, href]) => [id, (base && href.startsWith(base) ? href.slice(base.length) : href).replace(/\/+$/, "")]));
     const seen = read<Seen>(localStorage, SEEN_KEY, {});
     const session = read<string[]>(sessionStorage, SESSION_KEY, []);
-    const pick = choosePopup(popups.filter((p) => !closed.has(p.id) && (!p.endsAt || Date.parse(p.endsAt) > Date.now())), {
+    const pick = choosePopup(popups.filter((p) => !closed.has(p.id) && !ended(p)), {
       path, mobile: window.matchMedia("(max-width: 768px)").matches, returning: !!returning.current, productHrefs: relativeHrefs,
       seen: (id) => ({ last: seen[id] ?? null, session: session.includes(id) }),
     });
@@ -65,6 +66,7 @@ export function StorefrontPopups({ popups: all, storeId, storefrontId, base }: {
       if (done) return;
       done = true;
       cleanup();
+      if (ended(pick)) return;
       setShown(pick);
       write(localStorage, SEEN_KEY, { ...read<Seen>(localStorage, SEEN_KEY, {}), [pick.id]: Date.now() });
       write(sessionStorage, SESSION_KEY, [...new Set([...read<string[]>(sessionStorage, SESSION_KEY, []), pick.id])]);
@@ -94,6 +96,17 @@ export function StorefrontPopups({ popups: all, storeId, storefrontId, base }: {
     }
     return cleanup;
   }, [popups, pathname, base, shown, closed, productHrefs, storeId]);
+
+  // An offer that runs out while it's on screen goes with it, since its code has just stopped working.
+  useEffect(() => {
+    if (!shown?.endsAt) return;
+    const check = window.setInterval(() => {
+      if (!ended(shown)) return;
+      setClosed((c) => new Set(c).add(shown.id));
+      setShown(null);
+    }, 1000);
+    return () => clearInterval(check);
+  }, [shown]);
 
   if (!shown) return null;
   const close = () => { setClosed((c) => new Set(c).add(shown.id)); setShown(null); };

@@ -111,6 +111,8 @@ export type Affiliate = {
   commission_percent: number;
   product_id: string | null;
   storefront_id: string | null;
+  /** The collection inside that storefront (supabase/migrations/20270104090000_affiliate_collections.sql). */
+  collection_id: string | null;
   active: boolean;
   clicks: number;
   last_clicked_at: string | null;

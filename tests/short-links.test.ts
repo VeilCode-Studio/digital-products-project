@@ -16,6 +16,9 @@ import { creditedLink, linkAddresses, linkFromCookie, linkStats, normalizeSlug, 
 import { GET as wordRoute } from "../app/go/[link]/route";
 import { GET as viaRoute } from "../app/via/[code]/route";
 import { proxy } from "../proxy";
+import { createAffiliate } from "../lib/affiliates";
+import { HttpError } from "../lib/http";
+import { linksProblem } from "../lib/links-problem";
 import { publicSiteUrl } from "../lib/site-domains";
 import { starterSite } from "../lib/store-site";
 import { STORE_ID } from "../lib/store-config";
@@ -259,6 +262,23 @@ describe("on a store's own domain", () => {
     expect(where.choices.find((choice) => choice.value === `product:${orphan.id}`)).toMatchObject({ hidden: true });
     expect(where.choices.find((choice) => choice.value === `product:${kept.id}`)?.hidden).toBeUndefined();
     await expect(publicSiteUrl(STORE_ID, gone.id)).rejects.toMatchObject({ status: 404 });
+  });
+  it("opens a creator's link on the collection it was made for, and its storefront once that's gone", async () => {
+    const { row: front } = shop("lamphouse.com");
+    state.workspace_apps.push({ store_id: STORE_ID, app_key: "affiliates" });
+    const made = await createAffiliate({ name: "Nora Bell", code: "nora", commissionPercent: 10, destination: `collection:${STORE_ID}:col-1` }, STORE_ID);
+    expect(made).toMatchObject({ storefront_id: STORE_ID, collection_id: "col-1", product_id: null });
+    expect(to(await type("https://lamphouse.com/via/nora"))).toBe("https://lamphouse.com/collections/desk");
+    front.site_published = { ...front.site_published!, collections: [] };
+    expect(to(await type("https://lamphouse.com/via/nora"))).toBe("https://lamphouse.com/");
+    await expect(createAffiliate({ name: "Other", code: "other", commissionPercent: 10, destination: `collection:${randomUUID()}:col-1` }, STORE_ID)).rejects.toMatchObject({ status: 400 });
+  });
+  it("says what really stopped the page, and blames the database only when it is the database", () => {
+    expect(linksProblem(new HttpError(404, "Storefront not found.")).title).toContain("deleted");
+    expect(linksProblem(new HttpError(404, "Storefront not found.")).detail).not.toMatch(/database/i);
+    expect(linksProblem(new Error("Could not load short links", { cause: { code: "42703" } })).title).toContain("database update");
+    expect(linksProblem(new Error("Could not load short links", { cause: { code: "57014" } })).detail).not.toMatch(/update/i);
+    expect(linksProblem(new TypeError("boom")).detail).toContain("doesn't recognise");
   });
   it("credits a bag's checkout to the link it came through, once", async () => {
     const id = randomUUID();

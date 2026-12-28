@@ -2,12 +2,12 @@ import "server-only";
 import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
 import { appInstalled } from "./workspace-apps";
-import { getCatalogProduct } from "./catalog";
+import { parseTarget } from "./link-destinations";
 import { normalizeSlug, SLUG_PATTERN } from "./short-link-rules";
 import type { Affiliate } from "./database.types";
 
 // Affiliates (/admin/affiliates): a creator gets their own link, /via/<code>. Visiting it sets a
-// first-party cookie for 30 days and lands them on the product, storefront or home page the owner chose.
+// first-party cookie for 30 days and lands them on the product, collection or storefront the owner chose.
 // Any checkout started while the cookie is set is tagged with the code, so paid orders (after refunds)
 // and the commission they earn can be credited to that creator. The owner pays creators themselves and
 // records each payout here, so the page shows what is still owed.
@@ -134,20 +134,11 @@ export async function createAffiliate(body: Record<string, unknown>, storeId: st
   const code = normalizeCode(body.code || name);
   const problem = codeProblem(code);
   if (problem) throw new HttpError(400, problem);
-  let productId: string | null = null;
-  let storefrontId: string | null = null;
-  if (typeof body.destination === "string" && body.destination.startsWith("product:")) {
-    const product = await getCatalogProduct(body.destination.slice(8), storeId).catch(() => null);
-    if (!product || product.store_id !== storeId) throw new HttpError(400, "Choose one of your products.");
-    productId = product.id;
-  } else if (typeof body.destination === "string" && body.destination.startsWith("storefront:")) {
-    const id = body.destination.slice(11);
-    const { data } = await getSupabase().from("storefronts").select("id").eq("id", id).eq("store_id", storeId).is("deleted_at", null).maybeSingle();
-    if (!data) throw new HttpError(400, "Choose one of your storefronts.");
-    storefrontId = id;
-  }
+  const { sale_id, ...target } = await parseTarget(body.destination, storeId);
+  // A sale ends; a creator's link stays up for as long as their video does.
+  if (sale_id) throw new HttpError(400, "Choose a storefront, a collection or a product.");
   const { data, error } = await getSupabase().from("affiliates").insert({
-    store_id: storeId, code, name, email, commission_percent: percent, product_id: productId, storefront_id: storefrontId,
+    store_id: storeId, code, name, email, commission_percent: percent, ...target,
   }).select("*").single();
   if (error?.code === "23505") throw new HttpError(409, `The code "${code}" is already taken. Try another.`);
   if (error || !data) throw new HttpError(503, "The affiliate could not be added.");

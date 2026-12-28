@@ -1,6 +1,13 @@
 /** A creator's link (lib/follow-link.ts). */
 export const AFFILIATE_LINK = /^\/via\/[^/]{1,60}$/;
 /**
+ * What any store's pages call from the shopper's browser, on every kind of store domain. A route missing here
+ * answers 404 on stores' own domains while it works on PodStore's (tests/store-domain-routes.test.ts).
+ */
+export const SHOPPER_API = ["/api/popups", "/api/stock-alerts", "/api/subscribe", "/api/via", "/api/csp-report", "/api/checkout", "/api/checkout/physical", "/api/cart/shipping"];
+/** A brand's browser-tab and home-screen icons (lib/site-icons.ts). */
+export const SITE_ICON = /^\/api\/site-icon\/(?:site|store|shop)\/[0-9a-z-]+\/[0-9a-z]+\/\d+(?:\.png)?$/i;
+/**
  * Where a word typed after a store's own domain goes: the short-link route, which opens the link or, when there
  * is none, the store's home page. Files (dots) and deeper paths stay "not found". Null for anything else.
  */
@@ -28,8 +35,8 @@ export function siteDomainPath(path: string, storeId: string): string | null {
     return base + path;
   if (
     [
+      ...SHOPPER_API,
       "/api/cart/checkout",
-      "/api/cart/shipping",
       "/api/cart/offer",
       "/api/cart/code",
       "/api/cart/restore",
@@ -37,17 +44,13 @@ export function siteDomainPath(path: string, storeId: string): string | null {
       "/api/newsletter",
       "/newsletter/confirm",
       "/api/newsletter/confirm",
-      "/api/csp-report",
-      "/api/via",
       "/api/gift-cards/checkout",
       "/api/cart/download",
       "/api/site-media",
-      "/api/checkout",
-      "/api/checkout/physical",
-      "/api/subscribe",
       "/api/orders/cancel",
     ].includes(path) ||
-    /^\/api\/products\/[a-zA-Z0-9-]+\/cover(?:\/\d+)?$/.test(path) ||
+    /^\/api\/products\/[a-zA-Z0-9-]+\/cover(?:\/\d+(?:\/showcase\/\d+)?)?$/.test(path) ||
+    SITE_ICON.test(path) ||
     AFFILIATE_LINK.test(path)
   )
     return path;

@@ -24,7 +24,7 @@ export function shortLinkBase() {
 
 export async function listShortLinks(storeId = STORE_ID): Promise<ShortLink[]> {
   const { data, error } = await getSupabase().from("short_links").select("*").eq("store_id", storeId).order("created_at", { ascending: false }).limit(500);
-  if (error) throw new Error("Could not load short links");
+  if (error) throw new Error("Could not load short links", { cause: error });
   return (data ?? []) as ShortLink[];
 }
 
@@ -171,14 +171,14 @@ export async function linkStats(links: ShortLink[], storeId = STORE_ID): Promise
     db.from("checkouts").select("link_slug, stripe_session_id").eq("store_id", storeId).not("link_slug", "is", null).not("stripe_session_id", "is", null).order("created_at", { ascending: false }).limit(5000),
     db.from("short_link_clicks").select("link_id").in("link_id", links.map((link) => link.id)).gte("created_at", since).limit(20000),
   ]);
-  if (checkouts.error || clicks.error) throw new Error("Could not load short link results");
+  if (checkouts.error || clicks.error) throw new Error("Could not load short link results", { cause: checkouts.error ?? clicks.error });
   const bySlug = new Map(links.map((link) => [link.id, link.slug]));
   for (const click of (clicks.data ?? []) as { link_id: string }[]) { const entry = stats.get(bySlug.get(click.link_id) ?? ""); if (entry) entry.clicks7d += 1; }
   const sessionToSlug = new Map(((checkouts.data ?? []) as { link_slug: string; stripe_session_id: string }[]).map((row) => [row.stripe_session_id, row.link_slug]));
   const sessions = [...sessionToSlug.keys()];
   for (let start = 0; start < sessions.length; start += 200) {
     const { data, error } = await db.from("orders").select("stripe_session_id, amount_total, currency").eq("store_id", storeId).in("stripe_session_id", sessions.slice(start, start + 200));
-    if (error) throw new Error("Could not load short link sales");
+    if (error) throw new Error("Could not load short link sales", { cause: error });
     for (const order of (data ?? []) as { stripe_session_id: string; amount_total: number | null; currency: string | null }[]) {
       const entry = stats.get(sessionToSlug.get(order.stripe_session_id) ?? "");
       if (!entry) continue;

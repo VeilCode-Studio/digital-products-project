@@ -118,6 +118,7 @@ export function ShortLinks({ links, choices, initial }: { links: LinkRow[]; choi
         <thead><tr><th>Link</th><th>Opens</th><th>Clicks</th><th>Sales</th><th><span className="sl-sr">Actions</span></th></tr></thead>
         <tbody>{links.map((link) => {
           const target = choices.find((choice) => choice.value === link.opens);
+          const storeGone = !!link.storefront_id && !choices.some((choice) => choice.value === `storefront:${link.storefront_id}`);
           return <tr key={link.id} className={link.active ? "" : "is-off"}>
             <td>
               {link.address
@@ -127,7 +128,8 @@ export function ShortLinks({ links, choices, initial }: { links: LinkRow[]; choi
             </td>
             <td>
               <LinkChoiceSelect choices={choices} value={link.opens} onChange={(value) => { if (value !== link.opens) void retarget(link, value); }} label={`Where /${link.slug} opens`} disabled={pending === link.id} small />
-              {link.opens === null ? <small className="sl-hint is-warn">What it opened was deleted, so it opens your store</small> : target?.off && link.active && <small className="sl-hint is-warn">Not open to shoppers yet</small>}
+              {link.opens === null ? <small className="sl-hint is-warn">{storeGone ? "Its storefront was deleted, so it opens your main store" : "What it opened was deleted, so it opens your store"}</small>
+                : target?.off && link.active && <small className="sl-hint is-warn">{target.hidden ? target.off : "Not open to shoppers yet"}</small>}
             </td>
             <td><strong>{link.clicks.toLocaleString("en-US")}</strong><small>{link.clicks7d} this week</small></td>
             <td><strong>{link.orders}</strong><small>{link.orders && link.currency ? formatMoney(link.revenue, link.currency) : "No sales yet"}</small></td>
