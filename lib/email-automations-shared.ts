@@ -19,7 +19,10 @@ export type EmailSender = {
   from_name: string; from_local: string; reply_to: string; postal_address: string;
   status: SenderStatus; pause_reason: PauseReason | null; records: SenderRecord[]; auto_dns: boolean; tenant: string;
   checked_at: string | null; verified_at: string | null; paused_at: string | null; created_at: string; updated_at: string;
+  /** Another domain being set up for this sender. Emails keep leaving from the old one until it is verified. */
+  moving?: SenderMove | null;
 };
+export type SenderMove = { domain_id: string; domain: string; records: SenderRecord[]; auto_dns: boolean };
 /** Where a shop stands on the Email senders page. */
 export type SenderStage = "domain" | "setup" | "verify" | "paused" | "ready";
 export const senderStage = (sender: Pick<EmailSender, "status"> | null, hasDomain: boolean): SenderStage =>

@@ -19,10 +19,16 @@ export type PanelStep = 1 | 2;
 export function senderForm(shop: SenderShopView): SenderForm {
   const { sender, domains, defaults } = shop;
   return {
-    domainId: (domains.find((d) => d.id === sender?.domain_id) ?? domains[0])?.id ?? "", fromName: sender?.from_name ?? defaults.fromName,
+    domainId: (domains.find((d) => d.id === (sender?.moving?.domain_id ?? sender?.domain_id)) ?? domains[0])?.id ?? "", fromName: sender?.from_name ?? defaults.fromName,
     fromLocal: sender?.from_local ?? "hello", replyTo: sender?.reply_to ?? defaults.replyTo, postalAddress: sender?.postal_address ?? "",
   };
 }
+
+/** The store's own address, when it has moved and this sender hasn't: where the emails could move to. */
+export const newHome = (shop: Pick<SenderShopView, "sender" | "domains">) => {
+  const at = shop.domains.find((d) => d.id === shop.sender?.domain_id), now = shop.domains.find((d) => d.role === "primary");
+  return shop.sender && !shop.sender.moving && at?.role === "previous" && now ? now : null;
+};
 
 export function CopyValue({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
@@ -46,10 +52,13 @@ function Details({ id, shop, form, onChange, onSubmit, postalOpen, onPostalOpen 
   postalOpen: boolean; onPostalOpen: (open: boolean) => void;
 }) {
   const sending = shop.domains.find((d) => d.id === form.domainId)?.sending ?? "";
-  const items = shop.domains.map((d) => ({ value: d.id, label: d.hostname }));
+  const items = shop.domains.map((d) => ({ value: d.id, label: d.role === "previous" ? `${d.hostname} (old domain)` : d.hostname }));
+  const home = newHome(shop), moves = shop.sender?.status === "verified" && !!sending && sending !== shop.sender.domain;
   return (
     <form id={id} className="es-form" onSubmit={(e) => { e.preventDefault(); onSubmit(); }}>
       {shop.sender?.pause_reason === "domain_removed" && <p className="es-callout is-warning" role="status"><span>{PAUSE_TEXT.domain_removed}</span></p>}
+      {moves ? <p className="es-callout is-info" role="status"><span><strong>Your emails won&apos;t stop</strong>They keep sending from {shop.sender!.address} until {sending} is verified, then change over.</span></p>
+        : home && <p className="es-callout is-info" role="status"><span><strong>Your store is now at {home.hostname}</strong>Emails still send from the old domain, and can stay there for as long as you keep it. Choose the new domain to move them.</span></p>}
       <div className="es-field">
         <label htmlFor={`${id}-domain`}>Domain</label>
         <Select items={items} value={form.domainId} onValueChange={(v) => { if (v) onChange({ domainId: String(v) }); }}>
@@ -86,8 +95,9 @@ function Details({ id, shop, form, onChange, onSubmit, postalOpen, onPostalOpen 
 }
 
 function Verify({ sender, found }: { sender: SenderView; found: boolean[] | null }) {
-  const website = sender.records.filter((r) => r.website).map((r) => r.name);
-  if (sender.status === "verified") return (
+  const move = sender.moving, records = move?.records ?? sender.records, added = move ? move.auto_dns : sender.auto_dns;
+  const website = records.filter((r) => r.website).map((r) => r.name);
+  if (sender.status === "verified" && !move) return (
     <div className="es-verify">
       <p className="es-callout is-good"><CircleCheck size={18} aria-hidden="true" /><span><strong>Your domain is verified</strong>Marketing emails for this shop come from the address below.</span></p>
       <Identity name={sender.from_name} address={sender.address} />
@@ -95,14 +105,15 @@ function Verify({ sender, found }: { sender: SenderView; found: boolean[] | null
   );
   return (
     <div className="es-verify">
+      {move && !sender.pause_reason && <p className="es-callout is-info" role="status"><span><strong>Moving to {move.domain}</strong>Emails keep sending from {sender.address}. They change over once the new domain is verified.</span></p>}
       {sender.pause_reason && <p className="es-callout is-warning" role="status"><span>{PAUSE_TEXT[sender.pause_reason]}</span></p>}
-      {sender.pause_reason !== "reputation" && sender.records.length > 0 && <>
+      {sender.pause_reason !== "reputation" && records.length > 0 && <>
         <div>
-          <h3>{sender.auto_dns ? "We've added these records for you" : "Add these records where you manage your domain"}</h3>
-          <p>{sender.auto_dns ? "They usually take a few minutes to be recognised, and we keep checking." : "Add each one as it is and leave your existing records alone. We check every few minutes, so you can close this panel."}</p>
+          <h3>{added ? "We've added these records for you" : "Add these records where you manage your domain"}</h3>
+          <p>{added ? "They usually take a few minutes to be recognised, and we keep checking." : "Add each one as it is and leave your existing records alone. We check every few minutes, so you can close this panel."}</p>
         </div>
-        {!sender.auto_dns && website.length > 0 && <p className="es-callout is-warning" role="status"><span><strong>Add the website record first</strong>{website.join(" and ")} may only be online through a catch-all record (*), which stops working for {website.length > 1 ? "them" : "it"} once the email records are added. {website.length > 1 ? "The records marked Website keep your shops" : "The record marked Website keeps your shop"} open. If your DNS already lists {website.length > 1 ? "an address" : website[0]} by name, keep that record and skip this step.</span></p>}
-        <ul className="es-records">{sender.records.map((r, i) => (
+        {!added && website.length > 0 && <p className="es-callout is-warning" role="status"><span><strong>Add the website record first</strong>{website.join(" and ")} may only be online through a catch-all record (*), which stops working for {website.length > 1 ? "them" : "it"} once the email records are added. {website.length > 1 ? "The records marked Website keep your shops" : "The record marked Website keeps your shop"} open. If your DNS already lists {website.length > 1 ? "an address" : website[0]} by name, keep that record and skip this step.</span></p>}
+        <ul className="es-records">{records.map((r, i) => (
           <li key={`${r.type}-${r.name}`}>
             <div className="es-record-head"><strong>{r.type}</strong>{r.website && <span>Website</span>}{r.priority !== undefined && <span>Priority {r.priority}</span>}
               <span className={`es-tag${found?.[i] ? " is-done" : ""}`}>{found ? (found[i] ? "Found" : "Not found yet") : "Not checked"}</span></div>
@@ -132,7 +143,7 @@ export function SenderPanel({ shop, open, docked, container, step, onStep, form,
     onRun("save");
   };
   const problem = !verifying && mine.missing && !form?.postalAddress.trim() ? "Add your postal address to continue." : error;
-  const canCheck = sender?.status !== "verified" && sender?.pause_reason !== "reputation";
+  const canCheck = (sender?.status !== "verified" || !!sender.moving) && sender?.pause_reason !== "reputation";
   return (
     <DialogPrimitive.Root open={open && !!shop && !!form} onOpenChange={(next) => { if (!next) onClose(); }} modal={!docked} disablePointerDismissal={docked}>
       {/* The element, not a ref: a panel open on arrival mounts before the ref is set and would land in <body>. Null makes it wait. */}

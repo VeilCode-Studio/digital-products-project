@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, CircleCheck, Clock, Copy, EllipsisVertical, Globe, Info, ListChecks, Pause, Pencil, Search, Settings, TriangleAlert, Workflow, type LucideIcon } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { senderForm, SenderPanel, type PanelStep, type SenderForm, type SenderShopView } from "@/components/email-sender-panel";
+import { newHome, senderForm, SenderPanel, type PanelStep, type SenderForm, type SenderShopView } from "@/components/email-sender-panel";
 import { OWN_SHOP, senderStage, type SenderStage } from "@/lib/email-automations-shared";
 import type { SenderView } from "@/lib/email-senders";
 
@@ -52,6 +52,9 @@ const Breakable = ({ text }: { text: string }) => <>{text.split(".").map((part, 
 const removed = (shop: SenderShopView) => shop.sender?.pause_reason === "domain_removed";
 const domainsHref = (shop: SenderShopView) => (shop.id === OWN_SHOP ? "/admin/domains" : `/admin/domains?product=storefront:${shop.id}`);
 
+/** Works, and has nothing left to do: a sender whose store has moved on still has its own move to make. */
+const finished = (shop: SenderShopView & { stage: SenderStage }) => shop.stage === "ready" && !shop.sender?.moving && !newHome(shop);
+
 /** /admin/email-sender: the address each shop's marketing emails come from. */
 export function EmailSenderView({ shops: saved, service, selected }: { shops: SenderShopView[]; service: "off" | "waiting" | "live"; selected?: string }) {
   const router = useRouter(), [dock, setDock] = useState<HTMLDivElement | null>(null);
@@ -61,7 +64,7 @@ export function EmailSenderView({ shops: saved, service, selected }: { shops: Se
   const [panel, setPanel] = useState<{ id: string; step: PanelStep; open: boolean }>(() => {
     // A link from Domains opens that shop, once it has something to set up.
     const shop = saved.find((s) => s.id === selected && (s.domains.length > 0 || s.sender)), stage = shop && senderStage(shop.sender, shop.domains.length > 0);
-    return { id: shop?.id ?? "", step: stage === "verify" || (stage === "paused" && !removed(shop!)) ? 2 : 1, open: !!shop && (stage !== "paused" || !removed(shop) || shop.domains.length > 0) };
+    return { id: shop?.id ?? "", step: stage === "verify" || shop?.sender?.moving || (stage === "paused" && !removed(shop!)) ? 2 : 1, open: !!shop && (stage !== "paused" || !removed(shop) || shop.domains.length > 0) };
   });
   const [pending, setPending] = useState<"save" | "check" | null>(null), [error, setError] = useState("");
   const [tab, setTab] = useState<Tab>("all"), [text, setText] = useState(""), [status, setStatus] = useState("all"), [sort, setSort] = useState("az");
@@ -71,11 +74,11 @@ export function EmailSenderView({ shops: saved, service, selected }: { shops: Se
     const current = { ...shop, sender: results[shop.id]?.sender ?? shop.sender };
     return { ...current, stage: senderStage(current.sender, current.domains.length > 0), tone: TONES[i % TONES.length] };
   });
-  const ready = shops.filter((s) => s.stage === "ready").length;
+  const ready = shops.filter(finished).length;
   const counts: Record<Tab, number> = { all: shops.length, attention: shops.length - ready, ready };
   const wanted = text.trim().toLowerCase();
   const rows = shops
-    .filter((s) => tab === "all" || (tab === "ready") === (s.stage === "ready"))
+    .filter((s) => tab === "all" || (tab === "ready") === finished(s))
     .filter((s) => status === "all" || s.stage === status)
     .filter((s) => !wanted || [s.name, s.sender?.address, s.pendingDomain, ...s.domains.map((d) => d.hostname)].some((value) => value?.toLowerCase().includes(wanted)))
     .sort((a, b) => (sort === "status" ? ORDER.indexOf(a.stage) - ORDER.indexOf(b.stage) : 0) || a.name.localeCompare(b.name) * (sort === "za" ? -1 : 1));
@@ -84,7 +87,7 @@ export function EmailSenderView({ shops: saved, service, selected }: { shops: Se
   const clear = () => { setTab("all"); setText(""); setStatus("all"); setAsked(1); };
 
   const active = shops.find((s) => s.id === panel.id) ?? null;
-  const open = (shop: (typeof shops)[number], step: PanelStep = shop.stage === "verify" || (shop.stage === "paused" && !removed(shop)) ? 2 : 1) => { setError(""); setPanel({ id: shop.id, step, open: true }); };
+  const open = (shop: (typeof shops)[number], step: PanelStep = shop.stage === "verify" || shop.sender?.moving || (shop.stage === "paused" && !removed(shop)) ? 2 : 1) => { setError(""); setPanel({ id: shop.id, step, open: true }); };
   const close = () => setPanel((p) => ({ ...p, open: false }));
   const drop = (id: string) => setDrafts((all) => Object.fromEntries(Object.entries(all).filter(([key]) => key !== id)));
   const form = active ? drafts[active.id] ?? senderForm(active) : null;
@@ -97,7 +100,8 @@ export function EmailSenderView({ shops: saved, service, selected }: { shops: Se
       setResults((all) => ({ ...all, [active.id]: result }));
       if (action === "save") drop(active.id);
       setPanel((p) => (p.id === active.id ? { ...p, step: 2 } : p));
-      if (sender.status === "verified") toast.success("Ready to send", { description: `${active.name} sends from ${sender.address}.` });
+      if (sender.moving) toast.info(action === "save" ? "Saved. Now verify the new domain" : "Not verified yet", { description: `Emails keep sending from ${sender.address} until it is.` });
+      else if (sender.status === "verified") toast.success("Ready to send", { description: `${active.name} sends from ${sender.address}.` });
       else if (sender.status === "paused") toast.warning("Sending is paused");
       else toast.info(sender.auto_dns ? "Records added" : action === "save" ? "Saved. Now add the records" : "Not verified yet", { description: sender.auto_dns ? "They usually take a few minutes to be recognised. We keep checking." : "We check again on our own, so you can leave this page." });
       router.refresh();
@@ -125,15 +129,17 @@ export function EmailSenderView({ shops: saved, service, selected }: { shops: Se
             <thead><tr><th scope="col">Store</th><th scope="col">Sending domain</th><th scope="col">Status</th><th scope="col">Action</th><th scope="col"><span className="sl-sr">More</span></th></tr></thead>
             <tbody>{shown.map((shop) => {
               const { label, Icon } = STAGES[shop.stage], domain = shop.sender?.domain ?? shop.domains[0]?.hostname;
+              const home = newHome(shop), move = shop.sender?.moving, done = finished(shop);
+              const act = shop.stage === "setup" ? "Set up sender" : shop.stage === "verify" || move ? "Verify domain" : shop.stage === "paused" ? "Review" : home ? "Move sender" : "Manage";
               const needsDomain = shop.stage === "domain" || (removed(shop) && !shop.domains.length);
               return (
                 <tr key={shop.id} className={panel.open && panel.id === shop.id ? "is-selected" : undefined}>
                   <th scope="row"><span className="es-store"><i className={`is-${shop.tone}`} aria-hidden="true">{[...shop.name][0]?.toUpperCase()}</i><span><strong>{shop.name}</strong>{shop.note && <small>({shop.note})</small>}</span></span></th>
-                  <td className={domain ? "es-domain" : "es-domain is-empty"}>{domain ? <Breakable text={domain} /> : (shop.pendingDomain ? <><Breakable text={shop.pendingDomain} /><small>Not connected yet</small></> : "No domain connected")}</td>
+                  <td className={domain ? "es-domain" : "es-domain is-empty"}>{domain ? <><Breakable text={domain} />{(move || home) && <small>{move ? <>Moving to <Breakable text={move.domain} /></> : <>Your store is now at <Breakable text={home!.hostname} /></>}</small>}</> : (shop.pendingDomain ? <><Breakable text={shop.pendingDomain} /><small>Not connected yet</small></> : "No domain connected")}</td>
                   <td><span className={`es-status is-${shop.stage}`}><Icon size={14} aria-hidden="true" />{label}</span></td>
                   <td className="es-action">{needsDomain
                     ? <Link className="button secondary" href={domainsHref(shop)} aria-label={`Connect domain for ${shop.name}`}>Connect domain</Link>
-                    : <button type="button" className={`button ${shop.stage === "ready" ? "secondary" : "primary"}`} onClick={() => open(shop)} aria-label={`${shop.stage === "setup" ? "Set up sender" : shop.stage === "verify" ? "Verify domain" : shop.stage === "paused" ? "Review" : "Manage"} for ${shop.name}`}>{shop.stage === "setup" ? "Set up sender" : shop.stage === "verify" ? "Verify domain" : shop.stage === "paused" ? "Review" : "Manage"}</button>}</td>
+                    : <button type="button" className={`button ${done ? "secondary" : "primary"}`} onClick={() => { if (home && shop.stage === "ready") setDrafts((all) => ({ ...all, [shop.id]: { ...(all[shop.id] ?? senderForm(shop)), domainId: home.id } })); open(shop); }} aria-label={`${act} for ${shop.name}`}>{act}</button>}</td>
                   <td className="es-more">
                     <DropdownMenu modal={false}>
                       <DropdownMenuTrigger className="es-icon-button" aria-label={`More for ${shop.name}`}><EllipsisVertical size={18} aria-hidden="true" /></DropdownMenuTrigger>

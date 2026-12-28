@@ -13,7 +13,7 @@ import {
 } from "./domains";
 import { domainPurchasePreview } from "./domain-rules";
 import { getDeployment } from "./env";
-import type { DnsRecord, DomainQuote } from "./domain-types";
+import type { DnsRecord, DomainQuote, DomainRole, StoreDomain } from "./domain-types";
 import type { SenderRecord } from "./email-automations-shared";
 
 type ProjectDomain = {
@@ -108,15 +108,19 @@ async function vercel<T>(
  * Any answer over HTTPS proves a valid certificate for this address: the connection fails without one. Listing the
  * account's certificates instead needs access to the whole provider account, which a token kept to this project lacks.
  */
-async function opensSecurely(hostname: string, signal: AbortSignal) {
+const securely = (hostname: string, signal: AbortSignal) =>
+  fetch(`https://${hostname}/`, {
+    method: "HEAD",
+    redirect: "manual",
+    cache: "no-store",
+    signal: AbortSignal.any([signal, AbortSignal.timeout(8_000)]),
+  });
+const opensSecurely = (hostname: string, signal: AbortSignal) =>
+  securely(hostname, signal).then(() => true, () => false);
+/** Whether visitors still reach us at this address, whatever the DNS check says. */
+async function stillReaches(hostname: string, signal: AbortSignal) {
   try {
-    await fetch(`https://${hostname}/`, {
-      method: "HEAD",
-      redirect: "manual",
-      cache: "no-store",
-      signal: AbortSignal.any([signal, AbortSignal.timeout(8_000)]),
-    });
-    return true;
+    return (await securely(hostname, signal)).headers.has("x-vercel-id");
   } catch {
     return false;
   }
@@ -193,6 +197,8 @@ export async function connectDomain(
   productId: unknown,
   input: unknown,
   storeId = STORE_ID,
+  // "next": to replace the address the store has, which stays until the merchant switches (switchDomain).
+  role: Exclude<DomainRole, "previous"> = "primary",
 ) {
   const signal = AbortSignal.timeout(35_000);
   if (!domainConnectionReady())
@@ -218,6 +224,12 @@ export async function connectDomain(
     );
   const target = wholeStore ? null : await domainTarget(productId, storeId);
   const hostname = assertDomainName(input);
+  const theirs = await targetDomains(storeId, { storefront_id: storefront?.id ?? null, product_id: target?.id ?? null });
+  const already = theirs.find((row) => row.hostname === hostname);
+  if (already?.role === "previous")
+    throw new HttpError(409, `${hostname} is already one of this store's domains. Open it and choose "Use this domain again".`);
+  if (role === "next" && !theirs.some((row) => (row.role ?? "primary") === "primary"))
+    throw new HttpError(409, "This store has no domain to change yet. Connect one instead.");
   await assertNotAnothers(hostname, storeId);
   const branch = domainBranch();
   const service = await domainServiceState(signal);
@@ -231,6 +243,7 @@ export async function connectDomain(
       storefront_id: storefront?.id ?? null,
       product_id: target?.id ?? null,
       hostname,
+      role,
       status: "pending",
       verification: [],
       checked_at: null,
@@ -240,7 +253,9 @@ export async function connectDomain(
   if (error || !data)
     throw new HttpError(
       error?.code === "23505" ? 409 : 503,
-      "This domain or store already has a connection. Remove the existing connection before adding another.",
+      role === "next"
+        ? "This domain is already in use, or this store is already changing to another one."
+        : "This domain or store already has a connection. Remove the existing connection before adding another.",
     );
   // On a provider timeout keep the pending reservation for reconciliation; never force/reassign.
   await vercel<ProjectDomain>(
@@ -306,10 +321,19 @@ export async function checkDomain(
   }
   const dns = assigned.verified && config.misconfigured === false;
   const secure = dns && (await opensSecurely(row.hostname, signal));
+  const problem = secure ? null : dns ? ("https" as const) : ("records" as const);
+  // A working address isn't taken away from shoppers on one doubtful check: they must have stopped reaching it, or
+  // the secure connection must have failed twice running.
+  const keep =
+    row.status === "active" && !secure && assigned.verified &&
+    (dns ? row.problem !== "https" : await stillReaches(row.hostname, signal));
+  const now = new Date().toISOString();
   const update = {
-    status: secure ? ("active" as const) : ("pending" as const),
+    status: secure || keep ? ("active" as const) : ("pending" as const),
+    problem: keep && !dns ? null : problem,
     verification: records,
-    checked_at: new Date().toISOString(),
+    checked_at: now,
+    ...(secure && !row.connected_at ? { connected_at: now } : {}),
   };
   const { data, error } = await getSupabase()
     .from("store_domains")
@@ -321,6 +345,51 @@ export async function checkDomain(
   if (error || !data)
     throw new HttpError(503, "Could not save the domain status.");
   return { ...data, dns };
+}
+
+/** Every domain of one storefront or product. */
+async function targetDomains(storeId: string, of: { storefront_id?: string | null; product_id: string | null }) {
+  const query = getSupabase().from("store_domains").select("*").eq("store_id", storeId);
+  const { data, error } = await (of.product_id ? query.eq("product_id", of.product_id) : query.eq("storefront_id", of.storefront_id!));
+  if (error) throw new HttpError(503, "Could not load domain settings.");
+  return (data ?? []) as StoreDomain[];
+}
+
+/**
+ * Makes one of a store's domains its address, or moves it back to its PodStore address (`to` "podstore", from any of its
+ * domains). The new domain is checked again first, and the change is one database step, so there is always a working
+ * address. The one it leaves is kept, and sends shoppers on (lib/domain-redirect.ts).
+ */
+export async function switchDomain(id: unknown, to: unknown, storeId = STORE_ID) {
+  const row = await ownedDomain(id, storeId), back = to === "podstore";
+  if (!row.storefront_id && !row.product_id) throw new HttpError(409, "This domain isn't linked to one store. Remove it and connect it again.");
+  if (!back) {
+    const checked = await checkDomain(row.id, storeId);
+    if (checked.status !== "active" || checked.problem)
+      throw new HttpError(409, checked.dns ? `${row.hostname} isn't secure yet, so your store hasn't moved. Try again in a few minutes.` : `${row.hostname} doesn't point at PodStore yet, so your store hasn't moved. Check its DNS records.`);
+  }
+  const { error } = await getSupabase().rpc("switch_store_domain", {
+    p_store_id: storeId, p_storefront_id: row.storefront_id ?? null, p_product_id: row.product_id, p_to: back ? null : row.id,
+  });
+  if (error) throw new HttpError(503, "Your store hasn't moved. Please try again.");
+  return targetDomains(storeId, row);
+}
+
+/**
+ * Looks at domains again, so what merchants see is true without them asking: ones being set up or broken every
+ * quarter of an hour in their first fortnight, everything else once a day.
+ */
+export async function recheckDomains(limit = 2) {
+  if (!domainConnectionReady()) return { checked: 0 };
+  const now = Date.now(), before = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+  const { data } = await getSupabase().from("store_domains").select("*").lt("checked_at", before(15)).order("checked_at").limit(500);
+  const due = ((data ?? []) as StoreDomain[])
+    .filter((row) => row.checked_at! < (row.problem === "https" || (row.status === "pending" && row.created_at > before(14 * 1440)) ? before(15) : before(1440)))
+    // In no fixed order, so one that can't be checked never holds up the rest.
+    .map((row) => ({ row, at: Math.random() })).sort((a, b) => a.at - b.at).slice(0, limit).map(({ row }) => row);
+  const signal = AbortSignal.timeout(10_000);
+  await Promise.all(due.map((row) => checkDomain(row.id, row.store_id, signal).catch((error: unknown) => console.error("Domain check failed", error instanceof Error ? error.message.slice(0, 160) : ""))));
+  return { checked: due.length };
 }
 
 export async function removeDomain(id: unknown, storeId = STORE_ID) {

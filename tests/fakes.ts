@@ -259,7 +259,11 @@ function mirrorStorefront(row: StorefrontRecord) {
 function rows(table: string): Row[] {
   if (table === "domain_purchases")
     return state.domain_purchases as unknown as Row[];
-  if (table === "store_domains") return state.store_domains as unknown as Row[];
+  if (table === "store_domains") {
+    // The column's default, for tests written before a store could have more than one domain.
+    for (const row of state.store_domains) row.role ??= "primary";
+    return state.store_domains as unknown as Row[];
+  }
   if (
     ![
       "platform_features",
@@ -546,6 +550,8 @@ class Query implements PromiseLike<Result> {
               row.store_id === this.values.store_id &&
               row.email === this.values.email) ||
             (this.table === "email_senders" && row.domain === this.values.domain) ||
+            (this.table === "store_domains" && (row.hostname === this.values.hostname || (row.role !== "previous" && (row.role ?? "primary") === (this.values.role ?? "primary") &&
+              ((!!row.storefront_id && row.storefront_id === this.values.storefront_id) || (!!row.product_id && row.product_id === this.values.product_id && row.store_id === this.values.store_id))))) ||
             (this.table === "email_enrolments" && row.automation_id === this.values.automation_id && row.subscriber_id === this.values.subscriber_id) ||
             (this.table === "email_sends" && row.subscriber_id === this.values.subscriber_id &&
               ((this.values.step_id != null && row.step_id === this.values.step_id) || (this.values.campaign_id != null && row.campaign_id === this.values.campaign_id))) ||
@@ -1039,6 +1045,14 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
       data: [{ gift_product_id: row.gift_product_id, store_id: row.store_id }],
       error: null,
     };
+  }
+  if (name === "switch_store_domain") {
+    const theirs = state.store_domains.filter((row) => row.store_id === args.p_store_id && (row.storefront_id ?? null) === args.p_storefront_id && row.product_id === args.p_product_id);
+    const to = theirs.find((row) => row.id === args.p_to);
+    if (args.p_to !== null && to?.status !== "active") return { data: null, error: { code: "22023" } };
+    for (const row of theirs) if ((row.role ?? "primary") === "primary" && row !== to) row.role = "previous";
+    if (to) to.role = "primary";
+    return { data: null, error: null };
   }
   if (name === "record_short_link_click") {
     const link = state.short_links.find((row) => row.id === args.p_link_id);

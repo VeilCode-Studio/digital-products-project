@@ -37,7 +37,7 @@ async function refundFailedRegistration(row: DomainPurchase) {
 async function connectRegisteredDomain(row: DomainPurchase) {
   // Sandbox registration never writes real DNS/project assignments.
   if (!row.livemode) return;
-  const { data, error } = await getSupabase().from("store_domains").select("*").eq("store_id", row.store_id).eq("product_id", row.product_id).maybeSingle();
+  const { data, error } = await getSupabase().from("store_domains").select("*").eq("store_id", row.store_id).eq("product_id", row.product_id).eq("role", "primary").maybeSingle();
   if (error) return;
   try {
     if (!data) await connectDomain(row.product_id, row.hostname, row.store_id);

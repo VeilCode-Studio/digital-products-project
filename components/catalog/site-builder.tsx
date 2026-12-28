@@ -1781,7 +1781,7 @@ export function SiteBuilder({
                     href={`/admin/domains?product=storefront:${initial.storefrontId}`}
                     className="text-link"
                   >
-                    Use your own domain
+                    {liveUrl && !liveUrl.includes("/sites/") ? "Manage your domain" : "Use your own domain"}
                     <ArrowUpRight size={14} />
                   </Link>
                 </div>

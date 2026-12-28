@@ -5,7 +5,9 @@ import { storePath } from "@/lib/storefront-paths";
 import type { NextRequest } from "next/server";
 import { renewOwnerSession } from "@/lib/owner-session";
 import { NextResponse } from "next/server";
-import { domainProduct, domainsEnabled, publicProductUrl } from "@/lib/domains";
+import { domainsEnabled, productDomain, publicProductUrl } from "@/lib/domains";
+import { CARRIED, movedTo, type Moved } from "@/lib/domain-redirect";
+import type { DomainRole } from "@/lib/domain-types";
 import { domainPath, storefrontPath } from "@/lib/domain-rules";
 import { getEnv } from "@/lib/env";
 import { GOOGLE_FILE } from "@/lib/seo-settings";
@@ -54,8 +56,47 @@ function favicon(request: NextRequest, brand: string) {
   return NextResponse.rewrite(url);
 }
 
+/**
+ * A shopper arriving from a store's old address (moved, below): the link or affiliate they came through becomes a
+ * cookie here, as it was there, so the sale is still credited. It isn't a new click, so nothing is counted.
+ */
+function arrived(request: NextRequest) {
+  const params = request.nextUrl.searchParams;
+  if (request.method !== "GET" || !CARRIED.some(({ cookie }) => params.has(cookie))) return null;
+  const url = request.nextUrl.clone();
+  for (const { cookie } of CARRIED) url.searchParams.delete(cookie);
+  const response = NextResponse.redirect(url, { status: 307, headers: { "Cache-Control": "no-store" } });
+  for (const { cookie, value } of CARRIED) {
+    const given = params.get(cookie) ?? "";
+    if (value.test(given) && !request.cookies.has(cookie))
+      response.cookies.set(cookie, given, { httpOnly: true, secure: url.protocol === "https:", sameSite: "lax", path: "/", maxAge: 30 * 86_400 });
+  }
+  return response;
+}
+
+/**
+ * A domain that isn't its store's address now: the same page there. Browsers must ask again each time (no-store),
+ * so a merchant can go back to an old domain without anyone being sent round in circles. Null when it should
+ * carry on and answer itself.
+ */
+async function moved(request: NextRequest, role: DomainRole, target: Moved) {
+  const { pathname, searchParams, hostname } = request.nextUrl;
+  if (role === "primary" || /^\/(api|admin)(\/|$)/.test(pathname)) return null;
+  const url = await movedTo(target, pathname, searchParams);
+  if (url === "here") return null;
+  if (!url || url.hostname === hostname) return new NextResponse("Page not found", { status: 404 });
+  for (const { cookie, value } of CARRIED) {
+    const held = request.cookies.get(cookie)?.value;
+    if (held && value.test(held) && !url.searchParams.has(cookie)) url.searchParams.set(cookie, held);
+  }
+  const forGood = role === "previous" && url.hostname !== new URL(getEnv().APP_URL).hostname;
+  return NextResponse.redirect(url, { status: forGood ? 308 : 307, headers: { "Cache-Control": "no-store" } });
+}
+
 /** Keeps the owner signed in: renews the hour-long session before it runs out. Pages still check access themselves. */
 export async function proxy(request: NextRequest) {
+  const credited = arrived(request);
+  if (credited) return credited;
   const gated = featureForPath(request.nextUrl.pathname);
   if (gated) {
     try {
@@ -235,6 +276,8 @@ export async function proxy(request: NextRequest) {
               ?? googleFileAnswer(path, { googleVerification: await searchConsoleCode(wholeStore.storeId, wholeStore.storefrontId).catch(() => null) });
             if (answer) return answer;
           }
+          const elsewhere = await moved(request, wholeStore.role, wholeStore);
+          if (elsewhere) return elsewhere;
           if (
             !(await storefrontOwnsPath(
               wholeStore.storeId,
@@ -272,9 +315,10 @@ export async function proxy(request: NextRequest) {
           }
           return NextResponse.next({ request: { headers: requestHeaders } });
         }
-        const product = await domainProduct(host);
-        if (!product)
+        const own = await productDomain(host);
+        if (!own)
           return new NextResponse("Store not found", { status: 404 });
+        const { product } = own;
         const path = request.nextUrl.pathname;
         if (path === "/favicon.ico")
           return favicon(
@@ -293,6 +337,8 @@ export async function proxy(request: NextRequest) {
         }
         if (path.startsWith("/admin"))
           return NextResponse.redirect(new URL("/admin", getEnv().APP_URL));
+        const elsewhere = await moved(request, own.role, { product });
+        if (elsewhere) return elsewhere;
         const base = storefrontPath(product);
         // Related products belong to their own platform/custom address.
         if (

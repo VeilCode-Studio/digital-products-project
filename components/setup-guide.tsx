@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
-import { ArrowRight, ArrowUpRight, Check, CheckCircle2, CreditCard, FileText, Globe, Package, Rocket, Sparkles, Store } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Check, CheckCircle2, CreditCard, FileText, Globe, Package, Rocket, Sparkles, Store, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
 import { StoreModeChoice } from "./catalog/store-mode-choice";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,8 @@ import { callChecklist } from "@/components/checklist/call-checklist";
 import { StepActions, StepMark } from "@/components/checklist/step-row";
 import { LaunchPanel } from "@/components/launch/launch-panel";
 import { GROUP_LABELS, isOpen, KIND_LABELS, OLD_TICKS_KEY, type ChecklistStep, type StoreChecklist } from "@/lib/checklist-shared";
+import { settled, STAGE_LABELS } from "@/lib/domain-stage";
+import type { DomainState } from "@/lib/domain-types";
 import type { SetupState } from "@/lib/merchant-setup";
 import "@/components/checklist/checklist.css";
 
@@ -117,9 +119,10 @@ export function SetupGuide({ setup, initialStore, initialStep, oldTicks = false 
       </div>
     </div>
     <section className="setup-extras" aria-labelledby="setup-extras-title">
-      <div><h2 id="setup-extras-title">Whenever you’re ready</h2><p>Your store’s PodStore address works from day one. These can come now or later.</p></div>
+      <div>{setup.domains[list.id]?.current ? <><h2 id="setup-extras-title">Also for this store</h2><p>Its web address, and help with running it.</p></>
+        : <><h2 id="setup-extras-title">Whenever you’re ready</h2><p>Your store’s PodStore address works from day one. These can come now or later.</p></>}</div>
       <div className="setup-extra-grid">
-        <Link href="/admin/domains" className="setup-extra"><span className="setup-extra-icon"><Globe size={23} /></span><div><strong>Your own domain</strong><p>Give your store a web address of its own.</p></div><ArrowUpRight size={17} /></Link>
+        <DomainCard list={list} state={setup.domains[list.id]} />
         {setup.assistantsEnabled && <Link href="/admin/connections?tab=assistants" className="setup-extra">
           <span className="setup-extra-logos" aria-hidden="true"><Image src="/brand/assistants/claude.svg" alt="" width={24} height={24} unoptimized /><Image src="/brand/assistants/openai.svg" alt="" width={24} height={24} unoptimized /></span>
           <div><strong>An assistant by your side</strong><p>Connect an AI assistant to research products and prepare drafts, or manage everything yourself.</p></div><ArrowUpRight size={17} />
@@ -127,6 +130,21 @@ export function SetupGuide({ setup, initialStore, initialStep, oldTicks = false 
       </div>
     </section>
   </div>;
+}
+
+/** This store's own domain: what it is, whether it works, and what to do when it doesn't. */
+function DomainCard({ list, state }: { list: StoreChecklist; state?: DomainState }) {
+  const target = list.kind === "new" || list.kind === "other" ? null : list.kind === "storefront" ? `storefront:${list.id}` : list.id;
+  const href = target ? `/admin/domains?product=${encodeURIComponent(target)}` : "/admin/domains";
+  const now = state?.current, change = state?.change, works = !!now && settled(now.stage);
+  // A working domain is finished, even while another is being set up to replace it.
+  const text = !now ? "Give your store a web address of its own." : !works ? `${now.wrong} ${now.next}`
+    : !change ? "Shoppers open your store at this address." : change.stage === "ready" ? `${change.hostname} is ready to replace it. Switch when you like.` : `Changing to ${change.hostname}. ${change.wrong}`;
+  return <Link href={href} className={`setup-extra setup-domain${now ? works ? " is-good" : " is-wrong" : ""}`}>
+    <span className="setup-extra-icon"><Globe size={23} /></span>
+    <div><span className="setup-domain-title"><strong>{now ? <>Your domain: <span>{now.hostname}</span></> : "Your own domain"}</strong>{now && <em>{works ? <Check size={12} strokeWidth={3} aria-hidden="true" /> : <TriangleAlert size={12} strokeWidth={2.4} aria-hidden="true" />}{STAGE_LABELS[now.stage]}</em>}</span><p>{text}</p></div>
+    <span className="setup-domain-go">{!now ? "Add a domain" : works ? "Manage" : "Fix it"}<ArrowUpRight size={16} aria-hidden="true" /></span>
+  </Link>;
 }
 
 function StepCard({ list, step }: { list: StoreChecklist; step: ChecklistStep }) {

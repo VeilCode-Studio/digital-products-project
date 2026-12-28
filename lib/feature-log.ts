@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Change a store's domain", area: "Setup", added: "2026-12-28", href: "/admin/domains",
+    summary: "Move a store to a new domain without going offline. PodStore lists what the change affects first, keeps the old domain until the new one is verified and secure, then switches in one step. Old pages and links open the same page on the new domain, with their clicks and sales kept, and emails keep sending from the old address until you move them. You can switch back, or use the store's PodStore address. The setup guide now shows each store's domain, whether it works, and what to fix when it doesn't." },
   { name: "Run a sale", area: "Grow", added: "2026-12-28", href: "/admin/discounts",
     summary: "Set one offer, storefront and end date, then tick where it appears: pop-up, countdown, announcement bar, email and short link. PodStore writes each part, and they share one code, start together and stop together; your own announcement returns when the sale ends. See the profit left on each product before you start, and views, sign-ups, orders and revenue in one place. Codes can now be limited to a storefront, a collection or a product, checked in the bag and again at checkout. The free-shipping pop-up shows your store's real amount, and a pop-up's countdown ends when its code does." },
   { name: "Channels", area: "Grow", added: "2026-12-28", href: "/admin/channels",

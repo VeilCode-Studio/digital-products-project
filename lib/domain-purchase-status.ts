@@ -23,7 +23,7 @@ export async function domainPurchaseStatus(id: string, context: DomainPurchaseCo
     } else if (reconcile && paymentStatus === "expired") row = await updateDomainPurchase(row, { status: "expired", contact: null });
   }
   if (reconcile) row = await advanceDomainPurchase(row);
-  const { data: connection } = await getSupabase().from("store_domains").select("status,hostname").eq("store_id", context.storeId).eq("product_id", row.product_id).maybeSingle();
+  const { data: connection } = await getSupabase().from("store_domains").select("status,hostname").eq("store_id", context.storeId).eq("product_id", row.product_id).eq("hostname", row.hostname).maybeSingle();
   return { id: row.id, domain: row.hostname, amount: row.amount, years: row.years, autoRenew: row.auto_renew,
     sandbox: !row.livemode, status: row.status, paymentStatus, checkoutUrl,
     connectionStatus: !row.livemode ? "simulation" : connection?.hostname === row.hostname ? connection.status : "not_connected",

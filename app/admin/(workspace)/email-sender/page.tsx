@@ -26,7 +26,7 @@ export default async function EmailSenderPage({ searchParams }: { searchParams: 
       shops: shops.map((shop) => {
         const own = shop.id === OWN_SHOP, sender = senders.find((s) => s.storefront_id === (own ? null : shop.id));
         return { ...shop, ...(own ? { name: store.name, note: "single-product stores" } : {}),
-          pendingDomain: added.find((d) => d.status !== "active" && d.storefront_id === shop.id)?.hostname ?? null, sender: sender ? senderView(sender) : null, domains: domains[shop.id] ?? [], defaults: { fromName: own ? store.name : shop.name, replyTo: store.support_email || owner.email || "" } };
+          pendingDomain: added.find((d) => d.status !== "active" && (d.role ?? "primary") === "primary" && d.storefront_id === shop.id)?.hostname ?? null, sender: sender ? senderView(sender) : null, domains: domains[shop.id] ?? [], defaults: { fromName: own ? store.name : shop.name, replyTo: store.support_email || owner.email || "" } };
       }),
     };
   } catch (error) { console.error("Email sender unavailable", error instanceof Error ? error.message.slice(0, 200) : ""); }

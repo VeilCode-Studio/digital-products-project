@@ -145,6 +145,7 @@ export async function startDomainPurchase(
     .select("id")
     .eq("store_id", context.storeId)
     .eq("product_id", input.productId)
+    .eq("role", "primary")
     .maybeSingle();
   if (connectionError)
     throw new HttpError(503, "Domain connections could not be checked.");

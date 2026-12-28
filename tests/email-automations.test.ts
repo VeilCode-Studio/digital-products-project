@@ -37,6 +37,8 @@ const automations = post(automationsRoute, "/api/admin/automations"), senders = 
 type Sent = { FromEmailAddress: string; Destination: { ToAddresses: string[] }; ReplyToAddresses: string[]; TenantName: string; EmailTags?: { Value: string }[];
   Content: { Simple: { Subject: { Data: string }; Body: { Html: { Data: string }; Text: { Data: string } }; Headers?: { Name: string; Value: string }[] } } };
 let outbox: Sent[], identity: { verified: boolean } | null, refuse: { status: number; code: string } | "network" | null, calls: string[];
+/** Sending domains the email service hasn't verified, whatever it says of the others. */
+const unverified = new Set<string>();
 const keys = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const pem = keys.publicKey.export({ type: "spki", format: "pem" }) as string;
 
@@ -54,6 +56,7 @@ const amazon = async (input: Request | URL | string) => {
     outbox.push(await (input as Request).json());
     return Response.json({ MessageId: `m-${outbox.length}` });
   }
+  if (method === "GET" && [...unverified].some((domain) => path === `identities/${domain}`)) return Response.json({ VerifiedForSendingStatus: false, DkimAttributes: { Status: "PENDING", Tokens: ["one"], SigningHostedZone: "dkim.eu.amazonses.com" } });
   if (method === "GET" && path.startsWith("identities/")) return identity
     ? Response.json({ VerifiedForSendingStatus: identity.verified, DkimAttributes: { Status: identity.verified ? "SUCCESS" : "PENDING", Tokens: ["one", "two", "three"], SigningHostedZone: "dkim.eu.amazonses.com" } })
     : Response.json({}, { status: 404, headers: { "x-amzn-errortype": "NotFoundException" } });
@@ -94,7 +97,7 @@ beforeEach(() => {
   resetFakes();
   dns.resolve4.mockReset(); dns.resolveCname.mockReset(); dns.resolveSoa.mockReset();
   jar.clear(); jar.set("veilcode_owner", "owner-token");
-  outbox = []; calls = []; refuse = null; identity = { verified: true };
+  unverified.clear(); outbox = []; calls = []; refuse = null; identity = { verified: true };
   vi.stubEnv("SES_ACCESS_KEY_ID", "AKIATEST"); vi.stubEnv("SES_SECRET_ACCESS_KEY", "secret"); vi.stubEnv("SES_EVENTS_TOPIC_ARN", TOPIC); vi.stubEnv("CUSTOM_DOMAINS_ENABLED", "true");
   vi.stubGlobal("fetch", amazon);
   forgetMarketingState();
@@ -362,6 +365,28 @@ describe("a shop's sending address", () => {
     expect(await websiteRecords("mail.shop.brand.example", sites("www.shop.brand.example"))).toMatchObject([{ name: "www.shop.brand.example", website: true }]);
     // A shop on the mail. name itself.
     expect(await websiteRecords("mail.brand.example", sites("mail.brand.example"))).toMatchObject([{ name: "mail.brand.example" }]);
+  });
+  it("keeps sending from the old domain until the new one is verified, then changes over", async () => {
+    const { front, domain, from } = await running();
+    Object.assign(domain, { role: "previous" });
+    const next = { ...domain, id: randomUUID(), hostname: "new.example", role: "primary" };
+    state.store_domains.push(next as never);
+    unverified.add("mail.new.example");
+    const saved = await senders({ ...form, fromLocal: "hello", shop: front.id, domainId: next.id });
+    expect(saved.body.sender).toMatchObject({ status: "verified", address: "hello@mail.morrow.example", moving: { domain: "mail.new.example", domain_id: next.id } });
+    expect(saved.body.sender.moving.records.length).toBeGreaterThan(2);
+    expect(saved.body.found).toHaveLength(saved.body.sender.moving.records.length);
+    expect(calls.some((c) => c.startsWith("DELETE"))).toBe(false);
+    // The stand-in keeps one state for every domain; only the new one is waiting.
+    identity = { verified: true };
+    const ann = person("ann@example.com", front);
+    await enrolSignup(STORE_ID, front.id, ann.id);
+    await runEmailAutomations(5000);
+    expect(outbox[0].FromEmailAddress).toContain("hello@mail.morrow.example");
+
+    unverified.clear();
+    expect((await senders({ action: "check", shop: front.id })).body.sender).toMatchObject({ status: "verified", address: "hello@mail.new.example", domain_id: next.id, moving: null });
+    expect(state.email_senders.find((row) => row.id === from.id)?.domain).toBe("mail.new.example");
   });
   it("must be on a domain connected to that same shop", async () => {
     const one = shop(), two = shop("Other", "other.example");

@@ -8,6 +8,7 @@ import { getEnv } from "./env";
 import { HttpError } from "./http";
 import { requestedStorefrontId } from "./storefront-request";
 import { featureEnabled } from "./platform-features";
+/** The storefront a working domain belongs to. Its role says whether shoppers stay here or are sent on (lib/domain-redirect.ts). */
 export async function siteDomain(host: string) {
   if (!(await featureEnabled("storefronts"))) return null;
   if (process.env.CUSTOM_DOMAINS_ENABLED !== "true") return null;
@@ -34,7 +35,7 @@ export async function siteDomain(host: string) {
   if (!record) return null;
   const site = await publishedSite(data.store_id, record.id);
   return site
-    ? { storeId: data.store_id, storefrontId: record.id, site }
+    ? { storeId: data.store_id, storefrontId: record.id, site, role: data.role ?? "primary" }
     : null;
 }
 export async function primarySiteDomain(
@@ -49,6 +50,7 @@ export async function primarySiteDomain(
     .select("hostname")
     .eq("store_id", storeId)
     .eq("storefront_id", row.id)
+    .eq("role", "primary")
     .eq("status", "active")
     .maybeSingle();
   return !error && data?.hostname && row.site_published ? data.hostname : null;

@@ -40,7 +40,10 @@ export async function followShortLink(req: Request, value: string) {
   const elsewhere = new URL(landing).hostname !== here.split(":")[0].toLowerCase();
   if (elsewhere && (link.on_platform || !onPlatform(landing))) return go(new URL(`/${slug}`, landing));
 
-  const response = go(trackedUrl(link, landing));
+  const page = trackedUrl(link, landing);
+  // This word is only the store's on its own domain, but it sells on PodStore's address now: the credit travels with the visitor (proxy.ts).
+  if (elsewhere) page.searchParams.set(LINK_COOKIE, linkTag(link));
+  const response = go(page);
   response.cookies.set(LINK_COOKIE, linkTag(link), { httpOnly: true, secure: landing.startsWith("https:"), sameSite: "lax", path: "/", maxAge: LINK_COOKIE_DAYS * 86_400 });
   const context = clickContext(req.headers);
   if (!context.bot) after(() => recordClick(link.id, context));

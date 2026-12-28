@@ -37,6 +37,9 @@
 .admin-shell .dm-status.is-dns { background: #ffefc8; color: #854a00; }
 .admin-shell .dm-status.is-dns i { background: #d97a00; }
 .admin-shell .dm-status.is-verifying { background: #dbe6ff; color: #1743d6; }
+.admin-shell .dm-status.is-ready { background: #dbe6ff; color: #1743d6; }
+.admin-shell .dm-status.is-redirect { background: #e9ebf0; color: #3f4656; }
+.admin-shell .dm-status.is-broken { background: #fde4e1; color: #a3261b; }
 .admin-shell .dm-page .es-action .button { justify-content: space-between; gap: 6px; height: 37px; padding: 0 11px 0 13px; font-size: 14px; }
 .admin-shell .dm-page .es-action .button.secondary { color: var(--ad-text); }
 .admin-shell .dm-foot { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; min-height: 58px; padding: 8px 18px 8px 22px; border-top: 1px solid #e4e7ee; color: #4b5160; font-size: 14px; }
@@ -87,6 +90,19 @@
 .admin-shell .dm-health .is-good em { color: #17752f; }
 .admin-shell .dm-open { display: flex; align-items: center; justify-content: center; gap: 13px; box-sizing: border-box; width: 100%; min-height: 0; height: 45px; margin-top: 15px; border-radius: 9px; font-size: 15px; font-weight: 600; }
 .admin-shell .dm-page .dm-open.secondary, .admin-shell .dm-page .dm-open.secondary:hover { border-color: var(--ad-cobalt); color: var(--ad-cobalt); }
+.admin-shell .dm-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.admin-shell .dm-page .dm-pair .dm-open { gap: 9px; padding-inline: 10px; font-size: 14px; white-space: nowrap; }
+.admin-shell .dm-identity .es-callout { margin-top: 16px; }
+.admin-shell .dm-channels > div { display: flex; flex-wrap: wrap; gap: 6px 20px; }
+.admin-shell .dm-others { padding: 16px 0 14px; }
+.admin-shell .dm-others ul { margin: 4px 0 0; padding: 0; list-style: none; }
+.admin-shell .dm-others li { margin: 0; }
+.admin-shell .dm-others .dm-line { gap: 13px; min-height: 56px; }
+.admin-shell .dm-others .dm-line strong { display: block; font-size: 14.5px; overflow-wrap: anywhere; }
+.admin-shell .dm-others .dm-line small { font-size: 13px; }
+.admin-shell .dm-others .dm-line > .dm-status { flex: none; gap: 7px; padding: 4px 9px; font-size: 12.5px; }
+.admin-shell .dm-others .dm-status i { width: 7px; height: 7px; }
+.admin-shell .dm-others p { margin: 8px 0 0; color: #4b5160; font-size: 13px; line-height: 1.55; }
 .admin-shell .dm-line { display: flex; align-items: center; gap: 18px; box-sizing: border-box; width: 100%; min-height: 61px; margin: 0; padding: 8px 6px 8px 8px; border: 0; border-radius: 6px; background: none; color: var(--ad-text); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
 .admin-shell a.dm-line { min-height: 76px; border-bottom: 1px solid var(--ad-edge); border-radius: 0; }
 .admin-shell .dm-line:hover { background: #f7f8fb; }
@@ -187,6 +203,27 @@
 [data-slot].dm-remove, [data-slot].domain-purchase-dialog { box-shadow: 0 24px 90px -24px #10183045, 0 0 0 200vmax rgb(16 24 48 / .28); }
 .dm-remove [data-slot="alert-dialog-title"] { font-size: 17px; font-weight: 650; }
 .dm-remove [data-slot="alert-dialog-footer"] { border-color: #e4e7ee; }
+
+/* What a change of domain affects: in the panel, and side by side in the dialog that confirms it. */
+.dm-effects { display: grid; gap: 18px; align-content: start; }
+.dm-effects h4 { margin: 0; color: #23272f; font-size: 14px; font-weight: 650; line-height: 1.4; }
+.dm-effects ul { display: grid; gap: 12px; margin: 10px 0 0; padding: 0; list-style: none; }
+.dm-effects li { display: flex; align-items: flex-start; gap: 11px; margin: 0; }
+.dm-effects li > span { display: grid; flex: none; place-items: center; width: 21px; height: 21px; margin-top: 1px; border-radius: 50%; background: #dcf5de; color: #146c2e; }
+.dm-effects li.is-after > span { background: #ffefc8; color: #854a00; }
+.dm-effects li p { min-width: 0; margin: 0; color: #4b5160; font-size: 13px; line-height: 1.55; overflow-wrap: anywhere; }
+.dm-effects li strong { display: block; color: #23272f; font-size: 13.5px; font-weight: 600; }
+.dm-effects.is-loading { gap: 12px; }
+.dm-effects.is-loading i { height: 38px; border-radius: 9px; background: #eef0f5; }
+.dm-effects.is-loading i:nth-of-type(2) { width: 86%; }
+.dm-effects.is-loading i:nth-of-type(3) { width: 72%; }
+.dm-retry { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+[data-slot].dm-switch { max-width: min(680px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; gap: 18px; }
+.dm-switch .es-callout { display: flex; margin: 0; padding: 12px 14px; border-radius: 10px; font-size: 13px; line-height: 1.55; }
+.dm-switch .es-callout strong { display: block; }
+.dm-switch .es-callout.is-info { background: #eef3ff; color: #263a75; }
+.dm-switch .es-callout.is-warning { background: #fff5e0; color: #7a4600; }
+@media (min-width: 640px) { .dm-switch .dm-effects:has(section + section) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 26px; } }
 
 /* Purchase and payment results, and the buying dialogs */
 .domains-badge { display: inline-flex; padding: 5px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .025em; }

@@ -50,6 +50,8 @@ export type ChannelCell = {
   /** A storefront pixel edited right in the drawer (components/tracking/pixel-editor.tsx). */
   edit?: { storefrontId: string; channel: "tiktok" | "meta"; pixelId: string | null };
   website?: WebsiteSetup;
+  /** The host the merchant has claimed or added there, which can be an address the store has since left. */
+  claimedAt?: string;
 };
 export type TrackedSite = {
   id: string; name: string; kind: "storefront" | "store"; published: boolean;
@@ -90,7 +92,7 @@ async function loadPlaces(storeId: string) {
   const [products, domains, consoles] = await Promise.all([
     db.from("products").select("id,slug,name,status,storefront_id,brand_name:brand->>name,tiktok:brand->>tiktokPixelId,meta:brand->>metaPixelId,google_code:page->>googleVerification")
       .eq("store_id", storeId).eq("kind", "physical").is("deleted_at", null).order("sort_order"),
-    domainsEnabled() ? db.from("store_domains").select("hostname,storefront_id,product_id").eq("store_id", storeId).eq("status", "active") : { data: [], error: null },
+    domainsEnabled() ? db.from("store_domains").select("hostname,storefront_id,product_id").eq("store_id", storeId).eq("role", "primary").eq("status", "active") : { data: [], error: null },
     db.from("search_console_sites").select("*").eq("store_id", storeId),
   ]);
   return {
@@ -104,6 +106,7 @@ async function loadPlaces(storeId: string) {
 
 const codeOf = (id: string) => `#${id.replace(/-/g, "").slice(0, 6).toUpperCase()}`;
 const bare = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
+const claimedAt = (url: string | null | undefined) => (url && URL.canParse(url) ? { claimedAt: new URL(url).hostname } : {});
 const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
 
 type Google = Awaited<ReturnType<typeof googleMerchantLinks>>;
@@ -208,9 +211,9 @@ export async function adsTracking(storeId: string): Promise<{ sites: TrackedSite
       channels: {
         tiktok: sitePixel(row.id, "tiktok", row.tiktok_pixel_id ?? null),
         meta: sitePixel(row.id, "meta", row.meta_pixel_id ?? null),
-        pinterest: pinterestCell(where, pinterestApp, pinterestLogin, pinterest.get(row.id)),
-        google: googleCell(where, googleApp, google),
-        console: consoleCell(where, places.consoles.get(row.id), tagged, canVerify),
+        pinterest: { ...pinterestCell(where, pinterestApp, pinterestLogin, pinterest.get(row.id)), ...claimedAt(pinterest.get(row.id)?.claimedAt) },
+        google: { ...googleCell(where, googleApp, google), ...claimedAt(google.links.get(row.id)?.claimed_at ? google.links.get(row.id)!.website : null) },
+        console: { ...consoleCell(where, places.consoles.get(row.id), tagged, canVerify), ...claimedAt(places.consoles.get(row.id)?.confirmed_at ? places.consoles.get(row.id)!.website : null) },
       },
     });
   }
@@ -233,7 +236,7 @@ export async function adsTracking(storeId: string): Promise<{ sites: TrackedSite
         meta: pixel(metaId, metaServer, "Meta pixel"),
         pinterest: none("Websites and ad tags on Pinterest are set per storefront. This store's product feed for Pinterest is in the Pinterest app, under Catalogue."),
         google: googleStoreCell(where, googleApp),
-        console: consoleCell(where, places.consoles.get(product.id), tagged, canVerify),
+        console: { ...consoleCell(where, places.consoles.get(product.id), tagged, canVerify), ...claimedAt(places.consoles.get(product.id)?.confirmed_at ? places.consoles.get(product.id)!.website : null) },
       },
     });
   }

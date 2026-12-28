@@ -4,7 +4,7 @@ import { ownerPage } from "@/lib/auth";
 import { workspaceForUser } from "@/lib/workspace";
 import { listProducts } from "@/lib/catalog";
 import { boughtDomains, listDomains, domainsEnabled } from "@/lib/domains";
-import { recordsFound } from "@/lib/email-senders";
+import { listSenders, recordsFound, senderAddress, senderReady } from "@/lib/email-senders";
 import { domainServiceState } from "@/lib/domain-provider";
 import { domainPurchasePreview } from "@/lib/domain-rules";
 import { domainTestPaymentsEnabled } from "@/lib/domain-rules";
@@ -107,14 +107,17 @@ export default async function DomainsPage({
   let domains: DomainRow[] = [];
   let unavailable = false;
   try {
-    const [added, bought] = await Promise.all([
+    const [added, bought, senders] = await Promise.all([
       listDomains(storeId),
       boughtDomains(storeId),
+      listSenders(storeId).catch(() => []),
     ]);
     // Only domains still being set up are looked up, so a connected list loads at once.
     domains = await Promise.all(
       added.map(async (domain) => ({
         ...domain,
+        sender: senders.filter((s) => s.domain_id === domain.id && senderReady(s))
+          .map((s) => ({ address: senderAddress(s), moving: s.moving?.domain ?? null }))[0] ?? null,
         bought: bought.some(
           (zone) => domain.hostname === zone || domain.hostname.endsWith(`.${zone}`),
         ),

@@ -750,6 +750,10 @@ export type Database = {
         Args: { p_token_hash: string; p_max: number };
         Returns: { gift_product_id: string | null }[];
       };
+      switch_store_domain: {
+        Args: { p_store_id: string; p_storefront_id: string | null; p_product_id: string | null; p_to: string | null };
+        Returns: undefined;
+      };
       record_short_link_click: {
         Args: {
           p_link_id: string;

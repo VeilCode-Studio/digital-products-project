@@ -38,7 +38,11 @@ export async function boughtDomains(storeId: string): Promise<string[]> {
   return (data ?? []).map((row) => row.hostname);
 }
 
-export async function domainProduct(host: string) {
+export const domainProduct = async (host: string) =>
+  (await productDomain(host))?.product ?? null;
+
+/** The published product a working domain belongs to, and whether it is that store's address now. */
+export async function productDomain(host: string) {
   if (!domainsEnabled()) return null;
   const hostname = normalizeDomain(host);
   if (!hostname) return null;
@@ -60,7 +64,7 @@ export async function domainProduct(host: string) {
   }
   return product.status === "published" &&
     (!product.storefront_id || (await featureEnabled("storefronts")))
-    ? product
+    ? { product, role: data.role ?? ("primary" as const) }
     : null;
 }
 
@@ -88,6 +92,7 @@ export const primaryDomain = cache(async function primaryDomain(
     .select("*")
     .eq("store_id", storeId)
     .eq("product_id", productId)
+    .eq("role", "primary")
     .eq("status", "active")
     .maybeSingle();
   // Public platform pages remain usable during domain service outages.

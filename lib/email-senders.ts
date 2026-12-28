@@ -12,7 +12,7 @@ import { STORE_UUID } from "./storefront-paths";
 import { emailButton } from "./email-button";
 import { bounceDomain, createIdentity, deleteIdentity, getIdentity, marketingState, sesConfig, SesError, type SesIdentity } from "./ses";
 import { OWN_SHOP, PAUSE_TEXT, type EmailSender, type PauseReason, type SenderRecord } from "./email-automations-shared";
-import type { StoreDomain } from "./domain-types";
+import type { DomainRole, StoreDomain } from "./domain-types";
 import { ORDERS_EMAIL } from "./platform-email";
 
 // Each shop's own sending address (/admin/email-sender). Marketing emails only ever leave from a verified
@@ -22,7 +22,7 @@ import { ORDERS_EMAIL } from "./platform-email";
 export type SenderShop = { id: string | null; name: string };
 /** What the admin page may know about a sender: everything but its internal compartment name. */
 export type SenderView = Omit<EmailSender, "tenant" | "store_id"> & { address: string };
-export type DomainChoice = { id: string; hostname: string; sending: string };
+export type DomainChoice = { id: string; hostname: string; sending: string; role: DomainRole };
 
 export const senderAddress = (sender: Pick<EmailSender, "from_local" | "domain">) => `${sender.from_local}@${sender.domain}`;
 export const senderReady = (sender: EmailSender | null | undefined): sender is EmailSender => !!sender && sender.status === "verified" && !!sender.domain_id;
@@ -55,7 +55,7 @@ export const findSender = async (storeId: string, storefrontId: string | null) =
 export async function shopDomains(storeId: string): Promise<Record<string, DomainChoice[]>> {
   const db = getSupabase();
   const [domains, products] = await Promise.all([
-    db.from("store_domains").select("*").eq("store_id", storeId).eq("status", "active").order("created_at"),
+    db.from("store_domains").select("*").eq("store_id", storeId).eq("status", "active").neq("role", "next").order("created_at"),
     db.from("products").select("id, storefront_id").eq("store_id", storeId),
   ]);
   if (domains.error || products.error) throw new HttpError(503, "Your domains could not be loaded.");
@@ -63,8 +63,10 @@ export async function shopDomains(storeId: string): Promise<Record<string, Domai
   const result: Record<string, DomainChoice[]> = {};
   for (const domain of (domains.data ?? []) as StoreDomain[]) {
     const shop = domain.storefront_id ?? (domain.product_id ? shopOf.get(domain.product_id) : null);
-    if (shop) (result[shop] ??= []).push({ id: domain.id, hostname: domain.hostname, sending: sendingDomain(domain.hostname) });
+    if (shop) (result[shop] ??= []).push({ id: domain.id, hostname: domain.hostname, sending: sendingDomain(domain.hostname), role: domain.role ?? "primary" });
   }
+  // The store's address comes first; old ones stay, because a sender may still be on them.
+  for (const choices of Object.values(result)) choices.sort((a, b) => Number(a.role === "previous") - Number(b.role === "previous"));
   return result;
 }
 
@@ -182,8 +184,13 @@ export async function saveSender(body: Record<string, unknown>, storeId: string)
   let sender: EmailSender;
   if (current) {
     if (moving && await domainTaken(choice.sending, current.id)) throw new HttpError(409, "Another shop already sends from this domain.");
+    // A sender that works keeps sending from where it is until the new domain is verified (checkMove).
+    if (current.status === "verified" && current.domain_id) return checkSender(await update(current, {
+      ...profile, moving: !moving ? null : current.moving?.domain === choice.sending ? current.moving : { domain_id: choice.id, domain: choice.sending, records: [], auto_dns: false },
+    }));
     sender = await update(current, {
       ...profile, domain_id: choice.id,
+      moving: null,
       ...(moving ? { domain: choice.sending, status: "pending", pause_reason: null, paused_at: null, records: [], auto_dns: false, verified_at: null, checked_at: null } : {}),
     });
     if (moving) await deleteIdentity(current.domain);
@@ -203,28 +210,55 @@ async function domainTaken(domain: string, except: string) {
   return !!data && data.id !== except;
 }
 
-/**
- * Brings a sender up to date with the email service and the domain: registers it if needed, adds its records
- * where PodStore looks after the DNS, and moves it between pending, verified and paused.
- */
-export async function checkSender(sender: EmailSender): Promise<EmailSender> {
-  if (!sender.domain_id) return sender.pause_reason === "domain_removed" ? sender : pauseSender(sender, "domain_removed");
+/** Registers a domain with the email service if needed, and adds its records where PodStore looks after the DNS. */
+async function prepareDomain(at: Pick<EmailSender, "domain" | "records" | "auto_dns">, sender: Pick<EmailSender, "store_id" | "tenant">) {
   const config = sesConfig();
-  let identity: SesIdentity | null, records = sender.records, autoDns = sender.auto_dns;
+  let identity: SesIdentity | null, records = at.records, autoDns = at.auto_dns;
   try {
-    identity = await getIdentity(sender.domain);
+    identity = await getIdentity(at.domain);
     if (!identity || !records.length) {
-      const website = await websiteRecords(sender.domain, await connectedSites(sender.store_id));
-      await createIdentity(sender.domain, sender.tenant);
-      identity = await getIdentity(sender.domain);
+      const website = await websiteRecords(at.domain, await connectedSites(sender.store_id));
+      await createIdentity(at.domain, sender.tenant);
+      identity = await getIdentity(at.domain);
       if (!identity || !config) throw new SesError("NotFoundException", 503, "The domain was not registered.");
-      records = [...website, ...(await buildRecords(sender.domain, identity, config.region))];
+      records = [...website, ...(await buildRecords(at.domain, identity, config.region))];
     }
   } catch (error) { throw unavailable(error); }
   if (!identity.verified) {
-    const zone = await managedZone(sender.store_id, sender.domain);
+    const zone = await managedZone(sender.store_id, at.domain);
     if (zone) autoDns = await addDnsRecords(zone, records).then(() => true, () => false);
   }
+  return { identity, records, autoDns };
+}
+
+/** Brings a sender up to date with the email service and its domain, and finishes a move to another one when that is ready. */
+export async function checkSender(sender: EmailSender): Promise<EmailSender> {
+  const current = await checkCurrent(sender);
+  return current.moving ? checkMove(current) : current;
+}
+
+/**
+ * A sender on its way to another domain. It changes over in one step once the new domain is verified, so emails never
+ * stop. The old domain stays registered with the email service: emails already on their way still leave from it, and going back is quick.
+ */
+async function checkMove(sender: EmailSender): Promise<EmailSender> {
+  const move = sender.moving!;
+  const { data: domain } = await getSupabase().from("store_domains").select("id").eq("id", move.domain_id).eq("store_id", sender.store_id).maybeSingle();
+  // The domain it was moving to has been removed.
+  if (!domain) return update(sender, { moving: null });
+  const { identity, records, autoDns } = await prepareDomain(move, sender);
+  if (!identity.verified) return update(sender, { moving: { ...move, records, auto_dns: autoDns } });
+  const now = new Date().toISOString();
+  return update(sender, {
+    domain_id: move.domain_id, domain: move.domain, records, auto_dns: autoDns, checked_at: now, moving: null,
+    ...(sender.pause_reason === "reputation" ? {} : { status: "verified" as const, pause_reason: null, paused_at: null, verified_at: sender.verified_at ?? now }),
+  });
+}
+
+/** Moves a sender between pending, verified and paused, as its domain's records say. */
+async function checkCurrent(sender: EmailSender): Promise<EmailSender> {
+  if (!sender.domain_id) return sender.pause_reason === "domain_removed" ? sender : pauseSender(sender, "domain_removed");
+  const { identity, records, autoDns } = await prepareDomain(sender, sender);
   const now = new Date().toISOString();
   const saved = { records, auto_dns: autoDns, checked_at: now };
   // A bad reputation is only ever cleared by a person (resumeSender), whatever the records say.
@@ -297,7 +331,8 @@ export async function recheckSenders(limit = 20) {
   const db = getSupabase(), day = new Date(Date.now() - 86_400_000).toISOString(), quarter = new Date(Date.now() - 15 * 60_000).toISOString();
   const { data } = await db.from("email_senders").select("*").order("checked_at", { ascending: true, nullsFirst: true }).limit(500);
   const due = ((data ?? []) as EmailSender[]).filter((s) =>
-    s.pause_reason === "domain_removed" || s.pause_reason === "reputation" ? false
+    s.moving ? !s.checked_at || s.checked_at < quarter
+      : s.pause_reason === "domain_removed" || s.pause_reason === "reputation" ? false
       : !s.domain_id || !s.checked_at || s.checked_at < (s.status === "verified" ? day
         // A set-up nobody finished is looked at once a day after its first week.
         : Date.parse(s.created_at) > Date.now() - 7 * 86_400_000 ? quarter : day)).slice(0, limit);

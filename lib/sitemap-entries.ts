@@ -21,7 +21,7 @@ type ProductRow = {
   price_amount: number | null; updated_at: string | null; page?: { seo?: { hidden?: boolean } } | null;
 };
 type StorefrontRow = { id: string; store_id: string; is_primary: boolean; site_published: unknown; published_at: string | null };
-type DomainRow = { hostname: string; store_id: string; product_id: string | null; storefront_id?: string | null };
+type DomainRow = { role?: string; hostname: string; store_id: string; product_id: string | null; storefront_id?: string | null };
 
 const date = (value: string | null | undefined) => (value ? new Date(value) : undefined);
 /** Digital products need a price to be bought; a page without one is not in search yet. */
@@ -65,6 +65,8 @@ async function activeDomains(): Promise<DomainRow[]> {
   const { data, error } = await getSupabase().from("store_domains").select("*").eq("status", "active");
   return error ? [] : ((data ?? []) as DomainRow[]);
 }
+/** Domains that are their store's address now. An old one still lists its own pages, so search engines find the redirects. */
+const current = (domains: DomainRow[]) => domains.filter((d) => (d.role ?? "primary") === "primary");
 
 /** The storefront as shoppers see it: without the settings of apps its workspace hasn't installed. */
 function parsed(row: StorefrontRow, apps: Apps): StoreSite | null {
@@ -100,8 +102,8 @@ export async function platformSitemap(): Promise<Entry[]> {
   const at = (path: string) => new URL(path, app).toString();
   const apps = await workspaceApps();
   const [products, storefronts, domains] = await Promise.all([publishedProducts(apps), publishedStorefronts(), activeDomains()]);
-  const productDomains = new Set(domains.filter((d) => d.product_id).map((d) => d.product_id));
-  const siteDomains = new Set(domains.filter((d) => !d.product_id && d.storefront_id).map((d) => d.storefront_id));
+  const productDomains = new Set(current(domains).filter((d) => d.product_id).map((d) => d.product_id));
+  const siteDomains = new Set(current(domains).filter((d) => !d.product_id && d.storefront_id).map((d) => d.storefront_id));
 
   const standalone = products.filter((p) => !p.storefront_id && !productDomains.has(p.id));
   const sites = storefronts.filter((row) => !siteDomains.has(row.id)).flatMap((row) => {
@@ -124,7 +126,7 @@ export async function domainSitemap(host: string): Promise<Entry[] | null> {
   const hostname = normalizeDomain(host);
   if (!hostname || !domainsEnabled()) return null;
   const domain = (await activeDomains()).find((d) => d.hostname === hostname);
-  if (!domain) return null;
+  if (!domain || domain.role === "next") return null;
   const base = `https://${hostname}`;
   const apps = await workspaceApps();
   const products = (await publishedProducts(apps)).filter((p) => p.store_id === domain.store_id);
@@ -174,7 +176,7 @@ export async function standaloneSitemap(storeId: string, slug: string): Promise<
   if (!data) return null;
   const product = data as ProductRow;
   const [apps, domains] = await Promise.all([workspaceApps(), activeDomains()]);
-  if (!listed(product, apps) || domains.some((d) => d.product_id === product.id)) return [];
+  if (!listed(product, apps) || current(domains).some((d) => d.product_id === product.id)) return [];
   return [{ url: new URL(productPath(product), getEnv().APP_URL).toString(), lastModified: date(product.updated_at), changeFrequency: "weekly", priority: 1 }];
 }
 

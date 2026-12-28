@@ -122,6 +122,7 @@
 .admin-shell .es-callout svg { flex: none; margin-top: 1px; }
 .admin-shell .es-callout strong { display: block; }
 .admin-shell .es-callout.is-good { background: #e6f6eb; color: #17693a; }
+.admin-shell .es-callout.is-info { background: #eef3ff; color: #263a75; }
 .admin-shell .es-callout.is-warning { background: #fff5e0; color: #7a4600; }
 .admin-shell .es-verify h3 { margin: 0; font-size: 14.5px; line-height: 1.4; }
 .admin-shell .es-verify h3 + p { margin: 4px 0 0; color: #545b6b; font-size: 13px; line-height: 1.55; }

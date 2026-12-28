@@ -1,12 +1,13 @@
 import { timingSafeEqual } from "node:crypto";
 import { runEmailAutomations } from "@/lib/email-automations";
 import { recheckSenders } from "@/lib/email-senders";
+import { recheckDomains } from "@/lib/domain-provider";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** Every few minutes (vercel.json crons): checks sending domains, then sends the automation emails that are due. */
+/** Every few minutes (vercel.json crons): checks stores' domains and sending domains, then sends the automation emails that are due. */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret) return Response.json({ error: "CRON_SECRET is not set." }, { status: 503 });
@@ -14,7 +15,7 @@ export async function GET(req: Request) {
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) return Response.json({ error: "Unauthorized" }, { status: 401 });
   const results: Record<string, unknown> = {};
   const started = Date.now();
-  for (const [name, task] of [["senders", () => recheckSenders(3)], ["automations", () => runEmailAutomations(Math.max(5000, 42_000 - (Date.now() - started)))]] as const) {
+  for (const [name, task] of [["domains", () => recheckDomains()], ["senders", () => recheckSenders(3)], ["automations", () => runEmailAutomations(Math.max(5000, 42_000 - (Date.now() - started)))]] as const) {
     try { results[name] = await task(); }
     catch (error) { console.error(`Email job failed: ${name}`, error instanceof Error ? error.message.slice(0, 200) : ""); results[name] = { error: true }; }
   }

@@ -16,7 +16,7 @@ export async function POST(req: Request) {
     switch (body.action) {
       case "save": case "check": {
         const sender = await (body.action === "save" ? saveSender(body, storeId) : checkShopSender(body.shop, storeId));
-        return Response.json({ ok: true, sender: senderView(sender), found: await recordsFound(sender.records) }, { headers });
+        return Response.json({ ok: true, sender: senderView(sender), found: await recordsFound(sender.moving?.records ?? sender.records) }, { headers });
       }
       case "resume":
         await requirePlatformAdmin();
