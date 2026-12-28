@@ -54,8 +54,8 @@ async function printfulNames(storeId: string): Promise<Map<string, string>> {
   } catch { return new Map(); }
 }
 
-/** Every physical product with what Google is missing, by shop then name. */
-export async function googleListings(storeId: string): Promise<ListingRow[]> {
+/** Every physical product with what Google is missing, by shop then name. `suggest: false` leaves out PodStore's suggestions, which can wait on Printful. */
+export async function googleListings(storeId: string, suggest = true): Promise<ListingRow[]> {
   const products = await physicalProducts(storeId);
   if (!products.length) return [];
   const profiles = [...new Set(products.map((p) => p.shipping_profile_id).filter((id): id is string => !!id))];
@@ -63,7 +63,7 @@ export async function googleListings(storeId: string): Promise<ListingRow[]> {
     activeVariants(products.map((p) => p.id)).catch(() => { throw new HttpError(503, "Your products couldn't be loaded. Please try again."); }),
     listStorefronts(storeId),
     getStore(storeId),
-    printfulNames(storeId),
+    suggest ? printfulNames(storeId) : new Map<string, string>(),
     profiles.length ? getSupabase().from("shipping_rates").select("profile_id,currency").eq("store_id", storeId).in("profile_id", profiles).eq("market", "US").eq("active", true)
       : Promise.resolve({ data: [] as { profile_id: string; currency: string }[], error: null }),
   ]);
@@ -93,7 +93,7 @@ export async function googleListings(storeId: string): Promise<ListingRow[]> {
       state: !sold ? "draft" : page?.seo?.hidden === true ? "hidden" : "live", options: options.length,
       category: listing.category ? { id: listing.category, path: googleCategoryPath(listing.category) } : null,
       gender: listing.gender ?? null, ageGroup: listing.ageGroup ?? null, problems,
-      suggested: options.length ? suggestGoogle({ name: product.name, tagline: product.tagline, supplier: [printful.get(product.id), ...new Set(options.map((v) => supplierWords(v.supplier_url)))].filter((words): words is string => !!words), variants: options }, listing) : null,
+      suggested: suggest && options.length ? suggestGoogle({ name: product.name, tagline: product.tagline, supplier: [printful.get(product.id), ...new Set(options.map((v) => supplierWords(v.supplier_url)))].filter((words): words is string => !!words), variants: options }, listing) : null,
     };
   }).sort((a, b) => a.shop.localeCompare(b.shop) || a.name.localeCompare(b.name));
 }

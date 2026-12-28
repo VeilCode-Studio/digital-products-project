@@ -25,7 +25,7 @@ export async function POST(req: Request) {
         throw new HttpError(400, "Choose digital or physical products.");
       update = { onboarding_kind: body.kind, onboarding_completed_at: null };
     } else if (body.action === "complete") {
-      const setup = await merchantSetup(storeId, undefined, true);
+      const setup = await merchantSetup(storeId, true);
       if (!setup.ready)
         throw new HttpError(
           409,

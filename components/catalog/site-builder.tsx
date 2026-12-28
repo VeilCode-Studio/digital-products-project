@@ -62,7 +62,7 @@ import { InstallAppButton } from "@/components/apps-view";
 import { DeleteStoreButton } from "@/components/delete-store-button";
 import { Choice, LayoutPicker, Segmented } from "./builder-controls";
 import { AddToStorefront } from "@/components/add-to-storefront/add-to-storefront";
-import { LaunchPanel } from "@/components/launch/launch-panel";
+import { ReadyList } from "@/components/checklist/ready-list";
 import { StoreDetailsForm } from "@/components/store-details/store-details-form";
 import { SavedBlocksProvider } from "./saved-blocks";
 import { PreviewStorefrontButton } from "./storefront-actions";
@@ -159,7 +159,6 @@ export function SiteBuilder({
   const template = findTemplate(site.template);
   const checks = siteQuality(site, products);
   const doneChecks = checks.filter((c) => c.done).length;
-  const nextCheck = checks.find((c) => !c.done);
   const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!focusSection) return;
@@ -449,7 +448,7 @@ export function SiteBuilder({
             ))}
           </nav>
           <div className="builder-panel" ref={panelRef}>
-            <details className="builder-guide">
+            {step !== "publish" && <details className="builder-guide">
               <summary>
                 <span
                   className="builder-guide-ring"
@@ -458,11 +457,10 @@ export function SiteBuilder({
                 />
                 <span>
                   <strong>
-                    {doneChecks === checks.length ? "Your store looks ready" : "Your store checklist"}
+                    Design tips
                   </strong>
                   <small>
-                    {doneChecks} of {checks.length} done
-                    {nextCheck ? ` · Next: ${nextCheck.label}` : ""}
+                    {doneChecks === checks.length ? "Nothing left to suggest" : `${checks.length - doneChecks} ${checks.length - doneChecks === 1 ? "idea" : "ideas"} to finish the look`}
                   </small>
                 </span>
               </summary>
@@ -480,7 +478,7 @@ export function SiteBuilder({
                   </li>
                 ))}
               </ol>
-            </details>
+            </details>}
             {step === "design" && (
               <>
                 <span className="builder-kicker">01 / Start with a design</span>
@@ -1751,30 +1749,11 @@ export function SiteBuilder({
                   Save a private draft as often as you like. Publish when your
                   products, payment account and design are ready.
                 </p>
-                <div className="builder-publish-checks">
-                  {[
-                    [
-                      true,
-                      `${site.mode === "catalog" ? "Catalog" : "Spotlight"} store selected`,
-                    ],
-                    [members.length > 0, "At least one product in the catalog"],
-                    [
-                      site.mode !== "spotlight" || !!site.heroProductId,
-                      "Hero product selected",
-                    ],
-                    [
-                      site.sections.some(
-                        (s) => s.type === "products" && s.enabled,
-                      ),
-                      "Products are visible on the homepage",
-                    ],
-                  ].map(([done, label]) => (
-                    <p key={String(label)} className={done ? "is-done" : ""}>
-                      <span>{done ? <Check size={14} /> : <span />}</span>
-                      {label}
-                    </p>
-                  ))}
-                </div>
+                {initial.storefrontId && revision > 0 ? (
+                  <ReadyList store={initial.storefrontId} refresh={revision} products={site.mode === "spotlight" ? undefined : members.map((p) => ({ id: p.id, name: p.name }))} />
+                ) : (
+                  <p className="builder-hint">Save your storefront first, then its checklist shows here.</p>
+                )}
                 <p className="builder-hint">
                   Publishing puts your catalog&apos;s products on sale too, so
                   there&apos;s nothing to publish one by one. Each product still
@@ -1793,13 +1772,6 @@ export function SiteBuilder({
                       ? "Publish updates"
                       : "Publish my store"}
                 </Button>
-                {published && members.length > 0 && (
-                  <LaunchPanel
-                    productId={site.heroProductId ?? site.featuredIds[0] ?? members[0].id}
-                    products={site.mode === "spotlight" ? undefined : members.map((p) => ({ id: p.id, name: p.name }))}
-                    refresh={revision}
-                  />
-                )}
                 <Link href="/admin/settings" className="text-link">
                   Manage payments
                   <ArrowUpRight size={14} />

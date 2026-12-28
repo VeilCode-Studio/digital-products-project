@@ -2,7 +2,6 @@ import { randomUUID } from "node:crypto";
 import { beforeEach, expect, it, vi } from "vitest";
 import { OWNER_ID, resetFakes, state, seedProduct, storageExists, seedPhysicalStore, accountsV2Retrieve, v2Account } from "./fakes";
 import { merchantSetup } from "../lib/merchant-setup";
-import { setupSteps } from "../lib/setup-state";
 import { stubDevelopment } from "./env";
 const jar = vi.hoisted(() => new Map<string, string>());
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (key: string) => jar.has(key) ? { value: jar.get(key) } : undefined }) }));
@@ -19,19 +18,19 @@ function connect() {
   const now = new Date().toISOString();
   state.payment_connections.push({ id: randomUUID(), store_id: merchant, provider: "stripe", external_account_id: "acct_merchant", livemode: false, is_current: true, status: "connected", charges_enabled: true, payouts_enabled: true, country: "GB", requirements: [], created_at: now, updated_at: now });
 }
-it("derives physical delivery steps and never permits launch while a prerequisite is missing", () => {
-  const facts = { profile: true, product: true, physical: false, shipping: false, payments: true, published: true };
-  expect(setupSteps(facts)).toHaveLength(4);
-  expect(setupSteps({ ...facts, physical: true })).toHaveLength(5);
-  expect(setupSteps({ ...facts, payments: false }).at(-1)?.done).toBe(false);
-  expect(setupSteps({ ...facts, physical: true }).at(-1)?.done).toBe(false);
+const steps = async () => Object.fromEntries((await merchantSetup(merchant)).lists[0].steps.map((s) => [s.id, s]));
+it("starts a new merchant on one list, with nothing to publish yet", async () => {
+  const { lists, ready } = await merchantSetup(merchant);
+  expect(lists).toMatchObject([{ id: "new", kind: "new", live: false, clear: false }]);
+  expect(lists[0].steps.map((s) => s.id)).toEqual(["details", "product", "payments", "publish"]);
+  expect(ready).toBe(false);
 });
 it("saves preferences only in the authenticated workspace and ignores a forged store ID", async () => {
   const original = structuredClone(state.stores[0]);
   const result = await POST(request({ action: "kind", kind: "physical", storeId: original.id, completed: true }));
   expect(result.status).toBe(200);
   expect(state.stores[0]).toEqual(original);
-  expect((await merchantSetup(merchant)).kind).toBe("physical");
+  expect(state.stores[1].onboarding_kind).toBe("physical");
   expect(state.stores[1].onboarding_completed_at).toBeNull();
 });
 it("rejects anonymous and cross-origin writes, malformed kinds and fabricated completion", async () => {
@@ -44,7 +43,7 @@ it("rejects anonymous and cross-origin writes, malformed kinds and fabricated co
 });
 it("requires this merchant's published, downloadable product and connected payment account", async () => {
   seedProduct(); connect();
-  expect((await merchantSetup(merchant)).product).toBeNull();
+  expect((await merchantSetup(merchant)).lists[0].kind).toBe("new");
   const product = seedProduct({ store_id: merchant, status: "draft" });
   expect((await POST(request({ action: "complete" }))).status).toBe(409);
   product.status = "published";
@@ -57,7 +56,7 @@ it("requires this merchant's published, downloadable product and connected payme
 it("does not borrow the platform account or another merchant's connection", async () => {
   seedProduct({ store_id: merchant });
   connect(); state.payment_connections[0].store_id = state.stores[0].id;
-  expect((await merchantSetup(merchant)).steps.find(s => s.id === "payments")?.done).toBe(false);
+  expect((await steps()).payments.status).toBe("open");
   state.payment_connections[0].store_id = merchant;
   expect((await merchantSetup(merchant)).ready).toBe(true);
   state.payment_connections[0].status = "disconnected";
@@ -71,18 +70,17 @@ it("checks actual delivery rates and policies for physical products", async () =
   state.shipping_profiles.push({ id: "profile-1", store_id: merchant, name: "Delivery", created_at: new Date().toISOString() });
   state.shipping_rates.forEach(r => r.store_id = merchant);
   connect();
-  expect((await merchantSetup(merchant)).shippingProblems).toEqual([]);
+  expect(await steps()).toMatchObject({ details: { status: "done" }, product: { status: "done" } });
   state.shipping_rates.forEach(r => r.active = false);
   product.policies = {};
-  const setup = await merchantSetup(merchant);
-  expect(setup.steps.find(s => s.id === "shipping")?.done).toBe(false);
-  expect(setup.shippingProblems).toHaveLength(2);
+  expect(await steps()).toMatchObject({ details: { status: "open" }, product: { status: "open", blocking: true } });
+  expect((await merchantSetup(merchant)).ready).toBe(false);
 });
 it("treats a storage outage as unverified and never completes setup", async () => {
   seedProduct({ store_id: merchant }); connect();
   storageExists.mockRejectedValue(new Error("Storage unavailable"));
   const setup = await merchantSetup(merchant);
-  expect(setup.ready).toBe(false); expect(setup.productProblems.join(" ")).toContain("could not be verified");
+  expect(setup.ready).toBe(false); expect(setup.lists[0].steps.find((s) => s.id === "product")!.detail).toContain("could not be verified");
 });
 it("rechecks Stripe before finishing and rejects a newly restricted account or verification outage", async () => {
   seedProduct({ store_id: merchant }); connect();

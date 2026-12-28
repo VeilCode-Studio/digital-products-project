@@ -22,7 +22,11 @@
 .fsale-address { display: inline-flex; align-items: center; gap: 7px; max-width: 100%; margin-top: 8px; padding: 5px 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 12px; font-weight: 580; }
 .fsale-address span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fsale-link { display: inline-flex; align-items: center; gap: 5px; width: fit-content; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12.5px; font-weight: 600; text-decoration: none; }
-.fsale-steps .fsale-link { grid-column: 2; }
+.fsale-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; grid-column: 2; }
+.fsale-actions:empty { display: none; }
+.fsale-skip { margin-left: auto; padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; font-weight: 550; }
+.fsale-skip:hover { color: var(--ink); text-decoration: underline; }
+.fsale-skip:disabled { opacity: .6; }
 .fsale-link:hover { text-decoration: underline; }
 .fsale-link:disabled { opacity: .6; }
 .fsale-spin { animation: fsale-spin .8s linear infinite; }

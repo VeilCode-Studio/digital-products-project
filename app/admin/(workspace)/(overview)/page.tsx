@@ -4,14 +4,13 @@ import { loadCatalogue } from "@/lib/product-catalogue";
 import { overviewOrders } from "@/lib/dashboard";
 import { NavSection } from "@/components/admin-nav";
 import { DashboardView } from "@/components/dashboard-view";
-import { merchantSetup } from "@/lib/merchant-setup";
-import { SetupReminder } from "@/components/setup-guide";
+import { Suspense } from "react";
+import { NextSteps, NextStepsLoading, PlatformNextStep } from "@/components/checklist/next-steps";
+import { isPlatformAdmin } from "@/lib/platform-admin";
 import Link from "next/link";
 import { Bot } from "lucide-react";
 import { countSuggestions } from "@/lib/change-suggestions";
-import { STORE_ID } from "@/lib/store-config";
 import { platformFeatures } from "@/lib/platform-features";
-import "../../setup.css";
 import "../../products.css";
 import "../../site-builder.css";
 import "../../workspace-summary.css";
@@ -36,17 +35,14 @@ export default async function Dashboard({
   const days = [7, 14, 30, 90].find((n) => String(n) === params.days) ?? 14;
   const now = new Date();
   const since = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - days + 1));
-  const products = items.map((i) => i.product);
   const scoped = items.filter((i) => place === "all" || i.place === place).map((i) => i.product);
-  const [setup, orders, waiting] = await Promise.all([
-    storeId !== STORE_ID ? merchantSetup(storeId, products) : null,
+  const [orders, waiting] = await Promise.all([
     overviewOrders(storeId, since, place, new Set(scoped.map((p) => p.id))),
     countSuggestions(storeId).catch(() => 0),
   ]);
   return (
     <>
       <NavSection href="/admin" />
-      {setup && !setup.finished && <SetupReminder completed={setup.completed} total={setup.steps.length} />}
       {waiting > 0 && <p className="cs-reminder"><Bot size={17} aria-hidden="true" /><span>{waiting === 1 ? "An assistant suggested a change to a live product." : `Assistants suggested changes to ${waiting} live products.`}</span><Link href="/admin/connections?tab=assistants#suggestions">Review</Link></p>}
       <DashboardView
         products={scoped}
@@ -57,7 +53,10 @@ export default async function Dashboard({
         place={place}
         storefronts={storefronts}
         enabled={flags.storefronts}
-      />
+      >
+        {isPlatformAdmin(owner.id) && <Suspense fallback={null}><PlatformNextStep /></Suspense>}
+        <Suspense key={place} fallback={<NextStepsLoading />}><NextSteps storeId={storeId} place={place} /></Suspense>
+      </DashboardView>
     </>
   );
 }

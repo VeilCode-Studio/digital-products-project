@@ -74,6 +74,7 @@ export const state = {
   storefronts: [] as StorefrontRecord[],
   storefront_preview_links: [] as StorefrontPreviewLink[],
   cj_connections: [] as Row[],
+  checklist_ticks: [] as Row[],
   cart_downloads: [] as Row[],
   stripe_onboarding_accounts: [] as Row[],
   v2Accounts: new Map<string, Row>(),
@@ -305,6 +306,7 @@ function rows(table: string): Row[] {
       "workspace_apps",
       "printful_connections",
       "cj_connections",
+      "checklist_ticks",
       "printful_mockup_jobs",
       "printful_products",
       "pinterest_connections",
@@ -439,6 +441,11 @@ class Query implements PromiseLike<Result> {
         if (existing) { if (!this.ignoreDuplicates) Object.assign(existing, value); }
         else tableRows.push({ sent_at: new Date().toISOString(), ...value });
       }
+      return { data: null, error: null };
+    }
+    if (this.operation === "upsert" && this.table === "checklist_ticks") {
+      const existing = tableRows.find((row) => row.store_id === this.values.store_id && row.scope === this.values.scope && row.item === this.values.item);
+      if (existing) Object.assign(existing, this.values); else tableRows.push({ ...this.values });
       return { data: null, error: null };
     }
     if (this.operation === "upsert" && this.table === "email_suppressions") {
@@ -1444,6 +1451,7 @@ export function resetFakes() {
   state.workspace_apps = [];
   state.printful_connections = [];
   state.cj_connections = [];
+  state.checklist_ticks = [];
   state.printful_mockup_jobs = [];
   state.printful_products = [];
   state.pinterest_connections = [];

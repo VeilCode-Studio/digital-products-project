@@ -18,6 +18,8 @@ const REFRESH_MARGIN = 3 * 86400_000;
 export type CjConnectionRow = {
   store_id: string; api_key: string; access_token: string | null; token_expires_at: string | null; key_hint: string;
   status: "connected" | "reconnect"; last_error: string | null; connected_by: string | null; connected_at: string; updated_at: string;
+  /** The last balance CJ gave, in cents. */
+  balance?: number | null; balance_at?: string | null;
 };
 type Row = CjConnectionRow;
 export type CjConnection = { status: "connected" | "reconnect"; keyHint: string; connectedAt: string; lastError: string | null };
@@ -127,11 +129,18 @@ export async function cjWorkspaces(): Promise<string[]> {
   return ((data ?? []) as { store_id: string }[]).map((row) => row.store_id);
 }
 
+/** Asks CJ for the merchant's balance and keeps it, so their checklist can show it without waiting for CJ. */
+export async function readCjBalance(storeId: string): Promise<number> {
+  const balance = await withCjOrders(storeId, cjBalance);
+  if (storeId !== STORE_ID) await table().update({ balance, balance_at: now() }).eq("store_id", storeId);
+  return balance;
+}
+
 /** The merchant's CJ connection and wallet for Connections, or null for the platform's own workspace. Waits a few seconds at most. */
 export async function cjSummary(storeId: string, waitMs = 5000) {
   if (storeId === STORE_ID) return null;
   const connection = await cjConnection(storeId).catch(() => null);
   if (connection?.status !== "connected") return { connection, balance: null };
-  const balance = await Promise.race([withCjOrders(storeId, cjBalance).catch(() => null), new Promise<null>((resolve) => setTimeout(() => resolve(null), waitMs))]);
+  const balance = await Promise.race([readCjBalance(storeId).catch(() => null), new Promise<null>((resolve) => setTimeout(() => resolve(null), waitMs))]);
   return { connection: await cjConnection(storeId).catch(() => connection), balance };
 }

@@ -10,7 +10,10 @@ import { audienceSummary, campaignSending } from "./campaigns";
 import { googleListings } from "./google-listings";
 import { shortLinkBase } from "./short-links";
 import { shopState, type ShopState } from "./shop-state";
+import { loadTicks } from "./checklist-ticks";
 import type { AppKey } from "./apps";
+import type { CatalogProduct } from "./catalog.types";
+import type { StorefrontRecord } from "./storefront-record.types";
 import type { EmailCampaign, ShortLink } from "./database.types";
 import type { PopupCampaign } from "./popups-shared";
 import type { PinterestPinRow } from "./pinterest";
@@ -27,12 +30,18 @@ export type LaunchStep = {
   action?: { label: string; href: string };
   /** The app to install before this can be used. */
   install?: AppKey;
+  /** The tool couldn't be read, so nothing is known. */
+  failed?: boolean;
+  /** The merchant said this one isn't for them. */
+  skipped?: boolean;
   /** Something to copy, such as the short link. */
   copy?: string;
 };
 export type LaunchStatus = {
   product: { id: string; name: string; storefrontId: string | null };
   storefront: { id: string; name: string } | null;
+  /** Whose checklist these steps are on: the storefront, or the product when it stands alone. */
+  scope: string;
   state: ShopState;
   steps: LaunchStep[];
 };
@@ -47,35 +56,48 @@ const safely = async (key: LaunchKey, step: () => Promise<LaunchStep>): Promise<
   try { return await step(); }
   catch (error) {
     console.error(`Launch step ${key} unavailable`, error instanceof Error ? error.message.slice(0, 160) : "");
-    return { key, status: "none", text: "Couldn't be checked just now. Reload in a moment." };
+    return { key, status: "none", failed: true, text: "Couldn't be checked just now. Reload in a moment." };
   }
 };
 
-export async function launchStatus(storeId: string, productId: unknown): Promise<LaunchStatus> {
-  if (typeof productId !== "string" || !productId || productId.length > 100) throw new HttpError(400, "Choose a product.");
-  const product = await getCatalogProduct(productId, storeId);
-  if (!product) throw new HttpError(404, "That product no longer exists.");
-  const id = product.id, param = encodeURIComponent(id), db = getSupabase();
-  const [front, apps] = await Promise.all([
-    product.storefront_id ? getStorefrontRecord(storeId, product.storefront_id) : null,
-    installedApps(storeId),
-  ]);
-  const has = (app: AppKey) => apps.includes(app);
-  const place = front ? { id: front.id, name: (front.site_draft ?? front.site_published)?.name ?? "Your storefront" } : null;
+/** One read shared by every store being checked, made only when a step needs it. */
+const once = <T,>(load: () => Promise<T>) => { let made: Promise<T> | undefined; return () => (made ??= load()); };
 
-  const steps = await Promise.all([
+/** What the workspace's promotion tools hold, read at most once however many stores are checked. */
+export function launchFacts(storeId: string) {
+  const db = getSupabase();
+  const rows = <T,>(query: () => PromiseLike<{ data: unknown; error: unknown }>) => once(() => list<T>(query()));
+  return {
+    apps: once(() => installedApps(storeId)),
+    links: rows<ShortLink>(() => db.from("short_links").select("*").eq("store_id", storeId).eq("active", true).order("created_at", { ascending: false })),
+    pinterest: rows<{ status: string }>(() => db.from("pinterest_connections").select("status").eq("store_id", storeId)),
+    pins: rows<PinterestPinRow>(() => db.from("pinterest_pins").select("*").eq("store_id", storeId)),
+    campaigns: rows<EmailCampaign>(() => db.from("email_campaigns").select("*").eq("store_id", storeId)),
+    audience: once(() => audienceSummary(storeId)),
+    sending: once(() => campaignSending(storeId)),
+    popups: rows<PopupCampaign>(() => db.from("popup_campaigns").select("*").eq("store_id", storeId)),
+    google: rows<{ status: string }>(() => db.from("google_merchant_connections").select("status").eq("store_id", storeId)),
+    googleShops: rows<{ storefront_id: string; data_source: string | null }>(() => db.from("google_merchant_storefronts").select("*").eq("store_id", storeId)),
+    listings: once(() => googleListings(storeId, false)),
+  };
+}
+export type LaunchFacts = ReturnType<typeof launchFacts>;
+
+/** Where one product stands with each way of promoting it. */
+export async function launchSteps(facts: LaunchFacts, product: Pick<CatalogProduct, "id" | "kind">, front: StorefrontRecord | null): Promise<LaunchStep[]> {
+  const id = product.id, param = encodeURIComponent(id);
+  const apps = await facts.apps(), has = (app: AppKey) => apps.includes(app);
+  return Promise.all([
     safely("link", async () => {
-      const [link] = await list<ShortLink>(db.from("short_links").select("*").eq("store_id", storeId).eq("product_id", id).eq("active", true).order("created_at", { ascending: false }).limit(1));
+      const link = (await facts.links()).find((entry) => entry.product_id === id);
       return link
         ? { key: "link", status: "done", text: `${link.clicks.toLocaleString("en-US")} click${link.clicks === 1 ? "" : "s"} so far.`, copy: `${shortLinkBase()}/${link.slug}`, action: { label: "Make another", href: `/admin/links?product=${param}` } }
         : { key: "link", status: "todo", text: "A link people can read off a video and type. It counts clicks and sales.", action: { label: "Create a link", href: `/admin/links?product=${param}` } };
     }),
     safely("pin", async () => {
       if (!has("pinterest")) return { key: "pin", status: "fix", text: "Turn this product into a Pin that links back to it.", install: "pinterest" };
-      const [[connection], pins] = await Promise.all([
-        list<{ status: string }>(db.from("pinterest_connections").select("status").eq("store_id", storeId)),
-        list<PinterestPinRow>(db.from("pinterest_pins").select("*").eq("store_id", storeId).eq("product_id", id)),
-      ]);
+      const [[connection], all] = await Promise.all([facts.pinterest(), facts.pins()]);
+      const pins = all.filter((pin) => pin.product_id === id);
       const open = { label: "Create a Pin", href: `/admin/pinterest?tab=pins&product=${param}` };
       if (pins.some((pin) => pin.status === "published")) return { key: "pin", status: "done", text: "Pinned.", action: { ...open, label: "Make another" } };
       if (connection?.status !== "connected") return { key: "pin", status: "fix", text: connection ? "Pinterest needs connecting again." : "Connect your Pinterest account first.", action: { label: "Connect Pinterest", href: "/admin/pinterest?tab=settings" } };
@@ -84,10 +106,10 @@ export async function launchStatus(storeId: string, productId: unknown): Promise
       return { key: "pin", status: "todo", text: "Turn this product into a Pin that links back to it.", action: open };
     }),
     safely("email", async () => {
-      const campaigns = (await list<EmailCampaign>(db.from("email_campaigns").select("*").eq("store_id", storeId))).filter((campaign) => campaign.product_ids?.includes(id));
+      const campaigns = (await facts.campaigns()).filter((campaign) => campaign.product_ids?.includes(id));
       const open = `/admin/campaigns?product=${param}`;
       if (campaigns.some((campaign) => campaign.status !== "draft")) return { key: "email", status: "done", text: "Sent to your subscribers.", action: { label: "Write another", href: open } };
-      const [audience, sending] = await Promise.all([audienceSummary(storeId), campaignSending(storeId)]);
+      const [audience, sending] = await Promise.all([facts.audience(), facts.sending()]);
       const brand = front?.id ?? STANDALONE, people = brandCount(audience, brand);
       if (sending.live && !sending.ready.includes(brand)) return { key: "email", status: "fix", text: "Set up this shop's sending address first.", action: { label: "Set it up", href: "/admin/email-sender" } };
       if (!people) return { key: "email", status: "fix", text: "Nobody has signed up here yet. A sign-up pop-up is a good start.", action: { label: "See subscribers", href: "/admin/subscribers" } };
@@ -98,7 +120,7 @@ export async function launchStatus(storeId: string, productId: unknown): Promise
     safely("popup", async () => {
       if (!front) return { key: "popup", status: "none", text: "Pop-ups show in storefronts. This product has a store of its own." };
       if (!has("popups")) return { key: "popup", status: "fix", text: "Show it to everyone who visits your storefront.", install: "popups" };
-      const popups = (await list<PopupCampaign>(db.from("popup_campaigns").select("*").eq("store_id", storeId))).filter((popup) =>
+      const popups = (await facts.popups()).filter((popup) =>
         (!popup.storefront_ids?.length || popup.storefront_ids.includes(front.id)) && (popup.content?.productId === id || popup.content?.buttonTarget === `product:${id}`));
       const now = Date.now(), running = popups.some((popup) => popup.status === "live" && (!popup.starts_at || Date.parse(popup.starts_at) <= now) && (!popup.ends_at || Date.parse(popup.ends_at) > now));
       const open = `/admin/popups?product=${param}`;
@@ -119,25 +141,30 @@ export async function launchStatus(storeId: string, productId: unknown): Promise
     safely("google", async () => {
       if (product.kind !== "physical") return { key: "google", status: "none", text: "Google Shopping lists products that ship, not downloads." };
       if (!has("google_merchant")) return { key: "google", status: "fix", text: "List it on Google for free.", install: "google_merchant" };
-      const [[connection], links, listings] = await Promise.all([
-        list<{ status: string }>(db.from("google_merchant_connections").select("status").eq("store_id", storeId)),
-        front ? list<{ data_source: string | null }>(db.from("google_merchant_storefronts").select("*").eq("store_id", storeId).eq("storefront_id", front.id)) : Promise.resolve([]),
-        googleListings(storeId),
-      ]);
+      const [[connection], shops, listings] = await Promise.all([facts.google(), facts.googleShops(), facts.listings()]);
       const row = listings.find((entry) => entry.id === id), details = { label: "Fill in the details", href: `/admin/google-merchant?tab=products&product=${param}` };
       if (row?.state === "hidden") return { key: "google", status: "fix", text: "This product is hidden from search engines.", action: { label: "Change it", href: `/admin/products/${param}#search` } };
       if (row?.problems.length) return { key: "google", status: "fix", text: `Google needs ${row.problems.length === 1 ? "one more thing" : `${row.problems.length} more things`}. ${row.problems[0].text}`, action: details };
       if (!front) return { key: "google", status: "todo", text: "Its details are ready. Add its product feed to Google Merchant Center.", action: { label: "Get the feed address", href: `/admin/products/${param}#search` } };
       if (connection?.status !== "connected") return { key: "google", status: "fix", text: connection ? "Google needs connecting again." : "Its details are ready. Connect Google to list it.", action: { label: "Connect Google", href: "/admin/google-merchant" } };
-      if (!links[0]?.data_source) return { key: "google", status: "fix", text: "Its details are ready. Finish connecting this storefront to Google.", action: { label: "Finish setup", href: "/admin/google-merchant" } };
+      if (!shops.find((shop) => shop.storefront_id === front.id)?.data_source) return { key: "google", status: "fix", text: "Its details are ready. Finish connecting this storefront to Google.", action: { label: "Finish setup", href: "/admin/google-merchant" } };
       // In the feed isn't the same as approved: Google decides that, and its answer is on that page.
       return { key: "google", status: "done", text: "In the list Google reads every day.", action: { label: "See what Google says", href: "/admin/google-merchant" } };
     }),
   ] as Promise<LaunchStep>[]);
+}
 
+export async function launchStatus(storeId: string, productId: unknown): Promise<LaunchStatus> {
+  if (typeof productId !== "string" || !productId || productId.length > 100) throw new HttpError(400, "Choose a product.");
+  const product = await getCatalogProduct(productId, storeId);
+  if (!product) throw new HttpError(404, "That product no longer exists.");
+  const [front, ticks] = await Promise.all([product.storefront_id ? getStorefrontRecord(storeId, product.storefront_id) : null, loadTicks(storeId)]);
+  const steps = await launchSteps(launchFacts(storeId), product, front), scope = front?.id ?? product.id;
   return {
-    product: { id, name: product.name, storefrontId: product.storefront_id ?? null },
-    storefront: place, state: shopState(product, front), steps,
+    product: { id: product.id, name: product.name, storefrontId: product.storefront_id ?? null },
+    storefront: front ? { id: front.id, name: (front.site_draft ?? front.site_published)?.name ?? "Your storefront" } : null,
+    scope, state: shopState(product, front),
+    steps: steps.map((step) => (step.status !== "done" && step.status !== "none" && ticks.state(scope, step.key) === "skipped" ? { ...step, skipped: true } : step)),
   };
 }
 

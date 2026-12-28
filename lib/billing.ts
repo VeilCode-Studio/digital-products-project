@@ -13,7 +13,7 @@ import {
   type BillingInterval,
   type WorkspaceBilling,
 } from "./billing-plans";
-import { merchantSetup } from "./merchant-setup";
+import { anyDone, merchantSetup } from "./merchant-setup";
 import { platformFeatures } from "./platform-features";
 import { isPartnerEmail, partnerCoupon } from "./billing-partners";
 const iso = (seconds: number | null | undefined) =>
@@ -101,7 +101,7 @@ export async function startSubscription(
       503,
       "Subscriptions are not available yet. You can keep building drafts.",
     );
-  const setup = await merchantSetup(storeId, undefined, true);
+  const setup = await merchantSetup(storeId, true);
   const access = await (
     await import("./workspace-access")
   ).workspaceAccess(storeId);
@@ -109,15 +109,11 @@ export async function startSubscription(
     throw new HttpError(403, "Workspace access denied.");
   if (
     access.allowed &&
-    !setup.steps
-      .filter((s) =>
-        ["profile", "product", "shipping", "payments"].includes(s.id),
-      )
-      .every((s) => s.done)
+    !anyDone(setup.lists, ["details", "product", "payments"])
   )
     throw new HttpError(
       409,
-      "Finish your profile, first product and Stripe payment setup before starting your selling trial.",
+      "Finish your store details, first product and Stripe payment setup before starting your selling trial.",
     );
   const { data, error } = await getSupabase().rpc("reserve_billing_checkout", {
     p_store_id: storeId,

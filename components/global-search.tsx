@@ -29,7 +29,7 @@ function remember(hit: SearchHit) {
 }
 
 /** Search across the whole workspace: pages and shortcuts instantly, records (products, orders, codes...) from the server. */
-export function GlobalSearch({ featureFlags, apps, platformWorkspace = false }: { featureFlags?: PlatformFeatureFlags; apps?: readonly AppKey[]; platformWorkspace?: boolean }) {
+export function GlobalSearch({ featureFlags, apps}: { featureFlags?: PlatformFeatureFlags; apps?: readonly AppKey[]; }) {
   const { open: openPage } = useAdminNavigation();
   const listId = useId();
   const [open, setOpen] = useState(false);
@@ -44,13 +44,12 @@ export function GlobalSearch({ featureFlags, apps, platformWorkspace = false }: 
   // The pages this workspace actually has, filtered the way the sidebar filters them.
   const pages = useMemo<SearchHit[]>(() => {
     const visible = (href: string) =>
-      (platformWorkspace || href !== "/admin/go-live") &&
       (!FEATURE_NAV[href] || featureFlags?.[FEATURE_NAV[href]!] !== false) &&
       (!APP_NAV[href] || !apps || apps.includes(APP_NAV[href]!));
     const links = ADMIN_LINKS.filter((link) => visible(link.href)).map((link) => ({ href: link.href, title: link.label, hint: "Page", keywords: "", group: "pages" as const }));
     const extras = EXTRA_PAGES.filter((page) => visible(page.href));
     return [...links, ...extras].map((page, index) => ({ id: `page:${index}:${page.href}`, group: page.group, title: page.title, subtitle: page.hint, href: page.href }));
-  }, [featureFlags, apps, platformWorkspace]);
+  }, [featureFlags, apps]);
 
   function openPalette() { setRecent(readRecent()); setOpen(true); }
   function closePalette() { setOpen(false); setInput(""); setActive(0); }

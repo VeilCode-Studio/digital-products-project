@@ -211,7 +211,8 @@
   .admin-shell .abandoned-list { padding: 4px 18px 10px; }
 }
 
-/* Go-live checklist (/admin/go-live) */
+/* PodStore's own checklist, under Platform controls */
+@media (min-width: 1000px) { .golive-columns { display: grid; grid-template-columns: 1fr 1fr; column-gap: 36px; } .golive-columns .golive-item:nth-child(2) { border-top: 0; } }
 .golive-group > header { padding: 20px 24px 6px; }
 .golive-group > header h2 { margin: 0 0 4px; font-size: 15px; font-weight: 600; letter-spacing: -.02em; }
 .golive-group > header p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.55; }

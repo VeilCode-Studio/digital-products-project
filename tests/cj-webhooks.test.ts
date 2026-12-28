@@ -29,7 +29,7 @@ import { POST as webhook } from "../app/api/webhooks/cj/[key]/route";
 import { POST as cjAdmin } from "../app/api/admin/fulfillment/cj/route";
 import { POST as mediaApi } from "../app/api/admin/stores/media/route";
 import { handleCjNotification, notificationIds, webhookKey } from "../lib/cj-webhooks";
-import { liveChecks } from "../lib/go-live";
+import { platformChecks } from "../lib/platform-checklist";
 
 const ORIGIN = "https://delivery.example.com";
 const BLACK = "0b5e3c3e-6f4a-4f63-9a3c-1f0d3a1e2b01";
@@ -120,23 +120,21 @@ describe("importing CJ photos", () => {
   });
 });
 
-describe("go-live checklist", () => {
-  it("reports what the store can check, without secret values", async () => {
+describe("the platform owner's checklist", () => {
+  it("reports PodStore's own keys, jobs and wallet, without secret values", async () => {
     linked();
-    state.product_variants[1].supplier_url = "https://cjdropshipping.com/product/lamp-p-PID1.html";
-    state.product_variants[1].supplier_sku = null;
-    const { checks } = await liveChecks();
+    const { checks } = await platformChecks();
     const byId = Object.fromEntries(checks.map((check) => [check.id, check]));
     expect(byId["cj-key"].status).toBe("done");
     expect(byId.cron.status).toBe("todo");
     expect(byId["cj-balance"]).toMatchObject({ status: "todo", title: "Top up your CJ wallet" });
     expect(byId["cj-updates"]).toMatchObject({ status: "todo", action: "connect-cj" });
-    expect(byId["cj-sku"].detail).toMatch(/^1 variant linked to CJ has no supplier SKU/);
+    expect(byId.vercel).toMatchObject({ status: "todo", tick: true });
     expect(JSON.stringify(checks)).not.toContain("CJ123@api@key");
 
     vi.stubEnv("CRON_SECRET", "a-long-random-secret");
     cj.balance = 25_000; cj.subscribed = ["PID1"];
-    const again = Object.fromEntries((await liveChecks()).checks.map((check) => [check.id, check]));
+    const again = Object.fromEntries((await platformChecks()).checks.map((check) => [check.id, check]));
     expect(again.cron.status).toBe("done");
     expect(again["cj-balance"]).toMatchObject({ status: "done", detail: "$250.00 available." });
     expect(again["cj-updates"].status).toBe("done");

@@ -26,7 +26,6 @@ export function AdminShell({
   owner,
   storefrontHref = "/",
   platformAdmin = false,
-  platformWorkspace = false,
   featureFlags,
   apps,
   sidebarCollapsed = false,
@@ -39,7 +38,6 @@ export function AdminShell({
   storefrontHref?: string;
   platformAdmin?: boolean;
   /** PodStore's own workspace (STORE_ID), which has a few pages others don't. */
-  platformWorkspace?: boolean;
   featureFlags?: PlatformFeatureFlags;
   /** Installed apps (lib/apps.ts); their pages join the sidebar. */
   apps?: readonly AppKey[];
@@ -53,7 +51,7 @@ export function AdminShell({
   const navigation = (
     <>
       <Brand name={storeName} />
-      <AdminNav featureFlags={featureFlags} apps={apps} platformWorkspace={platformWorkspace} platformAdmin={platformAdmin} />
+      <AdminNav featureFlags={featureFlags} apps={apps} platformAdmin={platformAdmin} />
       <div className="sidebar-bottom">
         <Link href={storefrontHref} target="_blank" rel="noopener noreferrer">
           View your store <ArrowUpRight size={17} />
@@ -79,7 +77,7 @@ export function AdminShell({
               <span className="mobile-store-name">{storeName}</span>
             </div>
             <div className="admin-topbar-actions">
-              <GlobalSearch featureFlags={featureFlags} apps={apps} platformWorkspace={platformWorkspace} />
+              <GlobalSearch featureFlags={featureFlags} apps={apps} />
               {planProgress && <PlanProgressChip progress={planProgress} />}
               <Link href={storefrontHref} target="_blank" rel="noopener noreferrer">
                 Your storefront <ArrowUpRight size={14} />

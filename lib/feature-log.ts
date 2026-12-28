@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "One checklist for each store", area: "Setup", added: "2026-12-28", href: "/admin/setup",
+    summary: "Each storefront and single-product store has one list from sign-up to first sale. The setup guide, the studio's Ready to share and Overview all show it, so they always agree. PodStore ticks steps off from your real data, shows only the ones that apply to what you sell, and puts anything stopping orders or payments first. The few you tick or skip yourself are saved to your account. The Go-live checklist is part of it now." },
   { name: "Get your first sale", area: "Grow", added: "2026-12-28", href: "/admin/products",
     summary: "Every published product now has a panel with a short link, a Pinterest Pin, an email to subscribers, a pop-up, a bag offer and its Google status. Each shows what's done and what's missing, and opens its tool with the product already chosen. Products whose storefront isn't published, or needs publishing again, now say Hidden instead of Live, with a button to publish it." },
   { name: "Research straight into a storefront", area: "Build", added: "2026-12-28", href: "/admin/research",

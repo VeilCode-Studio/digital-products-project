@@ -492,38 +492,6 @@
   height: 100%;
   object-fit: cover;
 }
-.builder-publish-checks {
-  display: grid;
-  gap: 15px;
-  border: 1px solid #e8ecf3;
-  border-radius: 14px;
-  padding: 18px;
-}
-.builder-publish-checks p {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 11px;
-  color: #9aa2b1;
-  margin: 0;
-}
-.builder-publish-checks p > span {
-  width: 21px;
-  height: 21px;
-  border: 1px solid #e7eaf0;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  flex: none;
-}
-.builder-publish-checks p.is-done {
-  color: #475c59;
-}
-.builder-publish-checks p.is-done > span {
-  background: #ecf5ef;
-  color: #527c62;
-  border-color: #dcebe0;
-}
 .builder-publish-button {
   width: 100%;
 }

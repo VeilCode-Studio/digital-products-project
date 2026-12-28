@@ -1,0 +1,52 @@
+/* The one checklist (lib/checklist.ts) wherever it shows: setup guide, studio and Overview. */
+.ck-mark { display: inline-grid; flex: none; place-items: center; width: 24px; height: 24px; border-radius: 8px; background: #e8edf9; color: #63708a; }
+.ck-mark.is-done { background: #e6f4ee; color: #23704f; }
+.ck-mark.is-blocking { background: #fdeceb; color: #b3261e; }
+.ck-mark.is-skipped, .ck-mark.is-unknown { background: #eceff5; color: #66718a; }
+.ck-list { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
+.ck-row { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: start; gap: 6px 12px; padding: 13px 0; border-top: 1px solid var(--line); }
+.ck-row:first-child { border-top: 0; }
+.ck-copy strong { display: block; font-size: 13px; font-weight: 600; line-height: 24px; }
+.ck-copy p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.55; }
+.ck-copy ul { display: grid; gap: 4px; margin: 6px 0 0; padding-left: 17px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.ck-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 14px; min-height: 24px; }
+.ck-link { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; background: none; color: var(--accent); font-size: 12.5px; font-weight: 600; text-decoration: none; }
+.ck-link:hover, .ck-quiet:hover { text-decoration: underline; }
+.ck-quiet { padding: 0; border: 0; background: none; color: var(--muted); font-size: 12px; font-weight: 550; }
+:is(.ck-link, .ck-quiet):disabled { opacity: .6; }
+.ck-spin { animation: ck-spin .8s linear infinite; }
+.ck-row.is-loading { height: 62px; }
+:is(.ck-row, .ck-next li).is-loading { border-color: transparent; border-radius: 12px; background: var(--surface); animation: ck-pulse 1.4s ease-in-out infinite; }
+.ck-row.is-loading + .is-loading { margin-top: 8px; }
+.ck-summary { display: flex; align-items: center; gap: 7px; margin: 16px 0 2px; color: var(--muted); font-size: 12.5px; font-weight: 550; }
+.ck-summary svg { color: #23704f; }
+
+/* Overview: one line per store. */
+.ck-next { margin-bottom: 16px; container-type: inline-size; }
+.ck-next > ul { display: grid; margin: 8px 0 0; padding: 0; list-style: none; }
+.ck-next li { display: grid; grid-template-columns: minmax(130px, .8fr) minmax(0, 1.7fr) auto 172px; align-items: center; gap: 10px 20px; padding: 12px 0; border-top: 1px solid var(--line); }
+.ck-next li:first-child { border-top: 0; }
+.ck-next li.is-loading { height: 58px; margin-top: 8px; }
+.ck-store a { display: block; overflow: hidden; color: var(--ink); font-size: 14px; font-weight: 550; text-decoration: none; text-overflow: ellipsis; white-space: nowrap; }
+.ck-store a:hover { text-decoration: underline; }
+.ck-store span { color: var(--muted); font-size: 12px; }
+.ck-what { display: flex; align-items: flex-start; gap: 11px; min-width: 0; }
+.ck-what strong { display: block; font-size: 13.5px; font-weight: 550; line-height: 24px; }
+.ck-what p { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.ck-count { display: inline-flex; align-items: center; gap: 9px; color: var(--muted); font-size: 12px; text-decoration: none; white-space: nowrap; }
+.ck-count i { width: 54px; height: 5px; border-radius: 5px; background: linear-gradient(90deg, var(--accent) calc(var(--part) * 100%), #dfe5f3 0); }
+.ck-next li > .button { justify-content: center; }
+.ck-note { margin: 8px 0 0; color: var(--muted); font-size: 13px; }
+.ck-platform { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 16px; padding: 11px 16px; border: 1px solid #dfe5ef; border-radius: 12px; background: #fff; font-size: 13px; }
+.ck-platform svg { color: var(--accent); }
+.ck-platform strong { font-weight: 600; }
+.ck-platform a { margin-left: auto; color: var(--accent); font-weight: 600; }
+@container (max-width: 780px) {
+  .ck-next li { grid-template-columns: minmax(0, 1fr) auto; }
+  .ck-what { grid-column: 1 / -1; grid-row: 2; }
+  .ck-next li > .button { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) { .ck-row { grid-template-columns: 24px minmax(0, 1fr); } .ck-actions { grid-column: 2; justify-content: flex-start; } }
+@keyframes ck-spin { to { transform: rotate(360deg); } }
+@keyframes ck-pulse { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .ck-spin, :is(.ck-row, .ck-next li).is-loading { animation: none; } }

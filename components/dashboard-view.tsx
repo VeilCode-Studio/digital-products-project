@@ -3,10 +3,8 @@ import {
   ArrowRight,
   ArrowUpRight,
   CalendarDays,
-  CheckCircle2,
   Settings,
   Truck,
-  BellRing,
 } from "lucide-react";
 import type { CatalogProduct } from "@/lib/catalog.types";
 import type { overviewOrders } from "@/lib/dashboard";
@@ -48,6 +46,7 @@ export function DashboardView({
   place,
   storefronts,
   enabled,
+  children,
 }: {
   products: CatalogProduct[];
   orders: Rows;
@@ -57,15 +56,13 @@ export function DashboardView({
   place: string;
   storefronts: { id: string; name: string }[];
   enabled: boolean;
+  /** The next step for each store, above the numbers. */
+  children?: React.ReactNode;
 }) {
   const period = orders.filter((o) => new Date(o.created_at) >= since && new Date(o.created_at) <= now);
   const recent = orders.slice(0, 5);
   const live = products.filter((p) => p.status === "published").length;
   const drafts = products.length - live;
-  const physical = orders.filter(
-    (o) => o.kind === "physical" && (o.fulfillment_status ?? "needs_ordering") === "needs_ordering",
-  ).length;
-  const pending = orders.filter((o) => o.kind !== "physical" && o.email_status === "pending").length;
   const href = (id: string, d: number) => "/admin?" + new URLSearchParams({ in: id, days: String(d) });
   const productLink = "/admin/products?in=" + encodeURIComponent(place);
   const range = date.format(since) + " to " + date.format(now);
@@ -85,6 +82,7 @@ export function DashboardView({
           ].map((s) => ({ value: s.id, label: s.name, href: href(s.id, days) }))}
         />
       </header>
+      {children}
       <section className="ws-card ws-sales">
         <div className="ws-between">
           <h2>Sales overview</h2>
@@ -175,16 +173,6 @@ export function DashboardView({
         <section className="ws-card ws-status">
           <div className="ws-between">
             <h2>Store status</h2>
-            {pending + physical ? (
-              <Link href={physical ? "/admin/fulfillment" : "/admin/orders"}>
-                <BellRing />
-                {pending + physical} pending
-              </Link>
-            ) : (
-              <span className="ws-good">
-                <CheckCircle2 /> All clear
-              </span>
-            )}
           </div>
           <div className="ws-between">
             <Link href={productLink + "&status=published"}>Live products</Link>

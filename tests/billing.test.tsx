@@ -29,13 +29,11 @@ import {
 } from "../lib/billing";
 import { PlanCards } from "../components/billing-panel";
 const ready = vi.hoisted(() => ({ value: true }));
-vi.mock("../lib/merchant-setup", () => ({
+vi.mock("../lib/merchant-setup", async (original) => ({
+  ...(await original<typeof import("../lib/merchant-setup")>()),
   merchantSetup: async () => ({
     store: { owner_user_id: OWNER_ID },
-    steps: ["profile", "product", "payments"].map((id) => ({
-      id,
-      done: ready.value,
-    })),
+    lists: [{ steps: ["details", "product", "payments"].map((id) => ({ id, status: ready.value ? "done" : "open" })) }],
   }),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh() {} }) }));

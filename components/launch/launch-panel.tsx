@@ -8,6 +8,8 @@ import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescript
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { callApps } from "@/components/apps-view";
 import { APPS } from "@/lib/apps";
+import { LAUNCH_TITLES } from "@/lib/checklist-shared";
+import { callChecklist } from "@/components/checklist/call-checklist";
 import type { LaunchKey, LaunchStatus, LaunchStep } from "@/lib/launch";
 import type { ShopState } from "@/lib/shop-state";
 import "./launch-panel.css";
@@ -15,10 +17,7 @@ import "./launch-panel.css";
 // "Get your first sale": six ways to bring shoppers to one product, each opening its own tool with the product
 // already chosen. It also says, truthfully, whether shoppers can open the product at all.
 
-const TITLES: Record<LaunchKey, { title: string; icon: typeof Link2 }> = {
-  link: { title: "Short link", icon: Link2 }, pin: { title: "Pinterest Pin", icon: Pin }, email: { title: "Email to subscribers", icon: Mail },
-  popup: { title: "Pop-up", icon: AppWindow }, bag: { title: "Bag offer", icon: ShoppingBag }, google: { title: "Google", icon: Store },
-};
+const ICONS: Record<LaunchKey, typeof Link2> = { link: Link2, pin: Pin, email: Mail, popup: AppWindow, bag: ShoppingBag, google: Store };
 const STATUS = { done: "Done", todo: "Not done", fix: "Needs something", none: "" } as const;
 
 const HIDDEN: Record<Exclude<ShopState, "live" | "draft">, (name: string) => { title: string; text: string }> = {
@@ -36,11 +35,13 @@ async function read(productId: string): Promise<LaunchStatus> {
 }
 
 /** `refresh` changes whenever the product was saved, so the panel reads again. */
-export function LaunchPanel({ productId, refresh = 0, products, onState }: {
+export function LaunchPanel({ productId, refresh = 0, products, onState, onChange }: {
   productId: string; refresh?: number;
   /** On a storefront: the products to choose between. */
   products?: { id: string; name: string }[];
   onState?: (state: ShopState) => void;
+  /** Something here changed the store's checklist. */
+  onChange?: () => void;
 }) {
   const router = useRouter();
   const [chosen, setChosen] = useState(productId);
@@ -61,7 +62,14 @@ export function LaunchPanel({ productId, refresh = 0, products, onState }: {
   async function install(step: LaunchStep) {
     if (!step.install) return;
     setBusy(step.key);
-    try { await callApps("install", step.install); toast.success(`${APPS[step.install].name} installed`); await load(); }
+    try { await callApps("install", step.install); toast.success(`${APPS[step.install].name} installed`); await load(); onChange?.(); }
+    catch (failure) { toast.error((failure as Error).message); }
+    finally { setBusy(""); }
+  }
+  /** "Not for me", kept on the account for this store. */
+  async function skip(step: LaunchStep) {
+    setBusy(step.key);
+    try { await callChecklist({ action: "tick", store: data?.scope, item: step.key, on: !step.skipped }); await load(); onChange?.(); }
     catch (failure) { toast.error((failure as Error).message); }
     finally { setBusy(""); }
   }
@@ -80,7 +88,7 @@ export function LaunchPanel({ productId, refresh = 0, products, onState }: {
       }
       const held = result.held?.length ?? 0;
       toast.success(`${data.storefront.name} is published`, { description: held ? `${held} product${held === 1 ? " isn't" : "s aren't"} ready to sell yet and stay${held === 1 ? "s" : ""} hidden.` : undefined });
-      await load(); router.refresh();
+      await load(); onChange?.(); router.refresh();
     } catch (failure) { toast.error((failure as Error).message, { duration: 10000 }); }
     finally { setBusy(""); setConfirm(false); }
   }
@@ -92,10 +100,10 @@ export function LaunchPanel({ productId, refresh = 0, products, onState }: {
   const shown = data?.product.id === id ? data : null;
   const hidden = shown && shown.state !== "live" && shown.state !== "draft" ? HIDDEN[shown.state](shown.storefront?.name ?? "Its storefront") : null;
   const canPublish = shown?.state === "storefront_off" || shown?.state === "storefront_update";
-  const steps = shown?.steps ?? [], done = steps.filter((step) => step.status === "done").length;
+  const steps = shown?.steps ?? [], done = steps.filter((step) => step.status === "done" || step.skipped).length;
   return <section className="fsale" aria-labelledby={`launch-${productId}`}>
     <header>
-      <div><h3 id={`launch-${productId}`}>Get your first sale</h3><p>{shown ? done ? `${done} of ${steps.filter((step) => step.status !== "none").length} done. Each one opens with this product chosen.` : "Pick one to start. Each opens with this product chosen." : "Ways to bring shoppers to this product."}</p></div>
+      <div><h3 id={`launch-${productId}`}>Get your first sale</h3><p>{shown ? done ? `${done} of ${steps.filter((step) => step.status !== "none").length} done. Each one opens with ${shown.product.name} chosen.` : `Pick one to start. Each opens with ${shown.product.name} chosen.` : "Ways to bring shoppers to this product."}</p></div>
       {products && products.length > 1 && <Select items={products.map((entry) => ({ value: entry.id, label: entry.name }))} value={id} onValueChange={(value) => { if (value) setChosen(value); }}>
         <SelectTrigger className="fsale-pick" aria-label="Product to promote"><SelectValue /></SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>{products.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.name}</SelectItem>)}</SelectContent>
@@ -107,13 +115,15 @@ export function LaunchPanel({ productId, refresh = 0, products, onState }: {
       {canPublish ? <button type="button" className="button primary small" disabled={!!busy} onClick={() => setConfirm(true)}><Rocket size={14} aria-hidden />{shown.state === "storefront_off" ? "Publish storefront" : "Publish again"}</button>
         : <Link className="button secondary small" href={`/admin/site/${shown.storefront?.id}?step=products`}>Open the storefront</Link>}
     </div>}
-    {shown ? <ul className="fsale-steps">{steps.map((step) => { const { title, icon: Icon } = TITLES[step.key]; return <li key={step.key} className={`is-${step.status}`}>
+    {shown ? <ul className="fsale-steps">{steps.map((step) => { const Icon = ICONS[step.key], title = LAUNCH_TITLES[step.key], label = step.skipped ? "Skipped" : STATUS[step.status]; return <li key={step.key} className={`is-${step.skipped ? "none" : step.status}`}>
       <span className="fsale-icon" aria-hidden>{step.status === "done" ? <Check size={16} /> : <Icon size={16} />}</span>
-      <div className="fsale-copy"><strong>{title}{STATUS[step.status] && <em>{STATUS[step.status]}</em>}</strong><p>{step.text}</p>
+      <div className="fsale-copy"><strong>{title}{label && <em>{label}</em>}</strong><p>{step.text}</p>
         {step.copy && <button type="button" className="fsale-address" onClick={() => copy(step.copy!)}><span>{step.copy.replace(/^https?:\/\//, "")}</span><Copy size={13} aria-hidden /><span className="sr-only">Copy link</span></button>}
       </div>
-      {step.install ? <button type="button" className="fsale-link" disabled={!!busy} onClick={() => install(step)}>{busy === step.key ? <LoaderCircle className="fsale-spin" size={14} aria-hidden /> : <Plus size={14} aria-hidden />}{busy === step.key ? "Installing…" : `Install ${APPS[step.install].name}`}</button>
+      <div className="fsale-actions">{step.skipped ? null : step.install ? <button type="button" className="fsale-link" disabled={!!busy} onClick={() => install(step)}>{busy === step.key ? <LoaderCircle className="fsale-spin" size={14} aria-hidden /> : <Plus size={14} aria-hidden />}{busy === step.key ? "Installing…" : `Install ${APPS[step.install].name}`}</button>
         : step.action && <Link className="fsale-link" href={step.action.href}>{step.action.label}<ArrowRight size={14} aria-hidden /></Link>}
+        {(step.status === "todo" || step.status === "fix") && <button type="button" className="fsale-skip" disabled={!!busy} aria-label={`${step.skipped ? "Bring back" : "Skip"} ${title}`} onClick={() => skip(step)}>{step.skipped ? "Bring back" : "Skip"}</button>}
+      </div>
     </li>; })}</ul>
       : !error && <ul className="fsale-steps" role="status" aria-label="Checking your promotion tools">{Array.from({ length: 6 }, (_, i) => <li key={i} className="is-loading" />)}</ul>}
     <AlertDialog open={confirm} onOpenChange={(open) => { if (!open && !busy) setConfirm(false); }}>

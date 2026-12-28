@@ -102,11 +102,6 @@ export const ADMIN_GROUPS = [
       { href: "/admin/settings", label: "Store settings", Icon: Settings },
       { href: "/admin/tax", label: "Sales tax", Icon: Landmark },
       { href: "/admin/billing", label: "Plans & billing", Icon: CreditCard },
-      {
-        href: "/admin/go-live",
-        label: "Go-live checklist",
-        Icon: ClipboardCheck,
-      },
     ],
   },
 ] as const;
@@ -192,9 +187,6 @@ export function NavSection({ href }: { href: string }) {
   return null;
 }
 
-/** Pages only PodStore's own workspace has: its checklist covers CJ and the platform's hosting. */
-const PLATFORM_WORKSPACE_ONLY = new Set(["/admin/go-live"]);
-
 /** Open while one of its pages is showing, unless folded by hand; the icon-only and phone menus always list everything. */
 function MarketingLinks({ current, children }: { current: boolean; children: React.ReactNode }) {
   const id = useId();
@@ -223,9 +215,8 @@ function MarketingLinks({ current, children }: { current: boolean; children: Rea
 export function AdminNav({
   featureFlags,
   apps,
-  platformWorkspace = false,
   platformAdmin = false,
-}: { featureFlags?: PlatformFeatureFlags; apps?: readonly AppKey[]; platformWorkspace?: boolean; platformAdmin?: boolean } = {}) {
+}: { featureFlags?: PlatformFeatureFlags; apps?: readonly AppKey[]; platformAdmin?: boolean } = {}) {
   const pathname = usePathname();
   const { override, opening, open } = useContext(SectionContext);
   const fromUrl = sectionFor(opening ?? pathname);
@@ -251,7 +242,6 @@ export function AdminNav({
         const links = (group.label === "Sell" && platformAdmin ? [group.links[0], ...OWNER_LINKS, ...group.links.slice(1)] : [...group.links])
           .filter(
             ({ href }) =>
-              (platformWorkspace || !PLATFORM_WORKSPACE_ONLY.has(href)) &&
               (!FEATURE_NAV[href] ||
                 featureFlags?.[FEATURE_NAV[href]!] !== false) &&
               // An app's page is listed once it's installed; until apps load, keep the link.

@@ -48,6 +48,7 @@ export const EXTRA_PAGES: readonly SearchPage[] = [
   { href: "/admin/tax", title: "Tax registrations", hint: "Sales tax", keywords: "vat gst sales tax registration register oss nexus collect", group: "pages" },
   { href: "/admin/tax?tab=thresholds", title: "Tax thresholds", hint: "Sales tax", keywords: "nexus threshold economic register state", group: "pages" },
   { href: "/admin/tax?tab=report", title: "Tax report", hint: "Sales tax", keywords: "vat return filing collected csv accountant", group: "pages" },
+  { href: "/admin/setup", title: "Go-live checklist", hint: "Setup guide", keywords: "ready publish launch checklist next steps first sale", group: "pages" },
   { href: "/admin/billing", title: "Plan, invoices and subscription", hint: "Plans & billing", keywords: "subscription trial invoice upgrade cancel plan", group: "pages" },
 ];
 

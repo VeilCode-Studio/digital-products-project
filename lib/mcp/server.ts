@@ -80,6 +80,7 @@ import {
 import { deleteStoreProduct } from "../manage-stores";
 import { getEnv } from "../env";
 import widget from "./storefront-widget.generated.json";
+import { storeChecklists } from "@/lib/checklist";
 import { registerMerchantTools, type MerchantTool } from "./merchant-tools";
 
 // The studio's MCP server (/api/mcp). One server for every assistant: Claude, ChatGPT, Codex and
@@ -91,6 +92,7 @@ const INSTRUCTIONS = `This workspace sells digital products (guides and template
 Use these tools to report on the store, research products, and build drafts:
 - Use list_workspace_apps to see which integrations the merchant has installed. For Printful, choose a catalogue product, import artwork, start and check mockups, then create a draft product. For Pinterest, research trends or prepare a Pin draft. Supplier orders and publishing Pins require the merchant in the dashboard.
 - Printful mockup placement width, height, top and left use inches. Read the print area dimensions from get_printful_catalog_product before calling start_printful_mockups. Mockups need one variant per colour, but the product itself should include every size in those colours. Only add shipping promotions with the merchant's approval.
+- What to do next: get_store_checklist shows what each store still needs and what stops orders or payments. Use it before telling a merchant a store is ready.
 - Performance and orders: get_store_overview, list_orders, get_order. Lists leave out customer names and addresses; get_order shows them for one order.
 - Research: search_meta_ads (UK/EU only — for US ads use another Meta Ad Library source and save what you find), search_cj_products and get_cj_product_costs for supplier costs, then save_research_idea. Before building a product from CJ, call get_cj_product_options and give it every size and colour the merchant sells, each with its own CJ SKU; never save a CJ product as one unconfirmed option. Research done anywhere (web, TikTok, Amazon, other tools) belongs on the board too: save it with save_research_idea and keep it current with update_research_idea.
 - Building: create_store (optionally from a research idea), get_store, edit the document, save_store_draft. Add images with import_file (a link, an uploaded file, or pieces via start_file_upload/upload_file_part). Digital products: create_digital_product_draft, update_digital_product_draft, and import_file for the cover and the PDF/ZIP.
@@ -339,6 +341,26 @@ export function buildMcpServer(
   };
 
   registerMerchantTools(tool, storeId);
+
+  tool(
+    "read",
+    "get_store_checklist",
+    {
+      title: "Store checklist",
+      annotations: read,
+      description:
+        "What each store still needs, from sign-up to first sale: store details, first product, payments, plan, publishing, ways to bring in shoppers, then orders and suppliers. The same list the merchant sees on Overview, in the setup guide and in the studio. Steps marked blocking stop orders or payments and come first. Read only: the merchant connects, publishes and ticks things in the admin.",
+      input: { store_id: z.string().max(100).optional().describe("A storefront's or single-product store's id. Leave out for every store.") },
+    },
+    async ({ store_id }) => {
+      const lists = (await storeChecklists(storeId)).filter((entry) => !store_id || entry.id === store_id);
+      if (store_id && !lists.length) throw new HttpError(404, "No store has that id.");
+      return { stores: lists.map((entry) => ({
+        id: entry.id, name: entry.name, kind: entry.kind, live: entry.live, done: entry.done, total: entry.total, all_clear: entry.clear, next_step: entry.next?.title ?? null,
+        steps: entry.steps.map(({ id, title, detail, status, blocking, waiting, problems, action }) => ({ id, title, detail, status, blocking: !!blocking, waits_for_publishing: !!waiting, problems, admin_url: action?.href })),
+      })) };
+    },
+  );
 
   // ── Read ──────────────────────────────────────────────────────────────────────────────────
   tool(
