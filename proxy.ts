@@ -422,7 +422,7 @@ export const config = {
   matcher: [
     {
       source:
-        "/((?!_next/static|_next/image|brand/|icon.svg|apple-icon.png).*)",
+        "/((?!_next/static|_next/image|brand/|product-photos/|icon.svg|apple-icon.png).*)",
     },
   ],
 };

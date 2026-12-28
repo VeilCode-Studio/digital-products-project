@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Product photos on your shop's own address", area: "Grow", added: "2026-12-28", href: "/admin/google-merchant",
+    summary: "The photos sent to Google and Pinterest, and named in each product page's search data, now come from your shop's own web address. Our file storage asked search engines not to list them; that request is gone, so your photos can appear in Google Images. Nothing to set up." },
   { name: "Google details filled in for you", area: "Sell", added: "2026-12-28", href: "/admin/google-merchant?tab=products",
     summary: "PodStore reads each product's name, options and supplier and offers the Google category, who it's for, age group, colour and size labels, with the reason for each. Check them and save them for every product with one button, or press Use these in the product editor. New Printful products arrive with them set. Assistants can fill them in too, and you approve live products together. Products Google is still checking now say so, instead of looking like a problem." },
   { name: "Google Merchant Center app", area: "Sell", added: "2026-12-28", href: "/admin/google-merchant",

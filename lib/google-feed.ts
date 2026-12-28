@@ -8,7 +8,8 @@ import { shopperApps } from "./workspace-apps";
 import { parseStorePage } from "./store-page";
 import { parseBrand } from "./store-themes";
 import { soldOut } from "./stock";
-import { storefrontMediaBase, supplierShips, variantLabel } from "./storefront";
+import { supplierShips, variantLabel } from "./storefront";
+import { productPhotoUrl } from "./product-photos";
 import { getStore } from "./catalog";
 import { parseShippingSettings } from "./shipping-countries";
 import { googleListingOf, googleVariant } from "./google-product";
@@ -73,17 +74,18 @@ async function itemsFor(products: ProductRow[], link: (product: ProductRow) => P
   ]);
   if (rates.error) throw new Error("Could not load products for the feed");
   const usLive = parseShippingSettings(workspace?.shipping_settings).usLive;
-  const mediaBase = storefrontMediaBase();
   const items: FeedItem[] = [];
   for (const product of products) {
     const own = variants.filter((variant) => variant.product_id === product.id && variant.store_id === product.store_id);
     if (!own.length) continue;
+    const base = await link(product);
+    const photo = (path: string) => productPhotoUrl(path, base);
     let photos: string[] = [];
     let subheadline = "";
     try {
       const hero = parseStorePage(product.page, product.store_id, product.id).sections.find((section) => section.type === "hero");
       if (hero?.type === "hero") {
-        photos = hero.data.media.filter((item) => item.kind === "image").map((item) => mediaBase + item.path);
+        photos = hero.data.media.filter((item) => item.kind === "image").map((item) => photo(item.path));
         subheadline = hero.data.subheadline;
       }
     } catch {
@@ -92,13 +94,12 @@ async function itemsFor(products: ProductRow[], link: (product: ProductRow) => P
     const cheapest = ((rates.data ?? []) as ShippingRate[])
       .filter((rate) => rate.profile_id === product.shipping_profile_id && rate.store_id === product.store_id && rate.currency === product.currency)
       .reduce<number | null>((low, rate) => (low === null || rate.amount < low ? rate.amount : low), null);
-    const base = await link(product);
     const google = googleListingOf(product.page);
     const description = clip(plain(product.description) || plain(product.tagline) || plain(subheadline) || product.name, 5000);
     for (const variant of own) {
       const options = variant.options ?? {};
       const label = variantLabel(options);
-      const ownPhoto = variant.image_path?.startsWith(`${product.store_id}/${product.id}/`) ? mediaBase + variant.image_path : null;
+      const ownPhoto = variant.image_path?.startsWith(`${product.store_id}/${product.id}/`) ? photo(variant.image_path) : null;
       const image = ownPhoto ?? photos[0] ?? null;
       const onSale = variant.compare_at_amount !== null && variant.compare_at_amount > variant.price_amount;
       items.push({
@@ -108,7 +109,7 @@ async function itemsFor(products: ProductRow[], link: (product: ProductRow) => P
         description,
         link: own.length > 1 ? `${base}${base.includes("?") ? "&" : "?"}variant=${variant.id}` : base,
         image,
-        extraImages: photos.filter((photo) => photo !== image).slice(0, 10),
+        extraImages: photos.filter((other) => other !== image).slice(0, 10),
         price: onSale ? variant.compare_at_amount! : variant.price_amount,
         salePrice: onSale ? variant.price_amount : null,
         currency: product.currency.toUpperCase(),
