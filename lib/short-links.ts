@@ -2,12 +2,12 @@
 // videos and captions. A visit redirects to the product with UTM tags, logs the click, and leaves a
 // first-party cookie so the checkout it leads to (and so the sale) is credited to the link.
 import "server-only";
-import { productPath, storePath } from "./storefront-paths";
 import { getSupabase } from "./supabase";
 import { STORE_ID } from "./store-config";
 import { HttpError } from "./http";
 import { getEnv } from "./env";
-import type { CatalogProduct } from "./catalog.types";
+import { linkChoices, parseTarget } from "./link-destinations";
+import { targetValue, type LinkChoice } from "./link-choices";
 import type { ShortLink } from "./database.types";
 import { LINK_SOURCES, SLUG_PATTERN, normalizeSlug, slugProblem, type LinkSource } from "./short-link-rules";
 export { LINK_SOURCES, SLUG_PATTERN, normalizeSlug, slugProblem, suggestSlugs, type LinkSource } from "./short-link-rules";
@@ -15,7 +15,7 @@ export type { ShortLink } from "./database.types";
 
 export const LINK_COOKIE = "pod_link";
 export const LINK_COOKIE_DAYS = 30;
-/** The public form of a link: the short-link domain when one is set up, otherwise the store's own. */
+/** PodStore's address for links: the short-link domain when one is set up. Stores with their own domain use that instead. */
 export function shortLinkBase() {
   const configured = process.env.SHORT_LINK_BASE_URL?.trim();
   const base = configured && /^https:\/\/[a-z0-9.-]+$/i.test(configured.replace(/\/$/, "")) ? configured.replace(/\/$/, "") : getEnv().APP_URL.replace(/\/$/, "");
@@ -28,34 +28,54 @@ export async function listShortLinks(storeId = STORE_ID): Promise<ShortLink[]> {
   return (data ?? []) as ShortLink[];
 }
 
-export async function findActiveLink(slug: string): Promise<ShortLink | null> {
-  const { data, error } = await getSupabase().from("short_links").select("*").eq("slug", slug).eq("active", true).maybeSingle();
+/** The link behind a word, paused or not: the workspace's own on its domains, or whoever holds it on PodStore's address. */
+export async function findLink(slug: string, storeId?: string): Promise<ShortLink | null> {
+  const query = getSupabase().from("short_links").select("*").eq("slug", slug);
+  const { data, error } = await (storeId ? query.eq("store_id", storeId) : query.eq("on_platform", true)).maybeSingle();
   if (error) throw new Error("Could not load the short link");
   return (data as ShortLink | null) ?? null;
 }
 
+/** Every link's full address, and the choices it can be pointed at. */
+export async function linkAddresses(storeId: string) {
+  const platform = shortLinkBase(), choices = await linkChoices(storeId, platform);
+  const byValue = new Map(choices.map((choice) => [choice.value, choice]));
+  const main = byValue.get("home")!;
+  const choiceFor = (link: Parameters<typeof targetValue>[0]): LinkChoice => byValue.get(targetValue(link)) ?? (link.storefront_id ? byValue.get(`storefront:${link.storefront_id}`) : undefined) ?? main;
+  return {
+    platform, choices, choiceFor,
+    /** Where a link can be shared from, or null when its word belongs to another merchant until a domain is connected again. */
+    address(link: Pick<ShortLink, "slug" | "on_platform"> & Parameters<typeof targetValue>[0]) {
+      const { base } = choiceFor(link);
+      return base === platform && !link.on_platform ? null : `${base}/${link.slug}`;
+    },
+  };
+}
+
 function linkInput(body: Record<string, unknown>) {
   const slug = typeof body.slug === "string" ? normalizeSlug(body.slug) : "";
-  const problem = slugProblem(slug);
-  if (problem) throw new HttpError(400, problem);
   const source = LINK_SOURCES.includes(body.source as LinkSource) ? body.source as LinkSource : "tiktok";
   const label = typeof body.label === "string" ? body.label.replace(/\s+/g, " ").trim().slice(0, 80) || null : null;
-  const productId = typeof body.productId === "string" && body.productId && body.productId !== "home" ? body.productId.slice(0, 80) : null;
-  return { slug, source, label, product_id: productId };
+  return { slug, source, label };
 }
-
-async function assertProduct(productId: string | null, storeId: string) {
-  if (!productId) return;
-  const { data, error } = await getSupabase().from("products").select("id").eq("store_id", storeId).eq("id", productId).maybeSingle();
-  if (error) throw new Error("Could not check the product");
-  if (!data) throw new HttpError(400, "Choose one of your products.");
-}
+/** `destination` is a choice from lib/link-choices.ts; `productId` is the older form, a product or "home". */
+const destinationOf = (body: Record<string, unknown>) =>
+  body.destination ?? (typeof body.productId === "string" && body.productId && body.productId !== "home" ? `product:${body.productId}` : "home");
+const takenElsewhere = (slug: string) => new HttpError(409, `/${slug} is taken by another store on PodStore's address. Try another word, or connect your own web address to use any word you like.`);
 
 export async function createShortLink(body: Record<string, unknown>, storeId = STORE_ID) {
-  const input = linkInput(body);
-  await assertProduct(input.product_id, storeId);
-  const { data, error } = await getSupabase().from("short_links").insert({ ...input, store_id: storeId }).select("*").single();
-  if (error?.code === "23505") throw new HttpError(409, `/${input.slug} is already taken. Try another.`);
+  const input = linkInput(body), problem = slugProblem(input.slug);
+  if (problem) throw new HttpError(400, problem);
+  const target = await parseTarget(destinationOf(body), storeId);
+  const row = { ...input, ...target, store_id: storeId };
+  const insert = (on_platform: boolean) => getSupabase().from("short_links").insert({ ...row, on_platform }).select("*").single();
+  let { data, error } = await insert(true);
+  if (error?.code === "23505") {
+    if (await findLink(input.slug, storeId)) throw new HttpError(409, `/${input.slug} is already one of your links. Try another.`);
+    // Another merchant has this word on PodStore's address. On the store's own domain it's still free.
+    if (!(await linkAddresses(storeId)).address({ ...row, on_platform: false })) throw takenElsewhere(input.slug);
+    ({ data, error } = await insert(false));
+  }
   if (error || !data) throw new Error("Could not create the short link");
   return data as ShortLink;
 }
@@ -65,13 +85,18 @@ export async function updateShortLink(body: Record<string, unknown>, storeId = S
   if (!id) throw new HttpError(400, "Choose a link.");
   const changes: Partial<ShortLink> = { updated_at: new Date().toISOString() };
   if (typeof body.active === "boolean") changes.active = body.active;
-  if ("productId" in body || "label" in body || "source" in body || "slug" in body) {
+  const retarget = "destination" in body || "productId" in body;
+  if (retarget || "label" in body || "source" in body || "slug" in body) {
     const { data: current, error: readError } = await getSupabase().from("short_links").select("*").eq("store_id", storeId).eq("id", id).maybeSingle();
     if (readError) throw new Error("Could not load the short link");
     if (!current) throw new HttpError(404, "That link no longer exists.");
-    const input = linkInput({ slug: current.slug, productId: current.product_id ?? "home", source: current.source, label: current.label, ...body });
-    await assertProduct(input.product_id, storeId);
-    Object.assign(changes, input);
+    const input = linkInput({ slug: current.slug, source: current.source, label: current.label, ...body });
+    // A link made before its word was set aside keeps working and can still be changed.
+    const problem = input.slug === current.slug ? null : slugProblem(input.slug);
+    if (problem) throw new HttpError(400, problem);
+    Object.assign(changes, input, retarget ? await parseTarget(destinationOf(body), storeId) : {});
+    const next = { ...(current as ShortLink), ...changes };
+    if (retarget && !next.on_platform && !(await linkAddresses(storeId)).address(next)) throw takenElsewhere(next.slug);
   }
   const { data, error } = await getSupabase().from("short_links").update(changes).eq("store_id", storeId).eq("id", id).select("*").maybeSingle();
   if (error?.code === "23505") throw new HttpError(409, "That link is already taken. Try another.");
@@ -88,11 +113,11 @@ export async function deleteShortLink(body: Record<string, unknown>, storeId = S
   return { deleted: id };
 }
 
-/** Where a link sends people: its product's page (if still listed) or the home page, with UTM tags. */
-export function destinationFor(link: Pick<ShortLink, "slug" | "source" | "label"> & { store_id?: string }, product: Pick<CatalogProduct, "kind" | "slug" | "status"> & { store_id?: string } | null) {
-  const path = product && product.status === "published" ? productPath(product) : storePath(link.store_id) || "/";
-  const params = new URLSearchParams({ utm_source: link.source, utm_medium: link.source === "other" ? "referral" : "social", utm_campaign: "short-link", utm_content: link.slug });
-  return `${path}?${params}`;
+/** The page a link opens, with the UTM tags that say it came from this link. */
+export function trackedUrl(link: Pick<ShortLink, "slug" | "source">, landing: string) {
+  const url = new URL(landing);
+  for (const [key, value] of Object.entries({ utm_source: link.source, utm_medium: link.source === "other" ? "referral" : "social", utm_campaign: "short-link", utm_content: link.slug })) url.searchParams.set(key, value);
+  return url;
 }
 
 /** Coarse, cookie-free context for a click: country from the edge, device and in-app browser from the user agent. */
@@ -111,10 +136,26 @@ export async function recordClick(linkId: string, context: ReturnType<typeof cli
   if (error) console.error("Short link click not recorded", error.message?.slice(0, 200) ?? "");
 }
 
+/** The cookie's value: the word, and whose it is, since two merchants can use the same word on their own domains. */
+export const linkTag = (link: Pick<ShortLink, "slug" | "store_id">) => `${link.slug}.${link.store_id.slice(0, 8)}`;
 /** The link a visitor arrived through, from the cookie set on redirect, for tagging their checkout. */
 export function linkFromCookie(header: string | null) {
-  const match = header?.match(new RegExp(`(?:^|;\\s*)${LINK_COOKIE}=([a-z0-9-]{2,32})(?:;|$)`));
-  return match && SLUG_PATTERN.test(match[1]) ? match[1] : null;
+  const match = header?.match(new RegExp(`(?:^|;\\s*)${LINK_COOKIE}=([a-z0-9-]{2,32})(\\.[0-9a-f]{8})?(?:;|$)`));
+  return match && SLUG_PATTERN.test(match[1]) ? match[1] + (match[2] ?? "") : null;
+}
+/** The link to credit for a sale in this store, or null when the visit came through another merchant's. */
+export function creditedLink(tag: string | null | undefined, storeId: string) {
+  const [slug, owner] = (tag ?? "").split(".");
+  return slug && (!owner || storeId.startsWith(owner)) ? slug : null;
+}
+/** Credits a bag's checkout to the link the shopper arrived through. The first link it was tagged with stays. */
+export async function tagCheckoutLink(checkoutId: unknown, storeId: unknown, cookieHeader: string | null) {
+  if (typeof checkoutId !== "string" || typeof storeId !== "string") return;
+  const slug = creditedLink(linkFromCookie(cookieHeader), storeId);
+  if (!slug) return;
+  // Attribution never blocks a sale.
+  const { error } = await getSupabase().from("checkouts").update({ link_slug: slug }).eq("id", checkoutId).eq("store_id", storeId).is("link_slug", null);
+  if (error) console.error("Short link attribution skipped", error.message?.slice(0, 200) ?? "");
 }
 
 export type LinkStats = { orders: number; revenue: number; currency: string | null; clicks7d: number };

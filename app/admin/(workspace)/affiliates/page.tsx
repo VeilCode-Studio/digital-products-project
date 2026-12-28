@@ -1,8 +1,8 @@
 import { ownerPage } from "@/lib/auth";
 import { workspaceForUser } from "@/lib/workspace";
-import { listProducts } from "@/lib/catalog";
-import { listStorefronts } from "@/lib/storefronts";
 import { listAffiliates, type AffiliateRow } from "@/lib/affiliates";
+import { linkChoices } from "@/lib/link-destinations";
+import { targetValue, type LinkChoice } from "@/lib/link-choices";
 import { getEnv } from "@/lib/env";
 import { NavSection } from "@/components/admin-nav";
 import { AffiliatesView } from "@/components/affiliates-view";
@@ -20,23 +20,18 @@ export default async function AffiliatesPage() {
   let affiliates: AffiliateRow[] | null = null;
   try { affiliates = await listAffiliates(storeId); }
   catch (error) { console.error("Affiliates unavailable", error instanceof Error ? error.message.slice(0, 200) : ""); }
-  const [products, storefronts] = await Promise.all([
-    listProducts(false, undefined, storeId).catch(() => []),
-    listStorefronts(storeId).catch(() => []),
-  ]);
-  const destinations = [
-    { value: "home", label: "Your store's home page" },
-    ...storefronts.flatMap((row) => {
-      const site = row.site_published ?? row.site_draft;
-      return site ? [{ value: `storefront:${row.id}`, label: `Storefront: ${site.name}` }] : [];
-    }),
-    ...products.filter((p) => p.status === "published").map((p) => ({ value: `product:${p.id}`, label: `Product: ${p.name}` })),
-  ];
+  // A creator's link opens a storefront or a product; the addresses are the store's own when it has a domain.
+  const platform = getEnv().APP_URL.replace(/\/$/, "");
+  const choices = (await linkChoices(storeId, platform).catch((): LinkChoice[] => [])).filter((choice) => choice.group !== "Collections");
+  const links = Object.fromEntries((affiliates ?? []).map((entry) => {
+    const choice = choices.find((item) => item.value === targetValue(entry)) ?? choices.find((item) => item.value === "home");
+    return [entry.id, `${choice?.base ?? platform}/via/${entry.code}`];
+  }));
   return <><NavSection href="/admin/affiliates" />
     <div className="admin-page-heading">
       <div><span className="eyebrow">CREATORS WHO SELL FOR YOU</span><h1>Affiliates</h1><p>Give each creator their own link and a commission. See the visits and sales they bring, and what you owe them.</p></div>
     </div>
-    {affiliates ? <AffiliatesView affiliates={affiliates} destinations={destinations} linkBase={`${getEnv().APP_URL.replace(/\/$/, "")}/via/`} />
+    {affiliates ? <AffiliatesView affiliates={affiliates} choices={choices} links={links} />
       : <section className="workspace-panel workspace-error" role="alert"><span className="eyebrow">TRY AGAIN SHORTLY</span><h1>Affiliates couldn&apos;t load.</h1><p>Reload the page in a moment.</p></section>}
   </>;
 }

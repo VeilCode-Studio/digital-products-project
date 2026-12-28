@@ -3,8 +3,13 @@ export const LINK_SOURCES = ["tiktok", "instagram", "youtube", "facebook", "othe
 export type LinkSource = (typeof LINK_SOURCES)[number];
 export const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-/** Top-level paths the app already uses, plus a few that could be confused for them. */
-const RESERVED = new Set(["admin", "api", "via", "go", "s", "p", "oauth", "privacy", "terms", "refunds", "thank-you", "download-error", "data-deletion",
+/**
+ * Words a link can't use: PodStore's own top-level paths (tests/short-links.test.ts checks this list against app/),
+ * the pages a store has on its own domain, and a few that could be confused for them.
+ */
+const RESERVED = new Set(["auth", "feeds", "newsletter", "preview", "pricing", "product-photos", "review", "shops", "sites", "subscription-terms", "theme-preview", "unsubscribe",
+  "gift-card", "order", "orders", "collections", "pages", "policies", "cancel", "bag", "search", "signin", "sign-in", "signup", "sign-up",
+  "admin", "api", "via", "go", "s", "p", "oauth", "privacy", "terms", "refunds", "thank-you", "download-error", "data-deletion",
   "login", "logout", "account", "checkout", "cart", "shop", "store", "stores", "help", "support", "contact", "about", "static", "assets", "public", "brand", "home", "index", "robots", "sitemap", "favicon", "icon", "apple-icon"]);
 
 /** Lowercases, turns spaces and punctuation into single hyphens, and trims to 32 characters. */

@@ -1,5 +1,6 @@
 import { domainToASCII } from "node:url";
 import { STORE_ID } from "./store-config";
+import { AFFILIATE_LINK } from "./site-domain-rules";
 import { legalPath, productPath, storePath } from "./storefront-paths";
 
 /** Accept hostnames only: never paths, credentials, IPs, ports or local names. */
@@ -42,6 +43,7 @@ export function domainPath(path: string, product: { id?: string; store_id?: stri
   // Links on the page itself to PodStore's first shop's policies.
   if (product.kind !== "physical" && product.store_id === STORE_ID && /^\/shop\/(privacy|terms|refunds|support)$/.test(path)) return path;
   if (["/api/checkout", "/api/checkout/physical", "/api/cart/shipping", "/api/subscribe", "/api/via", "/api/csp-report"].includes(path) || product.kind === "physical" && path === "/api/orders/cancel") return path;
+  if (AFFILIATE_LINK.test(path)) return path;
   if (product.id && path.startsWith(`/api/products/${encodeURIComponent(product.id)}/`)) return path;
   return null;
 }

@@ -121,6 +121,11 @@ export type ShortLink = {
   store_id: string;
   slug: string;
   product_id: string | null;
+  /** With no product: the storefront it opens, or one of its collections. All three empty means the main store. */
+  storefront_id: string | null;
+  collection_id: string | null;
+  /** False when another merchant has the word on PodStore's address, so it works on this store's domain only. */
+  on_platform: boolean;
   source: "tiktok" | "instagram" | "youtube" | "facebook" | "other";
   label: string | null;
   active: boolean;

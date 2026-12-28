@@ -6,6 +6,7 @@ import { getStripe } from "./stripe";
 import { createBrandedSession, type CheckoutBrand } from "./checkout-branding";
 import { shopIconSource, siteIconSource } from "./site-icons";
 import { getEnv } from "./env";
+import { creditedLink } from "./short-links";
 import { HttpError } from "./http";
 import { STORE_ID } from "./store-config";
 import type { Checkout } from "./catalog.types";
@@ -60,7 +61,7 @@ export async function startCheckout(productId: string, checkoutId: string, linkS
       stripe_price_id: price.id, amount: price.unit_amount!, currency: price.currency, product_snapshot: snapshotProduct(product),
       product_slug: product.slug,
       payment_connection_id: context.connectionId, checkout_origin: new URL(getEnv().APP_URL).origin,
-      ...(linkSlug ? { link_slug: linkSlug } : {}),
+      ...(creditedLink(linkSlug, storeId) ? { link_slug: creditedLink(linkSlug, storeId) } : {}),
     };
     const { data, error } = await getSupabase().from("checkouts").insert(input).select("*").single();
     if (error && error.code !== "23505") throw new Error("Could not reserve checkout");

@@ -3,7 +3,6 @@ import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
 import { appInstalled } from "./workspace-apps";
 import { getCatalogProduct } from "./catalog";
-import { productPath, storePath } from "./storefront-paths";
 import { normalizeSlug, SLUG_PATTERN } from "./short-link-rules";
 import type { Affiliate } from "./database.types";
 
@@ -40,29 +39,24 @@ export function affiliateFromCookie(header: string | null) {
   return match && SLUG_PATTERN.test(match[1]) ? match[1] : null;
 }
 
-/** A creator whose link is switched on, whether or not their workspace still has the Affiliates app. */
-export async function findLiveAffiliate(code: string): Promise<Affiliate | null> {
+/** The creator behind a code, paused or not. */
+export async function findAffiliateByCode(code: string): Promise<Affiliate | null> {
   if (codeProblem(code)) return null;
-  const { data, error } = await getSupabase().from("affiliates").select("*").eq("code", code).eq("active", true).maybeSingle();
+  const { data, error } = await getSupabase().from("affiliates").select("*").eq("code", code).maybeSingle();
   if (error) throw new Error("Could not look up the affiliate");
   return (data as Affiliate | null) ?? null;
 }
 
 /** A creator who earns credit for visits and sales: live, in a workspace with the Affiliates app installed. */
 export async function findActiveAffiliate(code: string): Promise<Affiliate | null> {
-  const affiliate = await findLiveAffiliate(code);
+  const affiliate = await findAffiliateByCode(code);
   // A workspace that removed the app keeps its creators, but new visits and sales aren't credited.
-  return affiliate && (await appInstalled(affiliate.store_id, "affiliates")) ? affiliate : null;
+  return affiliate?.active && (await appInstalled(affiliate.store_id, "affiliates")) ? affiliate : null;
 }
 
-/** Where an affiliate link lands: their product, their storefront, or the store's home page. */
-export async function affiliateDestination(affiliate: Affiliate) {
-  if (affiliate.product_id) {
-    const product = await getCatalogProduct(affiliate.product_id, affiliate.store_id).catch(() => null);
-    if (product && product.status === "published") return productPath(product);
-  }
-  if (affiliate.storefront_id) return `/sites/${affiliate.storefront_id}`;
-  return storePath(affiliate.store_id) || "/";
+/** Adds the creator's code to the page their link opens, which remembers it for 30 days. */
+export function affiliateParams(affiliate: Pick<Affiliate, "code">, landing: URL) {
+  for (const [key, value] of Object.entries({ utm_source: "affiliate", utm_medium: "referral", utm_campaign: affiliate.code, via: affiliate.code })) landing.searchParams.set(key, value);
 }
 
 export async function recordAffiliateClick(id: string) {

@@ -79,6 +79,8 @@ import {
 } from "./storefronts";
 import { deleteStoreProduct } from "../manage-stores";
 import { getEnv } from "../env";
+import { publicSiteUrl } from "../site-domains";
+import { linkAddresses, linkStats, listShortLinks } from "../short-links";
 import widget from "./storefront-widget.generated.json";
 import { storeChecklists } from "@/lib/checklist";
 import { registerMerchantTools, type MerchantTool } from "./merchant-tools";
@@ -359,6 +361,26 @@ export function buildMcpServer(
         id: entry.id, name: entry.name, kind: entry.kind, live: entry.live, done: entry.done, total: entry.total, all_clear: entry.clear, next_step: entry.next?.title ?? null,
         steps: entry.steps.map(({ id, title, detail, status, blocking, waiting, problems, action }) => ({ id, title, detail, status, blocking: !!blocking, waits_for_publishing: !!waiting, problems, admin_url: action?.href })),
       })) };
+    },
+  );
+
+  tool(
+    "read",
+    "list_short_links",
+    {
+      title: "Short links",
+      annotations: read,
+      description:
+        "The merchant's short links: the full address to share, what each opens, its clicks and the sales credited to it. Addresses use the store's own domain when one is connected. Read only: the merchant makes and pauses links in the admin.",
+      input: {},
+    },
+    async () => {
+      const links = await listShortLinks(storeId);
+      const [stats, where] = await Promise.all([linkStats(links, storeId), linkAddresses(storeId)]);
+      return { links: links.map((link) => ({
+        address: where.address(link), opens: where.choiceFor(link).label, note: where.choiceFor(link).off ?? link.label, posted_on: link.source, paused: !link.active,
+        clicks: link.clicks, orders: stats.get(link.slug)?.orders ?? 0, revenue: stats.get(link.slug)?.revenue ?? 0, currency: stats.get(link.slug)?.currency ?? null,
+      })), admin_url: "/admin/links" };
     },
   );
 
@@ -1107,7 +1129,7 @@ export function buildMcpServer(
       input: {},
     },
     async () => ({
-      storefronts: (await listStorefronts(storeId)).map((f) => ({
+      storefronts: await Promise.all((await listStorefronts(storeId)).map(async (f) => ({
         id: f.id,
         name: f.site_draft?.name ?? f.site_published?.name,
         published: !!f.site_published,
@@ -1115,9 +1137,9 @@ export function buildMcpServer(
           (f.site_draft ?? f.site_published)?.productIds.length ?? 0,
         editorUrl: `/admin/site/${f.id}`,
         publicUrl: f.site_published
-          ? `${getEnv().APP_URL}/sites/${f.id}`
+          ? await publicSiteUrl(storeId, f.id)
           : null,
-      })),
+      }))),
     }),
   );
   tool(

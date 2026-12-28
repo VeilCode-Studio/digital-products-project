@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Links that keep shoppers", area: "Grow", added: "2026-12-28", href: "/admin/links",
+    summary: "Short links open a storefront, a collection or a product. Short links, affiliate links and Copy link use the store's own web address when it's connected, where any word is free to use. A paused link, or one mistyped on the store's address, opens that store. On PodStore's address a mistyped link shows a plain Link not found page. Sales made through a storefront's bag are now credited to the short link that brought the shopper." },
   { name: "One checklist for each store", area: "Setup", added: "2026-12-28", href: "/admin/setup",
     summary: "Each storefront and single-product store has one list from sign-up to first sale. The setup guide, the studio's Ready to share and Overview all show it, so they always agree. PodStore ticks steps off from your real data, shows only the ones that apply to what you sell, and puts anything stopping orders or payments first. The few you tick or skip yourself are saved to your account. The Go-live checklist is part of it now." },
   { name: "Get your first sale", area: "Grow", added: "2026-12-28", href: "/admin/products",

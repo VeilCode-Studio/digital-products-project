@@ -523,7 +523,8 @@ class Query implements PromiseLike<Result> {
             (this.table === "products" &&
               row.store_id === this.values.store_id &&
               row.slug === this.values.slug) ||
-            (this.table === "short_links" && row.slug === this.values.slug) ||
+            (this.table === "short_links" && row.slug === this.values.slug &&
+              (row.store_id === this.values.store_id || (row.on_platform !== false && this.values.on_platform !== false))) ||
             (this.table === "affiliates" && row.code === this.values.code) ||
             (this.table === "gift_card_redemptions" && row.stripe_session_id === this.values.stripe_session_id) ||
             (this.table === "discount_codes" &&
@@ -677,6 +678,9 @@ class Query implements PromiseLike<Result> {
                                 ? {
                                     id: randomUUID(),
                                     product_id: null,
+                                    storefront_id: null,
+                                    collection_id: null,
+                                    on_platform: true,
                                     source: "tiktok",
                                     label: null,
                                     active: true,

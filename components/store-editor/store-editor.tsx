@@ -523,6 +523,9 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
   const pagePath = `${storePath(storeId)}/s/${encodeURIComponent(saved.slug)}`;
   // Where shoppers find it: inside its storefront, when it belongs to one.
   const livePath = productPath({ store_id: storeId, storefront_id: data.product.storefrontId, kind: "physical", slug: saved.slug });
+  // The full address, on the store's own domain when it's connected: that store's front page, or the product's page in its storefront.
+  const own = liveUrl ? new URL(liveUrl) : null;
+  const shareUrl = own && own.pathname === "/" ? own.href : own?.pathname.startsWith("/s/") ? new URL(`/s/${encodeURIComponent(saved.slug)}`, own).href : own ? new URL(livePath, own).href : null;
   const previewPath = `${pagePath}?preview=1`;
   // Once this visit has sent a draft, the frame shows the latest one; edits then redraw it in place.
   const framePath = `${previewPath}&studio=1${livePreview.version > 0 ? "&draft=1" : ""}`;
@@ -963,14 +966,11 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
                       <span>
                         {hidden ? "Its address will be" : "Live at"}{" "}
                         <a
-                          href={livePath}
+                          href={shareUrl ?? livePath}
                           target="_blank"
                           rel="noopener noreferrer"
                         >
-                          {typeof window === "undefined"
-                            ? ""
-                            : window.location.host}
-                          {livePath}
+                          {(shareUrl ?? livePath).replace(/^https?:\/\//, "").replace(/\/$/, "")}
                         </a>
                       </span>
                       <button
@@ -978,7 +978,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl, fee
                         className="se-text-button"
                         onClick={async () => {
                           await navigator.clipboard.writeText(
-                            `${window.location.origin}${livePath}`,
+                            shareUrl ?? `${window.location.origin}${livePath}`,
                           );
                           toast.success("Link copied");
                         }}

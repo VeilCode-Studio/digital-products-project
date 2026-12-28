@@ -507,6 +507,11 @@ html:has(.admin-shell) .admin-sidebar nav::-webkit-scrollbar-thumb:hover { backg
 .admin-shell .sl-label .optional { margin-left: 0; }
 .admin-shell .sl-label .optional { font-weight: 400; color: var(--ad-soft); }
 .admin-shell .sl-trigger { width: 100%; height: 42px; border-radius: 10px; background: #fff; color: var(--ad-ink); font-size: 13px; }
+.sl-choices { font-family: var(--font-mona), system-ui, sans-serif; }
+.sl-choices [data-slot="select-label"] { padding: 9px 8px 4px; font-size: 11px; font-weight: 600; }
+.sl-choices [data-slot="select-item"] { padding-block: 7px; }
+.sl-choices [data-slot="select-item"] small { align-self: center; margin-left: 6px; font-size: 11px; color: #9a5a00; }
+.sl-trigger [data-slot="select-value"] small { display: none; }
 .admin-shell .sl-trigger-sm { height: 34px; min-width: 170px; max-width: 240px; }
 .admin-shell .sl-slug { display: flex; align-items: center; height: 42px; border: 1px solid #d5dbe7; border-radius: 10px; background: #fff; overflow: hidden; transition: border-color .2s ease, box-shadow .2s ease; }
 .admin-shell .sl-slug:focus-within { border-color: var(--ad-cobalt); box-shadow: 0 0 0 3px #2b59ff12; }
@@ -528,6 +533,7 @@ html:has(.admin-shell) .admin-sidebar nav::-webkit-scrollbar-thumb:hover { backg
 .admin-shell .sl-table td > small { display: block; margin-top: 3px; font-size: 11.5px; color: var(--ad-soft); }
 .admin-shell .sl-table tr.is-off td > strong, .admin-shell .sl-table tr.is-off .sl-copy { opacity: .55; }
 .admin-shell .sl-copy { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--ad-soft); font-size: 13.5px; cursor: pointer; text-align: left; }
+.admin-shell .sl-copy span { white-space: nowrap; }
 .admin-shell .sl-copy b { color: var(--ad-text); font-weight: 650; }
 .admin-shell .sl-copy svg { flex: none; color: #a3aabb; transition: color .2s ease; }
 .admin-shell .sl-copy:hover svg { color: var(--ad-cobalt); }

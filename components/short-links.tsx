@@ -3,14 +3,19 @@ import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, Copy, Link2, Plus, Trash2 } from "lucide-react";
+import { LinkChoiceSelect } from "@/components/link-choice-select";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { LINK_SOURCES, normalizeSlug, slugProblem, suggestSlugs, type LinkSource } from "@/lib/short-link-rules";
+import { readable, type LinkChoice } from "@/lib/link-choices";
 import type { ShortLink } from "@/lib/database.types";
 import { formatMoney } from "@/lib/store-config";
 
-export type LinkRow = ShortLink & { orders: number; revenue: number; currency: string | null; clicks7d: number };
-type ProductChoice = { id: string; name: string; kind: "digital" | "physical"; live: boolean };
+export type LinkRow = ShortLink & { orders: number; revenue: number; currency: string | null; clicks7d: number;
+  /** Its full link, or null when the word belongs to another store until a domain is connected again. */
+  address: string | null;
+  /** The choice it opens, or null when that has been deleted. */
+  opens: string | null };
 
 const SOURCE_LABELS: Record<LinkSource, string> = { tiktok: "TikTok", instagram: "Instagram", youtube: "YouTube", facebook: "Facebook", other: "Other" };
 
@@ -22,11 +27,10 @@ async function call(body: Record<string, unknown>) {
 }
 
 /** The Links page (/admin/links): make a readable link for a video, copy it, and see what it earns. */
-export function ShortLinks({ links, products, base, initialProduct }: { links: LinkRow[]; products: ProductChoice[]; base: string; /** Chosen elsewhere (?product=). */ initialProduct?: string }) {
+export function ShortLinks({ links, choices, initial }: { links: LinkRow[]; choices: LinkChoice[]; /** Chosen elsewhere (?product=). */ initial?: string }) {
   const router = useRouter();
-  const display = base.replace(/^https?:\/\//, "");
   const taken = useMemo(() => new Set(links.map((link) => link.slug)), [links]);
-  const [productId, setProductId] = useState(products.find((product) => product.id === initialProduct)?.id ?? products.find((product) => product.live)?.id ?? "home");
+  const [destination, setDestination] = useState((choices.find((choice) => choice.value === initial) ?? choices.find((choice) => !choice.off && !choice.hidden) ?? choices[0])?.value ?? "home");
   const [slug, setSlug] = useState("");
   const [source, setSource] = useState<LinkSource>("tiktok");
   const [label, setLabel] = useState("");
@@ -35,17 +39,18 @@ export function ShortLinks({ links, products, base, initialProduct }: { links: L
   const [confirm, setConfirm] = useState<LinkRow | null>(null);
   const keepRef = useRef<HTMLButtonElement>(null);
 
-  const product = products.find((item) => item.id === productId) ?? null;
-  const ideas = suggestSlugs(product?.name ?? "shop", taken);
+  const chosen = choices.find((choice) => choice.value === destination);
+  // Shown while typing: links use the store's own address when it's connected.
+  const display = readable(chosen?.base ?? "");
+  const ideas = suggestSlugs(chosen?.label.split(" · ")[0] ?? "shop", taken);
   const clean = normalizeSlug(slug);
   const problem = slug ? slugProblem(clean) ?? (taken.has(clean) ? `/${clean} is already one of your links.` : null) : null;
-  const productItems = [...products.map((item) => ({ value: item.id, label: `${item.name}${item.live ? "" : " (draft)"}` })), { value: "home", label: "Store home page" }];
 
   const create = async () => {
     if (!clean || problem) return;
     setPending("create"); setError("");
     try {
-      await call({ action: "create", slug: clean, productId, source, label });
+      await call({ action: "create", slug: clean, destination, source, label });
       toast.success(`${display}/${clean} is live`, { description: "Copy it from the list below." });
       setSlug(""); setLabel(""); router.refresh();
     } catch (failure) { setError((failure as Error).message); }
@@ -59,7 +64,7 @@ export function ShortLinks({ links, products, base, initialProduct }: { links: L
   };
   const retarget = async (link: LinkRow, next: string) => {
     setPending(link.id);
-    try { await call({ action: "update", id: link.id, productId: next }); toast.success(`/${link.slug} now points somewhere new`, { description: "Videos already using it follow the change." }); router.refresh(); }
+    try { await call({ action: "update", id: link.id, destination: next }); toast.success(`/${link.slug} now points somewhere new`, { description: "Videos already using it follow the change." }); router.refresh(); }
     catch (failure) { toast.error((failure as Error).message); }
     setPending(null);
   };
@@ -71,7 +76,8 @@ export function ShortLinks({ links, products, base, initialProduct }: { links: L
     setPending(null);
   };
   const copy = async (link: LinkRow) => {
-    try { await navigator.clipboard.writeText(`${base}/${link.slug}`); toast.success("Link copied", { description: `${display}/${link.slug}` }); }
+    if (!link.address) return;
+    try { await navigator.clipboard.writeText(link.address); toast.success("Link copied", { description: readable(link.address) }); }
     catch { toast.error("Couldn't copy. Select the link and copy it instead."); }
   };
 
@@ -79,15 +85,12 @@ export function ShortLinks({ links, products, base, initialProduct }: { links: L
     <section className="workspace-panel form-panel sl-create" aria-labelledby="sl-create-title">
       <div className="sl-create-head"><h2 id="sl-create-title">New short link</h2><p>Pick what it opens and a word people can read off a video and type.</p></div>
       <div className="sl-grid">
-        <div className="sl-field sl-wide">
+        <div className="sl-field">
           <span className="sl-label" id="sl-product-label">Opens</span>
-          <Select items={productItems} value={productId} onValueChange={(value) => { if (value !== null) { setProductId(String(value)); setSlug(""); } }}>
-            <SelectTrigger aria-labelledby="sl-product-label" className="sl-trigger"><SelectValue /></SelectTrigger>
-            <SelectContent>{productItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
-          </Select>
-          {product && !product.live && <small className="sl-hint is-warn">This product is a draft, so the link opens the home page until you publish it.</small>}
+          <LinkChoiceSelect choices={choices} value={destination} onChange={(value) => { setDestination(value); setSlug(""); }} labelledBy="sl-product-label" />
+          {chosen?.off && <small className="sl-hint is-warn">{chosen.off}</small>}
         </div>
-        <label className="sl-field sl-wide">
+        <label className="sl-field">
           <span className="sl-label">Link</span>
           <span className="sl-slug"><span>{display}/</span><input value={slug} onChange={(event) => setSlug(event.target.value)} onBlur={() => setSlug(clean)} placeholder={ideas[0] ?? "lamp"} maxLength={40} autoCapitalize="none" autoCorrect="off" spellCheck={false} aria-invalid={!!problem} aria-describedby="sl-slug-help" /></span>
           <small id="sl-slug-help" className={`sl-hint${problem ? " is-error" : ""}`}>{problem ?? "Short real words work best: easy to say, easy to type."}</small>
@@ -114,18 +117,17 @@ export function ShortLinks({ links, products, base, initialProduct }: { links: L
       {links.length ? <div className="table-scroll"><table className="sl-table">
         <thead><tr><th>Link</th><th>Opens</th><th>Clicks</th><th>Sales</th><th><span className="sl-sr">Actions</span></th></tr></thead>
         <tbody>{links.map((link) => {
-          const target = products.find((item) => item.id === link.product_id);
+          const target = choices.find((choice) => choice.value === link.opens);
           return <tr key={link.id} className={link.active ? "" : "is-off"}>
             <td>
-              <button type="button" className="sl-copy" onClick={() => copy(link)} title="Copy link"><span>{display}/<b>{link.slug}</b></span><Copy size={14} aria-hidden /></button>
+              {link.address
+                ? <button type="button" className="sl-copy" onClick={() => copy(link)} title="Copy link"><span>{readable(link.address).slice(0, -link.slug.length)}<b>{link.slug}</b></span><Copy size={14} aria-hidden /></button>
+                : <><strong>/{link.slug}</strong><small className="sl-hint is-warn">Another store has this word on PodStore&apos;s address. It works again once your own domain is connected.</small></>}
               <small>{SOURCE_LABELS[link.source]}{link.label ? ` · ${link.label}` : ""}{link.active ? "" : " · Paused"}</small>
             </td>
             <td>
-              <Select items={productItems} value={link.product_id ?? "home"} onValueChange={(value) => { if (value !== null && value !== (link.product_id ?? "home")) retarget(link, String(value)); }}>
-                <SelectTrigger aria-label={`Where /${link.slug} opens`} className="sl-trigger sl-trigger-sm" disabled={pending === link.id}><SelectValue /></SelectTrigger>
-                <SelectContent>{productItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
-              </Select>
-              {link.product_id && !target && <small className="sl-hint is-warn">Product deleted: opens the home page</small>}
+              <LinkChoiceSelect choices={choices} value={link.opens} onChange={(value) => { if (value !== link.opens) void retarget(link, value); }} label={`Where /${link.slug} opens`} disabled={pending === link.id} small />
+              {link.opens === null ? <small className="sl-hint is-warn">What it opened was deleted, so it opens your store</small> : target?.off && link.active && <small className="sl-hint is-warn">Not open to shoppers yet</small>}
             </td>
             <td><strong>{link.clicks.toLocaleString("en-US")}</strong><small>{link.clicks7d} this week</small></td>
             <td><strong>{link.orders}</strong><small>{link.orders && link.currency ? formatMoney(link.revenue, link.currency) : "No sales yet"}</small></td>
@@ -139,14 +141,14 @@ export function ShortLinks({ links, products, base, initialProduct }: { links: L
         : <div className="empty-state"><Link2 size={28} /><h3>Your first short link starts here.</h3><p>Make one per video to see which videos actually sell.</p></div>}
     </section>
 
-    <div className="workspace-note"><Check size={16} /> A paused or mistyped link opens your store&apos;s home page, never an error. Clicks from link previews and bots aren&apos;t counted.</div>
+    <div className="workspace-note"><Check size={16} /> A paused link opens your store. So does a mistyped one on your own web address. Clicks from link previews and bots aren&apos;t counted.</div>
 
     <AlertDialog open={!!confirm} onOpenChange={(open) => { if (!open && pending !== "delete") setConfirm(null); }}>
       <AlertDialogContent className="confirm-dialog" initialFocus={keepRef}>
         <div className="confirm-dialog-icon danger" aria-hidden="true"><Trash2 size={22} /></div>
         <AlertDialogHeader>
           <AlertDialogTitle>Delete /{confirm?.slug}?</AlertDialogTitle>
-          <AlertDialogDescription>Anyone typing it from a video will land on your home page instead, and its click history goes too. To stop it for now, pause it instead.</AlertDialogDescription>
+          <AlertDialogDescription>It stops working for anyone who sees it in a video, and its click history goes too. To stop it for now, pause it instead.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel ref={keepRef} className="button secondary" disabled={pending === "delete"}>Keep it</AlertDialogCancel>

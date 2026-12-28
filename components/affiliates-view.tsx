@@ -3,7 +3,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Copy, HandCoins, Plus, UsersRound } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { LinkChoiceSelect } from "@/components/link-choice-select";
+import { readable, type LinkChoice } from "@/lib/link-choices";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,20 +30,23 @@ async function call(body: Record<string, unknown>) {
 }
 
 /** The Affiliates page (/admin/affiliates): add creators, share their links, see sales and what's owed. */
-export function AffiliatesView({ affiliates, destinations, linkBase }: {
+export function AffiliatesView({ affiliates, choices, links }: {
   affiliates: AffiliateRow[];
-  destinations: { value: string; label: string }[];
-  linkBase: string;
+  choices: LinkChoice[];
+  /** Each creator's full link, by id. */
+  links: Record<string, string>;
 }) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [percent, setPercent] = useState("15");
-  const [destination, setDestination] = useState("home");
+  const [destination, setDestination] = useState(choices.find((choice) => !choice.off && !choice.hidden)?.value ?? "home");
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [payout, setPayout] = useState<AffiliateRow | null>(null);
+  const chosen = choices.find((choice) => choice.value === destination);
+  const linkBase = `${chosen?.base ?? ""}/via/`;
   const finalCode = clean(code || name);
   const taken = affiliates.some((a) => a.code === finalCode);
   const codeProblem = !finalCode ? null : finalCode.length < 3 ? "Use at least 3 letters or numbers." : taken ? `${finalCode} is already used.` : null;
@@ -54,7 +58,7 @@ export function AffiliatesView({ affiliates, destinations, linkBase }: {
     setPending("create"); setError("");
     try {
       await call({ action: "create", name, email, code: finalCode, commissionPercent: pct, destination });
-      toast.success(`${name.trim()} is set up`, { description: `Their link: ${linkBase}${finalCode}` });
+      toast.success(`${name.trim()} is set up`, { description: `Their link: ${readable(linkBase)}${finalCode}` });
       setName(""); setEmail(""); setCode(""); router.refresh();
     } catch (failure) { setError((failure as Error).message); }
     setPending(null);
@@ -72,7 +76,7 @@ export function AffiliatesView({ affiliates, destinations, linkBase }: {
     setPending(null);
   };
   const copy = async (a: AffiliateRow) => {
-    try { await navigator.clipboard.writeText(`${linkBase}${a.code}`); toast.success("Link copied", { description: `${linkBase}${a.code}` }); }
+    try { await navigator.clipboard.writeText(links[a.id]); toast.success("Link copied", { description: readable(links[a.id]) }); }
     catch { toast.error("Couldn't copy. Select the link and copy it instead."); }
   };
 
@@ -91,7 +95,7 @@ export function AffiliatesView({ affiliates, destinations, linkBase }: {
         <label className="sl-field">
           <span className="sl-label">Link code</span>
           <input value={code} onChange={(e) => setCode(e.target.value)} onBlur={() => code && setCode(clean(code))} maxLength={40} placeholder={clean(name) || "maya"} aria-invalid={!!codeProblem} aria-describedby="af-code-help" />
-          <small id="af-code-help" className={`sl-hint${codeProblem ? " is-error" : ""}`}>{codeProblem ?? (finalCode ? `${linkBase}${finalCode}` : "Made from their name unless you choose one.")}</small>
+          <small id="af-code-help" className={`sl-hint${codeProblem ? " is-error" : ""}`}>{codeProblem ?? (finalCode ? `${readable(linkBase)}${finalCode}` : "Made from their name unless you choose one.")}</small>
         </label>
         <label className="sl-field">
           <span className="sl-label">Commission</span>
@@ -100,10 +104,8 @@ export function AffiliatesView({ affiliates, destinations, linkBase }: {
         </label>
         <div className="sl-field sl-wide">
           <span className="sl-label" id="af-dest-label">Link goes to</span>
-          <Select items={destinations} value={destination} onValueChange={(next) => { if (next !== null) setDestination(String(next)); }}>
-            <SelectTrigger aria-labelledby="af-dest-label" className="sl-trigger"><SelectValue /></SelectTrigger>
-            <SelectContent>{destinations.map((d) => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}</SelectContent>
-          </Select>
+          <LinkChoiceSelect choices={choices} value={destination} onChange={setDestination} labelledBy="af-dest-label" />
+          {chosen?.off && <small className="sl-hint is-warn">{chosen.off}</small>}
           <small className="sl-hint">Sales count for 30 days after someone visits through the link, on any product.</small>
         </div>
       </div>
@@ -120,7 +122,7 @@ export function AffiliatesView({ affiliates, destinations, linkBase }: {
         <tbody>{affiliates.map((a) => <tr key={a.id} className={a.active ? "" : "is-off"}>
           <td>
             <strong>{a.name}</strong>
-            <button type="button" className="sl-copy" onClick={() => copy(a)} title="Copy link"><span>/via/<b>{a.code}</b></span><Copy size={14} aria-hidden /></button>
+            <button type="button" className="sl-copy" onClick={() => copy(a)} title="Copy link"><span>{readable(links[a.id]).slice(0, -a.code.length)}<b>{a.code}</b></span><Copy size={14} aria-hidden /></button>
             <small>{a.commission_percent}% commission{a.active ? "" : " · Paused"}</small>
           </td>
           <td><strong>{a.clicks}</strong></td>

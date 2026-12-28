@@ -168,7 +168,8 @@ describe("affiliates", () => {
     await tagCheckoutAffiliate(other, "pod_via=second");
     expect(state.checkouts[1].affiliate_code ?? null).toBeNull();
     const unknown = await viaRedirect(new Request(`${ORIGIN}/via/second`), { params: Promise.resolve({ code: "second" }) });
-    expect(new URL(unknown.headers.get("location")!).pathname).toBe("/");
+    // A paused creator's link still opens the store it belongs to, without the credit.
+    expect(unknown.headers.get("location")).toBe(`${ORIGIN}/shops/${STORE_ID}`);
   });
 });
 

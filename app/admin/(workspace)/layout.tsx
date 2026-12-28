@@ -1,6 +1,5 @@
 import { publicSiteUrl } from "@/lib/site-domains";
 import { Suspense } from "react";
-import { storePath } from "@/lib/storefront-paths";
 import { ownerPage } from "@/lib/auth";
 import { getStore } from "@/lib/catalog";
 import { workspaceForUser } from "@/lib/workspace";
@@ -72,7 +71,7 @@ export default async function WorkspaceLayout({
       storefrontHref={
         flags.storefronts && store.site_published
           ? await publicSiteUrl(storeId)
-          : storePath(storeId) || "/"
+          : `/shops/${storeId}`
       }
     >
       {platformAdmin && <Suspense fallback={null}><WorkspaceIntegrationAlerts /></Suspense>}

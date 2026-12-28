@@ -4,6 +4,7 @@ import { startCartCheckout } from "@/lib/cart-checkout";
 import { siteDomain } from "@/lib/site-domains";
 import { getEnv } from "@/lib/env";
 import { tagCheckoutAffiliate } from "@/lib/affiliates";
+import { tagCheckoutLink } from "@/lib/short-links";
 import { tagCheckoutArrival } from "@/lib/arrival-store";
 import { reminderEmail, setBagReminder } from "@/lib/bag-reminders";
 import { rememberPinterestAttribution } from "@/lib/pinterest";
@@ -39,6 +40,7 @@ export async function POST(req: Request) {
     await Promise.all([
       setBagReminder(body.checkoutId, body.storeId, reminder),
       tagCheckoutAffiliate(body.checkoutId, req.headers.get("cookie")),
+      tagCheckoutLink(body.checkoutId, body.storeId, req.headers.get("cookie")),
       tagCheckoutArrival(body.checkoutId, req.headers.get("cookie")),
       // Pinterest conversions: only when the storefront sends them and the shopper hasn't opted out.
       typeof body.storeId === "string" ? rememberPinterestAttribution(req, body.storeId, body.storefrontId, body.checkoutId).catch(() => {}) : null,

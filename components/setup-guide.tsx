@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { monaSans } from "@/app/studio-fonts";
 import { SettingsForm } from "@/components/settings-form";
 import { PaymentSettings } from "@/components/payment-settings";
 import { callChecklist } from "@/components/checklist/call-checklist";
@@ -84,7 +85,7 @@ export function SetupGuide({ setup, initialStore, initialStep, oldTicks = false 
         <div className="setup-hero-row">
           {setup.lists.length > 1 && <Select items={setup.lists.map((entry) => ({ value: entry.id, label: entry.name }))} value={list.id} onValueChange={(value) => { if (value) choose(value); }}>
             <SelectTrigger className="setup-store" aria-label="Store"><SelectValue /></SelectTrigger>
-            <SelectContent alignItemWithTrigger={false}>{setup.lists.map((entry) => <SelectItem key={entry.id} value={entry.id}><span className="setup-store-option">{entry.name}<small>{KIND_LABELS[entry.kind]} · {entry.clear ? "All clear" : `${entry.total - entry.done} open`}</small></span></SelectItem>)}</SelectContent>
+            <SelectContent alignItemWithTrigger={false} className={monaSans.variable}>{setup.lists.map((entry) => <SelectItem key={entry.id} value={entry.id}><span className="setup-store-option">{entry.name}<small>{KIND_LABELS[entry.kind]} · {entry.clear ? "All clear" : `${entry.total - entry.done} open`}</small></span></SelectItem>)}</SelectContent>
           </Select>}
           <div className="setup-hero-progress">
             <div className="setup-progress-label"><strong>{list.done} of {list.total} done</strong><span>{list.sold ? "First sale made" : "No sale yet"}</span></div>

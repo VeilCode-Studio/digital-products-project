@@ -2,6 +2,7 @@ import "server-only";
 import { getSupabase } from "./supabase";
 import { getStripe } from "./stripe";
 import { getEnv } from "./env";
+import { creditedLink } from "./short-links";
 import { HttpError } from "./http";
 import { checkoutDestination } from "./domains";
 import { getPublishedProductById, getStore } from "./catalog";
@@ -163,7 +164,7 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
       payment_connection_id: context.connectionId, checkout_origin: new URL(getEnv().APP_URL).origin,
       // Only kept when the store measures ads with a pixel, and only until the purchase is sent.
       attribution: brand.tiktokPixelId || brand.metaPixelId ? input.attribution ?? null : null,
-      ...(input.linkSlug ? { link_slug: input.linkSlug } : {}),
+      ...(creditedLink(input.linkSlug, storeId) ? { link_slug: creditedLink(input.linkSlug, storeId) } : {}),
     };
     const { data, error } = await getSupabase().from("checkouts").insert(reservation).select("*").single();
     if (error && error.code !== "23505") throw new Error("Could not reserve checkout");

@@ -8,7 +8,7 @@ import { installedApps } from "./workspace-apps";
 import { STANDALONE, brandCount } from "./audience-lists";
 import { audienceSummary, campaignSending } from "./campaigns";
 import { googleListings } from "./google-listings";
-import { shortLinkBase } from "./short-links";
+import { linkAddresses } from "./short-links";
 import { shopState, type ShopState } from "./shop-state";
 import { loadTicks } from "./checklist-ticks";
 import type { AppKey } from "./apps";
@@ -70,6 +70,7 @@ export function launchFacts(storeId: string) {
   return {
     apps: once(() => installedApps(storeId)),
     links: rows<ShortLink>(() => db.from("short_links").select("*").eq("store_id", storeId).eq("active", true).order("created_at", { ascending: false })),
+    addresses: once(() => linkAddresses(storeId)),
     pinterest: rows<{ status: string }>(() => db.from("pinterest_connections").select("status").eq("store_id", storeId)),
     pins: rows<PinterestPinRow>(() => db.from("pinterest_pins").select("*").eq("store_id", storeId)),
     campaigns: rows<EmailCampaign>(() => db.from("email_campaigns").select("*").eq("store_id", storeId)),
@@ -90,8 +91,9 @@ export async function launchSteps(facts: LaunchFacts, product: Pick<CatalogProdu
   return Promise.all([
     safely("link", async () => {
       const link = (await facts.links()).find((entry) => entry.product_id === id);
+      const address = link ? (await facts.addresses()).address(link) : null;
       return link
-        ? { key: "link", status: "done", text: `${link.clicks.toLocaleString("en-US")} click${link.clicks === 1 ? "" : "s"} so far.`, copy: `${shortLinkBase()}/${link.slug}`, action: { label: "Make another", href: `/admin/links?product=${param}` } }
+        ? { key: "link", status: "done", text: `${link.clicks.toLocaleString("en-US")} click${link.clicks === 1 ? "" : "s"} so far.`, ...(address ? { copy: address } : {}), action: { label: "Make another", href: `/admin/links?product=${param}` } }
         : { key: "link", status: "todo", text: "A link people can read off a video and type. It counts clicks and sales.", action: { label: "Create a link", href: `/admin/links?product=${param}` } };
     }),
     safely("pin", async () => {

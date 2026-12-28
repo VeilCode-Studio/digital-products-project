@@ -1,6 +1,6 @@
 import { publishedSite } from "@/lib/store-sites";
 import { siteDomain } from "@/lib/site-domains";
-import { siteDomainPath } from "@/lib/site-domain-rules";
+import { domainWord, siteDomainPath } from "@/lib/site-domain-rules";
 import { storePath } from "@/lib/storefront-paths";
 import type { NextRequest } from "next/server";
 import { renewOwnerSession } from "@/lib/owner-session";
@@ -257,7 +257,7 @@ export async function proxy(request: NextRequest) {
             url.pathname = path.slice(base.length) || "/";
             return NextResponse.redirect(url, 308);
           }
-          const destination = siteDomainPath(path, wholeStore.storeId);
+          const destination = siteDomainPath(path, wholeStore.storeId) ?? domainWord(path);
           if (!destination)
             return new NextResponse("Page not found", { status: 404 });
           if (destination !== path) {
@@ -322,7 +322,7 @@ export async function proxy(request: NextRequest) {
           url.pathname = path.slice(namespace.length);
           return NextResponse.redirect(url, 308);
         }
-        const destination = domainPath(path, product);
+        const destination = domainPath(path, product) ?? domainWord(path);
         if (!destination)
           return new NextResponse("Page not found", { status: 404 });
         // Remove the internal product prefix from links in the existing storefront components.
