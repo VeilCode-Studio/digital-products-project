@@ -331,8 +331,7 @@ html:has(.admin-shell) .admin-sidebar nav::-webkit-scrollbar-thumb:hover { backg
 /* Loading states (components/admin-skeletons.tsx): real containers, soft shimmering placeholders */
 .sk { display: block; flex: none; max-width: 100%; border-radius: 8px; background: linear-gradient(90deg, #dfe5f1 0%, #eef1f8 40%, #dfe5f1 80%); background-size: 300% 100%; }
 /* Placeholders sitting on the grey canvas rather than a white card need a deeper tone to read. */
-.sk-page .admin-page-heading .sk, .sk-page > .sk, .sk-page > .sk-tabs .sk, .sk-page > .sk-filters .sk { background: linear-gradient(90deg, #d3daea 0%, #e4e9f3 40%, #d3daea 80%); background-size: 300% 100%; }
-.sk-dark .sk { background: linear-gradient(90deg, rgba(255, 255, 255, .14) 0%, rgba(255, 255, 255, .26) 40%, rgba(255, 255, 255, .14) 80%); background-size: 300% 100%; }
+.sk-page .admin-page-heading .sk, .sk-page > .sk, .sk-page > .sk-row .sk, .sk-ws-title .sk { background: linear-gradient(90deg, #d3daea 0%, #e4e9f3 40%, #d3daea 80%); background-size: 300% 100%; }
 @media (prefers-reduced-motion: no-preference) { .sk { animation: sk-shimmer 1.6s ease-in-out infinite; } }
 @keyframes sk-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
 .sk-page .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -340,26 +339,9 @@ html:has(.admin-shell) .admin-sidebar nav::-webkit-scrollbar-thumb:hover { backg
 .sk-gap-lg { margin-top: 16px; }
 .sk-grow { flex: 1; min-width: 0; }
 .sk-pad { padding: 22px 24px; }
-.sk-row, .sk-tabs, .sk-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.sk-tabs, .sk-filters { margin-bottom: 20px; }
-.sk-filters { margin-top: 16px; }
-.admin-shell .sk-table td { vertical-align: middle; }
-.admin-shell .sk-table td > .sk:first-child:last-child { display: inline-block; }
-.sk-bars { display: grid; grid-template-columns: repeat(14, minmax(0, 1fr)); align-items: end; }
-.sk-bars .sk { width: 100%; }
-.admin-shell .sk-stat { pointer-events: none; }
-.sk-action { display: flex; align-items: center; gap: 14px; padding: 12px 10px; }
-.sk-action > span:not(.sk) { flex: 1; min-width: 0; }
 .sk-line-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 24px; border-top: 1px solid var(--ad-edge); }
-.sk-card { padding: 22px 24px; }
-.sk-card-top { display: flex; align-items: flex-start; gap: 18px; }
-.sk-card-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--ad-edge); }
-.sk-card-foot > .sk:last-child { margin-left: auto; }
-.sk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
-.admin-shell .sk-tile { margin: 0; padding: 14px; }
-.sk-tile-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 16px; }
-.sk-field { margin-top: 20px; }
 .sk-back { margin-bottom: 30px; }
+@media (max-width: 600px) { .sk-line-row, .sk-pad, .sk-tools, .sk-pages { padding-inline: 18px; } }
 .sk-bar-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); align-items: center; gap: 16px; padding: 10px 0; }
 .sk-area { height: 100%; border-radius: 14px; background: linear-gradient(180deg, rgba(43, 89, 255, .1), rgba(43, 89, 255, .02)); position: relative; overflow: hidden; }
 .sk-area::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .6), transparent); transform: translateX(-100%); }
@@ -368,7 +350,6 @@ html:has(.admin-shell) .admin-sidebar nav::-webkit-scrollbar-thumb:hover { backg
 .admin-shell .workspace-error { padding: 32px; }
 .admin-shell .workspace-error h1 { margin: 10px 0 8px; font-size: 26px; }
 .admin-shell .workspace-error .button { margin-top: 16px; }
-@media (max-width: 600px) { .sk-line-row, .sk-pad, .sk-card { padding-inline: 18px; } .sk-card-foot > .sk:last-child { margin-left: 0; } }
 
 /* Analytics (the workspace analytics page) */
 .admin-shell .an-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 18px; margin-bottom: 16px; padding: 14px 18px; border: 1px solid var(--ad-edge); border-radius: 18px; background: var(--ad-card); box-shadow: var(--ad-shadow); }

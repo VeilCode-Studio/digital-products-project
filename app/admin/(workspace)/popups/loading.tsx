@@ -1,5 +1,5 @@
-import { SkDiscounts } from "@/components/admin-skeletons";
+import { SkPopups } from "@/components/admin-skeletons";
 
 export default function Loading() {
-  return <SkDiscounts />;
+  return <SkPopups />;
 }

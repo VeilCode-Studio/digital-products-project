@@ -1,0 +1,97 @@
+/*
+ * Layout for the loading outlines (components/admin-skeletons.tsx). It copies the shape of each page without
+ * that page's stylesheet, which isn't loaded yet when the outline appears. The shimmer is in admin-theme.css.
+ */
+.sk-page h2.sk-title { margin: 0 0 16px; font-size: 17px; font-weight: 650; letter-spacing: -.025em; }
+.sk-page h3 { margin: 0; font-size: 12.5px; font-weight: 600; }
+.sk-page .sk-h1 { margin: 0; font-size: clamp(27px, 2.4vw, 34px); font-weight: 650; line-height: 1.2; letter-spacing: -.035em; }
+.sk-page .sk-sub { margin: 5px 0 0; color: var(--ad-soft); font-size: 14px; }
+.sk-after { margin-bottom: 18px; }
+.sk-push { margin-left: auto; }
+.sk-wrap { flex-wrap: wrap; }
+.sk-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.sk-row > .sk-grow { flex: 1 1 220px; }
+.sk-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.sk-item { display: flex; align-items: center; gap: 12px; }
+.sk-end { display: grid; justify-items: end; }
+
+.admin-shell .sk-panel { margin-bottom: 20px; }
+.sk-pad-body > :not(.panel-heading) { margin-inline: 24px; }
+.sk-pad-body > :last-child { margin-bottom: 22px; }
+.sk-pad-body > .panel-heading + * { margin-top: 20px; }
+
+.sk-tabbar { display: flex; gap: 26px; margin: 16px 0 20px; border-bottom: 1px solid var(--ad-edge); overflow: hidden; }
+.sk-tabbar span { flex: none; padding: 0 0 12px; border-bottom: 2px solid transparent; color: var(--ad-soft); font-size: 13.5px; font-weight: 600; }
+.sk-tabbar .is-active { border-bottom-color: var(--ad-cobalt); color: var(--ad-cobalt); }
+.sk-flush > .sk-tabbar { margin-top: 0; padding: 16px 20px 0; }
+
+.sk-stats { display: grid; grid-template-columns: repeat(var(--sk-cols, 4), minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+.sk-stats > div { display: grid; gap: 9px; align-content: start; min-width: 0; padding: 15px 18px; border: 1px solid var(--ad-edge); border-radius: 16px; background: #fff; }
+.sk-stats span:not(.sk) { color: var(--ad-soft); font-size: 12px; }
+.sk-stats.sk-channels { --sk-cols: 5; }
+.sk-panel .sk-stats { margin: 0; }
+
+.sk-table-scroll { overflow: hidden; }
+.sk-data { width: 100%; border-collapse: collapse; }
+.sk-data th, .sk-data td { padding: 14px 16px; border-top: 1px solid var(--ad-edge); text-align: left; vertical-align: middle; white-space: nowrap; }
+.sk-data th { padding-block: 11px; color: var(--ad-soft); font-size: 11.5px; font-weight: 600; }
+.sk-data th:first-child, .sk-data td:first-child { padding-left: 24px; }
+.sk-data th:last-child, .sk-data td:last-child { padding-right: 24px; }
+.sk-data thead th { border-top: 0; }
+
+.sk-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; margin-top: 4px; }
+.sk-fields > div { display: grid; gap: 7px; min-width: 0; }
+.sk-fields > .is-wide { grid-column: 1 / -1; }
+.sk-fields span:not(.sk) { min-height: 16px; font-size: 12px; font-weight: 600; }
+
+.sk-tools, .sk-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px 24px; }
+.sk-tools > .sk-grow { flex: 1 1 220px; }
+.sk-pages { justify-content: space-between; border-top: 1px solid var(--ad-edge); }
+
+.sk-box { min-width: 0; padding: 18px 20px; border: 1px solid #dfe5ef; border-radius: 14px; background: #fff; }
+.sk-box h2 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.025em; }
+.sk-box.sk-flush { padding: 0; overflow: hidden; }
+
+/* Overview, Products and Orders: the wider, cooler workspace */
+.admin-shell .admin-content:has(> .sk-ws) { padding: clamp(16px, 2vw, 32px) clamp(14px, 2.2vw, 36px) 44px; }
+.sk-ws-title { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 18px; }
+.sk-ws-title h1 { margin: 0; font-size: 30px; font-weight: 650; letter-spacing: -.04em; }
+.sk-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 18px 0; }
+.sk-metrics > div { display: grid; gap: 10px; }
+.sk-metrics span:not(.sk) { font-size: 12px; }
+.sk-columns { display: grid; grid-template-columns: minmax(0, 1.78fr) minmax(280px, 1fr); gap: 16px; margin-top: 16px; }
+.sk-tall { grid-row: span 2; }
+.sk-order { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-top: 1px solid var(--ad-edge); }
+.sk-order:first-of-type { margin-top: 12px; }
+
+.sk-stores { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 24px; }
+.sk-store { overflow: hidden; border: 1px solid #e4e7ef; border-radius: 22px; background: #fff; }
+.sk-store > div { display: grid; gap: 12px; padding: 20px; }
+.sk-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 16px; margin-bottom: 20px; }
+.sk-cards.sk-small { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.sk-card-tile { min-width: 0; overflow: hidden; border: 1px solid var(--ad-edge); border-radius: 16px; background: #fff; }
+.sk-card-tile > div { padding: 16px; }
+
+.sk-halves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.sk-thirds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 20px; }
+.sk-thirds.is-panes { grid-template-columns: minmax(0, 33fr) minmax(0, 53fr) minmax(0, 43fr); gap: 12px; }
+.sk-studio { display: grid; grid-template-columns: 270px minmax(0, 1fr); align-items: start; gap: 22px; }
+.sk-studio.is-flipped { grid-template-columns: minmax(0, 1fr) minmax(290px, 32%); }
+
+/* Full-width pages: Domains, Email senders and Email automations */
+.admin-shell .admin-content:has(> .sk-bleed) { max-width: none; padding: 0; }
+.sk-bleed { min-height: calc(100dvh - 88px); background: #fff; }
+.sk-bleed-pad { max-width: 1440px; margin: 0 auto; padding: 30px clamp(18px, 2.4vw, 40px) 40px; }
+
+.sk-customers { display: grid; gap: 22px; max-width: 1320px; margin: 0 auto; }
+.sk-customers .sk-panel.sk-panel, .sk-customers .sk-stats { margin-bottom: 0; }
+
+@media (max-width: 1100px) {
+  .sk-columns, .sk-studio, .sk-studio.is-flipped, .sk-thirds.is-panes { grid-template-columns: minmax(0, 1fr); }
+  .sk-tall { grid-row: auto; }
+  .sk-stats, .sk-stats.sk-channels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .sk-halves, .sk-thirds, .sk-fields { grid-template-columns: minmax(0, 1fr); }
+  .sk-data th, .sk-data td { padding-inline: 12px; }
+}

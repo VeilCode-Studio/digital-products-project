@@ -1,2 +1,5 @@
-import { SkGeneric } from "@/components/admin-skeletons";
-export default function Loading() { return <SkGeneric />; }
+import { SkDomains } from "@/components/admin-skeletons";
+
+export default function Loading() {
+  return <SkDomains />;
+}

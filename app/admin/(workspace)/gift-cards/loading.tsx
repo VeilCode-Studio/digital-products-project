@@ -1,5 +1,5 @@
-import { SkDiscounts } from "@/components/admin-skeletons";
+import { SkGiftCards } from "@/components/admin-skeletons";
 
 export default function Loading() {
-  return <SkDiscounts />;
+  return <SkGiftCards />;
 }
