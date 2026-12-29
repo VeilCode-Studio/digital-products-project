@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { STORE_UUID } from "@/lib/storefront-paths";
 import { findCheckout } from "@/lib/checkout";
 import { findOrder } from "@/lib/orders";
+import { receiptView } from "@/lib/receipt-view";
+import { MAX_DOWNLOADS, TOKEN_LIFETIME_DAYS } from "@/lib/tokens";
 import { CartReceipt } from "@/components/catalog/cart-receipt";
 import { requestedStorefrontId } from "@/lib/storefront-request";
 export const dynamic = "force-dynamic";
@@ -33,7 +35,7 @@ export default async function Receipt({
       storefrontId={checkout.cart_snapshot.storefrontId}
       reference={ref}
       paid={order?.store_id === storeId}
-      hasPhysical={!!checkout.cart_snapshot.physical}
+      view={receiptView(checkout.cart_snapshot, { days: TOKEN_LIFETIME_DAYS, downloads: MAX_DOWNLOADS })}
     />
   );
 }

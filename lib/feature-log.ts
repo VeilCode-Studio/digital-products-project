@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Thank-you pages that fit the purchase", area: "Sell", added: "2026-12-29", href: "/admin/site",
+    summary: "After paying from a storefront's bag, shoppers see what they bought and what happens next for that kind of product: the delivery estimate and tracking for something shipped, a made-for-you note for Printful items, and how long the download link lasts for a digital file. An order with both kinds explains each." },
   { name: "A page for each order in Fulfilment", area: "Sell", added: "2026-12-29", href: "/admin/fulfillment",
     summary: "Open an order from the queue to see what was bought, where it goes and the delivery estimate the customer was given. CJ's shipping methods, prices, your wallet balance and any shortfall load by themselves, and you get a warning if a method would arrive later than promised. Record an order placed elsewhere, add tracking, send a delay notice or cancel and refund from the same page." },
   { name: "Every code works in the bag", area: "Sell", added: "2026-12-29", href: "/admin/discounts?tab=codes",
