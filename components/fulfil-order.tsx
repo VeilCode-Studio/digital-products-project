@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Check, ChevronDown, CircleAlert, Clock, Copy, ExternalLink, Info, Landmark, Loader2, Mail, PackageCheck, Printer, RefreshCw, Send, ShoppingCart, Store, Truck } from "lucide-react";
+import { Check, ChevronDown, CircleAlert, Clock, Copy, ExternalLink, Info, Landmark, Loader2, Mail, Package, PackageCheck, Printer, RefreshCw, Send, ShoppingCart, Store, Truck } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { cjApi } from "./cj-sync";
@@ -48,6 +48,7 @@ export function FulfilOrder({ order }: { order: FulfilOrderView }) {
   const address = useCopy();
 
   const [plan, setPlan] = useState<CjPlan | null>(null);
+  const [balanceError, setBalanceError] = useState<string | null>(null);
   const [planError, setPlanError] = useState<string | null>(null);
   const [asking, setAsking] = useState<"plan" | "balance" | null>(cj ? "plan" : null);
   const [method, setMethod] = useState("");
@@ -58,7 +59,7 @@ export function FulfilOrder({ order }: { order: FulfilOrderView }) {
   const quote = useCallback(async () => {
     try {
       const { plan: next } = await cjApi<{ plan: CjPlan }>({ action: "plan", orderId: id });
-      setPlan(next); setPlanError(null);
+      setPlan(next); setPlanError(null); setBalanceError(null);
       // A refresh keeps the method already picked, while CJ still offers it.
       setMethod((picked) => next.methods.some((option) => option.name === picked) ? picked : next.suggested ?? "");
     } catch (error) { setPlanError((error as Error).message); } finally { setAsking(null); }
@@ -71,8 +72,8 @@ export function FulfilOrder({ order }: { order: FulfilOrderView }) {
     setAsking("balance");
     try {
       const { balance } = await cjApi<{ balance: number | null }>({ action: "balance" });
-      setPlan((current) => current && { ...current, balance }); setPlanError(null);
-    } catch (error) { setPlanError((error as Error).message); } finally { setAsking(null); }
+      setPlan((current) => current && { ...current, balance }); setBalanceError(null);
+    } catch (error) { setBalanceError((error as Error).message); } finally { setAsking(null); }
   }
 
   async function place() {
@@ -97,9 +98,10 @@ export function FulfilOrder({ order }: { order: FulfilOrderView }) {
   }
 
   const chosen = plan?.methods.find((option) => option.name === method) ?? null;
-  const total = plan && chosen ? plan.productTotal + chosen.cost : null;
+  const total = plan && chosen && plan.lines.every(line => line.unitCost !== null) ? plan.productTotal + chosen.cost : null;
   const blocking = plan?.problems.filter((problem) => !problem.startsWith("An earlier attempt")) ?? [];
   const balance = plan?.balance ?? null, shortfall = balance !== null && total !== null ? Math.max(0, total - balance) : 0;
+  const canReview = !!chosen && total !== null && !blocking.length && !shortfall && !planError && !balanceError;
   const late = cj ? lateMethod(chosen, order.delivery) : null;
   const methods = plan?.methods ?? [], hidden = methods.slice(SHOWN).filter((option) => option.name !== method);
   const visible = allMethods ? methods : methods.filter((option) => !hidden.includes(option));
@@ -118,7 +120,7 @@ export function FulfilOrder({ order }: { order: FulfilOrderView }) {
         <span className={`fo-pill is-${status}`}>{STATUS_LABELS[status]}</span>
         {order.due && <span className={`fo-pill is-${order.due.tone}`}>{order.due.text}</span>}
       </div>
-      <p>{waiting && <>Order {order.ref} · </>}{order.placed} · <a href={`mailto:${order.email}`}>{order.email}</a>{payment && <> · Paid {cash(payment.total, currency)}</>}</p>
+      <p>{waiting && <strong>Order {order.ref}</strong>}<span>{order.placed}</span><a href={`mailto:${order.email}`}>{order.email}</a></p>
     </header>
     {message && <p role={message.failed ? "alert" : "status"} className={`fo-message ${message.failed ? "is-failed" : "is-done"}`}>{message.failed ? <CircleAlert size={18} aria-hidden="true" /> : <Check size={18} aria-hidden="true" />}{message.text}</p>}
 
@@ -127,7 +129,7 @@ export function FulfilOrder({ order }: { order: FulfilOrderView }) {
         <section className="fo-card fo-details" aria-label="What was ordered and where it goes">
           <div className="fo-bought">
             {order.items.map((item) => <div className="fo-item" key={item.key}>
-              <span className="fo-thumb">{item.image && <Image src={item.image} alt="" fill sizes="96px" />}</span>
+              <span className="fo-thumb">{item.image ? <Image src={item.image} alt="" fill sizes="(max-width: 560px) 68px, 96px" /> : <Package size={26} aria-hidden="true" />}</span>
               <div>
                 <h2>{item.quantity} × {item.name}</h2>
                 {(item.variant || item.sku) && <p>{[item.variant, item.sku && `SKU ${item.sku}`].filter(Boolean).join(" · ")}</p>}
@@ -143,8 +145,10 @@ export function FulfilOrder({ order }: { order: FulfilOrderView }) {
             {order.address.fields.length ? <>
               <strong>{order.customer || "No name given"}</strong>
               <p>{order.address.place}</p>
+              <div className="fo-address-actions">
               <button type="button" className="fo-link" aria-expanded={addressOpen} aria-controls="fo-address" onClick={() => setAddressOpen((shown) => !shown)}>{addressOpen ? "Hide full address" : "View full address"}</button>
               <button type="button" className="button secondary small" onClick={() => void address.copy(order.address.full)}>{address.state === "copied" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}Copy address</button>
+              </div>
               <span role="status" className="fo-copied">{address.text}</span>
             </> : <p className="form-error">No shipping address was recorded. Contact the customer before ordering.</p>}
           </div>
@@ -173,7 +177,7 @@ export function FulfilOrder({ order }: { order: FulfilOrderView }) {
                 <legend className="sr-only">Choose how CJ ships this order</legend>
                 <div className="fo-method is-head" aria-hidden="true"><span /><span>Method</span><span>Carrier estimate</span><span>Shipping cost</span></div>
                 {visible.map((option) => <label key={option.name} className="fo-method">
-                  <input type="radio" name="cj-method" value={option.name} checked={method === option.name} disabled={!!pending} onChange={() => setMethod(option.name)} />
+                  <input type="radio" name="cj-method" value={option.name} checked={method === option.name} disabled={!!pending || asking === "plan"} onChange={() => setMethod(option.name)} />
                   <span>{option.name}</span>
                   <span>{range(option.minDays, option.maxDays)}{lateMethod(option, order.delivery) && <small>Later than promised</small>}</span>
                   <span>{cash(option.cost)}</span>
@@ -187,7 +191,7 @@ export function FulfilOrder({ order }: { order: FulfilOrderView }) {
         {waiting && <section className="fo-card fo-elsewhere">
           <header><div><h2>{cj ? "Already ordered elsewhere?" : "Record your supplier order"}</h2><p>{cj ? "Record the supplier reference and amount without placing another order." : "Save the supplier's reference and what you paid, or go straight to tracking."}</p></div>
             <button type="button" className="fo-link" aria-expanded={panel === "tracking"} aria-controls="fo-elsewhere" onClick={() => toggle("tracking")}>Add tracking</button>
-            <button type="button" className="fo-chevron" aria-label="Record a supplier order" aria-expanded={panel === "supplier"} aria-controls="fo-elsewhere" onClick={() => toggle("supplier")}><ChevronDown size={20} aria-hidden="true" /></button></header>
+            <button type="button" className="fo-chevron" title="Record a supplier order" aria-label="Record a supplier order" aria-expanded={panel === "supplier"} aria-controls="fo-elsewhere" onClick={() => toggle("supplier")}><ChevronDown size={20} aria-hidden="true" /></button></header>
           <div id="fo-elsewhere" hidden={!panel}>{panel === "tracking" ? tracking : panel === "supplier" ? <SupplierOrderForm pending={pending === "ordered"} onSave={(fields) => void send("ordered", fields, "Marked as ordered.")} /> : null}</div>
         </section>}
         {status === "ordered" && <section className="fo-card"><h2>Add tracking</h2><p>The order moves to Shipped when you save it.</p>{tracking}</section>}
@@ -203,7 +207,7 @@ export function FulfilOrder({ order }: { order: FulfilOrderView }) {
         {cj ? <section className="fo-card fo-estimate" aria-labelledby="fo-estimate-title" aria-busy={!!asking}>
           <h2 id="fo-estimate-title">CJ order estimate</h2>
           {plan ? <>
-            <dl>
+            <dl aria-live="polite" aria-atomic="true">
               {plan.lines.map((line) => <div key={line.variantId}><dt>{plan.lines.length === 1 ? "Item" : `${line.quantity} × ${line.name}`}{plan.lines.length > 1 && line.label ? ` · ${line.label}` : ""}
                 {typeof line.stock === "number" && <small>{line.stock.toLocaleString("en-US")} in stock at CJ{line.usStock ? `, ${line.usStock.toLocaleString("en-US")} in the US` : ""}</small>}</dt><dd>{line.unitCost !== null ? cash(line.unitCost * line.quantity) : "Not known"}</dd></div>)}
               <div><dt>Shipping</dt><dd>{chosen ? cash(chosen.cost) : "Not known"}</dd></div>
@@ -217,17 +221,18 @@ export function FulfilOrder({ order }: { order: FulfilOrderView }) {
             {shortfall > 0 && <div className="fo-alert"><CircleAlert size={22} aria-hidden="true" /><p><strong>Insufficient wallet balance</strong>Add funds to CJ, then refresh your balance.</p></div>}
           </> : !planError && <div className="fo-waiting" aria-hidden="true"><i className="sk" /><i className="sk" /><i className="sk" /><i className="sk" /></div>}
           {plan?.problems.map((problem) => <p key={problem} className="form-error">{problem}</p>)}
-          {planError && <p className="form-error" role="alert">{planError}</p>}
+          {planError && <p className="form-error" role="alert">{planError}{plan && " Refresh quotes before reviewing this order."}</p>}
+          {balanceError && <p className="form-error" role="alert">{balanceError} Refresh the balance before reviewing this order.</p>}
           <div className="fo-buttons">
             {plan && !plan.sandbox && <>
               <a className={`button ${shortfall > 0 ? "primary" : "secondary"}`} href={CJ_WALLET_URL} target="_blank" rel="noopener noreferrer">Open CJ wallet<ExternalLink size={17} aria-hidden="true" /></a>
               <button type="button" className="button secondary" disabled={!!asking || !!pending} onClick={() => void refreshBalance()}><RefreshCw size={17} className={asking === "balance" ? "spin" : undefined} aria-hidden="true" />Refresh balance</button>
             </>}
             {!plan && planError && <button type="button" className="button secondary" disabled={!!asking} onClick={refreshQuotes}><RefreshCw size={17} className={asking ? "spin" : undefined} aria-hidden="true" />Ask CJ again</button>}
-            <button type="button" ref={reviewButton} className="button primary" disabled={!!pending || !!asking || !chosen || blocking.length > 0 || shortfall > 0} onClick={() => setReviewing(true)}>Review CJ order</button>
+            <button type="button" ref={reviewButton} className="button primary" disabled={!!pending || !!asking || !canReview} onClick={() => setReviewing(true)}>Review CJ order</button>
           </div>
           <p className="fo-note"><Info size={16} aria-hidden="true" />{plan?.sandbox ? "This is a test environment: CJ makes a sandbox order that's never paid or shipped."
-            : chosen && !blocking.length && !shortfall ? "Nothing is paid until you confirm on the next step."
+            : canReview ? "Nothing is paid until you confirm on the next step."
               : "Payment is unavailable until funds and the final quote are confirmed."}</p>
         </section> : <section className="fo-card fo-next">
           {waiting && <><h2>{order.printful && !supplierLinks.length ? "Made by Printful" : "Order from your supplier"}</h2>
@@ -292,7 +297,7 @@ export function FulfilOrder({ order }: { order: FulfilOrderView }) {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel ref={backButton} className="button secondary" disabled={!!pending}>Not yet</AlertDialogCancel>
-          <AlertDialogAction type="button" className="button primary" disabled={!!pending} onClick={() => void place()}>
+          <AlertDialogAction type="button" className="button primary" disabled={!!pending || !!asking || !canReview} onClick={() => void place()}>
             {pending === "place" ? <Loader2 className="spin" size={15} /> : <ShoppingCart size={15} />}{pending === "place" ? "Placing…" : plan?.sandbox ? "Place sandbox order" : "Place and pay"}
           </AlertDialogAction>
         </AlertDialogFooter>
