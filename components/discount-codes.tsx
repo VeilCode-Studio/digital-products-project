@@ -20,16 +20,12 @@ function describe(code: Pick<DiscountCodeRow, "percent_off" | "amount_off" | "cu
   return code.percent_off ? `${code.percent_off}% off` : `${formatMoney(code.amount_off ?? 0, code.currency ?? "usd")} off`;
 }
 function limits(code: DiscountCodeRow) {
-  const parts = [code.expires_at ? `Ends ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(code.expires_at))}` : "No end date"];
+  const parts = [code.expires_at ? `${code.state === "Expired" ? "Ended" : "Ends"} ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(code.expires_at))}` : "No end date"];
   if (code.max_redemptions) parts.push(`${code.stats.orders} of ${code.max_redemptions} uses`);
   return parts.join(" · ");
 }
-function status(code: DiscountCodeRow) {
-  if (!code.active) return "Paused";
-  if (code.expires_at && Date.parse(code.expires_at) <= Date.now()) return "Ended";
-  if (code.max_redemptions !== null && code.stats.orders >= code.max_redemptions) return "Used up";
-  return "Live";
-}
+/** A code that's finished can't be switched back on, so it has no button. */
+const finished = (code: DiscountCodeRow) => code.state === "Expired" || code.state === "Used up";
 
 async function call(body: Record<string, unknown>) {
   const response = await fetch("/api/admin/discounts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -180,14 +176,15 @@ export function DiscountCodes({ codes, shops, thankYouCodeId }: { codes: Discoun
         <tbody>{codes.map((entry) => <tr key={entry.id} className={entry.usable ? "" : "is-off"}>
           <td>
             <button type="button" className="sl-copy" onClick={() => copy(entry)} title="Copy code"><span><b>{entry.code}</b></span><Copy size={14} aria-hidden /></button>
-            <small>{status(entry)}{entry.label ? ` · ${entry.label}` : ""}{entry.livemode ? "" : " · Test mode"}</small>
+            <span className={`sale-state code-state is-${entry.state.toLowerCase().replace(" ", "-")}`}>{entry.state}</span>
+            {(entry.label || !entry.livemode) && <small>{[entry.label, entry.livemode ? null : "Test mode"].filter(Boolean).join(" · ")}</small>}
           </td>
           <td><strong>{describe(entry)}</strong><small>{where(entry)} · {limits(entry)}</small></td>
           <td><strong>{entry.stats.orders}</strong><small>{entry.stats.discounted && entry.stats.currency ? `${formatMoney(entry.stats.discounted, entry.stats.currency)} given` : "None yet"}</small></td>
           <td><strong>{entry.stats.orders && entry.stats.currency ? formatMoney(entry.stats.revenue, entry.stats.currency) : "—"}</strong><small>After refunds</small></td>
           <td className="sl-actions">
             {entry.sale_id ? <Link className="button secondary small" href={`/admin/discounts/sale/${entry.sale_id}`}>Open its sale</Link>
-              : <button type="button" className="button secondary small" onClick={() => toggle(entry)} disabled={pending === entry.id}>{entry.active ? "Pause" : "Turn on"}</button>}
+              : !finished(entry) && <button type="button" className="button secondary small" onClick={() => toggle(entry)} disabled={pending === entry.id}>{entry.active ? "Pause" : "Turn on"}</button>}
           </td>
         </tr>)}</tbody>
       </table></div>

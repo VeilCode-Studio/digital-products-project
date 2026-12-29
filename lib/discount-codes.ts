@@ -6,6 +6,7 @@ import { HttpError } from "./http";
 import { STORE_ID } from "./store-config";
 import { paymentContext, stripeLivemode, stripeOptions } from "./payment-connections";
 import { offerLabel, type CodeScope } from "./code-scope";
+import { saleState, type Sale } from "./sales-shared";
 import { parseScope } from "./code-targets";
 import { closeCheckouts } from "./bag-codes";
 
@@ -25,7 +26,8 @@ export type DiscountCode = {
   created_at: string; updated_at: string;
 };
 export type CodeStats = { orders: number; revenue: number; discounted: number; currency: string | null };
-export type DiscountCodeRow = DiscountCode & { stats: CodeStats; usable: boolean };
+export type CodeState = "Live" | "Not started" | "Paused" | "Stopped" | "Used up" | "Expired";
+export type DiscountCodeRow = DiscountCode & { stats: CodeStats; usable: boolean; state: CodeState };
 
 export const CODE_PATTERN = /^[A-Z0-9]+(-[A-Z0-9]+)*$/;
 
@@ -43,6 +45,15 @@ export function codeProblem(code: string) {
 /** Whether the code would still be accepted (active, started, not expired, uses left). */
 export function codeUsable(code: Pick<DiscountCode, "active" | "expires_at" | "max_redemptions"> & { starts_at?: string | null }, orders: number, now = Date.now()) {
   return code.active && (!code.starts_at || Date.parse(code.starts_at) <= now) && (!code.expires_at || Date.parse(code.expires_at) > now) && (code.max_redemptions === null || orders < code.max_redemptions);
+}
+
+/** Where a code stands, in one word for the owner. A sale's code follows its sale. An end date that has passed wins over a pause. */
+export function codeState(code: Pick<DiscountCode, "active" | "expires_at" | "max_redemptions"> & { starts_at?: string | null }, orders: number, sale: Parameters<typeof saleState>[0] | null = null, now = Date.now()): CodeState {
+  if (sale) return ({ Draft: "Not started", Scheduled: "Not started", Running: "Live", Stopped: "Stopped", Ended: "Expired" } as const)[saleState(sale, now)];
+  if (code.expires_at && Date.parse(code.expires_at) <= now) return "Expired";
+  if (code.max_redemptions !== null && orders >= code.max_redemptions) return "Used up";
+  if (!code.active) return "Paused";
+  return code.starts_at && Date.parse(code.starts_at) > now ? "Not started" : "Live";
 }
 
 export function describeDiscount(code: Pick<DiscountCode, "percent_off" | "amount_off" | "currency">) {
@@ -67,9 +78,15 @@ export async function listDiscountCodes(storeId = STORE_ID): Promise<DiscountCod
       stats.set(order.discount_code, entry);
     }
   }
+  const saleIds = codes.flatMap((code) => code.sale_id ?? []), sales = new Map<string, Sale>();
+  if (saleIds.length) {
+    const { data: rows, error: saleError } = await db.from("sales").select("*").eq("store_id", storeId).in("id", saleIds);
+    if (saleError) throw new HttpError(503, "Discount codes are temporarily unavailable.");
+    for (const sale of (rows ?? []) as Sale[]) sales.set(sale.id, sale);
+  }
   return codes.map((code) => {
     const entry = stats.get(code.code) ?? { orders: 0, revenue: 0, discounted: 0, currency: null };
-    return { ...code, stats: entry, usable: codeUsable(code, entry.orders) };
+    return { ...code, stats: entry, usable: codeUsable(code, entry.orders), state: codeState(code, entry.orders, code.sale_id ? sales.get(code.sale_id) : null) };
   });
 }
 
@@ -112,7 +129,7 @@ export async function createDiscountCode(body: CreateInput, storeId = STORE_ID):
       expires_at: expiresAt?.toISOString() ?? null, label, scope, storefront_id, collection_id, product_ids, stripe_coupon_id: null, stripe_promotion_code_id: null, stripe_account_id: null, livemode: stripeLivemode(),
     }).select("*").single();
     if (error || !data) throw new HttpError(500, "Could not save the code. Please try again.");
-    return { ...(data as DiscountCode), stats: { orders: 0, revenue: 0, discounted: 0, currency: null }, usable: true };
+    return { ...(data as DiscountCode), stats: { orders: 0, revenue: 0, discounted: 0, currency: null }, usable: true, state: "Live" };
   }
 
   const context = await paymentContext(storeId);
@@ -145,7 +162,7 @@ export async function createDiscountCode(body: CreateInput, storeId = STORE_ID):
     await stripe.promotionCodes.update(promotion.id, { active: false }, options).catch(() => {});
     throw new HttpError(500, "Could not save the code. Please try again.");
   }
-  return { ...(data as DiscountCode), stats: { orders: 0, revenue: 0, discounted: 0, currency: null }, usable: true };
+  return { ...(data as DiscountCode), stats: { orders: 0, revenue: 0, discounted: 0, currency: null }, usable: true, state: "Live" };
 }
 
 async function ownCode(id: unknown, storeId: string) {

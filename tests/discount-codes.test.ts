@@ -7,7 +7,7 @@ vi.mock("next/headers", () => ({ cookies: async () => ({ get: (name: string) => 
 
 import { POST as discountsApi } from "../app/api/admin/discounts/route";
 import { POST as checkoutRoute } from "../app/api/checkout/route";
-import { codeUsable, discountFromSession, listDiscountCodes, normalizeCode } from "../lib/discount-codes";
+import { codeState, codeUsable, discountFromSession, listDiscountCodes, normalizeCode } from "../lib/discount-codes";
 import { insertOrder } from "../lib/orders";
 
 const ORIGIN = "https://delivery.example.com";
@@ -24,6 +24,20 @@ describe("discount codes", () => {
     expect(codeUsable(live, 2)).toBe(false);
     expect(codeUsable({ ...live, expires_at: new Date(Date.now() - 1000).toISOString() }, 0)).toBe(false);
     expect(codeUsable({ ...live, active: false }, 0)).toBe(false);
+  });
+
+  it("says plainly where each code stands, and a sale's code follows its sale", () => {
+    const now = Date.parse("2026-12-29T10:00:00Z"), past = "2026-12-29T09:59:00Z", later = "2026-12-30T00:00:00Z";
+    const code = { active: true, expires_at: null as string | null, max_redemptions: 1 };
+    expect(codeState(code, 0, null, now)).toBe("Live");
+    expect(codeState(code, 1, null, now)).toBe("Used up");
+    expect(codeState({ ...code, active: false }, 0, null, now)).toBe("Paused");
+    expect(codeState({ ...code, active: false, expires_at: past }, 0, null, now)).toBe("Expired");
+    const sale = { status: "on" as const, starts_at: "2026-12-29T09:00:00Z", ends_at: past };
+    expect(codeState(code, 0, sale, now)).toBe("Expired");
+    expect(codeState(code, 0, { ...sale, ends_at: later }, now)).toBe("Live");
+    expect(codeState({ ...code, active: false }, 0, { ...sale, status: "stopped", ends_at: later }, now)).toBe("Stopped");
+    expect(codeState({ ...code, active: false }, 0, { ...sale, status: "draft", ends_at: later }, now)).toBe("Not started");
   });
 
   it("creates the code in Stripe and remembers it, refusing duplicates and silly values", async () => {
