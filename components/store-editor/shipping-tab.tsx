@@ -95,7 +95,7 @@ export function ShippingTab({ draft, update, apps = null, standalone = false, st
             <div className="se-rate-grid">
               <TextField label="Name" required max={80} value={rate.name} placeholder="Free tracked shipping" onChange={(name) => setRate(rate.id, { name })} />
               <TextField label="Price" prefix="$" inputMode="decimal" value={rate.amount} placeholder="0" help="0 for free" onChange={(amount) => setRate(rate.id, { amount })} />
-              <TextField label="Fastest" type="number" inputMode="numeric" value={rate.minDays} onChange={(minDays) => setRate(rate.id, { minDays })} />
+              <TextField label="Fastest" type="number" inputMode="numeric" value={rate.minDays} help="business days" onChange={(minDays) => setRate(rate.id, { minDays })} />
               <TextField label="Slowest" type="number" inputMode="numeric" value={rate.maxDays} help="business days" onChange={(maxDays) => setRate(rate.id, { maxDays })} />
             </div>
             <div className="se-rate-foot">
