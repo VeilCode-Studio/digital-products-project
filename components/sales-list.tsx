@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
-import { Sparkles } from "lucide-react";
+import { PromotionHeader } from "./promotion-header";
+import { MoreActions, copyText } from "./marketing-actions";
+import { Calendar, Copy, Info, Sparkles } from "lucide-react";
 import { RecordList, StateChip } from "@/components/record-list";
 import { formatMoney } from "@/lib/store-config";
 import { saleMoment } from "@/lib/sales-shared";
@@ -30,25 +32,46 @@ const facts = (sale: SaleRow): RecordFacts => ({
 /** Every sale with what it brought in (/admin/discounts). */
 export function SalesList({ sales, stores, view }: { sales: SaleRow[]; stores: { id: string; name: string }[]; view: RecordView }) {
   const hasStorefront = stores.length > 0;
-  return <section className="workspace-panel">
-    <div className="panel-heading"><h2>Your sales <span className="count">{sales.length}</span></h2><span className="muted">Views are pop-up views and link clicks. Each paid order counts once.</span></div>
-    {sales.length ? <RecordList rows={sales} facts={facts} states={SALE_STATES} always={["Running", "Stopped", "Expired"]} stores={stores} initial={view} noun={{ one: "sale", many: "sales" }} searchLabel="Search by name, code or storefront">
-      {(rows) => <div className="table-scroll"><table className="sl-table rl-table">
-        <thead><tr><th>Sale</th><th>Status</th><th>Offer</th><th>Dates</th><th className="is-number">Views</th><th className="is-number">Orders</th><th className="is-number">Revenue</th><th><span className="sl-sr">Actions</span></th></tr></thead>
-        <tbody>{rows.map((sale) => { const quiet = sale.state === "Draft" || sale.state === "Scheduled"; return <tr key={sale.id}>
-          <td><Link className="rl-name" href={`/admin/discounts/sale/${sale.id}`}>{sale.name}</Link><small>{sale.storefront}{sale.created_by === "assistant" && sale.state === "Draft" ? " · drafted by your assistant" : ""}</small></td>
-          <td className="is-state"><SaleStateChip state={sale.state} /></td>
-          <td className="is-wide" data-label="Offer"><strong>{sale.offer}</strong><small>{sale.what.replace(/^./, (letter) => letter.toUpperCase())} · {sale.code}</small></td>
-          <td className="is-wide" data-label="Dates">{saleDates(sale)}</td>
-          <td className="is-number" data-label="Views"><strong>{quiet ? "—" : sale.results.views.toLocaleString("en-US")}</strong>{sale.results.signups > 0 && <small>{sale.results.signups.toLocaleString("en-US")} {sale.results.signups === 1 ? "sign-up" : "sign-ups"}</small>}</td>
-          <td className="is-number" data-label="Orders"><strong>{quiet ? "—" : sale.results.orders.toLocaleString("en-US")}</strong></td>
-          <td className="is-number" data-label="Revenue"><strong>{!quiet && sale.results.currency ? formatMoney(sale.results.revenue, sale.results.currency) : "—"}</strong></td>
-          <td className="sl-actions"><Link className="button secondary small" href={`/admin/discounts/sale/${sale.id}`} aria-label={`${sale.state === "Draft" ? "Finish" : "Open"} ${sale.name}`}>{sale.state === "Draft" ? "Finish" : "Open"}</Link></td>
-        </tr>; })}</tbody>
-      </table></div>}
+  const zones = new Set(sales.map(sale => sale.time_zone));
+  const ended = sales.every(s => s.state === "Ended" || s.state === "Stopped");
+  return <><PromotionHeader hasStores={hasStorefront}/>
+  <section className="workspace-panel mk-panel">
+    {sales.length ? <RecordList rows={sales} facts={facts} states={SALE_STATES} always={["Running", "Stopped", "Expired"]} stores={stores} initial={view} noun={{ one: "sale", many: "sales" }} searchLabel="Search sales, codes or stores" beforeTable={<div className="mk-zone">Times shown in {zones.size === 1 ? sales[0].time_zone : "each sale’s local time zone"}</div>}>
+      {(rows) => <><div className="table-scroll"><table className="sl-table rl-table">
+        <thead><tr><th>Sale</th><th>Store</th><th>Offer</th><th>Status</th><th>{ended ? "Ended" : "Timing"}</th><th>Engagement</th><th>Orders</th><th>Revenue</th><th>Action</th></tr></thead>
+        <tbody>{rows.map(sale => {
+          const quiet = sale.state === "Draft" || sale.state === "Scheduled";
+          const href = "/admin/discounts/sale/" + sale.id;
+          const [timing, time] = saleDates(sale).split(" at ");
+          const instant = sale.state === "Stopped" ? sale.stopped_at ?? sale.ends_at : sale.ends_at;
+          const date = ended ? new Date(instant).toLocaleDateString("en-GB", {
+            day: "numeric", month: "short", year: "numeric", timeZone: sale.time_zone,
+          }) : timing;
+          return <tr key={sale.id}>
+            <td><Link className="rl-name" href={href}>{sale.name}</Link>
+              <small><button className="sl-copy" onClick={() => copyText(sale.code)} aria-label={`Copy code ${sale.code}`}>Code: {sale.code}<Copy size={14}/></button></small>
+              {sale.created_by === "assistant" && sale.state === "Draft" && <small>Drafted by your assistant</small>}
+            </td>
+            <td data-label="Store">{sale.storefront}</td>
+            <td data-label="Offer"><strong>{sale.offer}</strong><small>{sale.what === "everything" ? "All products" : sale.what}</small></td>
+            <td className="is-state"><SaleStateChip state={sale.state}/></td>
+            <td data-label="Timing">{date}<small>{time}</small></td>
+            <td data-label="Engagement">{quiet ? "—" : `${sale.results.views} ${sale.results.views === 1 ? "event" : "events"}`}{sale.results.signups > 0 && <small>{sale.results.signups} sign-ups</small>}</td>
+            <td data-label="Orders">{quiet ? "—" : sale.results.orders}</td>
+            <td data-label="Revenue">{!quiet && sale.results.currency ? formatMoney(sale.results.revenue, sale.results.currency) : "—"}</td>
+            <td className="sl-actions"><Link className="button secondary small" href={href}>{sale.state === "Draft" ? "Finish draft" : "View details"}</Link>
+              <MoreActions name={sale.name} items={{"Copy code": () => copyText(sale.code), "Copy details link": () => copyText(location.origin + href)}}/>
+            </td>
+          </tr>;
+        })}</tbody>
+      </table></div>
+      <div className="mk-notes"><span><Info size={16}/>Engagement counts pop-up impressions and link clicks, not unique visitors.</span><span><Info size={16}/>Revenue is paid order value after refunds.</span></div></>}
     </RecordList>
       : <div className="empty-state"><Sparkles size={28} /><h3>{hasStorefront ? "Run your first sale." : "A sale runs in a storefront."}</h3>
         <p>{hasStorefront ? "Choose the offer and the dates. PodStore drafts the pop-up, countdown, announcement, email and link, all with one code." : "Make a storefront first, then come back to run a sale in it."}</p>
         <Link className="button primary" href={hasStorefront ? "/admin/discounts/sale/new" : "/admin/site"}>{hasStorefront ? "Run a sale" : "Make a storefront"}</Link></div>}
-  </section>;
+  </section>
+  {!!sales.length && hasStorefront && !sales.some(s => ["Running","Scheduled"].includes(s.state)) && <div className="mk-empty">
+    <Calendar size={26}/><div><strong>No sales running</strong><p>Scheduled and active sales will appear here.</p></div><Link href="/admin/discounts/sale/new">Run a sale</Link>
+  </div>}</>;
 }

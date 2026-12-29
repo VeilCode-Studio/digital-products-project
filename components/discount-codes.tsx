@@ -2,7 +2,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, Copy, Plus, TicketPercent, X } from "lucide-react";
+import { PromotionHeader } from "./promotion-header";
+import { Details, MoreActions } from "./marketing-actions";
+import { Globe, Store, Copy, Plus, TicketPercent, X } from "lucide-react";
 import { RecordList, StateChip } from "@/components/record-list";
 import { CODE_STATES, type RecordFacts, type RecordView } from "@/lib/record-list";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -24,7 +26,7 @@ function describe(code: Pick<DiscountCodeRow, "percent_off" | "amount_off" | "cu
 function ends(code: DiscountCodeRow) {
   if (!code.expires_at) return "No end date";
   const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(code.expires_at));
-  return `${code.state === "Expired" ? "Ended" : code.state === "Stopped" ? "Was to end" : "Ends"} ${day}`;
+  return code.state === "Stopped" ? "Stopped early" : day;
 }
 const facts = (code: DiscountCodeRow): RecordFacts => ({
   state: code.state, name: code.code, text: [code.label, describe(code)], storefrontId: code.scope === "all" ? null : code.storefront_id, createdAt: code.created_at,
@@ -44,7 +46,9 @@ async function call(body: Record<string, unknown>) {
 export function DiscountCodes({ codes, shops, thankYouCodeId, view }: { codes: DiscountCodeRow[]; shops: SaleShop[]; thankYouCodeId: string | null; view: RecordView }) {
   const router = useRouter();
   // The form waits behind its button once there are codes, so a long list is the first thing on the page.
-  const [adding, setAdding] = useState(!codes.length);
+  const [adding, setAdding] = useState(false);
+  const [detail, setDetail] = useState<DiscountCodeRow | null>(null);
+  const [preview, setPreview] = useState(false);
   const [code, setCode] = useState("");
   const [kind, setKind] = useState("percent");
   const [value, setValue] = useState("10");
@@ -71,12 +75,13 @@ export function DiscountCodes({ codes, shops, thankYouCodeId, view }: { codes: D
   const [thankYou, setThankYou] = useState(thankYouCodeId ?? "none");
   const thankYouItems = [{ value: "none", label: "Don't show a code" }, ...codes.filter((entry) => entry.usable && (entry.scope ?? "all") === "all").map((entry) => ({ value: entry.id, label: `${entry.code} (${describe(entry)})` }))];
   const saveThankYou = async (next: string) => {
-    setThankYou(next);
+    setPending("offer");
     try {
       await call({ action: "thank-you", id: next === "none" ? null : next });
       toast.success(next === "none" ? "Thank-you pages show no code" : "Code added to thank-you pages", { description: next === "none" ? undefined : "Buyers see it right after paying, as a reason to come back." });
       router.refresh();
     } catch (failure) { toast.error((failure as Error).message); setThankYou(thankYouCodeId ?? "none"); }
+    setPending(null);
   };
 
   const normalized = clean(code);
@@ -112,12 +117,13 @@ export function DiscountCodes({ codes, shops, thankYouCodeId, view }: { codes: D
   };
 
   return <>
+    <PromotionHeader hasStores={!!shops.length} create={() => { setAdding(true); document.getElementById("dc-create-title")?.scrollIntoView({block:"center"}); }}/>
     {adding && <section className="workspace-panel form-panel sl-create" aria-labelledby="dc-create-title">
-      <div className="sl-create-head dc-create-head"><div><h2 id="dc-create-title">New discount code</h2><p>Say it in a video or caption. One code works per order.</p></div>{codes.length > 0 && <button type="button" className="sl-icon" aria-label="Close the new code form" onClick={() => setAdding(false)}><X size={16} aria-hidden /></button>}</div>
+      <div className="sl-create-head dc-create-head"><div><h2 id="dc-create-title">New discount code</h2><p>Say it in a video or caption. One code works per order.</p></div><button type="button" className="sl-icon" aria-label="Close the new code form" onClick={() => setAdding(false)}><X size={16} aria-hidden /></button></div>
       <div className="sl-grid">
         <label className="sl-field">
           <span className="sl-label">Code</span>
-          <input autoFocus={codes.length > 0} value={code} onChange={(event) => setCode(event.target.value)} onBlur={() => setCode(normalized)} placeholder="TIKTOK10" maxLength={30} autoCapitalize="characters" autoCorrect="off" spellCheck={false} aria-invalid={!!problem} aria-describedby="dc-code-help" />
+          <input autoFocus value={code} onChange={(event) => setCode(event.target.value)} onBlur={() => setCode(normalized)} placeholder="TIKTOK10" maxLength={30} autoCapitalize="characters" autoCorrect="off" spellCheck={false} aria-invalid={!!problem} aria-describedby="dc-code-help" />
           <small id="dc-code-help" className={`sl-hint${problem ? " is-error" : ""}`}>{problem ?? "Short and easy to say. Shoppers can type it in any case."}</small>
         </label>
         <div className="sl-field">
@@ -165,43 +171,49 @@ export function DiscountCodes({ codes, shops, thankYouCodeId, view }: { codes: D
       <button type="button" className="button primary" onClick={create} disabled={!normalized || !!problem || !!valueProblem || pending === "create"}><Plus size={16} />{pending === "create" ? "Creating…" : normalized ? `Create ${normalized}` : "Create code"}</button>
     </section>}
 
-    <section className="workspace-panel">
-      <div className="panel-heading"><h2>Your codes <span className="count">{codes.length}</span></h2>{codes.length > 0 && !adding && <button type="button" className="button secondary small" onClick={() => setAdding(true)}><Plus size={15} aria-hidden />New code</button>}</div>
-      {codes.length ? <RecordList rows={codes} facts={facts} states={CODE_STATES} always={["Live", "Paused", "Stopped", "Expired"]} stores={shops} initial={view} noun={{ one: "code", many: "codes" }} searchLabel="Search by code or note">
+    <section className="workspace-panel mk-panel">
+      {codes.length ? <RecordList rows={codes} facts={facts} states={CODE_STATES} always={["Live", "Paused", "Stopped", "Expired"]} stores={shops} initial={view} noun={{ one: "code", many: "codes" }} searchLabel="Search codes or notes">
         {(rows) => <div className="table-scroll"><table className="sl-table rl-table">
-          <thead><tr><th>Code</th><th>Status</th><th>Discount</th><th>End date</th><th className="is-number">Paid orders</th><th className="is-number">Revenue after refunds</th><th><span className="sl-sr">Actions</span></th></tr></thead>
-          <tbody>{rows.map((entry) => <tr key={entry.id} className={entry.usable ? "" : "is-off"}>
-            <td>
-              <button type="button" className="sl-copy" onClick={() => copy(entry)} title="Copy code"><span><b>{entry.code}</b></span><Copy size={14} aria-hidden /></button>
-              {(entry.label || !entry.livemode) && <small>{[entry.label, entry.livemode ? null : "Test mode"].filter(Boolean).join(" · ")}</small>}
-            </td>
-            <td className="is-state"><StateChip state={entry.state} /></td>
-            <td className="is-wide" data-label="Discount"><strong>{describe(entry)}</strong><small>{where(entry)}</small></td>
-            <td className="is-wide" data-label="End date">{ends(entry)}</td>
-            <td className="is-number" data-label="Paid orders"><strong>{entry.stats.orders.toLocaleString("en-US")}{entry.max_redemptions ? ` of ${entry.max_redemptions.toLocaleString("en-US")}` : ""}</strong>{entry.stats.discounted > 0 && entry.stats.currency && <small>{formatMoney(entry.stats.discounted, entry.stats.currency)} given</small>}</td>
-            <td className="is-number" data-label="Revenue"><strong>{entry.stats.orders && entry.stats.currency ? formatMoney(entry.stats.revenue, entry.stats.currency) : "—"}</strong></td>
+          <thead><tr><th>Code</th><th>Store</th><th>Discount</th><th>Status</th><th>Uses</th><th>End date</th><th>Action</th></tr></thead>
+          <tbody>{rows.map(entry => <tr key={entry.id}>
+            <td><button className="sl-copy" onClick={() => copy(entry)} title="Copy code"><b>{entry.code}</b><Copy size={15}/></button>
+              <small>{[entry.label, entry.livemode ? null : "Test mode"].filter(Boolean).join(" · ")}</small></td>
+            <td data-label="Store">{!entry.scope || entry.scope === "all" ? <span className="mk-tag"><Globe size={15}/>All stores</span> : <span className="mk-shop"><Store size={15}/>{shops.find(shop => shop.id === entry.storefront_id)?.name ?? "Storefront"}</span>}</td>
+            <td data-label="Discount"><strong>{describe(entry)}</strong></td>
+            <td className="is-state"><StateChip state={entry.state}/></td>
+            <td data-label="Uses">{entry.stats.orders}{entry.max_redemptions ? " / " + entry.max_redemptions : ""}</td>
+            <td data-label="End date">{ends(entry)}</td>
             <td className="sl-actions">
-              {entry.sale_id ? <Link className="button secondary small" href={`/admin/discounts/sale/${entry.sale_id}`}>Open its sale</Link>
-                : !finished(entry) && <button type="button" className="button secondary small" onClick={() => toggle(entry)} disabled={pending === entry.id}>{entry.active ? "Pause" : "Turn on"}</button>}
+              {entry.sale_id ? <Link className="mk-link" href={`/admin/discounts/sale/${entry.sale_id}`}>View details</Link>
+                : finished(entry) ? <button className="mk-link" onClick={() => setDetail(entry)}>View details</button>
+                : <button className="button secondary small" onClick={() => toggle(entry)} disabled={!!pending}>{entry.active ? "Pause" : "Resume"}</button>}
+              <MoreActions name={entry.code} items={{"Code details": () => setDetail(entry), "Copy code": () => copy(entry)}}/>
             </td>
           </tr>)}</tbody>
         </table></div>}
       </RecordList>
-        : <div className="empty-state"><TicketPercent size={28} /><h3>Your first code starts here.</h3><p>Pair a code with a short link in each video to see what really sells.</p></div>}
+        : <div className="empty-state"><TicketPercent size={28} /><h3>Create your first discount code</h3></div>}
     </section>
-
+    {detail && <Details title={detail.code} close={() => setDetail(null)}>
+      <p>{describe(detail)} · {where(detail)}</p><p>{detail.label}</p>
+      <p>{detail.stats.orders} paid orders</p>
+      {detail.stats.currency && <><p>Revenue after refunds · {formatMoney(detail.stats.revenue,detail.stats.currency)}</p><p>Discounts · {formatMoney(detail.stats.discounted,detail.stats.currency)}</p></>}
+    </Details>}
     {codes.length > 0 && <section className="workspace-panel form-panel sl-create" aria-labelledby="dc-ty-title">
-      <div className="sl-create-head"><h2 id="dc-ty-title">Thank-you pages</h2><p>Show one code right after someone pays, as a reason to come back. It disappears by itself once the code is paused, ends or is used up.</p></div>
-      <div className="sl-grid"><div className="sl-field sl-wide">
-        <span className="sl-label" id="dc-ty-label">Code to show</span>
-        <Select items={thankYouItems} value={thankYou} onValueChange={(next) => { if (next !== null && next !== thankYou) void saveThankYou(String(next)); }}>
-          <SelectTrigger aria-labelledby="dc-ty-label" className="sl-trigger"><SelectValue /></SelectTrigger>
-          <SelectContent>{thankYouItems.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
-        </Select>
-        <small className="sl-hint">A limited code works well here, such as 15% off with 100 uses, so it stays a thank-you rather than a standing discount.</small>
-      </div></div>
+      <div className="sl-create-head"><h2 id="dc-ty-title">Thank you page offer</h2><p>Choose the offer shown after checkout across all stores.</p></div>
+      <div className="mk-offer">
+        <div className="sl-field"><span className="sl-label">Store</span><span className="mk-shop"><Store size={16}/>All stores</span></div>
+        <div className="sl-field"><span className="sl-label" id="dc-ty-label">Offer</span>
+          <Select items={thankYouItems} value={thankYou} onValueChange={next => { if (next) setThankYou(String(next)); }}>
+            <SelectTrigger aria-labelledby="dc-ty-label" className="sl-trigger" disabled={!!pending}><SelectValue placeholder="Unavailable code"/></SelectTrigger>
+            <SelectContent>{thankYouItems.map(item => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
+          </Select>
+        </div>
+        <button className="button primary" disabled={!!pending || thankYou === (thankYouCodeId ?? "none") || !thankYouItems.some(i => i.value === thankYou)} onClick={() => saveThankYou(thankYou)}>Save offer</button>
+        <button className="mk-link" disabled={!thankYouItems.some(i => i.value === thankYou && thankYou !== "none")} onClick={() => setPreview(true)}>Preview</button>
+      </div>
+      <small className="sl-hint">Only active codes valid in every store can be shown.</small>
+      {preview && <Details title="Thank you for your order" close={() => setPreview(false)}><p>On your next order, use {thankYouItems.find(i => i.value === thankYou)?.label}</p></Details>}
     </section>}
-
-    <div className="workspace-note"><Check size={16} /> Every code is checked again when someone pays, so a paused, ended or used-up code is refused. Codes for every store live in the Stripe account taking payments; if you switch accounts, create those again.</div>
   </>;
 }

@@ -3,7 +3,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
-import { AtSign, Download, ImageOff, Mail, Package, Pencil, Send, Store, Trash2, UserRound, Users } from "lucide-react";
+import { Details, MoreActions } from "./marketing-actions";
+import { ChartColumn, Monitor, Smartphone, TriangleAlert, Download, ImageOff, Mail, Package, Pencil, Send, Store, UserRound } from "lucide-react";
 import { formatMoney } from "@/lib/store-config";
 import {
   AlertDialog,
@@ -19,7 +20,7 @@ import { RecordList, StateChip } from "@/components/record-list";
 import { CAMPAIGN_STATES, type RecordFacts, type RecordView, type SortLabels } from "@/lib/record-list";
 import type { EmailCampaign } from "@/lib/database.types";
 import {
-  AUDIENCE_LISTS, LIST_LABELS, STANDALONE, audienceCount, brandCount, describeAudience, listCount, overlapCount,
+  brandName, AUDIENCE_LISTS, LIST_LABELS, STANDALONE, audienceCount, brandCount, describeAudience, listCount,
   type Audience, type AudienceList, type AudienceSummary,
 } from "@/lib/audience-lists";
 
@@ -65,7 +66,7 @@ const STATUS_LABELS: Record<string, string> = { draft: "Draft", sending: "Partly
 const stateOf = (c: EmailCampaign) => STATUS_LABELS[c.status] ?? c.status;
 const facts = (c: EmailCampaign): RecordFacts => ({
   state: stateOf(c), name: c.subject, text: [c.body], storefrontId: c.audience?.brands?.length ? c.audience.brands : null,
-  createdAt: c.created_at, endsAt: null, orders: c.sent_count, revenue: 0, currency: null,
+  createdAt: c.updated_at ?? c.created_at, endsAt: null, orders: c.sent_count, revenue: 0, currency: null,
 });
 const SORT_LABELS: SortLabels = { newest: "Newest first", oldest: "Oldest first", orders: "Most people reached", name: "Subject A to Z" };
 
@@ -90,7 +91,7 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
   /** Live products the owner can showcase in an email. */
   products?: PickableProduct[];
   /** Once shops send from their own domains (`live`), the ones that have a working address. */
-  sending?: { live: boolean; ready: string[] };
+  sending?: { live: boolean; ready: string[]; addresses?: Record<string, {name:string; address:string}> };
   /** A draft chosen elsewhere (?edit=), such as a sale's. */
   editId?: string;
   /** A product chosen elsewhere (?product=): its draft opens, or a new email starts with it showcased. */
@@ -131,8 +132,26 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
     return lists.length ? { ...d, lists, listsChosen: true } : d;
   });
   const audience = audienceCount(summary, audienceOf(draft));
-  const total = summary.total;
-  const overlap = overlapCount(summary, draft.brands);
+  const [composing, setComposing] = useState(!!draft.id || !!draft.productIds.length);
+  const [mobile, setMobile] = useState(false);
+  const [report, setReport] = useState<EmailCampaign | null>(null);
+  const [productSearch, setProductSearch] = useState("");
+  const [saved, setSaved] = useState(draft.id ? draft : null);
+  const dirty = JSON.stringify(draft) !== JSON.stringify(saved ?? blank);
+  const names = (ids?: string[]) => ids?.length ? ids.map(id => brandName(summary.brands,id)).join(", ") : "All stores";
+  const saleDraft = campaigns.some(c => c.id === draft.id && c.sale_id);
+  const sender = draft.brands.length === 1 ? sending.addresses?.[draft.brands[0]] : undefined;
+  const [discard, setDiscard] = useState(false);
+  const leave = () => {
+    setDiscard(false);
+    setComposing(false);
+    if (editId || initialProduct) router.replace("/admin/campaigns");
+  };
+  const overlap = draft.lists.includes("digital") && draft.lists.includes("physical")
+    ? audienceCount(summary, {...audienceOf(draft), lists:["digital"], buyersOnly:draft.buyersOnly})
+      + audienceCount(summary, {...audienceOf(draft), lists:["physical"], buyersOnly:draft.buyersOnly})
+      - audienceCount(summary, {...audienceOf(draft), lists:["digital","physical"], buyersOnly:draft.buyersOnly})
+    : 0;
   const unready = sending.live ? summary.brands.filter((brand) => !sending.ready.includes(brand.id)) : [];
   const ready = draft.subject.trim() && draft.body.trim();
 
@@ -144,6 +163,7 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
       productIds: draft.productIds, audience: audienceOf(draft),
     });
     set({ id: campaign.id });
+    setSaved({...draft, id:campaign.id});
     if (!quiet) toast.success("Draft saved");
     router.refresh();
     return campaign as EmailCampaign;
@@ -163,42 +183,41 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
     if (result.held) toast.warning(`${result.sentNow} sent, ${result.remaining} still to go`, { description: result.held });
     else if (result.remaining) toast.success(`${result.sentNow} sent`, { description: `${result.remaining} still to go. Press Continue sending to reach them.` });
     else toast.success("Campaign sent", { description: `${result.total} ${result.total === 1 ? "person has" : "people have"} it.` });
-    if (campaign.id === draft.id) setDraft(blank);
+    if (campaign.id === draft.id) { setDraft(blank); setSaved(null); setComposing(false); }
     router.refresh();
   });
   const remove = (campaign: EmailCampaign) => run(`delete-${campaign.id}`, async () => {
     await call({ action: "delete", id: campaign.id });
-    if (campaign.id === draft.id) setDraft(blank);
+    if (campaign.id === draft.id) { setDraft(blank); setSaved(null); setComposing(false); }
     toast.success("Draft deleted");
     router.refresh();
   });
-  const edit = (c: EmailCampaign) => {
-    setDraft(draftOf(c));
-    document.getElementById("campaign-editor")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const edit = (c?: EmailCampaign) => {
+    const next = c ? draftOf(c) : blank;
+    setDraft(next); setSaved(next); setError(""); setProductSearch(""); setComposing(true);
+    window.scrollTo(0,0);
   };
 
   return <>
-    <div className="campaign-audience">
-      <span><Users size={18} aria-hidden="true" /></span>
-      <p><strong>{total} {total === 1 ? "subscriber" : "subscribers"}</strong> can receive your emails, sorted into lists by what they signed up for, bought or put in their bag. Only people who confirmed they want to hear from you are included, and every email has an unsubscribe link.</p>
-    </div>
-
-    {sending.live && (!sending.ready.length || unready.length > 0) && (
-      <div className="campaign-audience campaign-sender" role="note">
-        <span><AtSign size={18} aria-hidden="true" /></span>
-        <p>{sending.ready.length
-          ? <><strong>{unready.map((brand) => brand.name).join(", ")}</strong> can&apos;t send yet: each shop&apos;s emails go out from its own domain. People who signed up there are left out until you set one up.</>
-          : <><strong>Your campaigns go out from your own domain.</strong> Set up a sending address to send a test or a campaign. You can write and save drafts meanwhile.</>}{" "}
-          <Link href="/admin/email-sender">Open Email senders</Link></p>
-      </div>
-    )}
-
-    <section id="campaign-editor" className="workspace-panel form-panel sl-create" aria-labelledby="campaign-editor-title">
-      <div className="sl-create-head"><h2 id="campaign-editor-title">{draft.id ? "Edit draft" : "New email"}</h2><p>Plain and personal works best: a new product, a restock, a sale. Leave a blank line between paragraphs.</p></div>
+    {!composing && <div className="admin-page-heading mk-head">
+      <div><h1>Email campaigns</h1><p>Create emails and manage campaigns across your stores.</p></div>
+      <button className="button primary" onClick={() => edit()}><Send size={17}/>Create campaign</button>
+    </div>}
+    {sending.live && (!sending.ready.length || !!unready.length) && <div className="mk-warning">
+      <TriangleAlert size={19}/><strong>{unready.length ? unready.length + (unready.length === 1 ? " store needs" : " stores need") : "Complete"} sender setup</strong>
+      <Link href="/admin/email-sender">Review senders</Link>
+    </div>}
+    {composing && <>
+    <button className="mk-link" onClick={() => dirty ? setDiscard(true) : leave()} disabled={!!pending}>← Campaigns</button>
+    <div className="admin-page-heading mk-head"><h1>{draft.id ? "Edit campaign" : "New campaign"}</h1>
+      <span>{dirty ? "Unsaved changes" : saved ? "✓ Saved" : "Draft"}</span></div>
+    <div className="mk-compose">
+    <section id="campaign-editor" className="workspace-panel form-panel sl-create" aria-label="Campaign editor">
       <div className="sl-grid">
         <fieldset className="sl-field sl-wide campaign-lists">
-          <legend className="sl-label">Who gets this</legend>
-          {multiBrand && (
+          <legend className="sl-label">Store and audience</legend>
+          <div className="mk-from"><div><strong>From</strong><br/>{sender ? sender.name + " · " + sender.address : draft.brands.length === 1 ? names(draft.brands) : "Based on the recipient’s store"}</div><Link href="/admin/email-sender">Email senders</Link></div>
+          {multiBrand && !saleDraft && (
             <div className="campaign-brands" role="group" aria-label="Brands">
               <button type="button" className="campaign-brand" aria-pressed={!draft.brands.length} onClick={() => toggleBrand(null)}>
                 All brands <small>{summary.total}</small>
@@ -226,11 +245,10 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
           </div>
           <label className="campaign-buyers">
             <input type="checkbox" checked={draft.buyersOnly} onChange={(e) => set({ buyersOnly: e.target.checked, listsChosen: true })} />
-            <span>Only people who have bought from you</span>
+            <span>Customers only</span>
           </label>
           <small className="sl-hint" aria-live="polite">
-            <strong>{people(audience)}</strong> will get this email.
-            {overlap > 0 && ` ${people(overlap)} on both product lists get it once.`}
+            <strong>{audience + overlap} segment matches · {overlap} duplicates removed · {audience} unique contacts</strong> · Eligibility and sender readiness checked before sending.
             {draft.brands.length === 1 && draft.brands[0] !== STANDALONE && ` It comes from ${summary.brands.find((b) => b.id === draft.brands[0])?.name ?? "that brand"}.`}
             {!draft.listsChosen && draft.productIds.length > 0 && " Lists follow the products you showcase until you pick your own."}
           </small>
@@ -240,14 +258,15 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
           <input value={draft.subject} onChange={(e) => set({ subject: e.target.value })} maxLength={150} placeholder="Our new serum is here" />
         </label>
         <label className="sl-field sl-wide">
-          <span className="sl-label">Email</span>
-          <textarea className="campaign-body" value={draft.body} onChange={(e) => set({ body: e.target.value })} maxLength={10000} rows={10} placeholder={"Hi there,\n\nWe've just launched something we think you'll love…"} />
+          <span className="sl-label">Email body</span>
+          <textarea className="campaign-body" value={draft.body} onChange={(e) => set({ body: e.target.value })} maxLength={10000} rows={6} placeholder={"Hi there,\n\nWe've just launched something we think you'll love…"} />
         </label>
         {products.length > 0 && (
-          <div className="sl-field sl-wide">
-            <span className="sl-label" id="campaign-products-label">Showcase products <span className="optional">up to {SHOWCASE_MAX}</span></span>
+          <details className="sl-wide mk-products">
+            <summary id="campaign-products-label">Featured products · {draft.productIds.length} / {SHOWCASE_MAX}</summary>
+            <input type="search" aria-label="Search products" value={productSearch} onChange={e => setProductSearch(e.target.value)} placeholder="Search products"/>
             <div className="campaign-products" role="group" aria-labelledby="campaign-products-label">
-              {products.map((p) => {
+              {products.filter(p => p.name.toLowerCase().includes(productSearch.toLowerCase()) || draft.productIds.includes(p.id)).map((p) => {
                 const at = draft.productIds.indexOf(p.id);
                 const full = at < 0 && draft.productIds.length >= SHOWCASE_MAX;
                 return (
@@ -266,42 +285,67 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
               })}
             </div>
             <small className="sl-hint">Each one appears in the email with its photo, price and a Shop now button, in the order you pick them.</small>
-          </div>
+          </details>
         )}
+        <details className="sl-wide mk-products"><summary>Call to action</summary>
         <label className="sl-field">
           <span className="sl-label">Button text <span className="optional">optional</span></span>
           <input value={draft.buttonLabel} onChange={(e) => set({ buttonLabel: e.target.value })} maxLength={40} placeholder="Shop now" />
         </label>
         <label className="sl-field">
           <span className="sl-label">Button link <span className="optional">optional</span></span>
-          <input type="url" value={draft.buttonUrl} onChange={(e) => set({ buttonUrl: e.target.value })} maxLength={500} placeholder="https://" />
+          <input type="url" readOnly={saleDraft} value={draft.buttonUrl} onChange={(e) => set({ buttonUrl: e.target.value })} maxLength={500} placeholder="https://" />
         </label>
+        </details>
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="campaign-actions">
+    </section>
+    <aside className="mk-preview">
+      <div className="mk-buttons"><strong>Live preview</strong>
+        <button className="mk-link" aria-pressed={!mobile} onClick={() => setMobile(false)}><Monitor size={15}/>Desktop</button>
+        <button className="mk-link" aria-pressed={mobile} onClick={() => setMobile(true)}><Smartphone size={15}/>Mobile</button>
+      </div>
+      <article className={mobile ? "mk-phone" : ""}>
+        <header>{sender ? sender.name : draft.brands.length === 1 ? names(draft.brands) : "Sender varies by recipient"}</header>
+        <h2>{draft.subject || "Your subject line"}</h2>
+        <p>{draft.body || "Your email will appear here."}</p>
+        {draft.productIds.map(id => {
+          const p = products.find(product => product.id === id);
+          return p ? <div className="mk-feature" key={id}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- mirrors the campaign product thumbnail */}
+            {p.image && <img alt="" src={p.image}/>}<strong>{p.name}</strong>{p.price != null && formatMoney(p.price,p.currency)}
+          </div> : <p key={id}>Product unavailable</p>;
+        })}
+        {draft.buttonLabel && draft.buttonUrl && <span className="button primary">{draft.buttonLabel}</span>}
+        <footer>Unsubscribe</footer>
+      </article>
+    </aside>
+    </div>
+      <div className="campaign-actions mk-buttons">
         <button type="button" className="button secondary" disabled={!ready || !!pending} onClick={() => run("save", async () => { await save(); })}>{pending === "save" ? "Saving…" : "Save draft"}</button>
-        <button type="button" className="button secondary" disabled={!ready || !!pending} onClick={test}><Mail size={15} />{pending === "test" ? "Sending test…" : "Send me a test"}</button>
+        <button type="button" className="button secondary" disabled={!ready || !!pending} onClick={test}><Mail size={15} />{pending === "test" ? "Sending test…" : "Send test"}</button>
         <button type="button" className="button primary" disabled={!ready || !!pending || !audience} onClick={() => run("prepare", async () => { const campaign = await save(true); setConfirm({ kind: "send", campaign }); })}>
-          <Send size={15} />Send to {people(audience)}
+          <Send size={15} />Review campaign
         </button>
       </div>
-    </section>
+    </>}
 
-    <section className="workspace-panel">
-      <div className="panel-heading"><h2>Your emails <span className="count">{campaigns.length}</span></h2></div>
-      {campaigns.length ? <RecordList rows={campaigns} facts={facts} states={CAMPAIGN_STATES} always={CAMPAIGN_STATES} stores={summary.brands} initial={view} noun={{ one: "email", many: "emails" }} searchLabel="Search by subject or words in the email" sorts={SORT_LABELS}>
-        {(rows) => <div className="table-scroll"><table className="sl-table rl-table is-roomy is-stacked">
-          <thead><tr><th>Email</th><th>Status</th><th>To</th><th>Reached</th><th><span className="sl-sr">Actions</span></th></tr></thead>
-          <tbody>{rows.map((c) => <tr key={c.id}>
-            <td><strong>{c.subject}</strong><p className="rl-snippet">{c.body.replace(/\s+/g, " ").slice(0, 200)}</p><small>Created {when(c.created_at)}{c.sale_id && <> · <Link href={`/admin/discounts/sale/${c.sale_id}`}>Part of a sale</Link></>}</small></td>
-            <td className="is-state"><StateChip state={stateOf(c)} />{c.status !== "draft" && c.sent_at && <small>{when(c.sent_at)}</small>}</td>
-            <td className="is-wide" data-label="To"><span className="campaign-to">{describeAudience(c.audience ?? null, summary.brands)}</span>{c.status === "draft" && <small>{people(audienceCount(summary, c.audience ?? null))} now</small>}</td>
-            <td className="is-wide" data-label="Reached"><Reached campaign={c} /></td>
+    <section hidden={composing} className="workspace-panel mk-panel mk-campaigns">
+      {campaigns.length ? <RecordList rows={campaigns} facts={facts} states={CAMPAIGN_STATES} always={["Draft","Sent"]} stores={summary.brands} initial={view} noun={{ one: "campaign", many: "campaigns" }} searchLabel="Search campaigns" sorts={SORT_LABELS}>
+        {(rows) => <div className="table-scroll"><table className="sl-table rl-table is-stacked">
+          <thead><tr><th>Campaign</th><th>Store</th><th>Status</th><th>Audience</th><th>Updated</th><th>Action</th></tr></thead>
+          <tbody>{rows.map(c => <tr key={c.id}>
+            <td><strong>{c.subject}</strong>{c.sale_id && <small><Link href={`/admin/discounts/sale/${c.sale_id}`}>Part of a sale</Link></small>}</td>
+            <td data-label="Store">{names(c.audience?.brands)}</td>
+            <td className="is-state"><StateChip state={stateOf(c)}/></td>
+            <td data-label="Audience">{c.status === "draft" ? <><strong>{audienceCount(summary,c.audience ?? null)} matched</strong><small>Eligibility checked before send</small></> : <strong>{c.sent_count} recipients</strong>}</td>
+            <td data-label="Updated">{when(c.updated_at ?? c.created_at).split(",")[0]}</td>
             <td className="sl-actions">
               {c.status === "draft" && <>
-                <button type="button" className="button secondary small action-edit" onClick={() => edit(c)}><Pencil size={14} aria-hidden="true" />Edit</button>
-                <button type="button" className="button secondary small action-delete" disabled={!!pending} onClick={() => setConfirm({ kind: "delete", campaign: c })}><Trash2 size={14} aria-hidden="true" />Delete</button>
+                <button className="button secondary small action-edit" onClick={() => edit(c)}><Pencil size={14}/>Edit</button>
+                <MoreActions name={c.subject} items={{"Delete draft": () => setConfirm({kind:"delete",campaign:c})}}/>
               </>}
+              {c.status === "sent" && <button className="button secondary small action-edit" onClick={() => setReport(c)}><ChartColumn size={15}/>View report</button>}
               {c.status === "sending" && <button type="button" className="button primary small" disabled={!!pending} onClick={() => send(c)}>{pending === `send-${c.id}` ? "Sending…" : "Continue sending"}</button>}
             </td>
           </tr>)}</tbody>
@@ -310,10 +354,27 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
         : <div className="empty-state"><Mail size={28} /><h3>Your first email starts here.</h3><p>Tell your subscribers about a launch, a restock or a sale.</p></div>}
     </section>
 
+    <AlertDialog open={discard} onOpenChange={setDiscard}>
+      <AlertDialogContent className="confirm-dialog">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Discard unsaved changes?</AlertDialogTitle>
+          <AlertDialogDescription>Changes since your last save will be lost.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className="button secondary">Keep editing</AlertDialogCancel>
+          <AlertDialogAction className="button danger" onClick={leave}>Discard changes</AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    {report && <Details title="Campaign report" close={() => setReport(null)}>
+      <h3>{report.subject}</h3><p>{describeAudience(report.audience ?? null,summary.brands)}</p>
+      {report.sent_at && <p>Sent {when(report.sent_at)}</p>}
+      <Reached campaign={report}/><p>{report.body}</p>
+    </Details>}
     <AlertDialog open={!!confirm} onOpenChange={(open) => !open && setConfirm(null)}>
       <AlertDialogContent className="confirm-dialog">
         <AlertDialogHeader>
-          <AlertDialogTitle>{confirm?.kind === "send" ? `Send to ${people(audienceCount(summary, confirm.campaign.audience ?? null))}?` : "Delete this draft?"}</AlertDialogTitle>
+          <AlertDialogTitle>{confirm?.kind === "send" ? `Review ${audienceCount(summary, confirm.campaign.audience ?? null)} matches` : "Delete this draft?"}</AlertDialogTitle>
           <AlertDialogDescription>
             {confirm?.kind === "send"
               ? `"${confirm.campaign.subject}" goes out now to ${describeAudience(confirm.campaign.audience ?? null, summary.brands).replace(/^Everyone$/, "everyone")} and can't be unsent. Send yourself a test first if you haven't.`

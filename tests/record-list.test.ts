@@ -32,6 +32,12 @@ describe("long lists of sales and codes", () => {
     expect(names(people, {})).toHaveLength(3);
   });
 
+  it("defaults to 25 rows and keeps explicit smaller pages across reloads", () => {
+    expect(readView({}, CODE_STATES, []).size).toBe(25);
+    expect(viewAddress("/admin/discounts", { ...FIRST_VIEW, size: 10 })).toBe("/admin/discounts?size=10");
+    expect(readView({size:"10"}, CODE_STATES, []).size).toBe(10);
+  });
+
   it("sorts each way", () => {
     expect(names(rows, {})).toEqual(["SOON", "OFF", "SPRING", "GONE", "OLD"]);
     expect(names(rows, { sort: "ending" })).toEqual(["SOON", "SPRING", "OFF", "OLD", "GONE"]);
@@ -42,8 +48,8 @@ describe("long lists of sales and codes", () => {
 
   it("pages, and falls back to the last page when the list gets shorter", () => {
     const many = Array.from({ length: 23 }, (_, index) => row(`C${index + 1}`));
-    expect(show(many, { page: 3 })).toMatchObject({ total: 23, pages: 3, page: 3, start: 20 });
-    expect(show(many, { page: 9 }).rows).toHaveLength(3);
+    expect(show(many, { size: 10, page: 3 })).toMatchObject({ total: 23, pages: 3, page: 3, start: 20 });
+    expect(show(many, { size: 10, page: 9 }).rows).toHaveLength(3);
     expect(pageNumbers(6, 12)).toEqual([1, null, 5, 6, 7, null, 12]);
     expect(pageNumbers(2, 4)).toEqual([1, 2, 3, 4]);
   });

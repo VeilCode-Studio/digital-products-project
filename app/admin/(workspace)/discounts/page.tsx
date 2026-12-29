@@ -1,5 +1,3 @@
-import Link from "next/link";
-import { Plus } from "lucide-react";
 import { ownerPage } from "@/lib/auth";
 import { workspaceForUser } from "@/lib/workspace";
 import { getStore } from "@/lib/catalog";
@@ -30,14 +28,7 @@ export default async function DiscountsPage({ searchParams }: { searchParams: Pr
   } catch (error) { console.error("Sales and codes unavailable", error instanceof Error ? error.message.slice(0, 200) : ""); }
   const view = readView(params, tab === "codes" ? CODE_STATES : SALE_STATES, shops.map((shop) => shop.id));
   return <><NavSection href="/admin/discounts" />
-    <div className="admin-page-heading">
-      <div><span className="eyebrow">A REASON TO BUY TODAY</span><h1>Sales and codes</h1><p>Set a sale up once and it starts and stops everywhere together. Or make a code on its own for a video.</p></div>
-      {shops.length > 0 && <Link className="button primary" href="/admin/discounts/sale/new"><Plus size={16} />Run a sale</Link>}
-    </div>
-    <nav className="conn-page-tabs" aria-label="Sales and codes">
-      <Link href="/admin/discounts" className={tab === "sales" ? "is-active" : undefined} aria-current={tab === "sales" ? "page" : undefined}>Sales</Link>
-      <Link href="/admin/discounts?tab=codes" className={tab === "codes" ? "is-active" : undefined} aria-current={tab === "codes" ? "page" : undefined}>Discount codes</Link>
-    </nav>
+
     {sales ? <SalesList sales={sales} stores={shops.map(({ id, name }) => ({ id, name }))} view={view} />
       : codes ? <DiscountCodes codes={codes} shops={shops} thankYouCodeId={thankYouCodeId} view={view} />
       : <section className="workspace-panel workspace-error" role="alert"><span className="eyebrow">TRY AGAIN SHORTLY</span><h1>{tab === "codes" ? "Discount codes" : "Sales"} couldn&apos;t load.</h1><p>Reload the page in a moment.</p></section>}

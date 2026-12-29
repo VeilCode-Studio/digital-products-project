@@ -15,13 +15,13 @@ export type RecordFacts = {
   createdAt: string; endsAt: string | null; orders: number; revenue: number; currency: string | null;
 };
 export type RecordView = { q: string; state: string; store: string; sort: SortKey; size: number; page: number };
-export const FIRST_VIEW: RecordView = { q: "", state: "all", store: "all", sort: "newest", size: SIZES[0], page: 1 };
+export const FIRST_VIEW: RecordView = { q: "", state: "all", store: "all", sort: "newest", size: 25, page: 1 };
 
 /** Every status, in the order the filters offer them. */
 export const SALE_STATES = ["Running", "Scheduled", "Draft", "Stopped", "Expired"] as const;
 export const CODE_STATES = ["Live", "Paused", "Stopped", "Expired", "Used up", "Not started"] as const;
 
-export const SUBSCRIBER_STATES = ["Opted in", "Not opted in", "Unsubscribed"] as const;
+export const SUBSCRIBER_STATES = ["Subscribed", "Not subscribed", "Unsubscribed"] as const;
 export const CAMPAIGN_STATES = ["Draft", "Partly sent", "Sent"] as const;
 
 export const stateKey = (state: string) => state.toLowerCase().replace(/\s+/g, "-");
@@ -36,7 +36,7 @@ export function readView(params: Params, states: readonly string[], stores: read
     state: states.some((entry) => stateKey(entry) === state) ? state : "all",
     store: stores.includes(store) ? store : "all",
     sort: Object.hasOwn(SORTS, sort) ? (sort as SortKey) : "newest",
-    size: SIZES.find((entry) => entry === size) ?? SIZES[0],
+    size: SIZES.find((entry) => entry === size) ?? FIRST_VIEW.size,
     page: Number.isInteger(page) && page > 0 ? page : 1,
   };
 }
@@ -45,7 +45,7 @@ export function readView(params: Params, states: readonly string[], stores: read
 export function viewAddress(path: string, view: RecordView, search = "") {
   const query = new URLSearchParams(search);
   const given: Record<string, string> = { q: view.q.trim(), status: view.state, store: view.store, sort: view.sort, size: String(view.size), page: String(view.page) };
-  const usual: Record<string, string> = { q: "", status: "all", store: "all", sort: "newest", size: String(SIZES[0]), page: "1" };
+  const usual: Record<string, string> = { q: "", status: "all", store: "all", sort: "newest", size: String(FIRST_VIEW.size), page: "1" };
   for (const [key, value] of Object.entries(given)) { query.delete(key); if (value !== usual[key]) query.set(key, value); }
   return query.size ? `${path}?${query}` : path;
 }

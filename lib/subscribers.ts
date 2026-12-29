@@ -242,6 +242,14 @@ export async function unsubscribe(token: unknown) {
   return true;
 }
 
+/** Only expose the consent evidence, never the confirmation tokens. */
+export function additionalConsents(storeId: string) {
+  return readAll<Pick<SubscriberStorefront, "subscriber_id" | "storefront_id" | "confirmed_at" | "consent_text">>(
+    (from, to) => getSupabase().from("subscriber_storefronts").select("subscriber_id, storefront_id, confirmed_at, consent_text")
+      .eq("store_id", storeId).not("confirmed_at", "is", null).order("subscriber_id").order("storefront_id").range(from, to),
+    () => new HttpError(503, "Store subscriptions are temporarily unavailable."));
+}
+
 export type SubscriberSummary = { total: number; consented: number; unsubscribed: number; last7: number };
 
 export async function listSubscribers(storeId = STORE_ID): Promise<{ subscribers: Subscriber[]; summary: SubscriberSummary }> {

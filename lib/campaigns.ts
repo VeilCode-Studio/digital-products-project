@@ -12,7 +12,7 @@ import { liveProducts } from "./site-products";
 import { publicProductUrl } from "./domains";
 import { emailImageUrl } from "./email-images";
 import { emailButton } from "./email-button";
-import { listSenders, ownDomainSending, senderReady } from "./email-senders";
+import { listSenders, ownDomainSending, senderAddress, senderReady } from "./email-senders";
 import { allowanceLeft, deliver, deliverTest, paced } from "./marketing-send";
 import { marketingState } from "./ses";
 import type { EmailSender } from "./email-automations-shared";
@@ -303,10 +303,15 @@ async function ownSenders(storeId: string) {
     ready.find((sender) => sender.storefront_id === shop) ?? (shop === null && brands.length === 1 && ready.length === 1 ? ready[0] : null);
 }
 /** For the campaigns page: whether own-domain sending is on, and which shops (or "standalone") can send. */
-export async function campaignSending(storeId: string): Promise<{ live: boolean; ready: string[] }> {
-  const senders = await ownSenders(storeId);
-  if (!senders) return { live: false, ready: [] };
-  return { live: true, ready: (await listSenders(storeId)).filter(senderReady).map((sender) => sender.storefront_id ?? STANDALONE) };
+export async function campaignSending(storeId: string): Promise<{
+  live: boolean;
+  ready: string[];
+  addresses?: Record<string, { name: string; address: string }>;
+}> {
+  if (!(await ownDomainSending())) return { live: false, ready: [] };
+  const addresses = Object.fromEntries((await listSenders(storeId)).filter(senderReady)
+    .map(sender => [sender.storefront_id ?? STANDALONE, { name: sender.from_name, address: senderAddress(sender) }]));
+  return { live: true, ready: Object.keys(addresses), addresses };
 }
 const NO_SENDER = "Marketing emails go out from your shop's own domain. Set one up under Email senders, then send this campaign.";
 
