@@ -20,7 +20,8 @@ const describe = (sale: SaleRow) => ({
 export async function assistantSales(storeId: string) {
   const [sales, shops, apps] = await Promise.all([listSales(storeId), saleShops(storeId), installedApps(storeId)]);
   return {
-    sales: sales.map(describe),
+    // The newest are plenty for an assistant to read.
+    sales: sales.slice(0, 100).map(describe),
     storefronts: shops.map((shop) => ({ id: shop.id, name: shop.name, published: shop.published, collections: shop.collections, products: shop.products.map(({ id, name, price, currency }) => ({ id, name, priceCents: price, currency })) })),
     availableParts: { popup: apps.includes("popups"), countdown: apps.includes("countdown"), announcement: true, email: true, link: true },
     editorUrl: EDITOR_URL,

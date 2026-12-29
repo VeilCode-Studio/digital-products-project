@@ -641,11 +641,6 @@ html:has(.admin-shell) .admin-sidebar nav::-webkit-scrollbar-thumb:hover { backg
 
 /* Campaign rows: audience in plain text, status as a pill, reach as a figure over a bar. */
 .admin-shell .campaign-to { display: block; font-size: 13.5px; font-weight: 550; color: var(--ad-text); }
-.admin-shell .campaign-status { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: #eef0f5; color: #545c6e; font-size: 12px; font-weight: 600; }
-.admin-shell .campaign-status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-.admin-shell .campaign-status.sent { background: #ecf8f0; color: #1f7a3f; }
-.admin-shell .campaign-status.sending { background: #fff5e6; color: #8a5300; }
-.admin-shell .campaign-status + small { margin-top: 6px; }
 .admin-shell .campaign-reach { display: grid; gap: 6px; min-width: 150px; max-width: 200px; }
 .admin-shell .campaign-reach.is-empty { display: inline; color: var(--ad-soft); font-size: 12.5px; }
 .admin-shell .campaign-reach-figure { font-size: 12.5px; color: var(--ad-soft); white-space: nowrap; }

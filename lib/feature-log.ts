@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Filters and pages for long lists", area: "Grow", added: "2026-12-29", href: "/admin/discounts",
+    summary: "Sales, discount codes, subscribers and email campaigns now have status filters, search, a storefront filter, sorting and pages of 10, 25 or 50. Find expired, stopped or paused codes, everyone who unsubscribed, or your unsent drafts. The subscribers page now lists everyone. On a phone each row becomes a card." },
   { name: "Affiliate links to a collection", area: "Grow", added: "2026-12-29", href: "/admin/affiliates",
     summary: "A creator's link can open one of a storefront's collections, as well as a storefront or a product. If the collection is taken down later, the link opens its storefront." },
   { name: "Change a store's domain", area: "Setup", added: "2026-12-28", href: "/admin/domains",

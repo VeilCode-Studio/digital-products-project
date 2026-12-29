@@ -1,14 +1,5 @@
 /* Sales (components/sales-list.tsx, components/sale-editor.tsx) */
-.admin-shell .sale-state { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; background: #f1f3f7; color: #4b5466; font-size: 11.5px; font-weight: 620; white-space: nowrap; }
-.admin-shell .sale-state.is-running { background: #e5f6ec; color: #14653a; }
-.admin-shell .sale-state.is-scheduled { background: #e9effe; color: #1f45c9; }
-.admin-shell .sale-state.is-live { background: #e5f6ec; color: #14653a; }
-.admin-shell .sale-state.is-not-started { background: #e9effe; color: #1f45c9; }
-.admin-shell .sale-state.is-expired { background: #fdecec; color: #a12622; }
-.admin-shell .code-state { margin-left: 8px; vertical-align: middle; }
-.admin-shell .sale-name { display: flex; align-items: center; gap: 10px; }
-.admin-shell .sale-name a { color: var(--ad-text); font-size: 14px; font-weight: 640; text-decoration: none; }
-.admin-shell .sale-name a:hover { color: var(--ad-cobalt); }
+.admin-shell .dc-create-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
 .admin-shell .sale-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 18px; color: var(--ad-soft); font-size: 13px; text-decoration: none; }
 .admin-shell .sale-back:hover { color: var(--ad-cobalt); }
 .admin-shell .sale-loading { padding: 80px 0; color: var(--ad-soft); font-size: 14px; text-align: center; }

@@ -2,7 +2,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, Copy, Plus, TicketPercent } from "lucide-react";
+import { Check, Copy, Plus, TicketPercent, X } from "lucide-react";
+import { RecordList, StateChip } from "@/components/record-list";
+import { CODE_STATES, type RecordFacts, type RecordView } from "@/lib/record-list";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { formatMoney } from "@/lib/store-config";
 import type { DiscountCodeRow } from "@/lib/discount-codes";
@@ -19,11 +21,15 @@ const clean = (value: string) => value.toUpperCase().replace(/[\s_]+/g, "").repl
 function describe(code: Pick<DiscountCodeRow, "percent_off" | "amount_off" | "currency">) {
   return code.percent_off ? `${code.percent_off}% off` : `${formatMoney(code.amount_off ?? 0, code.currency ?? "usd")} off`;
 }
-function limits(code: DiscountCodeRow) {
-  const parts = [code.expires_at ? `${code.state === "Expired" ? "Ended" : "Ends"} ${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(code.expires_at))}` : "No end date"];
-  if (code.max_redemptions) parts.push(`${code.stats.orders} of ${code.max_redemptions} uses`);
-  return parts.join(" · ");
+function ends(code: DiscountCodeRow) {
+  if (!code.expires_at) return "No end date";
+  const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(new Date(code.expires_at));
+  return `${code.state === "Expired" ? "Ended" : code.state === "Stopped" ? "Was to end" : "Ends"} ${day}`;
 }
+const facts = (code: DiscountCodeRow): RecordFacts => ({
+  state: code.state, name: code.code, text: [code.label, describe(code)], storefrontId: code.scope === "all" ? null : code.storefront_id, createdAt: code.created_at,
+  endsAt: code.expires_at, orders: code.stats.orders, revenue: code.stats.revenue, currency: code.stats.currency,
+});
 /** A code that's finished can't be switched back on, so it has no button. */
 const finished = (code: DiscountCodeRow) => code.state === "Expired" || code.state === "Used up";
 
@@ -35,8 +41,10 @@ async function call(body: Record<string, unknown>) {
 }
 
 /** The Discount codes page (/admin/discounts): make a code for a video or promotion, and see what it earns. */
-export function DiscountCodes({ codes, shops, thankYouCodeId }: { codes: DiscountCodeRow[]; shops: SaleShop[]; thankYouCodeId: string | null }) {
+export function DiscountCodes({ codes, shops, thankYouCodeId, view }: { codes: DiscountCodeRow[]; shops: SaleShop[]; thankYouCodeId: string | null; view: RecordView }) {
   const router = useRouter();
+  // The form waits behind its button once there are codes, so a long list is the first thing on the page.
+  const [adding, setAdding] = useState(!codes.length);
   const [code, setCode] = useState("");
   const [kind, setKind] = useState("percent");
   const [value, setValue] = useState("10");
@@ -85,7 +93,7 @@ export function DiscountCodes({ codes, shops, thankYouCodeId }: { codes: Discoun
       await call({ action: "create", code: normalized, kind, value: amount, currency, maxRedemptions: maxRedemptions || null, expiresAt: expiresAt || null, label,
         scope: scope === "product" ? "products" : scope, ...(scope === "all" ? {} : { storefrontId }), ...(scope === "collection" ? { collectionId: targetId } : scope === "product" ? { productIds: [targetId] } : {}) });
       toast.success(`${normalized} is live`, { description: scope === "all" ? "Shoppers can type it at checkout now." : "Shoppers type it in the bag, and only there." });
-      setCode(""); setLabel(""); setMaxRedemptions(""); setExpiresAt(""); router.refresh();
+      setCode(""); setLabel(""); setMaxRedemptions(""); setExpiresAt(""); setAdding(false); router.refresh();
     } catch (failure) { setError((failure as Error).message); }
     setPending(null);
   };
@@ -104,12 +112,12 @@ export function DiscountCodes({ codes, shops, thankYouCodeId }: { codes: Discoun
   };
 
   return <>
-    <section className="workspace-panel form-panel sl-create" aria-labelledby="dc-create-title">
-      <div className="sl-create-head"><h2 id="dc-create-title">New discount code</h2><p>Say it in a video or caption. One code works per order.</p></div>
+    {adding && <section className="workspace-panel form-panel sl-create" aria-labelledby="dc-create-title">
+      <div className="sl-create-head dc-create-head"><div><h2 id="dc-create-title">New discount code</h2><p>Say it in a video or caption. One code works per order.</p></div>{codes.length > 0 && <button type="button" className="sl-icon" aria-label="Close the new code form" onClick={() => setAdding(false)}><X size={16} aria-hidden /></button>}</div>
       <div className="sl-grid">
         <label className="sl-field">
           <span className="sl-label">Code</span>
-          <input value={code} onChange={(event) => setCode(event.target.value)} onBlur={() => setCode(normalized)} placeholder="TIKTOK10" maxLength={30} autoCapitalize="characters" autoCorrect="off" spellCheck={false} aria-invalid={!!problem} aria-describedby="dc-code-help" />
+          <input autoFocus={codes.length > 0} value={code} onChange={(event) => setCode(event.target.value)} onBlur={() => setCode(normalized)} placeholder="TIKTOK10" maxLength={30} autoCapitalize="characters" autoCorrect="off" spellCheck={false} aria-invalid={!!problem} aria-describedby="dc-code-help" />
           <small id="dc-code-help" className={`sl-hint${problem ? " is-error" : ""}`}>{problem ?? "Short and easy to say. Shoppers can type it in any case."}</small>
         </label>
         <div className="sl-field">
@@ -155,6 +163,31 @@ export function DiscountCodes({ codes, shops, thankYouCodeId }: { codes: Discoun
       </div>
       {error && <p className="form-error" role="alert">{error}</p>}
       <button type="button" className="button primary" onClick={create} disabled={!normalized || !!problem || !!valueProblem || pending === "create"}><Plus size={16} />{pending === "create" ? "Creating…" : normalized ? `Create ${normalized}` : "Create code"}</button>
+    </section>}
+
+    <section className="workspace-panel">
+      <div className="panel-heading"><h2>Your codes <span className="count">{codes.length}</span></h2>{codes.length > 0 && !adding && <button type="button" className="button secondary small" onClick={() => setAdding(true)}><Plus size={15} aria-hidden />New code</button>}</div>
+      {codes.length ? <RecordList rows={codes} facts={facts} states={CODE_STATES} always={["Live", "Paused", "Stopped", "Expired"]} stores={shops} initial={view} noun={{ one: "code", many: "codes" }} searchLabel="Search by code or note">
+        {(rows) => <div className="table-scroll"><table className="sl-table rl-table">
+          <thead><tr><th>Code</th><th>Status</th><th>Discount</th><th>End date</th><th className="is-number">Paid orders</th><th className="is-number">Revenue after refunds</th><th><span className="sl-sr">Actions</span></th></tr></thead>
+          <tbody>{rows.map((entry) => <tr key={entry.id} className={entry.usable ? "" : "is-off"}>
+            <td>
+              <button type="button" className="sl-copy" onClick={() => copy(entry)} title="Copy code"><span><b>{entry.code}</b></span><Copy size={14} aria-hidden /></button>
+              {(entry.label || !entry.livemode) && <small>{[entry.label, entry.livemode ? null : "Test mode"].filter(Boolean).join(" · ")}</small>}
+            </td>
+            <td className="is-state"><StateChip state={entry.state} /></td>
+            <td className="is-wide" data-label="Discount"><strong>{describe(entry)}</strong><small>{where(entry)}</small></td>
+            <td className="is-wide" data-label="End date">{ends(entry)}</td>
+            <td className="is-number" data-label="Paid orders"><strong>{entry.stats.orders.toLocaleString("en-US")}{entry.max_redemptions ? ` of ${entry.max_redemptions.toLocaleString("en-US")}` : ""}</strong>{entry.stats.discounted > 0 && entry.stats.currency && <small>{formatMoney(entry.stats.discounted, entry.stats.currency)} given</small>}</td>
+            <td className="is-number" data-label="Revenue"><strong>{entry.stats.orders && entry.stats.currency ? formatMoney(entry.stats.revenue, entry.stats.currency) : "—"}</strong></td>
+            <td className="sl-actions">
+              {entry.sale_id ? <Link className="button secondary small" href={`/admin/discounts/sale/${entry.sale_id}`}>Open its sale</Link>
+                : !finished(entry) && <button type="button" className="button secondary small" onClick={() => toggle(entry)} disabled={pending === entry.id}>{entry.active ? "Pause" : "Turn on"}</button>}
+            </td>
+          </tr>)}</tbody>
+        </table></div>}
+      </RecordList>
+        : <div className="empty-state"><TicketPercent size={28} /><h3>Your first code starts here.</h3><p>Pair a code with a short link in each video to see what really sells.</p></div>}
     </section>
 
     {codes.length > 0 && <section className="workspace-panel form-panel sl-create" aria-labelledby="dc-ty-title">
@@ -168,28 +201,6 @@ export function DiscountCodes({ codes, shops, thankYouCodeId }: { codes: Discoun
         <small className="sl-hint">A limited code works well here, such as 15% off with 100 uses, so it stays a thank-you rather than a standing discount.</small>
       </div></div>
     </section>}
-
-    <section className="workspace-panel">
-      <div className="panel-heading"><h2>Your codes <span className="count">{codes.length}</span></h2><span className="muted">Paid orders that used each code</span></div>
-      {codes.length ? <div className="table-scroll"><table className="sl-table">
-        <thead><tr><th>Code</th><th>Discount</th><th>Orders</th><th>Sales</th><th><span className="sl-sr">Actions</span></th></tr></thead>
-        <tbody>{codes.map((entry) => <tr key={entry.id} className={entry.usable ? "" : "is-off"}>
-          <td>
-            <button type="button" className="sl-copy" onClick={() => copy(entry)} title="Copy code"><span><b>{entry.code}</b></span><Copy size={14} aria-hidden /></button>
-            <span className={`sale-state code-state is-${entry.state.toLowerCase().replace(" ", "-")}`}>{entry.state}</span>
-            {(entry.label || !entry.livemode) && <small>{[entry.label, entry.livemode ? null : "Test mode"].filter(Boolean).join(" · ")}</small>}
-          </td>
-          <td><strong>{describe(entry)}</strong><small>{where(entry)} · {limits(entry)}</small></td>
-          <td><strong>{entry.stats.orders}</strong><small>{entry.stats.discounted && entry.stats.currency ? `${formatMoney(entry.stats.discounted, entry.stats.currency)} given` : "None yet"}</small></td>
-          <td><strong>{entry.stats.orders && entry.stats.currency ? formatMoney(entry.stats.revenue, entry.stats.currency) : "—"}</strong><small>After refunds</small></td>
-          <td className="sl-actions">
-            {entry.sale_id ? <Link className="button secondary small" href={`/admin/discounts/sale/${entry.sale_id}`}>Open its sale</Link>
-              : !finished(entry) && <button type="button" className="button secondary small" onClick={() => toggle(entry)} disabled={pending === entry.id}>{entry.active ? "Pause" : "Turn on"}</button>}
-          </td>
-        </tr>)}</tbody>
-      </table></div>
-        : <div className="empty-state"><TicketPercent size={28} /><h3>Your first code starts here.</h3><p>Pair a code with a short link in each video to see what really sells.</p></div>}
-    </section>
 
     <div className="workspace-note"><Check size={16} /> Every code is checked again when someone pays, so a paused, ended or used-up code is refused. Codes for every store live in the Stripe account taking payments; if you switch accounts, create those again.</div>
   </>;

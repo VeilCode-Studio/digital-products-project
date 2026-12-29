@@ -1,3 +1,4 @@
+import { readAll } from "./read-all";
 import "server-only";
 import { Resend } from "resend";
 import { getStore } from "./catalog";
@@ -148,9 +149,8 @@ You're getting this because you asked to hear from ${storeName} about new produc
 }
 
 export async function listCampaigns(storeId: string): Promise<EmailCampaign[]> {
-  const { data, error } = await getSupabase().from("email_campaigns").select("*").eq("store_id", storeId).order("created_at", { ascending: false }).limit(100);
-  if (error) throw new HttpError(503, "Email campaigns are temporarily unavailable.");
-  return (data ?? []) as EmailCampaign[];
+  return readAll<EmailCampaign>((from, to) => getSupabase().from("email_campaigns").select("*").eq("store_id", storeId).order("created_at", { ascending: false }).order("id").range(from, to),
+    () => new HttpError(503, "Email campaigns are temporarily unavailable."));
 }
 
 /** Reads every row of a query, a thousand at a time. */

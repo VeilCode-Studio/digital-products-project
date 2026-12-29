@@ -4,10 +4,19 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, Gift, Mail } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { RecordList, StateChip } from "@/components/record-list";
+import { SUBSCRIBER_STATES, type RecordFacts, type RecordView, type SortLabels } from "@/lib/record-list";
 import { brandName, type Brand, type Segment } from "@/lib/audience-lists";
 
 type ProductChoice = { id: string; name: string; hasFile: boolean; live: boolean };
-type Row = { id: string; email: string; marketing: boolean; unsubscribed: boolean; joined: string; downloads: number; lists?: Segment | null };
+type Row = { id: string; email: string; marketing: boolean; unsubscribed: boolean; joined: string; downloads: number; lists?: Segment | null; storefront?: string | null };
+
+const stateOf = (row: Row) => row.unsubscribed ? "Unsubscribed" : row.marketing ? "Opted in" : "Not opted in";
+const facts = (row: Row): RecordFacts => ({
+  state: stateOf(row), name: row.email, text: [row.lists?.digital && "digital", row.lists?.physical && "physical", row.lists?.buyer && "buyer"].map((word) => word || null),
+  storefrontId: row.lists?.brands ?? (row.storefront ? [row.storefront] : []), createdAt: row.joined, endsAt: null, orders: row.downloads, revenue: 0, currency: null,
+});
+const SORT_LABELS: SortLabels = { newest: "Newest first", oldest: "Oldest first", name: "Email A to Z", orders: "Most downloads" };
 
 /** The email lists someone is on (lib/audience-lists.ts); campaigns choose from these. */
 function Lists({ segment, brands }: { segment: Segment | null | undefined; brands: Brand[] }) {
@@ -25,7 +34,7 @@ const NONE = "none";
 const day = (value: string) => new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(new Date(value));
 
 /** The Subscribers page (/admin/subscribers): pick the free download, then watch the list grow. */
-export function SubscribersView({ giftProductId, products, subscribers, summary, brands = [] }: { giftProductId: string | null; products: ProductChoice[]; subscribers: Row[]; summary: Summary; brands?: Brand[] }) {
+export function SubscribersView({ giftProductId, products, subscribers, summary, brands = [], view }: { giftProductId: string | null; products: ProductChoice[]; subscribers: Row[]; summary: Summary; brands?: Brand[]; view: RecordView }) {
   const router = useRouter();
   const [gift, setGift] = useState(giftProductId ?? NONE);
   const [pending, setPending] = useState(false);
@@ -67,17 +76,19 @@ export function SubscribersView({ giftProductId, products, subscribers, summary,
     </div>
 
     <section className="workspace-panel">
-      <div className="panel-heading"><h2>Latest sign-ups <span className="count">{summary.total}</span></h2><span className="muted">{summary.total > subscribers.length ? `Newest ${subscribers.length}; export for everyone` : "Newest first"}</span></div>
-      {subscribers.length ? <div className="table-scroll"><table className="sl-table">
-        <thead><tr><th>Email</th><th>Marketing emails</th><th>Lists</th><th>Downloads</th><th>Joined</th></tr></thead>
-        <tbody>{subscribers.map((entry) => <tr key={entry.id} className={entry.unsubscribed ? "is-off" : ""}>
-          <td><strong>{entry.email}</strong></td>
-          <td><strong>{entry.marketing ? "Yes" : "No"}</strong><small>{entry.unsubscribed ? "Unsubscribed" : entry.marketing ? "Ticked the box" : "Download only"}</small></td>
-          <td><Lists segment={entry.marketing && !entry.unsubscribed ? entry.lists : null} brands={brands} /></td>
-          <td><strong>{entry.downloads}</strong></td>
-          <td><small>{day(entry.joined)}</small></td>
-        </tr>)}</tbody>
-      </table></div>
+      <div className="panel-heading"><h2>Your subscribers <span className="count">{summary.total.toLocaleString("en-US")}</span></h2></div>
+      {subscribers.length ? <RecordList rows={subscribers} facts={facts} states={SUBSCRIBER_STATES} always={SUBSCRIBER_STATES} stores={brands} initial={view} noun={{ one: "person", many: "people" }} searchLabel="Search by email or list" sorts={SORT_LABELS} privateSearch>
+        {(rows) => <div className="table-scroll"><table className="sl-table rl-table is-stacked">
+          <thead><tr><th>Email</th><th>Marketing emails</th><th>Lists</th><th className="is-number">Downloads</th><th>Joined</th></tr></thead>
+          <tbody>{rows.map((entry) => <tr key={entry.id} className={entry.unsubscribed ? "is-off" : ""}>
+            <td><strong>{entry.email}</strong></td>
+            <td className="is-state"><StateChip state={stateOf(entry)} /></td>
+            <td className="is-wide" data-label="Lists"><Lists segment={entry.marketing && !entry.unsubscribed ? entry.lists : null} brands={brands} /></td>
+            <td className="is-number" data-label="Downloads"><strong>{entry.downloads.toLocaleString("en-US")}</strong></td>
+            <td data-label="Joined">{day(entry.joined)}</td>
+          </tr>)}</tbody>
+        </table></div>}
+      </RecordList>
         : <div className="empty-state">{gift === NONE ? <Gift size={28} /> : <Mail size={28} />}<h3>{gift === NONE ? "Pick a free download to start your list." : "Your first subscriber is on the way."}</h3><p>{gift === NONE ? "The sign-up form appears on your site once a free download is chosen." : "The form is live on your homepage and product pages. Mention it in your videos."}</p></div>}
     </section>
 

@@ -9,6 +9,7 @@ import { offerLabel, type CodeScope } from "./code-scope";
 import { saleState, type Sale } from "./sales-shared";
 import { parseScope } from "./code-targets";
 import { closeCheckouts } from "./bag-codes";
+import { readAll, readAllIn } from "./read-all";
 
 // Discount codes. One that works on everything is typed at Stripe Checkout (allow_promotion_codes is on). One
 // limited to a storefront, a collection or products is typed in the bag and checked by PodStore instead
@@ -61,28 +62,21 @@ export function describeDiscount(code: Pick<DiscountCode, "percent_off" | "amoun
 }
 
 export async function listDiscountCodes(storeId = STORE_ID): Promise<DiscountCodeRow[]> {
-  const db = getSupabase();
-  const { data, error } = await db.from("discount_codes").select("*").eq("store_id", storeId).order("created_at", { ascending: false });
-  if (error) throw new HttpError(503, "Discount codes are temporarily unavailable.");
-  const codes = (data ?? []) as DiscountCode[];
-  const stats = new Map<string, CodeStats>();
-  if (codes.length) {
-    const { data: orders, error: orderError } = await db.from("orders").select("discount_code, amount_total, discount_amount, currency, refunded_amount")
-      .eq("store_id", storeId).in("discount_code", codes.map((code) => code.code));
-    if (orderError) throw new HttpError(503, "Discount codes are temporarily unavailable.");
-    for (const order of (orders ?? []) as { discount_code: string; amount_total: number | null; discount_amount: number | null; currency: string | null; refunded_amount: number | null }[]) {
-      const entry = stats.get(order.discount_code) ?? { orders: 0, revenue: 0, discounted: 0, currency: order.currency };
-      entry.orders += 1;
-      entry.revenue += Math.max(0, (order.amount_total ?? 0) - (order.refunded_amount ?? 0));
-      entry.discounted += order.discount_amount ?? 0;
-      stats.set(order.discount_code, entry);
-    }
-  }
-  const saleIds = codes.flatMap((code) => code.sale_id ?? []), sales = new Map<string, Sale>();
-  if (saleIds.length) {
-    const { data: rows, error: saleError } = await db.from("sales").select("*").eq("store_id", storeId).in("id", saleIds);
-    if (saleError) throw new HttpError(503, "Discount codes are temporarily unavailable.");
-    for (const sale of (rows ?? []) as Sale[]) sales.set(sale.id, sale);
+  const db = getSupabase(), failed = () => new HttpError(503, "Discount codes are temporarily unavailable.");
+  const codes = await readAll<DiscountCode>((from, to) => db.from("discount_codes").select("*").eq("store_id", storeId).order("created_at", { ascending: false }).order("id").range(from, to), failed);
+  type Paid = { discount_code: string; amount_total: number | null; discount_amount: number | null; currency: string | null; refunded_amount: number | null };
+  const [orders, linked] = await Promise.all([
+    readAllIn<Paid>(codes.map((code) => code.code), (part, from, to) => db.from("orders").select("discount_code, amount_total, discount_amount, currency, refunded_amount")
+      .eq("store_id", storeId).in("discount_code", part).order("id").range(from, to), failed),
+    readAllIn<Sale>(codes.flatMap((code) => code.sale_id ?? []), (part, from, to) => db.from("sales").select("*").eq("store_id", storeId).in("id", part).order("id").range(from, to), failed),
+  ]);
+  const stats = new Map<string, CodeStats>(), sales = new Map(linked.map((sale) => [sale.id, sale]));
+  for (const order of orders) {
+    const entry = stats.get(order.discount_code) ?? { orders: 0, revenue: 0, discounted: 0, currency: order.currency };
+    entry.orders += 1;
+    entry.revenue += Math.max(0, (order.amount_total ?? 0) - (order.refunded_amount ?? 0));
+    entry.discounted += order.discount_amount ?? 0;
+    stats.set(order.discount_code, entry);
   }
   return codes.map((code) => {
     const entry = stats.get(code.code) ?? { orders: 0, revenue: 0, discounted: 0, currency: null };

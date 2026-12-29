@@ -1,3 +1,4 @@
+import { readAll } from "./read-all";
 import "server-only";
 import { senderName } from "./physical-email";
 import { randomBytes } from "node:crypto";
@@ -244,9 +245,8 @@ export async function unsubscribe(token: unknown) {
 export type SubscriberSummary = { total: number; consented: number; unsubscribed: number; last7: number };
 
 export async function listSubscribers(storeId = STORE_ID): Promise<{ subscribers: Subscriber[]; summary: SubscriberSummary }> {
-  const { data, error } = await getSupabase().from("subscribers").select("*").eq("store_id", storeId).order("created_at", { ascending: false }).limit(5000);
-  if (error) throw new HttpError(503, "Subscribers are temporarily unavailable.");
-  const subscribers = (data ?? []) as Subscriber[];
+  const subscribers = await readAll<Subscriber>((from, to) => getSupabase().from("subscribers").select("*").eq("store_id", storeId).order("created_at", { ascending: false }).order("id").range(from, to),
+    () => new HttpError(503, "Subscribers are temporarily unavailable."));
   const week = Date.now() - 7 * 86400_000;
   return {
     subscribers,

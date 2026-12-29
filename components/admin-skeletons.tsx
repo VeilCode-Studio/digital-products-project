@@ -318,7 +318,9 @@ export function SkDiscounts() {
     <SkHeading eyebrow="A REASON TO BUY TODAY" title="Sales and codes" text="Set a sale up once and it starts and stops everywhere together. Or make a code on its own for a video." actions={1} />
     <Tabs names={["Sales", "Discount codes"]} />
     <Panel title="Your sales">
-      <Table columns={[["Sale", "name"], ["Offer", "text"], ["Views", "short"], ["Sign-ups", "short"], ["Orders", "short"], ["Revenue", "short"], ["", "button"]]} />
+      <ListTools />
+      <Table columns={[["Sale", "name"], ["Status", "pill"], ["Offer", "name"], ["Dates", "text"], ["Views", "short"], ["Orders", "short"], ["Revenue", "short"], ["", "button"]]} />
+      <div className="sk-pages"><Bone w={130} h={12} /></div>
     </Panel>
   </Busy>;
 }
@@ -334,12 +336,20 @@ export function SkSale() {
   </Busy>;
 }
 
+/** Status filters, search and sort above a long list (components/record-list.tsx). */
+function ListTools() {
+  return <>
+      <div className="sk-tools">{[62, 92, 90, 90].map((width, index) => <Bone key={index} w={width} h={34} r={99} />)}</div>
+      <div className="sk-tools"><Bone h={40} r={10} className="sk-grow" /><Bone w={170} h={40} r={10} /><Bone w={150} h={40} r={10} /></div>
+  </>;
+}
+
 export function SkCampaigns() {
   return <Busy label="Loading email campaigns">
     <SkHeading eyebrow="SELL TO PEOPLE WHO ASKED" title="Email campaigns" text="Write one email and send it to everyone on your list who said yes to hearing from you." />
     <Bone h={46} r={12} className="sk-after" />
     <CreateForm title="New email" labels={["Send to", "Subject", "Message", "Button label", "Button link"]} wide={["Send to", "Subject", "Message"]} />
-    <Panel title="Your emails"><Table columns={[["Subject", "name"], ["To", "text"], ["Status", "pill"], ["Reached", "text"], ["", "buttons"]]} rows={3} /></Panel>
+    <Panel title="Your emails"><ListTools /><Table columns={[["Email", "name"], ["Status", "pill"], ["To", "text"], ["Reached", "text"], ["", "buttons"]]} rows={3} /></Panel>
   </Busy>;
 }
 
@@ -348,7 +358,7 @@ export function SkSubscribers() {
     <SkHeading eyebrow="PEOPLE WHO ASKED TO HEAR FROM YOU" title="Subscribers" text="Visitors swap their email for a free download. Those who tick the box can hear about launches and offers." />
     <section className="workspace-panel sk-panel sk-pad"><h2 className="sk-title">Free download</h2><Bone h={42} r={10} /><Bone w="60%" h={11} className="sk-gap-lg" /></section>
     <Stats labels={["Subscribers", "Open to offers", "Opt-in rate", "Unsubscribed"]} />
-    <Panel title="Latest sign-ups"><Table columns={[["Email", "text"], ["Marketing emails", "pill"], ["Lists", "pill"], ["Downloads", "short"], ["Joined", "text"]]} rows={5} /></Panel>
+    <Panel title="Your subscribers"><ListTools /><Table columns={[["Email", "text"], ["Marketing emails", "pill"], ["Lists", "pill"], ["Downloads", "short"], ["Joined", "text"]]} rows={10} /><div className="sk-pages"><Bone w={130} h={12} /></div></Panel>
   </Busy>;
 }
 

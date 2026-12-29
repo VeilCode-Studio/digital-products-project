@@ -15,6 +15,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { RecordList, StateChip } from "@/components/record-list";
+import { CAMPAIGN_STATES, type RecordFacts, type RecordView, type SortLabels } from "@/lib/record-list";
 import type { EmailCampaign } from "@/lib/database.types";
 import {
   AUDIENCE_LISTS, LIST_LABELS, STANDALONE, audienceCount, brandCount, describeAudience, listCount, overlapCount,
@@ -60,6 +62,13 @@ const audienceOf = (d: { lists: AudienceList[]; buyersOnly: boolean; brands: str
 const SHOWCASE_MAX = 3;
 const STATUS_LABELS: Record<string, string> = { draft: "Draft", sending: "Partly sent", sent: "Sent" };
 
+const stateOf = (c: EmailCampaign) => STATUS_LABELS[c.status] ?? c.status;
+const facts = (c: EmailCampaign): RecordFacts => ({
+  state: stateOf(c), name: c.subject, text: [c.body], storefrontId: c.audience?.brands?.length ? c.audience.brands : null,
+  createdAt: c.created_at, endsAt: null, orders: c.sent_count, revenue: 0, currency: null,
+});
+const SORT_LABELS: SortLabels = { newest: "Newest first", oldest: "Oldest first", orders: "Most people reached", name: "Subject A to Z" };
+
 /** How far a campaign got: who it reached out of everyone it was meant for, as a bar. */
 function Reached({ campaign: c }: { campaign: EmailCampaign }) {
   if (c.status === "draft") return <span className="campaign-reach is-empty">Not sent yet</span>;
@@ -74,7 +83,9 @@ function Reached({ campaign: c }: { campaign: EmailCampaign }) {
 }
 
 /** The Email campaigns page (/admin/campaigns): write an email, check it in your inbox, send it to your list. */
-export function CampaignsView({ campaigns, audience: summary, ownerEmail, products = [], sending = { live: false, ready: [] }, initialProduct, editId }: {
+export function CampaignsView({ campaigns, audience: summary, ownerEmail, products = [], sending = { live: false, ready: [] }, initialProduct, editId, view }: {
+  /** What the list of emails starts with, from the address. */
+  view: RecordView;
   campaigns: EmailCampaign[]; audience: AudienceSummary; ownerEmail: string | null;
   /** Live products the owner can showcase in an email. */
   products?: PickableProduct[];
@@ -277,23 +288,25 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
     </section>
 
     <section className="workspace-panel">
-      <div className="panel-heading"><h2>Your emails <span className="count">{campaigns.length}</span></h2><span className="muted">Newest first</span></div>
-      {campaigns.length ? <div className="table-scroll"><table className="sl-table">
-        <thead><tr><th>Subject</th><th>To</th><th>Status</th><th>Reached</th><th><span className="sl-sr">Actions</span></th></tr></thead>
-        <tbody>{campaigns.map((c) => <tr key={c.id}>
-          <td><strong>{c.subject}</strong><small>Created {when(c.created_at)}{c.sale_id && <> · <Link href={`/admin/discounts/sale/${c.sale_id}`}>Part of a sale</Link></>}</small></td>
-          <td><span className="campaign-to">{describeAudience(c.audience ?? null, summary.brands)}</span>{c.status === "draft" && <small>{people(audienceCount(summary, c.audience ?? null))} now</small>}</td>
-          <td><span className={`campaign-status ${c.status}`}>{STATUS_LABELS[c.status] ?? c.status}</span>{c.status !== "draft" && c.sent_at && <small>{when(c.sent_at)}</small>}</td>
-          <td><Reached campaign={c} /></td>
-          <td className="sl-actions">
-            {c.status === "draft" && <>
-              <button type="button" className="button secondary small action-edit" onClick={() => edit(c)}><Pencil size={14} aria-hidden="true" />Edit</button>
-              <button type="button" className="button secondary small action-delete" disabled={!!pending} onClick={() => setConfirm({ kind: "delete", campaign: c })}><Trash2 size={14} aria-hidden="true" />Delete</button>
-            </>}
-            {c.status === "sending" && <button type="button" className="button primary small" disabled={!!pending} onClick={() => send(c)}>{pending === `send-${c.id}` ? "Sending…" : "Continue sending"}</button>}
-          </td>
-        </tr>)}</tbody>
-      </table></div>
+      <div className="panel-heading"><h2>Your emails <span className="count">{campaigns.length}</span></h2></div>
+      {campaigns.length ? <RecordList rows={campaigns} facts={facts} states={CAMPAIGN_STATES} always={CAMPAIGN_STATES} stores={summary.brands} initial={view} noun={{ one: "email", many: "emails" }} searchLabel="Search by subject or words in the email" sorts={SORT_LABELS}>
+        {(rows) => <div className="table-scroll"><table className="sl-table rl-table is-roomy is-stacked">
+          <thead><tr><th>Email</th><th>Status</th><th>To</th><th>Reached</th><th><span className="sl-sr">Actions</span></th></tr></thead>
+          <tbody>{rows.map((c) => <tr key={c.id}>
+            <td><strong>{c.subject}</strong><p className="rl-snippet">{c.body.replace(/\s+/g, " ").slice(0, 200)}</p><small>Created {when(c.created_at)}{c.sale_id && <> · <Link href={`/admin/discounts/sale/${c.sale_id}`}>Part of a sale</Link></>}</small></td>
+            <td className="is-state"><StateChip state={stateOf(c)} />{c.status !== "draft" && c.sent_at && <small>{when(c.sent_at)}</small>}</td>
+            <td className="is-wide" data-label="To"><span className="campaign-to">{describeAudience(c.audience ?? null, summary.brands)}</span>{c.status === "draft" && <small>{people(audienceCount(summary, c.audience ?? null))} now</small>}</td>
+            <td className="is-wide" data-label="Reached"><Reached campaign={c} /></td>
+            <td className="sl-actions">
+              {c.status === "draft" && <>
+                <button type="button" className="button secondary small action-edit" onClick={() => edit(c)}><Pencil size={14} aria-hidden="true" />Edit</button>
+                <button type="button" className="button secondary small action-delete" disabled={!!pending} onClick={() => setConfirm({ kind: "delete", campaign: c })}><Trash2 size={14} aria-hidden="true" />Delete</button>
+              </>}
+              {c.status === "sending" && <button type="button" className="button primary small" disabled={!!pending} onClick={() => send(c)}>{pending === `send-${c.id}` ? "Sending…" : "Continue sending"}</button>}
+            </td>
+          </tr>)}</tbody>
+        </table></div>}
+      </RecordList>
         : <div className="empty-state"><Mail size={28} /><h3>Your first email starts here.</h3><p>Tell your subscribers about a launch, a restock or a sale.</p></div>}
     </section>
 

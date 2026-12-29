@@ -1,0 +1,90 @@
+/* Long lists with filters and pages (components/record-list.tsx). Sized by the list's own width, not the window's. */
+.admin-shell .rl { container: record-list / inline-size; }
+.admin-shell .rl-states { display: flex; flex-wrap: wrap; gap: 6px; padding: 16px 24px 0; }
+.admin-shell .rl-states button { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 12px; border: 1px solid var(--ad-edge); border-radius: 99px; background: #fff; color: var(--ad-soft); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; transition: border-color .2s ease, background .2s ease, color .2s ease; }
+.admin-shell .rl-states button span { color: #6b7488; font-weight: 600; }
+.admin-shell .rl-states button:hover { border-color: rgba(43, 89, 255, .35); color: var(--ad-text); }
+.admin-shell .rl-states button[aria-pressed="true"] { border-color: var(--ad-cobalt); background: var(--ad-wash); color: var(--ad-cobalt); }
+.admin-shell .rl-states button[aria-pressed="true"] span { color: inherit; }
+.admin-shell .rl-tools { display: flex; flex-wrap: wrap; gap: 10px; padding: 12px 24px 16px; border-bottom: 1px solid var(--ad-edge); }
+.admin-shell .rl-search { display: flex; flex: 1 1 260px; align-items: center; gap: 9px; min-width: 0; height: 40px; padding: 0 6px 0 12px; border: 1px solid #d5dbe7; border-radius: 10px; background: #fff; color: var(--ad-soft); }
+.admin-shell .rl-search:focus-within { border-color: var(--ad-cobalt); box-shadow: 0 0 0 3px #2b59ff12; }
+.admin-shell .rl-search svg { flex: none; }
+.admin-shell .rl-search input { flex: 1; min-width: 0; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; color: var(--ad-text); font-size: 13.5px; }
+.admin-shell .rl-search input::-webkit-search-cancel-button { display: none; }
+.admin-shell .rl-search button { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: var(--ad-soft); cursor: pointer; }
+.admin-shell .rl-search button:hover { background: var(--ad-wash); color: var(--ad-text); }
+.admin-shell .rl-select { flex: 0 1 auto; width: auto; min-width: 150px; max-width: 240px; height: 40px; padding: 0 12px; border: 1px solid #d5dbe7; border-radius: 10px; background: #fff; color: var(--ad-text); font-size: 13px; }
+.admin-shell .rl-states button:focus-visible, .admin-shell .rl-pages button:focus-visible, .admin-shell .rl-search button:focus-visible { outline: 2px solid var(--ad-cobalt); outline-offset: 2px; }
+
+/* The coloured status label, on every list and on a sale's own page. */
+.admin-shell .sale-state { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; background: #f1f3f7; color: #4b5466; font-size: 11.5px; font-weight: 620; white-space: nowrap; }
+.admin-shell .sale-state.is-running { background: #e5f6ec; color: #14653a; }
+.admin-shell .sale-state.is-scheduled { background: #e9effe; color: #1f45c9; }
+.admin-shell .sale-state.is-live, .admin-shell .sale-state.is-sent, .admin-shell .sale-state.is-opted-in { background: #e5f6ec; color: #14653a; }
+.admin-shell .sale-state.is-not-started { background: #e9effe; color: #1f45c9; }
+.admin-shell .sale-state.is-expired { background: #fdecec; color: #a12622; }
+.admin-shell .sale-state.is-partly-sent { background: #fff5e6; color: #8a5300; }
+
+.admin-shell .rl-table th, .admin-shell .rl-table td { padding-inline: 12px; }
+.admin-shell .rl-table th:first-child, .admin-shell .rl-table td:first-child { padding-left: 24px; }
+.admin-shell .rl-table th:last-child, .admin-shell .rl-table td:last-child { padding-right: 24px; }
+.admin-shell .rl-table td > strong { font-size: 13.5px; font-weight: 620; }
+.admin-shell .rl-table td > small { max-width: 34ch; line-height: 1.5; }
+.admin-shell .rl-table td:first-child { overflow-wrap: anywhere; }
+.admin-shell .rl-table th.is-number, .admin-shell .rl-table td.is-number { text-align: right; white-space: nowrap; }
+.admin-shell .rl-table .is-number + :not(.is-number):not(.sl-actions) { padding-left: 32px; }
+.admin-shell .rl-table tbody tr { transition: background .15s ease; }
+.admin-shell .rl-table tbody tr:hover { background: #fafbfe; }
+.admin-shell .rl-table .rl-name { color: var(--ad-text); font-size: 13.5px; font-weight: 640; text-decoration: none; }
+.admin-shell .rl-table .rl-name:hover { color: var(--ad-cobalt); }
+
+/* Room to breathe, for rows with more to read in them. */
+.admin-shell .rl-table.is-roomy th { padding-block: 14px; }
+.admin-shell .rl-table.is-roomy td { padding-block: 28px; }
+.admin-shell .rl-table.is-roomy th, .admin-shell .rl-table.is-roomy td { padding-inline: 18px; }
+.admin-shell .rl-table.is-roomy th:first-child, .admin-shell .rl-table.is-roomy td:first-child { padding-left: 24px; }
+.admin-shell .rl-table.is-roomy th:last-child, .admin-shell .rl-table.is-roomy td:last-child { padding-right: 24px; }
+.admin-shell .rl-table.is-roomy td > strong { font-size: 15px; line-height: 1.4; }
+.admin-shell .rl-table.is-roomy td > small { margin-top: 7px; font-size: 12.5px; }
+.admin-shell .rl-table .rl-snippet { display: -webkit-box; max-width: 46ch; margin: 6px 0 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; color: var(--ad-soft); font-size: 13px; line-height: 1.55; }
+
+.admin-shell .rl-pages { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 24px; border-top: 1px solid var(--ad-edge); color: var(--ad-soft); font-size: 12.5px; }
+.admin-shell .rl-pages > span { margin-right: auto; }
+.admin-shell .rl-pages .rl-select { min-width: 128px; height: 36px; }
+.admin-shell .rl-pages nav { display: flex; align-items: center; gap: 4px; }
+.admin-shell .rl-pages nav button { display: grid; place-items: center; min-width: 36px; height: 36px; padding: 0 6px; border: 1px solid var(--ad-edge); border-radius: 9px; background: #fff; color: var(--ad-text); font: inherit; font-weight: 600; cursor: pointer; }
+.admin-shell .rl-pages nav button:hover:enabled { border-color: rgba(43, 89, 255, .35); }
+.admin-shell .rl-pages nav button[aria-current] { border-color: var(--ad-cobalt); background: var(--ad-cobalt); color: #fff; }
+.admin-shell .rl-pages nav button:disabled { opacity: .45; cursor: default; }
+.admin-shell .rl-none .button { margin-top: 14px; }
+
+@container record-list (max-width: 899px) {
+  .admin-shell .rl-table, .admin-shell .rl-table tbody { display: block; }
+  .admin-shell .rl-table thead { display: none; }
+  .admin-shell .rl-table tbody tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 16px; padding: 18px 24px; border-bottom: 1px solid var(--ad-edge); }
+  .admin-shell .rl-table tbody tr:last-child { border-bottom: 0; }
+  .admin-shell .rl .rl-table tbody td:is(td, .is-number) { min-width: 0; padding: 0; border: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  .admin-shell .rl .rl-table.is-roomy tbody tr { gap: 20px 16px; padding-block: 26px; }
+  .admin-shell .rl-table td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 3px; color: var(--ad-soft); font-size: 11px; font-weight: 600; }
+  .admin-shell .rl-table td:first-child { grid-column: 1 / 4; }
+  .admin-shell .rl-table td.is-state { justify-self: end; }
+  .admin-shell .rl-table td.is-wide { grid-column: span 2; }
+  .admin-shell .rl-table td.sl-actions { grid-column: 1 / -1; }
+  .admin-shell .rl-table td.sl-actions:empty { display: none; }
+}
+@container record-list (max-width: 559px) {
+  .admin-shell .rl-states { padding-inline: 16px; }
+  .admin-shell .rl-tools { padding-inline: 16px; }
+  .admin-shell .rl-search { flex-basis: 100%; }
+  .admin-shell .rl-tools .rl-select { flex: 1 1 0; min-width: 0; max-width: none; }
+  .admin-shell .rl-table tbody tr { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 16px; }
+  .admin-shell .rl-table td:first-child { grid-column: 1; }
+  .admin-shell .rl-table td.is-wide { grid-column: 1 / -1; }
+  /* Long emails and subjects get the whole width, with the status beneath. */
+  .admin-shell .rl-table.is-stacked td:first-child, .admin-shell .rl-table.is-stacked td.is-state { grid-column: 1 / -1; justify-self: start; }
+  .admin-shell .rl .rl-table td.sl-actions:not(:empty) { display: flex; gap: 10px; }
+  .admin-shell .rl .rl-table .sl-actions .button { flex: 1; justify-content: center; margin: 0; }
+  .admin-shell .rl-pages { padding-inline: 16px; }
+  .admin-shell .rl-pages nav { flex: 1 1 100%; justify-content: center; }
+}

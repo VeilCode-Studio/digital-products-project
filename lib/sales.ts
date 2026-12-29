@@ -1,5 +1,6 @@
 import "server-only";
 import { getSupabase } from "./supabase";
+import { readAll, readAllIn } from "./read-all";
 import { HttpError } from "./http";
 import { listProducts } from "./catalog";
 import { listStorefronts, publishedSite } from "./storefronts";
@@ -95,24 +96,22 @@ function typedTexts(raw: unknown): Partial<SaleTexts> {
 
 export type SaleRow = Sale & { state: SaleState; storefront: string; what: string; offer: string; results: SaleResults; emailStatus: EmailCampaign["status"] | null; linkUrl: string | null };
 
-export async function listSales(storeId: string): Promise<SaleRow[]> {
-  const { data, error } = await table().select("*").eq("store_id", storeId).order("created_at", { ascending: false }).limit(100);
-  if (error) throw new HttpError(503, DOWN);
-  const sales = (data ?? []) as Sale[];
+/** Every sale, newest first, or just the one given. */
+export async function listSales(storeId: string, only?: string): Promise<SaleRow[]> {
+  const failed = () => new HttpError(503, DOWN);
+  const sales = await readAll<Sale>((from, to) => { const mine = table().select("*").eq("store_id", storeId); return (only ? mine.eq("id", only) : mine).order("created_at", { ascending: false }).order("id").range(from, to); }, failed);
   if (!sales.length) return [];
   const db = getSupabase(), ids = sales.map((sale) => sale.id);
   const [fronts, products, popups, emails, links, addresses] = await Promise.all([
     listStorefronts(storeId), listProducts(false, undefined, storeId),
-    db.from("popup_campaigns").select("*").eq("store_id", storeId).in("sale_id", ids),
-    db.from("email_campaigns").select("*").eq("store_id", storeId).in("sale_id", ids),
-    db.from("short_links").select("*").eq("store_id", storeId).in("sale_id", ids),
+    readAllIn<PopupCampaign>(ids, (part, from, to) => db.from("popup_campaigns").select("*").eq("store_id", storeId).in("sale_id", part).order("id").range(from, to), failed),
+    readAllIn<EmailCampaign>(ids, (part, from, to) => db.from("email_campaigns").select("*").eq("store_id", storeId).in("sale_id", part).order("id").range(from, to), failed),
+    readAllIn<ShortLink>(ids, (part, from, to) => db.from("short_links").select("*").eq("store_id", storeId).in("sale_id", part).order("id").range(from, to), failed),
     linkAddresses(storeId),
   ]);
-  if (popups.error || emails.error || links.error) throw new HttpError(503, DOWN);
+  const popupOf = new Map(popups.map((row) => [row.sale_id, row])), emailOf = new Map(emails.map((row) => [row.sale_id, row])), linkOf = new Map(links.map((row) => [row.id, row]));
   const parts = new Map(sales.map((sale) => [sale.id, {
-    popup: ((popups.data ?? []) as PopupCampaign[]).find((row) => row.sale_id === sale.id) ?? null,
-    email: ((emails.data ?? []) as EmailCampaign[]).find((row) => row.sale_id === sale.id) ?? null,
-    link: ((links.data ?? []) as ShortLink[]).find((row) => row.id === sale.link_id) ?? null,
+    popup: popupOf.get(sale.id) ?? null, email: emailOf.get(sale.id) ?? null, link: (sale.link_id && linkOf.get(sale.link_id)) || null,
   }]));
   const results = await saleResults(sales, parts, storeId);
   return sales.map((sale) => {
@@ -134,14 +133,12 @@ async function saleResults(sales: Sale[], parts: Map<string, Parts>, storeId: st
   let coded: Paid[] = [];
   const linked = new Map<string, string[]>(), bySession = new Map<string, Paid>();
   if (started.length) {
-    const { data, error } = await db.from("orders").select(columns).eq("store_id", storeId).in("discount_code", started.map((sale) => sale.code)).limit(20_000);
-    if (error) throw new HttpError(503, DOWN);
-    coded = (data ?? []) as Paid[];
+    const failed = () => new HttpError(503, DOWN);
+    coded = await readAllIn<Paid>(started.map((sale) => sale.code), (part, from, to) => db.from("orders").select(columns).eq("store_id", storeId).in("discount_code", part).order("id").range(from, to), failed);
     const slugs = started.flatMap((sale) => parts.get(sale.id)?.link?.slug ?? []);
     if (slugs.length) {
-      const { data: visits, error: failed } = await db.from("checkouts").select("link_slug, stripe_session_id").eq("store_id", storeId).in("link_slug", slugs).not("stripe_session_id", "is", null).limit(20_000);
-      if (failed) throw new HttpError(503, DOWN);
-      for (const row of (visits ?? []) as { link_slug: string; stripe_session_id: string }[]) linked.set(row.link_slug, [...(linked.get(row.link_slug) ?? []), row.stripe_session_id]);
+      const visits = await readAllIn<{ link_slug: string; stripe_session_id: string }>(slugs, (part, from, to) => db.from("checkouts").select("link_slug, stripe_session_id").eq("store_id", storeId).in("link_slug", part).not("stripe_session_id", "is", null).order("id").range(from, to), failed);
+      for (const row of visits) linked.set(row.link_slug, [...(linked.get(row.link_slug) ?? []), row.stripe_session_id]);
       const sessions = [...linked.values()].flat();
       for (let start = 0; start < sessions.length; start += 200) {
         const { data: orders, error: unread } = await db.from("orders").select(columns).eq("store_id", storeId).in("stripe_session_id", sessions.slice(start, start + 200));
@@ -183,7 +180,7 @@ export type SaleDetail = SaleRow & {
 };
 export async function getSale(id: unknown, storeId: string): Promise<SaleDetail> {
   const sale = await ownSale(id, storeId);
-  const row = (await listSales(storeId)).find((entry) => entry.id === sale.id);
+  const row = (await listSales(storeId, sale.id))[0];
   if (!row) throw new HttpError(404, "That sale no longer exists.");
   const [parts, fronts, products] = await Promise.all([partsOf(sale), listStorefronts(storeId), listProducts(false, undefined, storeId)]);
   const front = fronts.find((entry) => entry.id === sale.storefront_id);
