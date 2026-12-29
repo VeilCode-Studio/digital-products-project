@@ -14,6 +14,10 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "A page for each order in Fulfilment", area: "Sell", added: "2026-12-29", href: "/admin/fulfillment",
+    summary: "Open an order from the queue to see what was bought, where it goes and the delivery estimate the customer was given. CJ's shipping methods, prices, your wallet balance and any shortfall load by themselves, and you get a warning if a method would arrive later than promised. Record an order placed elsewhere, add tracking, send a delay notice or cancel and refund from the same page." },
+  { name: "Every code works in the bag", area: "Sell", added: "2026-12-29", href: "/admin/discounts?tab=codes",
+    summary: "A code for all your stores can now be typed in the bag as well as on the payment page, and a paused, expired or used-up code says so. Orders placed from the bag now record the code used, so use limits and sales figures count them." },
   { name: "Filters and pages for long lists", area: "Grow", added: "2026-12-29", href: "/admin/discounts",
     summary: "Sales, discount codes, subscribers and email campaigns now have status filters, search, a storefront filter, sorting and pages of 10, 25 or 50. Find expired, stopped or paused codes, everyone who unsubscribed, or your unsent drafts. The subscribers page now lists everyone. On a phone each row becomes a card." },
   { name: "Affiliate links to a collection", area: "Grow", added: "2026-12-29", href: "/admin/affiliates",

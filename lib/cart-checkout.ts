@@ -78,7 +78,7 @@ export async function startCartCheckout(
   customerEmail?: string | null,
   /** Where the shopper said it's going (lib/shipping-countries.ts); the United States when unsaid. */
   rawCountry?: unknown,
-  /** A code from the bag's own box (lib/bag-codes.ts). Codes for everything are typed on Stripe's page instead. */
+  /** A code from the bag's own box (lib/bag-codes.ts). A code for everything also works on Stripe's own page. */
   rawCode?: unknown,
 ) {
   const { requireFeature } = await import("./platform-features");
@@ -347,7 +347,9 @@ export async function startCartCheckout(
       physical.processingDays = { min: processingMin, max: processingMax };
       snapshot.physical = physical;
     }
-    if (code) snapshot.discount = { code: code.code, amount: priceCode(code, site, snapshot.lines, snapshot.currency), endsAt: code.endsAt };
+    if (code) snapshot.discount = { code: code.code, amount: priceCode(code, site, snapshot.lines, snapshot.currency), endsAt: code.endsAt,
+      // Only while the store still takes payments with the Stripe account the code was made in.
+      ...(code.promotion && code.promotion.accountId === context.accountId && code.promotion.livemode === context.livemode ? { promotionId: code.promotion.id } : {}) };
     if (
       !Number.isSafeInteger(amount) ||
       amount < 50 ||
@@ -399,8 +401,10 @@ export async function startCartCheckout(
     // Sales tax and VAT on top of prices, when the owner collects it (lib/tax.ts).
     tax = await checkoutTax(context),
     taxed = tax ? TAX_EXCLUSIVE : {};
-  // The discount is worked out above and given to Stripe as a coupon for this one checkout, named after the code.
-  const coupon = s.discount
+  // A code for everything goes in as itself, so Stripe counts the use. Any other is worked out above and given to
+  // Stripe as a coupon for this one checkout, named after the code.
+  const promotionId = s.discount?.promotionId;
+  const coupon = s.discount && !promotionId
     ? await stripe.coupons.create(
         { duration: "once", name: s.discount.code, amount_off: s.discount.amount, currency: s.currency, max_redemptions: 1, metadata: { app: "veilcode-cart", store_id: storeId, checkout_id: checkout.id } },
         { ...options, idempotencyKey: `cart-code-${checkout.id}` },
@@ -451,8 +455,8 @@ export async function startCartCheckout(
             ],
           }
         : {}),
-      ...(coupon
-        ? { discounts: [{ coupon: coupon.id }], expires_at: checkoutCloses(checkout.created_at, s.discount!.endsAt) }
+      ...(s.discount
+        ? { discounts: [promotionId ? { promotion_code: promotionId } : { coupon: coupon!.id }], expires_at: checkoutCloses(checkout.created_at, s.discount.endsAt) }
         : { allow_promotion_codes: true }),
       ...(tax ? { automatic_tax: { enabled: true } } : {}),
       ...(customerEmail ? { customer_email: customerEmail } : {}),
@@ -471,7 +475,11 @@ export async function startCartCheckout(
       allowed_payment_method_types: ["card"],
     },
     { ...options, idempotencyKey: `cart-${checkout.id}` },
-  );
+  ).catch((cause) => {
+    // Stripe has its own say on its codes: the last use may have just gone in another checkout.
+    if (promotionId && (cause as { type?: string }).type === "StripeInvalidRequestError") throw new HttpError(409, `${s.discount!.code} can't be used any more. Take it out of your bag to check out.`);
+    throw cause;
+  });
   if (!session.url)
     throw new HttpError(503, "Secure checkout could not be opened.");
   await bindCheckoutSession(checkout.id, session.id, storeId);

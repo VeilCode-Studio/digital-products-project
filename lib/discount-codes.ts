@@ -186,6 +186,7 @@ export async function setDiscountCodeActive(body: CreateInput, storeId = STORE_I
   const { data, error } = await getSupabase().from("discount_codes").update({ active, updated_at: new Date().toISOString() })
     .eq("id", code.id).eq("store_id", storeId).select("*").single();
   if (error || !data) throw new HttpError(500, "Could not save the change.");
+  if (!active) await closeCheckouts(storeId, code.code);
   return data as DiscountCode;
 }
 
@@ -196,12 +197,13 @@ export async function discountFromSession(session: Pick<Stripe.Checkout.Session,
   const promotionId = typeof promotion === "string" ? promotion : promotion?.id ?? null;
   if (!amount && !promotionId) return { discountCode: null, discountAmount: null };
   // A code PodStore checked in the bag: named on the checkout it was used for (lib/cart-checkout.ts).
-  let code: string | null = promotionId ? null : session.metadata?.discount_code || null;
+  const typed = session.metadata?.discount_code || null;
+  let code: string | null = promotionId ? null : typed;
   if (promotionId) {
     let query = getSupabase().from("discount_codes").select("code").eq("store_id", storeId).eq("stripe_promotion_code_id", promotionId);
     query = accountId ? query.eq("stripe_account_id", accountId) : query.is("stripe_account_id", null);
     const { data } = await query.maybeSingle();
-    code = (data as { code: string } | null)?.code ?? (typeof promotion === "object" && promotion ? promotion.code : null);
+    code = (data as { code: string } | null)?.code ?? (typeof promotion === "object" && promotion ? promotion.code : typed);
   }
   return { discountCode: code, discountAmount: amount || null };
 }

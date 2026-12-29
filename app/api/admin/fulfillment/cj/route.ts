@@ -3,6 +3,8 @@ import { STORE_ID } from "@/lib/store-config";
 import { sameOrigin, apiError, HttpError, jsonObject } from "@/lib/http";
 import { placeCjOrder, planCjOrder, syncCjOrders } from "@/lib/cj-orders";
 import { connectCjUpdates } from "@/lib/cj-webhooks";
+import { readCjBalance } from "@/lib/cj-connections";
+import { getDeployment } from "@/lib/env";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -13,7 +15,7 @@ const orderId = (value: unknown) => {
   return value;
 };
 
-/** Ordering from CJ: plan (prices, stock, shipping; places nothing), place, and sync tracking. */
+/** Ordering from CJ: plan (prices, stock, shipping; places nothing), balance, place, and sync tracking. */
 export async function POST(req: Request) {
   try {
     sameOrigin(req);
@@ -22,6 +24,8 @@ export async function POST(req: Request) {
     let result: unknown;
     switch (body.action) {
       case "plan": result = { plan: await planCjOrder(orderId(body.orderId), storeId) }; break;
+      // Test environments place unpaid sandbox orders, so no wallet is involved.
+      case "balance": result = { balance: getDeployment().production ? await readCjBalance(storeId) : null }; break;
       case "place": {
         const placed = await placeCjOrder(orderId(body.orderId), body.logisticName, storeId);
         result = { ok: true, cjOrderId: placed.cjOrderId, cost: placed.cost, sandbox: placed.sandbox, message: placed.message };

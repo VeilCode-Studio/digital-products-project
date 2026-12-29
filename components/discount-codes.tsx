@@ -152,7 +152,7 @@ export function DiscountCodes({ codes, shops, thankYouCodeId, view }: { codes: D
             <SelectTrigger aria-labelledby="dc-where-label" className="sl-trigger"><SelectValue /></SelectTrigger>
             <SelectContent className="sl-choices">{places.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}</SelectContent>
           </Select>
-          <small className="sl-hint">{scope === "all" ? "Typed on the payment page." : "Typed in that storefront's bag. Your other stores refuse it."}</small>
+          <small className="sl-hint">{scope === "all" ? "Typed in the bag or on the payment page, in any of your stores." : "Typed in that storefront's bag. Your other stores refuse it."}</small>
         </div>}
         <label className="sl-field">
           <span className="sl-label">Total uses <span className="optional">optional</span></span>

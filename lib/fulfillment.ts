@@ -82,6 +82,15 @@ export async function listPhysicalOrders(status: FulfillmentStatus, storeId = ST
   return (data ?? []) as Order[];
 }
 
+const ORDER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** One physical order of this workspace, or null: another merchant's order is as unknown as a made-up one. */
+export async function findPhysicalOrder(id: string, storeId = STORE_ID) {
+  if (!ORDER_ID.test(id)) return null;
+  const { data, error } = await getSupabase().from("orders").select("*").eq("store_id", storeId).eq("kind", "physical").eq("id", id).maybeSingle();
+  if (error) throw new Error("Could not load the order");
+  return data as Order | null;
+}
+
 /** Printful orders waiting on the owner (held for approval, or refused), whatever their Fulfilment tab. */
 export async function printfulAttention(storeId = STORE_ID) {
   const { data, error } = await getSupabase().from("orders").select("id,stripe_session_id,fulfillment_status,printful_status")

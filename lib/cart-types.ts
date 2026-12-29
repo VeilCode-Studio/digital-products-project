@@ -14,7 +14,7 @@ export type CartSnapshot = {
   shippingAmount: number;
   physical: PhysicalSnapshot | null;
   /** Taken off the goods by a code PodStore checked (lib/bag-codes.ts), in minor units. */
-  discount?: { code: string; amount: number; endsAt: string | null };
+  discount?: { code: string; amount: number; endsAt: string | null; /** Its Stripe promotion code, for a code that works everywhere. */ promotionId?: string };
   lines: {
     productId: string;
     variantId: string | null;

@@ -225,16 +225,29 @@ export function SkOrders() {
 
 export function SkFulfilment() {
   return <Busy label="Loading fulfilment">
-    <SkHeading eyebrow="FROM SUPPLIER TO DOORSTEP" title="Fulfilment" text="Every physical order in one queue: order from CJ or your supplier, follow Printful, add tracking, and we’ll keep the customer updated." />
-    <Tabs names={["Needs ordering", "Ordered", "Shipped", "Delivered", "Cancelled"]} />
-    {times(2).map((index) => <Panel key={index} className="sk-pad">
-      <div className="sk-between"><div><Bone w={180} h={17} /><Bone w={250} h={11} className="sk-gap" /></div><div className="sk-end"><Bone w={130} h={24} r={99} /><Bone w={64} h={15} className="sk-gap" /></div></div>
-      <div className="sk-thirds">
-        <div><h3>Items</h3><div className="sk-item"><Bone w={56} h={56} r={10} /><div><Bone w={150} h={13} /><Bone w={100} h={10} className="sk-gap" /></div></div></div>
-        <div><h3>Ship to</h3><Lines widths={["80%", "64%", "72%", "40%"]} /></div>
-        <div><h3>Next step</h3><Bone h={42} r={10} className="sk-gap-lg" /><Bone w={150} h={42} r={11} className="sk-gap-lg" /></div>
+    <SkHeading eyebrow="FROM SUPPLIER TO DOORSTEP" title="Fulfilment" text="Every physical order in one queue. Open an order to buy it from CJ or your supplier, follow Printful and add tracking. We’ll keep the customer updated." />
+    <div className="fulfil-tabs">{["Needs ordering", "Ordered", "Shipped", "Delivered", "Cancelled"].map((name, index) => <a key={name} className={index ? undefined : "active"}>{name}<span>–</span></a>)}</div>
+    <Panel>{times(4).map((row) => <div key={row} className="sk-queue">
+      <Bone w={56} h={56} r={9} /><div className="sk-grow"><Bone w={`${70 - (row % 3) * 9}%`} h={14} /><Bone w="44%" h={11} className="sk-gap" /><Bone w="38%" h={11} className="sk-gap" /></div>
+      <div className="sk-wide-only"><Bone w={120} h={13} /><Bone w={90} h={11} className="sk-gap" /></div><Bone w={128} h={24} r={99} className="sk-wide-only" /><Bone w={56} h={15} />
+    </div>)}</Panel>
+  </Busy>;
+}
+
+/** An order's own page: what was bought, how it ships, and what the supplier charges. */
+export function SkFulfilOrder() {
+  return <Busy label="Loading order">
+    <div className="sk-crumbs"><span>Fulfilment</span><span>/</span><span>Order details</span></div>
+    <div className="sk-item sk-wrap"><h1 className="sk-order-title">Fulfil order</h1><Bone w={160} h={32} r={12} /><Bone w={170} h={32} r={12} /></div>
+    <Bone w="min(420px, 90%)" h={12} className="sk-gap-lg" />
+    <div className="sk-order">
+      <div>
+        <Panel className="sk-pad"><div className="sk-between"><div className="sk-item"><Bone w={94} h={94} r={12} /><div><Bone w={190} h={16} /><Bone w={110} h={11} className="sk-gap" /><Bone w={170} h={11} className="sk-gap" /></div></div><div><h3>Ship to</h3><Bone w={120} h={14} className="sk-gap" /><Bone w={140} h={11} className="sk-gap" /><Bone w={150} h={38} r={10} className="sk-gap" /></div></div><Bone w="60%" h={14} className="sk-gap-lg" /></Panel>
+        <Panel className="sk-pad"><div className="sk-between"><h2 className="sk-title">Shipping method</h2><Bone w={150} h={38} r={10} /></div>{times(4).map((row) => <div key={row} className="sk-between sk-gap-lg"><Bone w="40%" h={14} /><Bone w="16%" h={14} /><Bone w={64} h={14} /></div>)}</Panel>
+        <Panel className="sk-pad"><Bone w={220} h={16} /><Bone w="70%" h={11} className="sk-gap" /></Panel>
       </div>
-    </Panel>)}
+      <Panel className="sk-pad"><h2 className="sk-title">CJ order estimate</h2>{times(4).map((row) => <div key={row} className="sk-between sk-gap-lg"><Bone w="45%" h={14} /><Bone w={70} h={14} /></div>)}<Bone h={46} r={11} className="sk-gap-lg" /><Bone h={46} r={11} className="sk-gap-lg" /><Bone h={46} r={11} className="sk-gap-lg" /></Panel>
+    </div>
   </Busy>;
 }
 
@@ -584,6 +597,7 @@ const NESTED: [string, () => React.ReactNode][] = [
   ["/admin/site/", SkStudio],
   ["/admin/discounts/sale/", SkSale],
   ["/admin/customers/", SkCustomer],
+  ["/admin/fulfillment/", SkFulfilOrder],
 ];
 
 export function SkPage({ path }: { path: string }) {

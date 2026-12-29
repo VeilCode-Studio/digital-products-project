@@ -95,3 +95,14 @@
   .sk-halves, .sk-thirds, .sk-fields { grid-template-columns: minmax(0, 1fr); }
   .sk-data th, .sk-data td { padding-inline: 12px; }
 }
+
+/* Fulfilment: the queue and an order's own page */
+.sk-queue { display: flex; align-items: center; gap: 16px; padding: 16px 24px; border-top: 1px solid var(--ad-edge); }
+.sk-queue:first-child { border-top: 0; }
+.sk-crumbs { display: flex; gap: 10px; margin-bottom: 14px; color: #525a6b; font-size: 14px; }
+.sk-order-title { margin: 0 8px 0 0; font-size: clamp(28px, 2.7vw, 36px); font-weight: 700; letter-spacing: -.035em; line-height: 1.2; }
+.sk-order { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 34.5%); align-items: start; gap: 24px; margin-top: 24px; }
+.sk-order > div { display: grid; gap: 18px; min-width: 0; }
+.sk-order .sk-panel { margin: 0; }
+@media (max-width: 1240px) { .sk-order { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .sk-queue .sk-wide-only { display: none; } }

@@ -55,10 +55,10 @@ describe("workspace search", () => {
     expect(by("storefronts")[0]).toMatchObject({ title: "Launchpad Studio", href: "/admin/site/3aacc3d6-21c6-4223-b0ff-f87918085caf" });
   });
 
-  it("sends a physical order to its card in Fulfilment", async () => {
+  it("sends a physical order to its own page in Fulfilment", async () => {
     const order = seedPhysicalOrder({ email: "lamp.buyer@example.com", fulfillment_status: "shipped" });
     const hit = (await searchWorkspace(STORE_ID, "lamp.buyer")).find((h) => h.group === "orders")!;
-    expect(hit.href).toBe(`/admin/fulfillment?status=shipped#order-${order.id}`);
+    expect(hit.href).toBe(`/admin/fulfillment/${order.id}`);
   });
 
   it("never returns another workspace's records", async () => {

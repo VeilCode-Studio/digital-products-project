@@ -13,15 +13,20 @@ import type { StoreSite } from "./store-site";
 import type { CartSelection } from "./cart-types";
 import type { CatalogProduct, ProductVariant } from "./catalog.types";
 
-// Codes limited to a storefront, a collection or products. Stripe can't check those (it limits a code to 100
-// saved products, and bags are priced on the spot), so shoppers enter them in the bag: PodStore checks the code
-// here, and again when the checkout is opened, and hands Stripe the amount already worked out. They have no
-// Stripe promotion code, so typing one on Stripe's own page is refused. Codes for everything stay in Stripe's box.
+// Codes typed in the bag. PodStore checks a code here, and again when the checkout is opened. One limited to a
+// storefront, a collection or products is something Stripe can't check (it limits a code to 100 saved products,
+// and bags are priced on the spot), so Stripe gets the amount already worked out; it has no Stripe promotion code,
+// and typing it on Stripe's own page is refused. A code for everything has one: checkout applies that, so Stripe
+// counts its uses whether it was typed in the bag or on Stripe's page.
 
 /** A code that works in this storefront right now. */
-export type BagCode = Offer & Scoped & { code: string; endsAt: string | null };
+export type BagCode = Offer & Scoped & {
+  code: string; endsAt: string | null;
+  /** Its Stripe promotion code, for one that works on everything, and the Stripe account that holds it. */
+  promotion: { id: string; accountId: string | null; livemode: boolean } | null;
+};
 type Line = { productId: string; unitAmount: number; quantity: number };
-const NOT_FOUND = "We don't recognize that code. Gift cards and other codes go in on the payment page.";
+const NOT_FOUND = "We don't recognize that code. Check the spelling. Gift cards go in on the payment page.";
 
 /** The code's rules. A sale's code follows its sale, whatever its own row says. */
 async function readCode(storeId: string, code: string): Promise<{ row: DiscountCode; sale: Sale | null } | null> {
@@ -49,18 +54,19 @@ export async function bagCode(storeId: string, site: StoreSite, raw: unknown, no
   const found = await readCode(storeId, code);
   if (!found) throw new HttpError(409, NOT_FOUND);
   const { row, sale } = found;
-  if (row.scope === "all") throw new HttpError(409, `${code} goes in on the payment page. Check out, then choose "Add promotion code" there.`);
-  const rules = sale ?? row;
-  if (!site.id || rules.storefront_id !== site.id) throw new HttpError(409, `${code} doesn't work in this store.`);
+  const rules = sale ?? row, everywhere = (rules.scope ?? "all") === "all";
+  if (!everywhere && (!site.id || rules.storefront_id !== site.id)) throw new HttpError(409, `${code} doesn't work in this store.`);
   const state = sale ? saleState(sale, now) : null;
   // A draft's code isn't out yet, so it is as unknown as any other word.
   if (state === "Draft" || state === "Scheduled" || (!sale && row.starts_at && Date.parse(row.starts_at) > now)) throw new HttpError(409, NOT_FOUND);
-  if (sale ? state !== "Running" : !row.active || (row.expires_at && Date.parse(row.expires_at) <= now)) throw new HttpError(409, `${code} has ended.`);
+  if (sale ? state !== "Running" : row.expires_at && Date.parse(row.expires_at) <= now) throw new HttpError(409, `${code} has ended.`);
   if (!sale && row.max_redemptions !== null && (await timesUsed(storeId, code)) >= row.max_redemptions) throw new HttpError(409, `${code} has been used up.`);
+  if (!sale && !row.active) throw new HttpError(409, `${code} isn't available right now.`);
   return {
     code, percent_off: rules.percent_off, amount_off: rules.amount_off, currency: rules.currency,
-    scope: rules.scope, storefront_id: rules.storefront_id, collection_id: rules.collection_id, product_ids: rules.product_ids ?? [],
+    scope: everywhere ? "all" : rules.scope, storefront_id: rules.storefront_id, collection_id: rules.collection_id, product_ids: rules.product_ids ?? [],
     endsAt: sale ? sale.ends_at : row.expires_at,
+    promotion: everywhere && row.stripe_promotion_code_id ? { id: row.stripe_promotion_code_id, accountId: row.stripe_account_id ?? null, livemode: !!row.livemode } : null,
   };
 }
 
@@ -119,11 +125,11 @@ export async function quoteBagCode(storeId: unknown, storefrontId: unknown, raw:
   return { code: code.code, label: offerLabel(code), amount: priceCode(code, site, lines, currency), endsAt: code.endsAt };
 }
 
-/** Whether this storefront has a code of its own to enter, which is when the bag shows the box. */
+/** Whether a code works in this storefront right now, its own or one for every store, which is when the bag shows the box. */
 export async function hasBagCodes(storeId: string, storefrontId: string, now = Date.now()) {
-  const { data } = await getSupabase().from("discount_codes").select("id, active, starts_at, expires_at").eq("store_id", storeId).eq("storefront_id", storefrontId).eq("active", true);
-  return ((data ?? []) as Pick<DiscountCode, "active" | "starts_at" | "expires_at">[]).some((row) =>
-    row.active && (!row.starts_at || Date.parse(row.starts_at) <= now) && (!row.expires_at || Date.parse(row.expires_at) > now));
+  const { data } = await getSupabase().from("discount_codes").select("id, active, scope, storefront_id, starts_at, expires_at").eq("store_id", storeId).eq("active", true);
+  return ((data ?? []) as Pick<DiscountCode, "active" | "scope" | "storefront_id" | "starts_at" | "expires_at">[]).some((row) =>
+    row.active && ((row.scope ?? "all") === "all" || row.storefront_id === storefrontId) && (!row.starts_at || Date.parse(row.starts_at) <= now) && (!row.expires_at || Date.parse(row.expires_at) > now));
 }
 
 const MINUTE = 60_000;

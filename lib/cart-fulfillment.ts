@@ -16,6 +16,7 @@ import {
   releaseDelivery,
   type Order,
 } from "./orders";
+import { discountFromSession } from "./discount-codes";
 import { issueToken } from "./tokens";
 import { buyerLocation, taxColumns } from "./tax";
 import { senderName } from "./physical-email";
@@ -250,6 +251,8 @@ export async function fulfillCart(
     country: a?.country ?? null,
     phone: session.customer_details.phone ?? null,
   };
+  // The code counts as used, and its sale gets the credit, only because the order says so.
+  const used = await discountFromSession(session, storeId, connection?.external_account_id ?? null);
   const token = issueToken();
   const primary = cart.lines.find((l) => l.productId === checkout.product_id)!;
   const saved = await getSupabase()
@@ -271,6 +274,7 @@ export async function fulfillCart(
       token_expires_at: cart.physical ? null : token.expiresAt,
       max_downloads: 5,
       email_status: "pending",
+      ...(used.discountCode ? { discount_code: used.discountCode } : {}),
       ...(discount ? { discount_amount: discount } : {}),
       ...(cart.physical
         ? {

@@ -1,32 +1,36 @@
 "use client";
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
-import { Ban, Check, Clock, Copy, PackageCheck, Send, ShoppingCart, Truck } from "lucide-react";
+import { Ban, Check, Copy, Send, ShoppingCart, Truck } from "lucide-react";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import type { FulfillmentStatus } from "@/lib/database.types";
+
+/** Copies text and says how it went, in words as well as an icon, then clears itself. */
+export function useCopy() {
+  const [state, setState] = useState<"copied" | "failed" | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  return {
+    state, text: state === "copied" ? "Copied" : state === "failed" ? "Couldn't copy. Select the text instead." : "",
+    copy: async (value: string) => {
+      clearTimeout(timer.current);
+      try { await navigator.clipboard.writeText(value); setState("copied"); } catch { setState("failed"); }
+      timer.current = setTimeout(() => setState(null), 2000);
+    },
+  };
+}
 
 /** Click to copy one value, for pasting into a supplier's checkout form. */
 export function CopyField({ label, value }: { label: string; value: string }) {
-  const [copied, setCopied] = useState(false);
-  return <button type="button" className="copy-field" onClick={async () => {
-    try { await navigator.clipboard.writeText(value); setCopied(true); setTimeout(() => setCopied(false), 1400); } catch { /* clipboard blocked: the text stays selectable */ }
-  }} aria-label={`Copy ${label}`}><span className="copy-field-label">{label}</span><span className="copy-field-value">{value}</span>{copied ? <Check size={14} /> : <Copy size={14} />}</button>;
+  const { state, text, copy } = useCopy();
+  return <><button type="button" className="copy-field" onClick={() => void copy(value)} aria-label={`Copy ${label}`}><span className="copy-field-label">{label}</span><span className="copy-field-value">{state === "failed" ? text : value}</span>{state === "copied" ? <Check size={14} /> : <Copy size={14} />}</button><span className="sr-only" role="status">{text}</span></>;
 }
 
-type Props = {
-  orderId: string; orderRef: string; customer: string; status: FulfillmentStatus; supplierRef: string | null;
-  tracking: { number: string | null; carrier: string | null; url: string | null; emailed: boolean };
-  /** The ship-by date the customer was last given, the original promise, and notices sent so far. */
-  delay: { shipBy: string; originalShipBy: string; notices: number };
-  /** The amount a refund would return, formatted. */
-  total: string | null;
-};
+export type Delay = { shipBy: string; originalShipBy: string; notices: number };
+export type Tracking = { number: string | null; carrier: string | null; url: string | null; emailed: boolean };
 
 const addDays = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
 /** Emails the customer a new ship-by date with a link to cancel for a full refund. */
-function DelayNoticeForm({ delay, pending, onSend }: { delay: Props["delay"]; pending: boolean; onSend: (fields: { shipBy: string; reason: string }) => void }) {
+export function DelayNoticeForm({ delay, pending, onSend }: { delay: Delay; pending: boolean; onSend: (fields: { shipBy: string; reason: string }) => void }) {
   const today = new Date().toISOString().slice(0, 10);
   const earliest = addDays(delay.shipBy > today ? delay.shipBy : today, 1);
   const [shipBy, setShipBy] = useState(addDays(earliest, 6));
@@ -45,7 +49,7 @@ function DelayNoticeForm({ delay, pending, onSend }: { delay: Props["delay"]; pe
 }
 
 /** Confirms a cancellation; stays open while it saves so the owner sees it finish. */
-function CancelOrderDialog({ open, onOpenChange, orderRef, customer, total, pending, onConfirm, returnFocus }: {
+export function CancelOrderDialog({ open, onOpenChange, orderRef, customer, total, pending, onConfirm, returnFocus }: {
   open: boolean; onOpenChange: (open: boolean) => void; orderRef: string; customer: string; total: string | null;
   pending: boolean; onConfirm: (refund: boolean) => void; returnFocus: React.RefObject<HTMLButtonElement | null>;
 }) {
@@ -69,97 +73,35 @@ function CancelOrderDialog({ open, onOpenChange, orderRef, customer, total, pend
   </AlertDialog>;
 }
 
-export function FulfillmentActions({ orderId, orderRef, customer, status, supplierRef, tracking, delay, total }: Props) {
-  const router = useRouter();
-  const [pending, setPending] = useState<string | null>(null);
-  const [message, setMessage] = useState<{ text: string; failed: boolean } | null>(null);
-  const [showTracking, setShowTracking] = useState(status === "ordered");
-  const [confirmCancel, setConfirmCancel] = useState(false);
-  const cancelButton = useRef<HTMLButtonElement>(null);
+/** Records an order placed with a supplier by hand: its number and what it cost. */
+export function SupplierOrderForm({ pending, onSave }: { pending: boolean; onSave: (fields: Record<string, unknown>) => void }) {
+  return <form className="fulfil-form" onSubmit={(event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    onSave({ supplierRef: form.get("supplierRef"), supplierCost: form.get("supplierCost") });
+  }}>
+    <div className="fulfil-fields">
+      <label>Supplier order number <span className="optional">Optional</span><input name="supplierRef" maxLength={200} autoComplete="off" placeholder="e.g. AliExpress order 8123…" /></label>
+      <label>What you paid the supplier <span className="optional">Optional, incl. their shipping</span><input name="supplierCost" type="number" inputMode="decimal" min={0} step="0.01" placeholder="e.g. 14.80" /></label>
+    </div>
+    <button className="button primary small" disabled={pending}><ShoppingCart size={14} />{pending ? "Saving…" : "Mark as ordered"}</button>
+  </form>;
+}
 
-  async function send(action: string, fields: Record<string, unknown> = {}, success = "Saved.") {
-    setPending(action); setMessage(null);
-    try {
-      const response = await fetch("/api/admin/fulfillment", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ orderId, expected: status, action, ...fields }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "That didn't save. Please try again.");
-      setMessage({ text: success, failed: false });
-      router.refresh();
-    } catch (error) {
-      setMessage({ text: (error as Error).message, failed: true });
-      // A 502 means the change saved but the email failed: show the new status anyway.
-      router.refresh();
-    } finally { setPending(null); }
-  }
-
-  const trackingForm = (
-    <form className="fulfil-form" onSubmit={(event) => {
-      event.preventDefault();
-      const form = new FormData(event.currentTarget);
-      send("shipped", {
-        carrier: form.get("carrier"), trackingNumber: form.get("trackingNumber"), trackingUrl: form.get("trackingUrl"), notify: form.get("notify") === "on",
-      }, form.get("notify") === "on" ? "Marked as shipped. The customer has their tracking link." : "Tracking saved.");
-    }}>
-      <div className="fulfil-fields">
-        <label>Tracking number<input name="trackingNumber" defaultValue={tracking.number ?? ""} required maxLength={100} autoComplete="off" /></label>
-        <label>Carrier <span className="optional">Optional</span><input name="carrier" defaultValue={tracking.carrier ?? ""} maxLength={60} placeholder="e.g. USPS, Cainiao, YunExpress" /></label>
-      </div>
-      <label>Tracking link <span className="optional">Optional</span><input name="trackingUrl" type="url" defaultValue={tracking.url ?? ""} maxLength={2000} placeholder="https://" /></label>
-      <span className="field-help">No link? We&apos;ll send a 17TRACK link, which follows most AliExpress shipments.</span>
-      <label className="fulfil-check"><input type="checkbox" name="notify" defaultChecked /> Email the customer their tracking link</label>
-      <button className="button primary small" disabled={!!pending}><Truck size={14} />{pending === "shipped" ? "Saving…" : status === "shipped" ? "Update tracking" : "Mark as shipped"}</button>
-    </form>
-  );
-
-  const cancel = <>
-    <button type="button" ref={cancelButton} className="button secondary small fulfil-cancel" disabled={!!pending} onClick={() => setConfirmCancel(true)}><Ban size={14} />Cancel order</button>
-    <CancelOrderDialog open={confirmCancel} onOpenChange={setConfirmCancel} orderRef={orderRef} customer={customer} total={total}
-      pending={pending === "cancelled"} returnFocus={cancelButton}
-      onConfirm={async (refund) => { await send("cancelled", { refund }, refund ? "Cancelled and refunded. The customer has been emailed." : "Order cancelled. Remember to refund it in Stripe."); setConfirmCancel(false); }} />
-  </>;
-  const delayNotice = <details className="fulfil-details">
-    <summary><Clock size={13} aria-hidden /> {delay.notices ? "Send another delay notice" : "Running late? Email a delay notice"}</summary>
-    <DelayNoticeForm delay={delay} pending={pending === "delay_notice"} onSend={(fields) => send("delay_notice", fields, "Delay notice sent. The customer has a new date and a link to cancel.")} />
-  </details>;
-
-  return <div className="fulfil-actions">
-    {status === "needs_ordering" && <>
-      <form className="fulfil-form" onSubmit={(event) => {
-        event.preventDefault();
-        const form = new FormData(event.currentTarget);
-        send("ordered", { supplierRef: form.get("supplierRef"), supplierCost: form.get("supplierCost") }, "Marked as ordered.");
-      }}>
-        <label>Supplier order number <span className="optional">Optional</span><input name="supplierRef" maxLength={200} autoComplete="off" placeholder="e.g. AliExpress order 8123…" /></label>
-        <label>What you paid the supplier <span className="optional">Optional, incl. their shipping</span><input name="supplierCost" type="number" inputMode="decimal" min={0} step="0.01" placeholder="e.g. 14.80" /></label>
-        <button className="button primary small" disabled={!!pending}><ShoppingCart size={14} />{pending === "ordered" ? "Saving…" : "Mark as ordered"}</button>
-      </form>
-      <div className="fulfil-row">
-        <button type="button" className="text-button" onClick={() => setShowTracking((open) => !open)}>{showTracking ? "Hide tracking" : "Already have tracking? Add it now"}</button>
-        {cancel}
-      </div>
-      {showTracking && trackingForm}
-      {delayNotice}
-    </>}
-    {status === "ordered" && <>
-      {supplierRef && <p className="muted">Supplier order: {supplierRef}</p>}
-      {trackingForm}
-      <div className="fulfil-row">{cancel}</div>
-      {delayNotice}
-    </>}
-    {status === "shipped" && <>
-      <div className="fulfil-row">
-        <button type="button" className="button primary small" disabled={!!pending} onClick={() => send("delivered", {}, "Marked as delivered.")}><PackageCheck size={14} />{pending === "delivered" ? "Saving…" : "Mark as delivered"}</button>
-        <button type="button" className="button secondary small" disabled={!!pending} onClick={() => send("resend_tracking", {}, "Tracking email sent again.")}><Send size={14} />{pending === "resend_tracking" ? "Sending…" : "Resend tracking email"}</button>
-      </div>
-      <details className="fulfil-details"><summary>Update tracking</summary>{trackingForm}</details>
-    </>}
-    {status === "delivered" && tracking.number && <div className="fulfil-row">
-      <button type="button" className="button secondary small" disabled={!!pending} onClick={() => send("resend_tracking", {}, "Tracking email sent again.")}><Send size={14} />{pending === "resend_tracking" ? "Sending…" : "Resend tracking email"}</button>
-    </div>}
-
-    {message && <p role="status" className={message.failed ? "form-error" : "save-success"}>{!message.failed && <Check size={15} />}{message.text}</p>}
-  </div>;
+/** Adds or changes tracking. Adding it marks the order as shipped. */
+export function TrackingForm({ tracking, shipped, pending, onSave }: { tracking: Tracking; shipped: boolean; pending: boolean; onSave: (fields: Record<string, unknown>, notify: boolean) => void }) {
+  return <form className="fulfil-form" onSubmit={(event) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget), notify = form.get("notify") === "on";
+    onSave({ carrier: form.get("carrier"), trackingNumber: form.get("trackingNumber"), trackingUrl: form.get("trackingUrl"), notify }, notify);
+  }}>
+    <div className="fulfil-fields">
+      <label>Tracking number<input name="trackingNumber" defaultValue={tracking.number ?? ""} required maxLength={100} autoComplete="off" /></label>
+      <label>Carrier <span className="optional">Optional</span><input name="carrier" defaultValue={tracking.carrier ?? ""} maxLength={60} placeholder="e.g. USPS, Cainiao, YunExpress" /></label>
+    </div>
+    <label>Tracking link <span className="optional">Optional</span><input name="trackingUrl" type="url" defaultValue={tracking.url ?? ""} maxLength={2000} placeholder="https://" /></label>
+    <span className="field-help">No link? We&apos;ll send a 17TRACK link, which follows most AliExpress and CJ shipments.</span>
+    <label className="fulfil-check"><input type="checkbox" name="notify" defaultChecked /> Email the customer their tracking link</label>
+    <button className="button primary small" disabled={pending}><Truck size={14} />{pending ? "Saving…" : shipped ? "Update tracking" : "Mark as shipped"}</button>
+  </form>;
 }

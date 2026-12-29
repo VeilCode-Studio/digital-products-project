@@ -2,7 +2,7 @@
 // the profit check before a sale starts, so all three agree. Pure and client-safe.
 
 export const CODE_SCOPES = ["all", "storefront", "collection", "products"] as const;
-/** "all" is every product in every store, checked by Stripe. The others are checked by PodStore. */
+/** "all" is every product in every store, and Stripe knows it too. The others only PodStore can check. */
 export type CodeScope = (typeof CODE_SCOPES)[number];
 export type Offer = { percent_off: number | null; amount_off: number | null; currency: string | null };
 export type Scoped = { scope: CodeScope; storefront_id: string | null; collection_id: string | null; product_ids: string[] };

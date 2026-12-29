@@ -179,7 +179,7 @@ function Details({ order: o, number = false, open = false }: { order: Purchase; 
           {dates.format(new Date(o.date))} · {money(o)}
         </span>
         {o.kind === "physical" ? (
-          <Link href={"/admin/fulfillment?status=" + delivery(o) + "#order-" + o.id}>
+          <Link href={"/admin/fulfillment/" + o.id}>
             Manage in Fulfilment
           </Link>
         ) : (

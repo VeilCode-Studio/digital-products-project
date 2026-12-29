@@ -216,7 +216,7 @@ export async function livePopupsFor(storeId: string, site: StoreSite & { id?: st
         const content = free ? withFreeShipping(p.content, free) : p.content;
         // A countdown runs to the moment the price really changes: the sale's end, or the code's.
         const endsAt = p.sale_id ? sale!.ends_at : code ? code.expires_at : p.ends_at;
-        const inBag = !!p.sale_id || (!!code && code.scope !== "all");
+        const inBag = !!p.sale_id || !!code;
         const product = p.content.productId ? products.find((x) => x.id === p.content.productId) : null;
         const link = p.content.buttonLabel ? buttonHref(p.content.buttonTarget, site, base, products) : null;
         return [{
