@@ -106,6 +106,8 @@
 .badge.danger { color: #a62434; background: #fef3f2; }
 .fulfil-form textarea { width: 100%; min-height: 0; margin-top: 4px; }
 .confirm-dialog-option { margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-size: 12px; }
+.confirm-dialog-option.fulfil-check { justify-content: flex-start; text-align: left; }
+.confirm-dialog-option > input[type="checkbox"] { flex: 0 0 16px; width: 16px; height: 16px; margin: 0; padding: 0; accent-color: var(--accent); }
 
 /* Related products picker (components/related-picker.tsx) */
 .related-picker .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
