@@ -53,6 +53,9 @@ const SavedContext = createContext<Saved | null>(null);
 /** Which shop a page belongs to and its link prefix; null outside a storefront. */
 const ShopContext = createContext<{ storeId: string; base: string; storefrontId?: string } | null>(null);
 export const useShop = () => useContext(ShopContext);
+const ProductsContext = createContext<SiteProduct[]>([]);
+/** The products this storefront sells, in its own order. */
+export const useShopProducts = () => useContext(ProductsContext);
 export const useStoreCart = () => useContext(Context);
 export const useSavedItems = () => useContext(SavedContext);
 export const money = (amount: number, currency: string) =>
@@ -234,7 +237,7 @@ export function StoreCartProvider({
       })
       .catch(() => {});
   }, [ready, demo, storeId, fromKey]);
-  // The box for the shop's emails is only offered while the shop has unfinished-checkout emails to send.
+  // The box for the shop's emails is only offered while the shop has a series on that writes to buyers.
   useEffect(() => {
     if (!opened || demo || !storefrontId) return;
     const asked = new AbortController();
@@ -422,13 +425,16 @@ export function StoreCartProvider({
           <span>Also email me about new products and offers. Unsubscribe any time.</span>
         </label>
       )}
-      <small>{offersEmails && alsoEmails
+      <small>{offersEmails && alsoEmails && !reminder.trim()
+        ? "Add your email above, so we know where to write."
+        : offersEmails && alsoEmails
         ? "If you're new to our list, we'll email you a link to confirm first."
         : "One reminder with a link back to these items, and nothing else."}</small>
     </div>
   );
   return (
     <ShopContext.Provider value={shop}>
+    <ProductsContext.Provider value={products}>
     <Context.Provider
       value={{
         items,
@@ -700,6 +706,7 @@ export function StoreCartProvider({
         </Drawer>
       </SavedContext.Provider>
     </Context.Provider>
+    </ProductsContext.Provider>
     </ShopContext.Provider>
   );
 }

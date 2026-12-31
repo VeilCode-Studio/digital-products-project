@@ -1,0 +1,9 @@
+/* PodStore's own "page not found", and a workspace's without a storefront (app/global-not-found.tsx). */
+.nf-page { display: grid; align-content: center; justify-items: center; gap: 14px; min-height: 100vh; min-height: 100dvh; padding: 48px 24px; background: #fff; color: #171a21; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; text-align: center; }
+.nf-page .nf-name { margin-bottom: 18px; color: inherit; font-size: 17px; font-weight: 650; text-decoration: none; }
+.nf-page h1 { margin: 0; font-size: clamp(28px, 5vw, 42px); font-weight: 650; line-height: 1.15; letter-spacing: -.025em; }
+@supports (text-wrap: balance) { .nf-page h1 { text-wrap: balance; } }
+.nf-page p { max-width: 44ch; margin: 0; color: #5b6472; font-size: 16px; line-height: 1.55; }
+.nf-page .nf-button { margin-top: 12px; padding: 13px 24px; border-radius: 999px; background: #171a21; color: #fff; font-size: 15px; font-weight: 600; text-decoration: none; }
+.nf-page .nf-button:hover { background: #2c313c; }
+.nf-page .nf-button:focus-visible { outline: 3px solid #2f5bea; outline-offset: 3px; }

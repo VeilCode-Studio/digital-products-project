@@ -4,10 +4,14 @@ import { profitCheck, submittedCosts, submittedPrices } from "../profit-check";
 import { profitWarnings, type ProfitCheck } from "../profit-shared";
 import { appInstalled } from "../workspace-apps";
 import { getCatalogProduct } from "../catalog";
+import { DELIVERY_TEXT } from "../delivery-check";
+import type { DeliveryAsk } from "../delivery-text";
 
 // The merchant's own profit check (lib/profit-check.ts), as assistants read it: the same sums the dashboard shows.
 
 export const PROFIT_ACCEPTED = "Set true only after you have told the merchant which products could lose money, or have a cost PodStore doesn't know, and they chose to go ahead";
+
+export const DELIVERY_TEXT_CHOICE = "Only after a DELIVERY_TEXT refusal, once the merchant has seen each text: correct uses the suggested corrections, keep leaves their words as they are";
 
 export function describeProfit(profit: ProfitCheck) {
   const warnings = profitWarnings(profit);
@@ -62,6 +66,16 @@ export async function pageGoalProfit(storeId: string, document: Record<string, u
 export async function assistantConfirm<T>(run: () => Promise<T>): Promise<T> {
   try { return await run(); } catch (error) {
     if (error instanceof HttpError && error.details?.error_code === "PROFIT_CHECK") throw new HttpError(409, `${error.message} Tell the merchant${error.details.uncosted ? " and ask what each one costs them, then save it as unit_cost and supplier_shipping on its variants with save_store_draft" : ""}. Call this again with profit_warning_accepted true only if they choose to go ahead anyway.`, { error_code: "PROFIT_CHECK" });
+    if (error instanceof HttpError && error.details?.error_code === DELIVERY_TEXT) throw new HttpError(409, `${error.message} Show the merchant each text and its suggested correction, and ask whether to correct them. Then call this again with delivery_text "correct" to use every suggestion, or "keep" to leave their words as they are. Shoppers aren't shown these texts either way. ${JSON.stringify(describeDelivery(error.details.delivery as DeliveryAsk[]))}`, { error_code: DELIVERY_TEXT });
     throw error;
   }
+}
+
+const describeDelivery = (asks: DeliveryAsk[]) => asks.map((ask) => ({ product: ask.name, deliveryNow: ask.price, texts: ask.items.map((item) => ({ where: item.where, text: item.was, suggested: item.now || "remove it" })) }));
+/** Beside a saved draft: typed delivery prices that its setting contradicts. Never fails the save. */
+export async function deliveryNotice(load: () => Promise<DeliveryAsk[]>) {
+  try {
+    const asks = await load();
+    return asks.length ? { deliveryText: { warning: "These texts give a delivery price the settings don't. Shoppers aren't shown them. Tell the merchant and offer to correct them; don't change their words without asking.", products: describeDelivery(asks) } } : {};
+  } catch { return {}; }
 }

@@ -2,7 +2,8 @@ import { STORE_ID } from "../store-config";
 import { productPath } from "../storefront-paths";
 import "server-only";
 import { HttpError } from "../http";
-import { pageGoalProfit } from "./profit";
+import { editorDelivery } from "../delivery-check";
+import { deliveryNotice, pageGoalProfit } from "./profit";
 import { getCatalogProduct } from "../catalog";
 import { listSuggestions, suggestChange } from "../change-suggestions";
 import { requireGoogleCategory, saveGoogleListing } from "../google-listings";
@@ -56,9 +57,9 @@ export async function editableStore(id: string, storeId = STORE_ID) {
  * Publishes a physical product as it is saved, through the editor's own checks. No shipping profiles are
  * sent: publishing changes none, and a workspace may hold more than one save allows.
  */
-export async function publishPhysicalProduct(id: string, storeId = STORE_ID) {
+export async function publishPhysicalProduct(id: string, storeId = STORE_ID, change: (document: Record<string, unknown>) => Record<string, unknown> = (document) => document) {
   const { document } = await editableStore(id, storeId);
-  return saveStore({ ...document, profiles: [], status: "published" }, storeId);
+  return saveStore(change({ ...document, profiles: [], status: "published" }), storeId);
 }
 
 /** Options with no known cost, so an assistant asks the merchant instead of leaving their profit unknown. */
@@ -75,10 +76,10 @@ async function costsToAsk(productId: string, storeId: string) {
 export async function saveStoreDraft(document: Record<string, unknown>, storeId = STORE_ID, connectionId: string | null = null, note = "") {
   // Google's details alone don't need the whole page sent back.
   if (document.google !== undefined && Object.keys(document).every((key) => ["id", "revision", "google"].includes(key))) return saveGoogleDetails(document.id, document.google, storeId, connectionId, note);
-  const product = await draftStore(document.id, storeId);
-  if (product.status !== "draft") return { ...(await suggestChange(storeId, connectionId, document, note)), ...(await pageGoalProfit(storeId, { ...document, id: product.id })) };
+  const product = await draftStore(document.id, storeId), notice = () => deliveryNotice(() => editorDelivery(storeId, { ...document, id: product.id }, true));
+  if (product.status !== "draft") return { ...(await suggestChange(storeId, connectionId, document, note)), ...(await pageGoalProfit(storeId, { ...document, id: product.id })), ...(await notice()) };
   const result = await saveStore({ ...document, status: "draft" }, storeId);
-  return { revision: result.revision, slug: result.slug, status: result.status, ...(await costsToAsk(product.id, storeId)), ...(result.costsNotSaved ? { costsNotSaved: "The draft is saved, but its costs couldn't be. Read it again and save the costs once more." } : {}), previewUrl: `${productPath({ ...product, slug: result.slug })}?preview=1`, editorUrl: `/admin/products/${product.id}#product`, ...(await pageGoalProfit(storeId, { ...document, id: product.id })) };
+  return { revision: result.revision, slug: result.slug, status: result.status, ...(await costsToAsk(product.id, storeId)), ...(result.costsNotSaved ? { costsNotSaved: "The draft is saved, but its costs couldn't be. Read it again and save the costs once more." } : {}), previewUrl: `${productPath({ ...product, slug: result.slug })}?preview=1`, editorUrl: `/admin/products/${product.id}#product`, ...(await pageGoalProfit(storeId, { ...document, id: product.id })), ...(await notice()) };
 }
 
 /** Adds Google details to one product, keeping those already there unless given again. A draft is saved; a live one waits for approval. */

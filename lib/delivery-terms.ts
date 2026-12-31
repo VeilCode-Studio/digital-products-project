@@ -27,18 +27,24 @@ export async function ownUsRates(storeId: string): Promise<Map<string, number>> 
 
 /** The free-shipping goal each product has: US orders only, and only while its app is installed. */
 export async function freeShippingGoals(storeId: string, products: Product[]): Promise<Map<string, number>> {
-  const goals = new Map<string, number>(), sites = new Map<string, number | null>();
-  if (!(await shopperApps(storeId)).includes("free_shipping")) return goals;
+  const apps = await shopperApps(storeId);
+  if (!apps.includes("free_shipping")) return new Map();
+  const ids = [...new Set(products.flatMap((product) => product.storefront_id ? [product.storefront_id] : []))];
+  const sites = await Promise.all(ids.map(async (id) => [id, await publishedSite(storeId, id).catch(() => null)] as const));
+  return goalsIn(products, apps, new Map(sites));
+}
+
+/** The same from published storefronts that are already loaded. */
+export function goalsIn(products: Product[], apps: readonly string[], sites: Map<string, { freeShipping?: unknown } | null | undefined>): Map<string, number> {
+  const goals = new Map<string, number>();
+  if (!apps.includes("free_shipping")) return goals;
   for (const product of products) {
-    let threshold: number | null = null;
-    if (product.storefront_id) {
-      if (!sites.has(product.storefront_id))
-        sites.set(product.storefront_id, (await publishedSite(storeId, product.storefront_id).catch(() => null))?.freeShipping?.threshold ?? null);
-      threshold = sites.get(product.storefront_id)!;
-    } else {
-      try { threshold = parseFreeShipping((product.page as { freeShipping?: unknown } | null)?.freeShipping)?.threshold ?? null; } catch { /* an unreadable goal gives nothing free */ }
-    }
-    if (threshold !== null) goals.set(product.id, threshold);
+    // An unreadable goal gives nothing free.
+    try {
+      const holder = product.storefront_id ? sites.get(product.storefront_id) : product.page as { freeShipping?: unknown } | null;
+      const threshold = parseFreeShipping(holder?.freeShipping)?.threshold;
+      if (threshold) goals.set(product.id, threshold);
+    } catch { /* see above */ }
   }
   return goals;
 }

@@ -69,6 +69,47 @@ export function ProductViewed({ productId, storeId, storefrontId }: { productId:
   return null;
 }
 
+/**
+ * Brings a shopper to the choices however they ask for them. The page is still arriving when the browser first looks
+ * for the section, and a store on its own domain is built under another address, where the router adds "#choices" to
+ * the end of the address again instead of going there. So the section does it for itself.
+ */
+function useLandHere() {
+  useEffect(() => {
+    let settle = () => {};
+    const land = () => {
+      settle();
+      const section = document.getElementById("choices");
+      if (!section) return;
+      const go = () => section.scrollIntoView({ block: "start", behavior: "instant" });
+      go(); section.focus({ preventScroll: true });
+      // Photos and fonts still loading move it: stay with it for a moment, unless the shopper scrolls away.
+      const moved = new ResizeObserver(go), stops = ["wheel", "touchstart", "pointerdown", "keydown"];
+      const timer = setTimeout(() => settle(), 2_500);
+      settle = () => { clearTimeout(timer); moved.disconnect(); for (const name of stops) window.removeEventListener(name, settle); settle = () => {}; };
+      moved.observe(document.body);
+      for (const name of stops) window.addEventListener(name, settle, { passive: true });
+    };
+    const arrive = () => {
+      if (!window.location.hash.startsWith("#choices")) return;
+      if (window.location.hash !== "#choices") window.history.replaceState(window.history.state, "", "#choices");
+      land();
+    };
+    const click = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a[href]") : null;
+      if (!link || link.target || link.origin !== window.location.origin || link.pathname !== window.location.pathname || link.hash !== "#choices") return;
+      event.preventDefault();
+      if (window.location.hash !== "#choices") window.history.pushState(window.history.state, "", "#choices");
+      land();
+    };
+    arrive();
+    window.addEventListener("click", click, true);
+    window.addEventListener("hashchange", arrive);
+    return () => { settle(); window.removeEventListener("click", click, true); window.removeEventListener("hashchange", arrive); };
+  }, []);
+}
+
 /** "Your privacy choices", on every store's privacy page. */
 export function PrivacyChoicesControl({ place, also = place, ask, ads, choice: server }: {
   place: SitePlace;
@@ -76,6 +117,7 @@ export function PrivacyChoicesControl({ place, also = place, ask, ads, choice: s
   also?: SitePlace;
   ask: boolean; ads: string | null; choice: "yes" | "no" | null;
 }) {
+  useLandHere();
   const choice = joinChoices(useChoice(siteKey(place), ask, server), useChoice(siteKey(also), ask, server));
   const signal = useSyncExternalStore(() => () => {}, () => navigator.globalPrivacyControl === true, () => false);
   const on = choice === "yes" || (choice === null && !ask);

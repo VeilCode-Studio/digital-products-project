@@ -45,6 +45,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { SuggestionCard, sendDecision } from "@/components/change-suggestions";
 import type { SuggestionReview } from "@/lib/change-suggestions-shared";
+import { deliveryAsk, deliveryTextFailed, useDeliveryText } from "@/components/delivery-text";
+import { correctDelivery } from "@/lib/delivery-text";
 import { profitAsk, useProfitConfirm } from "@/components/profit-check";
 import { MediaProvider } from "./media";
 import { MediaGallery } from "./media-gallery";
@@ -423,6 +425,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
   }, []);
 
   const { ask: askProfit, dialog: profitDialog } = useProfitConfirm("free-shipping");
+  const { ask: askDelivery, dialog: deliveryDialog } = useDeliveryText();
   const [choosingCj, setChoosingCj] = useState(false);
   /** Fills in what the supplier charges, then says which options still have no cost. The save is already done, so this never fails it. */
   const fillCosts = useCallback(async (sent: Draft, changed: string[]) => {
@@ -465,13 +468,24 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
       setError(null);
       try {
         let { response, result } = await postSave(saveRequest(sent, productId, revision, changedProfiles, status));
+        let answered: Record<string, unknown> = {};
+        const texts = deliveryAsk(response.status, result);
+        if (texts) {
+          const corrections = await askDelivery(texts, status === "published");
+          if (!corrections) return false;
+          answered = { deliveryText: { corrections } };
+          // This product's corrections go into the draft too, so the editor shows what was saved.
+          const own = corrections.filter((entry) => entry.productId === productId);
+          sent = correctDelivery(sent, own); setDraft((current) => correctDelivery(current, own));
+          ({ response, result } = await postSave({ ...saveRequest(sent, productId, revision, changedProfiles, status), ...answered }));
+        }
         for (let ask = profitAsk(response.status, result); ask; ask = profitAsk(response.status, result)) {
           // Costs given here go into the draft, as an option may not be saved yet. Then it's checked again with them.
           const answer = await askProfit(ask, "Make this free-shipping amount live?", "Go ahead", (typed) => {
             sent = withGivenCosts(sent, typed); setDraft((current) => withGivenCosts(current, typed));
           });
           if (!answer) return false;
-          ({ response, result } = await postSave({ ...saveRequest(sent, productId, revision, changedProfiles, status), ...(answer === "go" ? { acknowledged: true } : {}) }));
+          ({ response, result } = await postSave({ ...saveRequest(sent, productId, revision, changedProfiles, status), ...answered, ...(answer === "go" ? { acknowledged: true } : {}) }));
         }
         if (!response.ok) {
           setError(
@@ -512,6 +526,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
         setDraft((current) => settleSaved({ ...current, status }, sent, costsSaved));
         if (costsSaved) suppliers();
         else toast.warning("Your costs weren't saved", { description: "Everything else was. Press Save again to save what you typed under Your cost.", duration: 12_000 });
+        if (result.deliveryTextFailed) toast.warning(deliveryTextFailed(result.deliveryTextFailed), { duration: 12_000 });
         setRevision(result.revision);
         setSaved({ slug: result.slug, status });
         if (result.alerted > 0) {
@@ -607,7 +622,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
       cjUrl={cjUrl}
     >
       <div className="se se-studio site-builder">
-        {profitDialog}
+        {profitDialog}{deliveryDialog}
         <Link
           href={
             data.product.storefrontId

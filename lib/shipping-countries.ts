@@ -41,6 +41,12 @@ export function ruleRates<T extends { name: string; amount: number }>(rates: T[]
   return [{ ...cheapest, amount: 0, name: cheapest.amount ? "Free shipping" : cheapest.name }];
 }
 
+/** The US prices a product offers now: null when its supplier's live price decides, which needs a product a supplier ships. */
+export function usPrices(rates: { name: string; amount: number }[], rule: UsRule, supplied: boolean): number[] | null {
+  if (rule === "free") return [0];
+  return rule === "supplier" && supplied ? null : ruleRates(rates, rule).map((rate) => rate.amount);
+}
+
 export const isShipCountry = (value: unknown): value is ShipCountry => SHIP_COUNTRIES.includes(value as ShipCountry);
 
 /** Reads saved settings; anything missing or malformed means the United States only. */
@@ -68,6 +74,8 @@ export type DeliveryOptions = {
   countries: ShipCountry[]; quoted: boolean; quotedUs?: boolean; abroad?: { code: AbroadCountry; free: boolean }[];
   /** On a product's own page: its supplier prices US delivery live, so typed US prices and days give way to the quote. */
   liveUs?: boolean;
+  /** On a product's own page: what US delivery costs now (lib/shipping-copy.ts), so a typed price that differs isn't shown. */
+  us?: import("./shipping-copy").UsDelivery;
 };
 export const US_ONLY: DeliveryOptions = { countries: ["US"], quoted: false };
 export function deliveryOptions(value: unknown, rule?: UsRule | null): DeliveryOptions {

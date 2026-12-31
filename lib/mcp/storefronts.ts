@@ -10,8 +10,9 @@ import {
   type StoreMode,
 } from "../store-site";
 import { HttpError } from "../http";
+import { confirmDelivery, correctedBody, currentDelivery, prepareCorrections, productDelivery, storefrontDelivery } from "../delivery-check";
 import { confirmProfit, pageGoalCheck, publishedGoalCheck } from "../profit-check";
-import { assistantConfirm, siteGoalProfit } from "./profit";
+import { assistantConfirm, deliveryNotice, siteGoalProfit } from "./profit";
 import { uncostedInStorefront, uncostedProduct } from "../uncosted";
 import { getEnv } from "../env";
 import { getSupabase } from "../supabase";
@@ -69,7 +70,7 @@ export async function assistantSaveDetails(
     shipping: change.usShipping === undefined ? now.details.shipping : change.usShipping,
     ...(change.delivery ? { delivery: change.delivery } : {}),
   }, { liveUnchanged: true });
-  return { saved: true, productsUpdated: saved.updated, complete: saved.complete, storeDetails: { ...saved.details.policies, usShipping: saved.details.shipping, delivery: saved.delivery } };
+  return { saved: true, productsUpdated: saved.updated, complete: saved.complete, storeDetails: { ...saved.details.policies, usShipping: saved.details.shipping, delivery: saved.delivery }, ...(await deliveryNotice(() => currentDelivery(storeId, (product) => product.storefront_id === storefrontId))) };
 }
 async function ownerId(storeId: string) {
   const store = await getStore(storeId);
@@ -124,21 +125,26 @@ export async function assistantManageSite(
   confirm_name: string,
   storefrontId?: string,
   profitAccepted?: boolean,
+  deliveryText?: "correct" | "keep",
 ) {
   const row = await resolveStorefront(storeId, storefrontId, true),
     config = row?.site_draft ?? row?.site_published;
   if (!config) throw new HttpError(404, "Save a storefront draft first.");
   if (config.name !== confirm_name)
     throw new HttpError(400, "Confirm the exact storefront name.");
+  const correctText = await prepareCorrections(storeId, action === "publish" ? await assistantConfirm(() => confirmDelivery(deliveryText ?? null, () => storefrontDelivery(storeId, config))) : []);
   if (action === "publish")
     await assistantConfirm(() => confirmProfit(profitAccepted, () => publishedGoalCheck(storeId, row?.id, config), () => uncostedInStorefront(storeId, row?.id, config)));
   return action === "publish"
-    ? saveStoreSite(storeId, await ownerId(storeId), {
-        action,
-        revision,
-        site: config,
-        storefrontId: row?.id,
-      })
+    ? {
+        ...(await saveStoreSite(storeId, await ownerId(storeId), {
+          action,
+          revision,
+          site: config,
+          storefrontId: row?.id,
+        })),
+        ...(await correctText()),
+      }
     : manageStoreSite(storeId, await ownerId(storeId), {
         action,
         revision,
@@ -152,6 +158,7 @@ export async function assistantPublishProduct(
   revision: number,
   confirm_name: string,
   profitAccepted?: boolean,
+  deliveryText?: "correct" | "keep",
 ) {
   const p = await getCatalogProduct(id, storeId);
   if (!p) throw new HttpError(404, "This product was not found.");
@@ -163,8 +170,9 @@ export async function assistantPublishProduct(
   if (p.name !== confirm_name)
     throw new HttpError(400, "Confirm the exact product name.");
   if (p.kind === "digital") return publishDigitalProduct(p, storeId);
+  const corrections = await assistantConfirm(() => confirmDelivery(deliveryText ?? null, () => productDelivery(storeId, id)));
   await assistantConfirm(() => confirmProfit(profitAccepted, () => pageGoalCheck(storeId, { id, page: p.page }), () => uncostedProduct(storeId, id)));
-  return publishPhysicalProduct(id, storeId);
+  return publishPhysicalProduct(id, storeId, (document) => correctedBody(document, corrections));
 }
 export async function assistantSiteImage(storeId: string, bytes: Uint8Array) {
   return saveSiteImage(storeId, bytes);

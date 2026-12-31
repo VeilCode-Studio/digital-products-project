@@ -61,6 +61,8 @@ const nextConfig: NextConfig = {
   // so both ship with the files. Complete themes copy their photos from public/themes/ when installed.
   outputFileTracingIncludes: { "/": ["./public/home/**/*"], "/api/home-photo/**": ["./public/home/**/*"], "/api/admin/themes": ["./public/themes/**/*"] },
   experimental: {
+    // app/global-not-found.tsx: wrong addresses get a 404 in the store's own design.
+    globalNotFound: true,
     agentFeedback: true,
     agentUpgrade: "security",
   },

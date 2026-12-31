@@ -14,6 +14,10 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Delivery text that matches the price", area: "Sell", added: "2027-01-01", href: "/admin/products",
+    summary: "The delivery price on a product page now always comes from its delivery setting. If you typed another price somewhere, shoppers don't see it, and saving a delivery change or publishing shows you each text with a corrected version to accept, change or refuse. Nothing you wrote changes without your say." },
+  { name: "Page not found, in your store's design", area: "Build", added: "2027-01-01", href: "/admin/site",
+    summary: "A wrong address in your store now opens a page with your header, search, a link to the shop and a few products, on your own domain and on PodStore's address. A mistyped short link on your own domain still opens your homepage." },
   { name: "Real reviews across your store", area: "Grow", added: "2026-12-31", href: "/admin/reviews",
     summary: "Show a buyer's published review in your homepage quotes, pop-ups and emails, word for word, with their stars and a verified purchase mark. You can keep only some of its sentences: the cut is marked and links to the full review. Only reviews from paid orders whose buyer said yes to marketing can be used; the review form now asks. Hide a review, or let the buyer withdraw it or change their answer, and it disappears everywhere, though emails already sent can't be recalled. Quotes you type yourself still work, without the verified mark." },
   { name: "Buy a domain for any store", area: "Setup", added: "2026-12-31", href: "/admin/domains",

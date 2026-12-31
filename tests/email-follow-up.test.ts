@@ -68,6 +68,10 @@ function bag(front: { id: string }, email: string | null, overrides: Record<stri
   return row;
 }
 const expire = (row: { id: string; stripe_session_id: string }) => handleExpiredCart({ id: row.stripe_session_id, payment_status: "unpaid", expires_at: Math.floor(Date.now() / 1000), metadata: { app: "veilcode-cart", checkout_id: row.id, store_id: STORE_ID } } as never);
+const order = (front: { id: string }, email: string, overrides: Record<string, unknown> = {}) => {
+  const id = randomUUID();
+  return seedOrder({ id, email, product_id: "mug", stripe_session_id: `cs_${id}`, download_token_hash: id, cart_snapshot: { storefrontId: front.id, lines: [{ productId: "mug" }] } as never, ...overrides });
+};
 const reminders = () => sendEmail.mock.calls.filter(([m]) => /left something in your bag/.test((m as { subject: string }).subject)).length;
 const BAG = [step({ delayMinutes: 240, subject: "Still thinking?" }), step({ delayMinutes: 1440, subject: "Last look" })];
 
@@ -175,13 +179,29 @@ describe("an unfinished checkout", () => {
     state.email_senders[0].status = "paused";
     expect(await bagSeriesOn(STORE_ID, front.id)).toBe(false);
   });
+
+  it.each(["purchase", "win_back"] as const)("offers the box while only the %s series is on, but not for a welcome alone", async (series) => {
+    const front = shop();
+    await turnOn(front, "signup", [step()]);
+    expect(await bagSeriesOn(STORE_ID, front.id)).toBe(false);
+    await turnOn(front, series, [step()], series === "win_back" ? { quietDays: 60 } : {});
+    expect(await bagSeriesOn(STORE_ID, front.id)).toBe(true);
+  });
+
+  it("thanks a new buyer who ticked it, once they confirm, with only the after-purchase series on", async () => {
+    const front = shop(); seedProduct({ id: "mug", slug: "mug", storefront_id: front.id });
+    await turnOn(front, "purchase", [step({ subject: "Thank you" })]);
+    const paid = bag(front, "ana@example.com");
+    await askedInBag(STORE_ID, front.id, paid.id, "ana@example.com");
+    seedOrder({ email: "ana@example.com", product_id: "mug", stripe_session_id: paid.stripe_session_id, cart_snapshot: paid.cart_snapshot as never });
+    await runEmailAutomations(); expect(outbox).toHaveLength(0);
+    const ana = state.subscribers.find((s) => s.email === "ana@example.com")!;
+    Object.assign(ana, { marketing_consent: true, consented_at: iso() });
+    await runEmailAutomations(); expect(to()).toEqual(["ana@example.com"]); expect(subjects()).toEqual(["Thank you"]);
+  });
 });
 
 describe("after a purchase", () => {
-  const order = (front: { id: string }, email: string, overrides: Record<string, unknown> = {}) => {
-    const id = randomUUID();
-    return seedOrder({ id, email, product_id: "mug", stripe_session_id: `cs_${id}`, download_token_hash: id, cart_snapshot: { storefrontId: front.id, lines: [{ productId: "mug" }] } as never, ...overrides });
-  };
   it("thanks buyers who agreed, shows what goes with their order, and leaves older orders alone", async () => {
     const front = shop();
     for (const id of ["mug", "tray", "lamp"]) seedProduct({ id, slug: id, name: `The ${id}`, storefront_id: front.id });
@@ -270,6 +290,24 @@ describe("leaving, clicking and counting", () => {
     const left = bag(front, ana.email); await turnOn(front, "checkout", BAG); await askedInBag(STORE_ID, front.id, left.id, ana.email);
     later(3 * DAY); await runEmailAutomations(); expect(outbox).toHaveLength(1);
     expect((await seriesSummaries(STORE_ID, [front.id])).get(front.id)!.find((s) => s.series === "win_back")).toMatchObject({ enabled: true, results: { sent: 1, clicked: 0, unsubscribed: 1, orders: 0 } });
+  });
+  it("sends nothing more from any of the four series, or a campaign, once they unsubscribe", async () => {
+    const front = shop(); seedProduct({ id: "mug", slug: "mug", storefront_id: front.id });
+    const ana = person("ana@example.com", front, { consented_at: iso(90 * DAY) }), bo = person("bo@example.com", front);
+    await turnOn(front, "win_back", [step({ subject: "Hello again" }), step({ subject: "Again", delayMinutes: 1440 })]);
+    await runEmailAutomations(); expect(to()).toEqual([ana.email]);
+    const leave = new URL(outbox[0].Content.Simple.Headers!.find((h) => h.Name === "List-Unsubscribe")!.Value.slice(1, -1));
+    await unsubscribe(leave.searchParams.get("token")!, leave.searchParams.get("e")!);
+    for (const [series, steps] of [["signup", [step({ subject: "Welcome" })]], ["checkout", BAG], ["purchase", [step({ subject: "Thank you" })]]] as const) await turnOn(front, series, [...steps]);
+    // Everything that would start each series for someone who still agrees: here, Bo.
+    for (const who of [ana, bo]) { const left = bag(front, who.email); await askedInBag(STORE_ID, front.id, left.id, who.email); }
+    later(5 * HOUR); await runEmailAutomations();
+    for (const who of [ana, bo]) order(front, who.email);
+    for (let day = 0; day < 4; day++) { later(DAY + HOUR); await runEmailAutomations(); }
+    const { campaign } = (await campaigns({ action: "save", subject: "News", body: "Hello" })).body;
+    later(DAY + HOUR); await campaigns({ action: "send", id: campaign.id });
+    expect(to().filter((email) => email === ana.email)).toHaveLength(1);
+    expect(subjects()).toEqual(["Hello again", "Still thinking?", "Thank you", "News"]);
   });
   it("counts a reader's click once, sends them on, and refuses links that aren't ours", async () => {
     const front = shop(); person("ana@example.com", front, { consented_at: iso(90 * DAY) });

@@ -159,4 +159,52 @@ export function profitWarnings(check: Pick<ProfitCheck, "rows">): string[] {
   ];
 }
 
+/** One product as the sums need it. `delivery`: who pays before any free-shipping amount; `freeFrom`: the amount shoppers have today. */
+export type ProfitProduct = {
+  base: RowInput["base"]; options: (OptionInput & { id: string })[]; deals: readonly QuantityOffer[]; codes: CodeOffer[];
+  delivery: DeliveryTerms; freeFrom: number | null;
+};
+export type ProfitFacts = { products: ProfitProduct[]; commission: number; codes: { code: string; text: string }[] };
+
+/** The whole check from facts already read. The merchant is choosing a free-shipping amount (`goal`), a code or a commission. */
+export function checkFrom({ products, commission, codes }: ProfitFacts, choosing: { goal?: number; chosenCode?: boolean; chosenCommission?: boolean }): ProfitCheck {
+  if (!products.length) return summarise([], [], []);
+  const { goal } = choosing, used = new Set<string>();
+  const from = (product: ProfitProduct, amount: number | null) => (goods: number): DeliveryTerms => amount !== null && goods >= amount ? { ...product.delivery, paidBy: "store" } : product.delivery;
+  let freeDelivery = false, deliveryFee = false, stock = false;
+  const rows = products.flatMap((product) => {
+    const { digital } = product.base, now = from(product, product.freeFrom);
+    const row = profitRow({ ...product, alwaysCode: !!choosing.chosenCode, goal: goal !== undefined, commission, termsNow: now, terms: goal === undefined || digital ? now : from(product, goal) });
+    if (!row) return [];
+    if (row.code) used.add(row.code);
+    if (!digital) { stock = true; freeDelivery ||= product.freeFrom !== null; deliveryFee ||= product.options.some((option) => option.shipping === null); }
+    return [row];
+  });
+  const amounts = [...new Set(products.flatMap((product) => product.freeFrom ?? []))];
+  const counted = [
+    ...codes.filter((code) => used.has(code.code)).slice(0, 3).map((code) => code.text),
+    ...(!choosing.chosenCommission && commission ? [`${commission}% to a creator`] : []),
+    ...(goal === undefined && freeDelivery ? [amounts.length === 1 ? `free US delivery from ${formatMoney(amounts[0], "usd")}` : "free US delivery over each store's amount"] : []),
+  ];
+  const leavesOut = [
+    ...(stock ? ["Delivery is your supplier's saved US price for one item. Several items in one order, or another country, can cost more."] : []),
+    ...(deliveryFee ? ["Some delivery prices aren't saved yet. Where the buyer pays the supplier's price, the card fee on it is left out."] : []),
+    "Each line is an order of one product. Mixed bags, refunds, ads and sales tax aren't included.",
+  ];
+  const asked = new Map(rows.flatMap((row) => row.problem === "cost" || row.problem === "delivery" ? [[row.productId, row.problem] as const] : []));
+  const uncosted = products.filter(({ base }) => !base.digital && asked.has(base.productId)).slice(0, MOST_UNCOSTED).map((product): UncostedProduct => ({
+    productId: product.base.productId, name: product.base.name, currency: product.base.currency,
+    options: product.options.filter((option) => option.cost === null || (asked.get(product.base.productId) === "delivery" && option.shipping === null))
+      .map((option) => ({ ...option, terms: from(product, goal ?? product.freeFrom)(option.price) })),
+  }));
+  return { ...summarise(rows, counted, leavesOut), ...(uncosted.length ? { uncosted } : {}) };
+}
+
+/** A storefront's free-shipping amount, for the products in it as they are on screen. Null when one of them isn't among the facts. */
+export function goalCheckFrom(facts: ProfitFacts, goal: number, productIds: readonly string[], digital: readonly string[]): ProfitCheck | null {
+  const wanted = new Set(productIds), skip = new Set(digital), known = new Set(facts.products.map(({ base }) => base.productId));
+  if (productIds.some((id) => !known.has(id) && !skip.has(id))) return null;
+  return checkFrom({ ...facts, products: facts.products.filter(({ base }) => wanted.has(base.productId)) }, { goal });
+}
+
 export const describeCode = (code: Offer & { code: string }) => `${code.code} (${offerLabel(code)})`;

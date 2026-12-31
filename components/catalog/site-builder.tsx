@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -31,7 +31,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
-import { profitAsk, ProfitPanel, useProfitConfirm } from "@/components/profit-check";
+import { deliveryAsk, deliveryTextFailed, useDeliveryText } from "@/components/delivery-text";
+import type { DeliveryCorrection } from "@/lib/delivery-text";
+import { GoalProfit, profitAsk, useProfitConfirm } from "@/components/profit-check";
+import type { ProfitFacts } from "@/lib/profit-shared";
 import { SiteImagePicker } from "./site-image-picker";
 import { StoreModeChoice } from "./store-mode-choice";
 import { SiteFrame, SiteHome, SiteShop } from "./site-view";
@@ -111,6 +114,7 @@ export function SiteBuilder({
   openStep,
   openOffer,
   canFind,
+  profitFacts,
 }: {
   initial: Awaited<ReturnType<typeof loadSiteEditor>>;
   storeId: string;
@@ -123,9 +127,12 @@ export function SiteBuilder({
   openOffer?: string;
   /** Product research and CJ are available, so products can be found from here. */
   canFind?: boolean;
+  /** Costs and prices for the profit beside a free-shipping amount. */
+  profitFacts: Promise<ProfitFacts | null>;
 }) {
   const router = useRouter();
   const picked = findTemplate(pickedTemplate) ?? null;
+  const digitalIds = useMemo(() => initial.products.flatMap((product) => (product.kind === "digital" ? [product.id] : [])), [initial.products]);
   const [site, setSite] = useState(initial.site),
     [revision, setRevision] = useState(initial.revision),
     [step, setStep] = useState(STEPS.some((s) => s.id === openStep) ? openStep! : picked || !initial.site.template ? "design" : "basics"),
@@ -285,7 +292,8 @@ export function SiteBuilder({
   const imageBusy = (busy: boolean) =>
     setUploads((n) => Math.max(0, n + (busy ? 1 : -1)));
   const profitConfirm = useProfitConfirm("free-shipping");
-  async function save(publish = false, acknowledged = false): Promise<boolean> {
+  const deliveryText = useDeliveryText();
+  async function save(publish = false, acknowledged = false, corrections?: DeliveryCorrection[]): Promise<boolean> {
     if (uploads) {
       setError("Wait for your images to finish uploading, then save.");
       return false;
@@ -304,21 +312,28 @@ export function SiteBuilder({
           site,
           storefrontId: initial.storefrontId,
           ...(acknowledged ? { acknowledged } : {}),
+          ...(corrections ? { deliveryText: { corrections } } : {}),
         }),
       }).catch(() => {
         throw Error("We couldn’t reach PodStore. Check your connection and try again.");
       });
       const result = await response.json().catch(() => ({}));
+      const texts = deliveryAsk(response.status, result);
+      if (texts) {
+        const agreed = await deliveryText.ask(texts, true);
+        return agreed ? await save(publish, acknowledged, agreed) : false;
+      }
       const ask = profitAsk(response.status, result);
       if (ask) {
         const answer = await profitConfirm.ask(ask, "Publish this free-shipping amount?", "Publish anyway");
-        return answer ? await save(publish, answer === "go") : false;
+        return answer ? await save(publish, answer === "go", corrections) : false;
       }
       if (Array.isArray(result.held)) setFixes(result.held);
       if (!response.ok || result.revision == null)
         throw Error(result.error || "Your store could not be saved. Please try again.");
       setRevision(result.revision);
       setSavedName(site.name);
+      if (result.deliveryTextFailed) toast.warning(deliveryTextFailed(result.deliveryTextFailed), { duration: 12_000 });
       const newer = latestSite.current !== site;
       setDirty(newer);
       if (publish) setPublished(true);
@@ -398,6 +413,7 @@ export function SiteBuilder({
   return (
     <div className="site-builder">
       {profitConfirm.dialog}
+      {deliveryText.dialog}
       <header className="builder-top">
         <div>
           <span className="eyebrow">YOUR STOREFRONT STUDIO</span>
@@ -869,7 +885,7 @@ export function SiteBuilder({
                       checkout drops the delivery charge once the goods reach it (before discount codes). Set it a
                       little above your typical order.
                     </p>
-                    {site.freeShipping && <ProfitPanel kind="free-shipping" question={{ kind: "free-shipping", threshold: site.freeShipping.threshold, productIds: site.productIds }} />}
+                    {site.freeShipping && <GoalProfit facts={profitFacts} threshold={site.freeShipping.threshold} productIds={site.productIds} digital={digitalIds} />}
                   </>
                 ) : (
                   <AppOffer app="free_shipping" />

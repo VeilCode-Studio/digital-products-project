@@ -66,14 +66,19 @@ async function physicalProducts(storeId: string, storefrontId: string) {
 export async function loadStoreDetails(storeId: string, storefrontId: unknown): Promise<StoreDetailsData> {
   const row = await storefront(storeId, storefrontId);
   const details = parseStoreDetails(row.selling_details);
-  const [products, rate, store] = await Promise.all([physicalProducts(storeId, row.id), defaultRate(storeId, details.shippingProfileId), getStore(storeId)]);
+  const [products, rate, store, typed] = await Promise.all([
+    physicalProducts(storeId, row.id), defaultRate(storeId, details.shippingProfileId), getStore(storeId),
+    // Loaded here, as that module reads details through this one's helpers. The details still open without it.
+    import("./delivery-check").then(({ currentDelivery }) => currentDelivery(storeId, (product) => product.storefront_id === row.id)).catch(() => []),
+  ]);
+  const prices = new Map(typed.map((ask) => [ask.productId, ask.items.map((item) => item.was)]));
   const accountRule: UsRule = parseShippingSettings(store?.shipping_settings).usLive ? "supplier" : "rates";
   return {
     storefrontId: row.id, name: (row.site_draft ?? row.site_published)?.name ?? "Storefront",
     details, seen: row.selling_details ?? {}, complete: detailsComplete(details.policies), accountRule,
     products: products.map((product) => ({
       id: product.id, name: product.name, live: product.status === "published", own: (product.own_details ?? []).filter(isOwnKey),
-      promises: brokenPromises(product.page, product.policies, product.us_shipping ?? accountRule),
+      promises: [...new Set([...(prices.get(product.id) ?? []), ...brokenPromises(product.page, product.policies, product.us_shipping ?? accountRule)])],
     })),
     delivery: rate ? { amount: rate.amount, minDays: rate.min_days, maxDays: rate.max_days } : null,
   };

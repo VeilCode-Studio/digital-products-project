@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { AlertTriangle, LoaderCircle } from "lucide-react";
 import {
@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { monaSans } from "@/app/studio-fonts";
 import { formatMoney } from "@/lib/store-config";
-import { MOST_OF_ONE, profitWarnings, uncostedWarning, type ProfitCheck, type ProfitRow, type UncostedProduct } from "@/lib/profit-shared";
+import { goalCheckFrom, MOST_OF_ONE, profitWarnings, uncostedWarning, type ProfitCheck, type ProfitFacts, type ProfitRow, type UncostedProduct } from "@/lib/profit-shared";
 import { anyTyped, badCosts, CostFields, costEntries, saveCosts, type TypedCost, type TypedCosts } from "@/components/cost-fields";
 import "@/app/admin/profit.css";
 
@@ -100,15 +100,53 @@ function AddCosts({ products, onSaved, keep }: { products: UncostedProduct[]; on
   </div>;
 }
 
+const Panel = ({ children }: { children: ReactNode }) => <div className="pc-panel" role="group" aria-label="Profit left per sale">
+  <div className="pc-head"><h3>Profit left per sale</h3><span>After the product, delivery and card fees</span></div>
+  {children}
+</div>;
+const Working = () => <p className="pc-quiet" role="status"><LoaderCircle className="spin" size={15} aria-hidden="true" />Working it out…</p>;
+
 /** "Profit left per sale", kept up to date under the field that changes it. */
 export function ProfitPanel({ question, kind, waiting, keep }: { question: Record<string, unknown> | null; kind: ProfitFor; waiting?: string; keep?: (costs: TypedCost[]) => void }) {
   const { checked, again } = useProfitCheck(question);
-  return <div className="pc-panel" role="group" aria-label="Profit left per sale">
-    <div className="pc-head"><h3>Profit left per sale</h3><span>After the product, delivery and card fees</span></div>
+  return <Panel>
     {!question ? <p className="pc-quiet">{waiting ?? "Fill in the details above to see it."}</p>
-      : !checked ? <p className="pc-quiet" role="status"><LoaderCircle className="spin" size={15} aria-hidden="true" />Working it out…</p>
+      : !checked ? <Working />
       : checked.profit ? <ProfitTable profit={checked.profit} kind={kind} onCosts={again} keep={keep} /> : <p className="pc-quiet" role="alert">{checked.error}</p>}
-  </div>;
+  </Panel>;
+}
+
+type GoalProfitProps = { threshold: number; productIds: string[]; digital: string[] };
+/**
+ * The same table for a storefront's free-shipping amount. The costs and prices come with the studio page (`facts`),
+ * so a new amount is worked out here, without asking the server.
+ */
+export function GoalProfit({ facts, ...props }: GoalProfitProps & { facts: Promise<ProfitFacts | null> }) {
+  return <Panel><Suspense fallback={<Working />}><GoalFigures {...props} facts={facts} /></Suspense></Panel>;
+}
+function GoalFigures({ facts: loading, threshold, productIds, digital }: GoalProfitProps & { facts: Promise<ProfitFacts | null> }) {
+  const first = use(loading), [newer, setNewer] = useState<{ from: ProfitFacts | null; facts: ProfitFacts } | null>(null);
+  const facts = newer?.from === first ? newer.facts : first;
+  const profit = useMemo(() => facts && goalCheckFrom(facts, threshold, productIds, digital), [facts, threshold, productIds, digital]);
+  const [failed, setFailed] = useState(""), [round, setRound] = useState(0);
+  // Costs just saved, or a product added since the page opened: read them again.
+  const missing = profit ? "" : productIds.join();
+  useEffect(() => {
+    if (!missing && !round) return;
+    const control = new AbortController();
+    void (async () => {
+      try {
+        const response = await fetch("/api/admin/profit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ kind: "free-shipping-facts" }), signal: control.signal });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok || !data.facts) throw new Error(data.error || "The profit left couldn't be worked out. Please try again.");
+        setFailed(""); setNewer({ from: first, facts: data.facts });
+      } catch (failure) { if (!control.signal.aborted) setFailed(failure instanceof TypeError ? "You seem to be offline, so the profit left can't be worked out." : (failure as Error).message); }
+    })();
+    return () => control.abort();
+  }, [missing, round, first]);
+  // A product removed elsewhere is still in this draft: the rest can be shown.
+  const shown = profit ?? (newer && facts ? goalCheckFrom(facts, threshold, productIds.filter((id) => facts.products.some(({ base }) => base.productId === id)), []) : null);
+  return shown ? <ProfitTable profit={shown} kind="free-shipping" onCosts={() => setRound((n) => n + 1)} /> : failed ? <p className="pc-quiet" role="alert">{failed}</p> : <Working />;
 }
 
 export type ProfitAsk = { message: string; profit: ProfitCheck | null; uncosted?: UncostedProduct[] };

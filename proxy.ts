@@ -2,6 +2,7 @@ import { publishedSite } from "@/lib/store-sites";
 import { siteDomain } from "@/lib/site-domains";
 import { domainWord, siteDomainPath } from "@/lib/site-domain-rules";
 import { storePath } from "@/lib/storefront-paths";
+import { dependsOn, MISSING_HEADER, MISSING_PATH, missingValue, readsAsPage, siteRouteExists, siteShows, storeRouteExists, type Missing } from "@/lib/store-missing";
 import type { NextRequest } from "next/server";
 import { renewOwnerSession } from "@/lib/owner-session";
 import { NextResponse } from "next/server";
@@ -27,7 +28,8 @@ import {
   storefrontPreviewPathAvailable,
 } from "@/lib/storefront-previews";
 
-async function productWorkspaceForPath(
+/** The product this address names in the storefront: undefined when it names none, null when there isn't one. */
+async function productForPath(
   storefrontId: string,
   path: string,
 ) {
@@ -35,19 +37,32 @@ async function productWorkspaceForPath(
   if (!product) return undefined;
   const { data, error } = await getSupabase()
     .from("products")
-    .select("store_id")
+    .select("id,store_id,status")
     .eq("storefront_id", storefrontId)
     .eq("slug", product[2])
     .eq("kind", product[1] === "s" ? "physical" : "digital")
     .is("deleted_at", null)
     .maybeSingle();
   if (error) throw new Error("Could not verify storefront product");
-  return data?.store_id ?? null;
+  return data ?? null;
 }
 
-async function storefrontOwnsPath(storeId: string, storefrontId: string, path: string) {
-  const productWorkspace = await productWorkspaceForPath(storefrontId, path);
-  return productWorkspace === undefined || productWorkspace === storeId;
+/** The store's own "page not found", with a 404 status (lib/store-missing.ts). */
+function missingPage(request: NextRequest, headers: Headers, missing: Missing) {
+  if (!readsAsPage(request.nextUrl.pathname)) return new NextResponse("Page not found", { status: 404 });
+  headers.set(MISSING_HEADER, missingValue(missing));
+  const url = request.nextUrl.clone();
+  url.pathname = MISSING_PATH;
+  return NextResponse.rewrite(url, { status: 404, request: { headers }, headers: { "Cache-Control": "private, no-store" } });
+}
+
+/** Whether a published storefront has the collection, page, product or gift cards this address names. */
+async function siteHas(storeId: string, storefrontId: string | undefined, path: string, product?: { id: string; status: string } | null, saved?: unknown) {
+  const wanted = dependsOn(path);
+  if (!wanted) return true;
+  // Gift cards also need their app, which the saved row alone doesn't tell.
+  const site = saved && wanted.kind !== "gift-card" ? (saved as Parameters<typeof siteShows>[0]) : await publishedSite(storeId, storefrontId);
+  return !!site && siteShows(site, path, product);
 }
 
 /** A custom domain's /favicon.ico, served by the brand icon route (lib/site-icons.ts). */
@@ -144,6 +159,7 @@ export async function proxy(request: NextRequest) {
   }
   const requestHeaders = new Headers(request.headers);
   requestHeaders.delete("x-veilcode-storefront-id");
+  requestHeaders.delete(MISSING_HEADER);
   const siteRoute = /^\/sites\/([0-9a-f-]{36})(\/.*)?$/.exec(
     request.nextUrl.pathname,
   );
@@ -202,12 +218,12 @@ export async function proxy(request: NextRequest) {
       )
     )
       return new NextResponse("Storefront not found", { status: 404 });
-    const [{ data, error }, productWorkspace] = await Promise.all([
+    const [{ data, error }, product] = await Promise.all([
       getSupabase().from("storefronts")
         .select("id,store_id,site_published,deleted_at")
         .eq("id", siteRoute[1])
         .maybeSingle(),
-      productWorkspaceForPath(siteRoute[1], siteRoute[2] ?? ""),
+      productForPath(siteRoute[1], siteRoute[2] ?? ""),
     ]);
     if (error)
       return new NextResponse("Storefront temporarily unavailable", {
@@ -230,9 +246,15 @@ export async function proxy(request: NextRequest) {
         ?? googleFileAnswer(siteRoute[2], { googleVerification: await searchConsoleCode(data.store_id, data.id).catch(() => null) });
       if (googleFile) return googleFile;
     }
-    if (productWorkspace !== undefined && productWorkspace !== data.store_id)
-      return new NextResponse("Product not found", { status: 404 });
     requestHeaders.set("x-veilcode-storefront-id", data.id);
+    const rest = siteRoute[2] ?? "";
+    // The owner's preview of a draft is decided by the page, which knows who is asking.
+    if (
+      (product !== undefined && product?.store_id !== data.store_id) ||
+      !siteRouteExists(rest, data.store_id) ||
+      (data.site_published && !request.nextUrl.searchParams.has("preview") && !(await siteHas(data.store_id, data.id, rest, product, data.site_published)))
+    )
+      return missingPage(request, requestHeaders, { storeId: data.store_id });
     const destination = request.nextUrl.clone();
     destination.pathname = `/shops/${data.store_id}${siteRoute[2] ?? ""}`;
     return NextResponse.rewrite(destination, {
@@ -248,9 +270,9 @@ export async function proxy(request: NextRequest) {
     oldProduct &&
     !request.nextUrl.searchParams.has("preview")
   ) {
-    const { data } = await getSupabase()
+    const { data, error } = await getSupabase()
       .from("products")
-      .select("id,storefront_id")
+      .select("id,storefront_id,status,kind")
       .eq("store_id", oldProduct[1] ?? STORE_ID)
       .eq("slug", oldProduct[3])
       .is("deleted_at", null)
@@ -263,6 +285,18 @@ export async function proxy(request: NextRequest) {
         ),
         307,
       );
+    if (error) return new NextResponse("Store temporarily unavailable", { status: 503, headers: { "Cache-Control": "no-store" } });
+    if (data?.status !== "published" || (data.kind === "physical" ? "s" : "p") !== oldProduct[2])
+      return missingPage(request, requestHeaders, { storeId: oldProduct[1] ?? STORE_ID });
+  }
+  // The rest of a workspace's addresses on PodStore: /shops/<id>/…, and pages under a single-product store.
+  if (platformRequest) {
+    const { pathname } = request.nextUrl;
+    const under = /^(?:\/shops\/([0-9a-f-]{36}))?\/s\/([a-z0-9-]+)(\/.+)$/.exec(pathname);
+    if (under && !storeRouteExists(under[3])) return missingPage(request, requestHeaders, { storeId: under[1] ?? STORE_ID, slug: under[2] });
+    const shop = /^\/shops\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})(\/.*)?$/i.exec(pathname);
+    if (shop && !under && (!siteRouteExists(shop[2] ?? "", shop[1]) || (dependsOn(shop[2] ?? "") && dependsOn(shop[2]!)!.kind !== "product" && !(await siteHas(shop[1], undefined, shop[2]!)))))
+      return missingPage(request, requestHeaders, { storeId: shop[1] });
   }
   if (domainsEnabled()) {
     const host = request.nextUrl.hostname;
@@ -292,18 +326,20 @@ export async function proxy(request: NextRequest) {
           }
           const elsewhere = await moved(request, wholeStore.role, wholeStore);
           if (elsewhere) return elsewhere;
-          if (
-            !(await storefrontOwnsPath(
-              wholeStore.storeId,
-              wholeStore.storefrontId,
-              path,
-            ))
-          )
-            return new NextResponse("Product not found", { status: 404 });
           requestHeaders.set(
             "x-veilcode-storefront-id",
             wholeStore.storefrontId,
           );
+          const [product, exists] = await Promise.all([
+            productForPath(wholeStore.storefrontId, path),
+            // Read alongside, so a page that is there isn't held up.
+            dependsOn(path) ? publishedSite(wholeStore.storeId, wholeStore.storefrontId) : null,
+          ]);
+          if (
+            (product !== undefined && product?.store_id !== wholeStore.storeId) ||
+            (exists && !siteShows(exists, path, product))
+          )
+            return missingPage(request, requestHeaders, { storeId: wholeStore.storeId });
           const sitePrefix = `/sites/${wholeStore.storefrontId}`;
           if (path === sitePrefix || path.startsWith(sitePrefix + "/")) {
             const url = request.nextUrl.clone();
@@ -319,7 +355,7 @@ export async function proxy(request: NextRequest) {
           }
           const destination = siteDomainPath(path, wholeStore.storeId) ?? domainWord(path);
           if (!destination)
-            return new NextResponse("Page not found", { status: 404 });
+            return missingPage(request, requestHeaders, { storeId: wholeStore.storeId });
           if (destination !== path) {
             const url = request.nextUrl.clone();
             url.pathname = destination;
@@ -386,7 +422,7 @@ export async function proxy(request: NextRequest) {
         }
         const destination = domainPath(path, product) ?? domainWord(path);
         if (!destination)
-          return new NextResponse("Page not found", { status: 404 });
+          return missingPage(request, requestHeaders, { storeId: product.store_id, ...(product.kind === "physical" && !product.storefront_id ? { slug: product.slug } : {}) });
         // Remove the internal product prefix from links in the existing storefront components.
         if (path === base || path.startsWith(`${base}/`)) {
           const url = request.nextUrl.clone();

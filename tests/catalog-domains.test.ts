@@ -45,6 +45,8 @@ it("routes a verified domain to the whole store and exposes no other tenant or m
     "/oauth/authorize",
   ])
     expect(siteDomainPath(path, STORE_ID)).toBeNull();
+  const published = state.storefronts[0].site_published as ReturnType<typeof starterSite>;
+  state.storefronts[0].site_published = { ...published, collections: [{ id: "mugs", slug: "mugs", name: "Mugs", description: "", productIds: [] }] } as never;
   const response = await proxy(
     new NextRequest("https://claystudio.com/collections/mugs"),
   );

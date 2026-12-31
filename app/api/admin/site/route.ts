@@ -3,6 +3,7 @@ import { uncostedInStorefront } from "@/lib/uncosted";
 import { apiError, sameOrigin, jsonObject, HttpError } from "@/lib/http";
 import { saveStoreSite, manageStoreSite } from "@/lib/store-sites";
 import { createStorefront, resolveStorefront } from "@/lib/storefronts";
+import { confirmDelivery, deliveryAnswer, prepareCorrections, storefrontDelivery } from "@/lib/delivery-check";
 import { confirmProfit, publishedGoalCheck } from "@/lib/profit-check";
 import {
   createStorefrontPreview,
@@ -47,14 +48,19 @@ export async function POST(req: Request) {
       !["save", "publish", "delete", "unpublish"].includes(String(body.action))
     )
       throw new HttpError(400, "Choose save or publish.");
+    // And typed delivery prices the products' settings contradict.
+    const correctText = await prepareCorrections(storeId, body.action === "publish" ? await confirmDelivery(deliveryAnswer(body.deliveryText), () => storefrontDelivery(storeId, body.site)) : []);
     // Held back once: a new free-shipping amount that could lose money, or products going on sale with a cost not known.
     if (body.action === "publish")
       await confirmProfit(body.acknowledged, () => publishedGoalCheck(storeId, typeof body.storefrontId === "string" ? body.storefrontId : undefined, body.site),
         () => uncostedInStorefront(storeId, typeof body.storefrontId === "string" ? body.storefrontId : undefined, body.site));
     return Response.json(
-      await (body.action === "delete" || body.action === "unpublish"
-        ? manageStoreSite(storeId, ownerId, body)
-        : saveStoreSite(storeId, ownerId, body)),
+      {
+        ...(await (body.action === "delete" || body.action === "unpublish"
+          ? manageStoreSite(storeId, ownerId, body)
+          : saveStoreSite(storeId, ownerId, body))),
+        ...(await correctText()),
+      },
       {
         headers: { "Cache-Control": "no-store" },
       },

@@ -1,3 +1,4 @@
+import { copyFor, usDestination } from "./shipping-copy";
 import "server-only";
 import { deploymentLabel, getEnv } from "./env";
 import type { CatalogProduct } from "./catalog.types";
@@ -108,7 +109,7 @@ export function physicalProductLd(store: Storefront, images: string[], ratings?:
     "@context": "https://schema.org",
     "@type": "Product",
     name: store.product.name,
-    description: store.product.tagline || store.product.description.slice(0, 500) || undefined,
+    description: (store.delivery ? copyFor(store.product.tagline ?? "", usDestination(store.delivery)) : store.product.tagline) || store.product.description.slice(0, 500) || undefined,
     image: images.length ? images : undefined,
     sku: store.product.id,
     brand: { "@type": "Brand", name: store.brand.name || BRAND },

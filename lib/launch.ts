@@ -5,6 +5,7 @@ import { getCatalogProduct } from "./catalog";
 import { getStorefrontRecord } from "./storefronts";
 import { saveStoreSite } from "./store-sites";
 import { uncostedInStorefront } from "./uncosted";
+import { confirmDelivery, prepareCorrections, storefrontDelivery, type DeliveryAnswer } from "./delivery-check";
 import { confirmProfit, publishedGoalCheck } from "./profit-check";
 import { installedApps } from "./workspace-apps";
 import { STANDALONE, brandCount } from "./audience-lists";
@@ -173,9 +174,10 @@ export async function launchStatus(storeId: string, productId: unknown): Promise
 }
 
 /** Publishes a storefront exactly as it was last saved, with every check the studio's own button makes. */
-export async function publishSavedStorefront(storeId: string, ownerId: string, storefrontId: unknown, acknowledged?: unknown) {
+export async function publishSavedStorefront(storeId: string, ownerId: string, storefrontId: unknown, acknowledged?: unknown, deliveryText: DeliveryAnswer = null) {
   const row = typeof storefrontId === "string" ? await getStorefrontRecord(storeId, storefrontId) : null;
   if (!row?.site_draft) throw new HttpError(404, "Choose one of your storefronts.");
+  const correctText = await prepareCorrections(storeId, await confirmDelivery(deliveryText, () => storefrontDelivery(storeId, row.site_draft)));
   await confirmProfit(acknowledged, () => publishedGoalCheck(storeId, row.id, row.site_draft), () => uncostedInStorefront(storeId, row.id, row.site_draft));
-  return saveStoreSite(storeId, ownerId, { action: "publish", storefrontId: row.id, revision: row.revision, site: row.site_draft });
+  return { ...(await saveStoreSite(storeId, ownerId, { action: "publish", storefrontId: row.id, revision: row.revision, site: row.site_draft })), ...(await correctText()) };
 }

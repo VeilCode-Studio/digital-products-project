@@ -18,6 +18,7 @@ export function SiteLegalPage({
   support,
   updated,
   extra,
+  extraLink,
   titles = LEGAL_TITLES,
 }: {
   site: StoreSite;
@@ -28,6 +29,8 @@ export function SiteLegalPage({
   updated: string;
   /** Anything the store adds after the policy text, such as ad choices. */
   extra?: React.ReactNode;
+  /** That part's own line in "On this page". */
+  extraLink?: { href: string; label: string };
   titles?: Record<LegalKind, string>;
 }) {
   return (
@@ -59,6 +62,7 @@ export function SiteLegalPage({
                     <a href={`#${anchor(section.heading)}`}>{section.heading}</a>
                   </li>
                 ))}
+                {extraLink && <li><a href={extraLink.href}>{extraLink.label}</a></li>}
               </ol>
             </nav>
           )}

@@ -9,9 +9,9 @@ import { POST as profitRoute } from "../app/api/admin/profit/route";
 import { POST as discountsRoute } from "../app/api/admin/discounts/route";
 import { POST as siteRoute } from "../app/api/admin/site/route";
 import { POST as affiliatesRoute } from "../app/api/admin/affiliates/route";
-import { confirmProfit, pageGoalCheck, profitCheck, publishedGoalCheck } from "../lib/profit-check";
+import { confirmProfit, goalFacts, pageGoalCheck, profitCheck, publishedGoalCheck } from "../lib/profit-check";
 import { codeCheck, commissionCheck, freeShippingCheck } from "../lib/profit-questions";
-import { isRisky, orderProfit, profitRow, profitWarnings, someNames, type RowInput } from "../lib/profit-shared";
+import { goalCheckFrom, isRisky, orderProfit, profitRow, profitWarnings, someNames, type ProfitFacts, type RowInput } from "../lib/profit-shared";
 import { createDiscountCode } from "../lib/discount-codes";
 import { goodsSold, listAffiliates } from "../lib/affiliates";
 import { assistantConfirm, pageGoalProfit, siteGoalProfit } from "../lib/mcp/profit";
@@ -164,9 +164,32 @@ describe("what is live now", () => {
   });
 });
 
+describe("a free-shipping amount in the storefront studio", () => {
+  it("is worked out from figures read once, exactly as the server would", async () => {
+    const { product } = shop(), other = seedPhysicalStore({ id: randomUUID(), slug: "other" }).product, digital = seedProduct({ id: "guide", kind: "digital" });
+    await createDiscountCode({ code: "TEN", kind: "percent", value: 10, scope: "all" }, STORE_ID);
+    const facts = JSON.parse(JSON.stringify(await goalFacts(STORE_ID))) as ProfitFacts;
+    for (const threshold of [500, 4900, 7500, 20000]) for (const productIds of [[product.id], [product.id, other.id, digital.id]])
+      expect(goalCheckFrom(facts, threshold, productIds, [digital.id])).toEqual(await freeShippingCheck({ threshold, productIds }, STORE_ID));
+    expect(goalCheckFrom(facts, 5000, [product.id, "added-since"], [])).toBeNull();
+  });
+
+  it("gives the figures only to the signed-in merchant, and only theirs", async () => {
+    const { product } = shop();
+    const response = await profit({ kind: "free-shipping-facts" });
+    expect((await response.json()).facts.products.map((entry: { base: { productId: string } }) => entry.base.productId)).toEqual([product.id]);
+    const stranger = randomUUID();
+    state.stores.push({ ...state.stores[0], id: stranger, owner_user_id: randomUUID() });
+    expect((await goalFacts(stranger)).products).toEqual([]);
+    jar.clear();
+    expect((await profit({ kind: "free-shipping-facts" })).status).toBe(401);
+  });
+});
+
 describe("one merchant and another", () => {
   it("never reads another workspace's products, codes or creators", async () => {
     const { product, front, variants } = shop(), stranger = randomUUID();
+    state.stores.push({ ...state.stores[0], id: stranger, owner_user_id: randomUUID() });
     expect((await freeShippingCheck({ threshold: 5000, productIds: [product.id] }, stranger)).rows).toEqual([]);
     expect((await freeShippingCheck({ threshold: 5000, productId: product.id, variants: [{ id: variants[0].id, price_amount: 1 }] }, stranger)).rows).toEqual([]);
     expect((await commissionCheck({ commissionPercent: 10 }, stranger)).rows).toEqual([]);

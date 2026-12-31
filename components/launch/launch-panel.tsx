@@ -7,6 +7,8 @@ import { AppWindow, ArrowRight, Check, Copy, EyeOff, Link2, LoaderCircle, Mail, 
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { callApps } from "@/components/apps-view";
+import { deliveryAsk, deliveryTextFailed, useDeliveryText } from "@/components/delivery-text";
+import type { DeliveryAsk, DeliveryCorrection } from "@/lib/delivery-text";
 import { profitAsk, useProfitConfirm } from "@/components/profit-check";
 import { APPS } from "@/lib/apps";
 import { LAUNCH_TITLES } from "@/lib/checklist-shared";
@@ -75,15 +77,18 @@ export function LaunchPanel({ productId, refresh = 0, products, onState, onChang
     finally { setBusy(""); }
   }
   const profitConfirm = useProfitConfirm("free-shipping");
-  async function publish(acknowledged = false): Promise<void> {
+  const deliveryText = useDeliveryText();
+  async function publish(acknowledged = false, corrections?: DeliveryCorrection[]): Promise<void> {
     if (!data?.storefront) return;
     setBusy("publish");
     try {
-      const response = await fetch("/api/admin/launch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "publish-storefront", storefrontId: data.storefront.id, ...(acknowledged ? { acknowledged } : {}) }) })
+      const response = await fetch("/api/admin/launch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "publish-storefront", storefrontId: data.storefront.id, ...(acknowledged ? { acknowledged } : {}), ...(corrections ? { deliveryText: { corrections } } : {}) }) })
         .catch(() => { throw new Error("You seem to be offline. Check your connection and try again."); });
-      const result = await response.json().catch(() => ({})) as { error?: string; held?: { name: string }[] };
+      const result = await response.json().catch(() => ({})) as { error?: string; error_code?: string; delivery?: DeliveryAsk[]; deliveryTextFailed?: number; held?: { name: string }[] };
+      const texts = deliveryAsk(response.status, result);
+      if (texts) { setConfirm(false); const agreed = await deliveryText.ask(texts, true); if (agreed) await publish(acknowledged, agreed); return; }
       const ask = profitAsk(response.status, result);
-      if (ask) { setConfirm(false); const answer = await profitConfirm.ask(ask, "Publish this free-shipping amount?", "Publish anyway"); if (answer) await publish(answer === "go"); return; }
+      if (ask) { setConfirm(false); const answer = await profitConfirm.ask(ask, "Publish this free-shipping amount?", "Publish anyway"); if (answer) await publish(answer === "go", corrections); return; }
       if (!response.ok) {
         // What's missing, with the way to fix it.
         const fix = response.status === 402 ? { label: "See plans", href: "/admin/billing" } : /stripe/i.test(result.error ?? "") ? { label: "Open payments", href: "/admin/settings" } : null;
@@ -91,6 +96,7 @@ export function LaunchPanel({ productId, refresh = 0, products, onState, onChang
         return;
       }
       const held = result.held?.length ?? 0;
+      if (result.deliveryTextFailed) toast.warning(deliveryTextFailed(result.deliveryTextFailed), { duration: 12_000 });
       toast.success(`${data.storefront.name} is published`, { description: held ? `${held} product${held === 1 ? " isn't" : "s aren't"} ready to sell yet and stay${held === 1 ? "s" : ""} hidden.` : undefined });
       await load(); onChange?.(); router.refresh();
     } catch (failure) { toast.error((failure as Error).message, { duration: 10000 }); }
@@ -106,7 +112,7 @@ export function LaunchPanel({ productId, refresh = 0, products, onState, onChang
   const canPublish = shown?.state === "storefront_off" || shown?.state === "storefront_update";
   const steps = shown?.steps ?? [], done = steps.filter((step) => step.status === "done" || step.skipped).length;
   return <section className="fsale" aria-labelledby={`launch-${productId}`}>
-    {profitConfirm.dialog}
+    {profitConfirm.dialog}{deliveryText.dialog}
     <header>
       <div><h3 id={`launch-${productId}`}>Get your first sale</h3><p>{shown ? done ? `${done} of ${steps.filter((step) => step.status !== "none").length} done. Each one opens with ${shown.product.name} chosen.` : `Pick one to start. Each opens with ${shown.product.name} chosen.` : "Ways to bring shoppers to this product."}</p></div>
       {products && products.length > 1 && <Select items={products.map((entry) => ({ value: entry.id, label: entry.name }))} value={id} onValueChange={(value) => { if (value) setChosen(value); }}>

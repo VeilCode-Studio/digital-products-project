@@ -125,6 +125,7 @@ export const SERIES: Record<SeriesKey, {
   purchase: {
     name: "After purchase", who: "Buyers who agreed to marketing emails: after a download is bought, or once a parcel arrives.", start: "Order is delivered or downloaded", from: "their order arrives", alwaysStops: false,
     notes: [
+      "Buyers can agree in the bag: “Also email me about new products and offers” shows there while this is on.",
       "Order confirmations, tracking and the review request already go out on their own, so leave those out here.",
       "A parcel counts as arrived when it’s marked delivered, or 12 days after it ships.",
       "It ends if the order is cancelled or refunded, and starts at most once a month for each buyer.",
@@ -133,7 +134,7 @@ export const SERIES: Record<SeriesKey, {
   },
   win_back: {
     name: "Win back", who: "People who agreed to your emails and haven’t ordered for a while.", start: "No order for a while", from: "they go quiet", alwaysStops: true,
-    notes: ["Each quiet spell starts it once. Someone who orders again can come back to it later."],
+    notes: ["Buyers can agree in the bag: “Also email me about new products and offers” shows there while this is on.", "Each quiet spell starts it once. Someone who orders again can come back to it later."],
     starter: [["hello-again", 0], ["last-hello", 7 * 1440]],
   },
 };

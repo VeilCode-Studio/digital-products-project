@@ -1,5 +1,6 @@
 import { requireWorkspace } from "@/lib/workspace";
 import { apiError, jsonObject, sameOrigin } from "@/lib/http";
+import { confirmDelivery, deliveryAnswer, detailsDelivery, prepareCorrections } from "@/lib/delivery-check";
 import { loadStoreDetails, saveStoreDetails } from "@/lib/storefront-details";
 
 export const runtime = "nodejs";
@@ -17,6 +18,11 @@ export async function POST(req: Request) {
   try {
     sameOrigin(req);
     const { storeId } = await requireWorkspace();
-    return Response.json(await saveStoreDetails(storeId, await jsonObject(req, 60_000)), { headers });
+    const body = await jsonObject(req, 250_000);
+    // Held back once: typed delivery prices on products following these details that the new price contradicts.
+    const correct = await prepareCorrections(storeId, await confirmDelivery(deliveryAnswer(body.deliveryText), () => detailsDelivery(storeId, body)));
+    const saved = await saveStoreDetails(storeId, body), texts = await correct();
+    // Read again, so the list of wording that doesn't match is the corrected one.
+    return Response.json({ ...saved, ...(body.deliveryText ? await loadStoreDetails(storeId, saved.storefrontId) : {}), ...texts }, { headers });
   } catch (error) { return apiError(error); }
 }

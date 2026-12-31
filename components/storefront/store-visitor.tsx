@@ -31,7 +31,7 @@ export async function PrivacyChoices({ storeId, storefrontId, also, ads = [], cl
   const place = { storeId, storefrontId }, { ask, choice: main } = await visitor(place), names = adNames(ads);
   const choice = also ? joinChoices(main, (await visitor(also)).choice) : main;
   return (
-    <section id="choices" className={className}>
+    <section id="choices" tabIndex={-1} className={className}>
       <h2>Your privacy choices</h2>
       <p>Choose whether this store may count your visits and remember how you found it{names ? `, and share what you do here with ${names} for advertising` : ""}. Your choice applies to this store in this browser. You can shop either way.</p>
       <PrivacyChoicesControl place={place} also={also} ask={ask} ads={names} choice={choice} />

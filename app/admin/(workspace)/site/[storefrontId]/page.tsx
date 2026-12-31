@@ -3,6 +3,8 @@ import { NavSection } from "@/components/admin-nav";
 import { SiteBuilder } from "@/components/catalog/site-builder";
 import { publicSiteUrl } from "@/lib/site-domains";
 import { loadSiteEditor } from "@/lib/store-sites";
+import { goalFacts } from "@/lib/profit-check";
+import { appInstalled } from "@/lib/workspace-apps";
 import { cjLookups } from "@/lib/cj-connections";
 import { featureEnabled } from "@/lib/platform-features";
 import { storeFontVariables } from "@/app/s/[slug]/fonts";
@@ -21,6 +23,11 @@ export default async function StorefrontEditor({
   const { storeId } = await requireWorkspace(),
     { storefrontId } = await params,
     { template, step, offer } = await searchParams;
+  // Streamed with the page, so the profit beside a free-shipping amount is there at once. Never holds the studio up.
+  const profitFacts = appInstalled(storeId, "free_shipping").then((has) => (has ? goalFacts(storeId) : null)).catch((error) => {
+    console.error("Profit check unavailable", error instanceof Error ? error.message.slice(0, 200) : "");
+    return null;
+  });
   return (
     <div className={storeFontVariables}>
       <NavSection href="/admin/site" />
@@ -28,6 +35,7 @@ export default async function StorefrontEditor({
         key={storefrontId}
         initial={await loadSiteEditor(storeId, storefrontId)}
         storeId={storeId}
+        profitFacts={profitFacts}
         liveUrl={await publicSiteUrl(storeId, storefrontId)}
         pickedTemplate={template}
         openStep={step}

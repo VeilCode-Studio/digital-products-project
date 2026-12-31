@@ -1,5 +1,6 @@
 import { requireWorkspace } from "@/lib/workspace";
 import { apiError, HttpError, jsonObject, sameOrigin } from "@/lib/http";
+import { deliveryAnswer } from "@/lib/delivery-check";
 import { launchStatus, publishSavedStorefront } from "@/lib/launch";
 
 export const runtime = "nodejs";
@@ -18,8 +19,8 @@ export async function POST(req: Request) {
   try {
     sameOrigin(req);
     const { storeId, ownerId } = await requireWorkspace();
-    const body = await jsonObject(req, 2_000);
+    const body = await jsonObject(req, 250_000);
     if (body.action !== "publish-storefront") throw new HttpError(400, "Unknown action.");
-    return Response.json(await publishSavedStorefront(storeId, ownerId, body.storefrontId, body.acknowledged), { headers });
+    return Response.json(await publishSavedStorefront(storeId, ownerId, body.storefrontId, body.acknowledged, deliveryAnswer(body.deliveryText)), { headers });
   } catch (error) { return apiError(error); }
 }

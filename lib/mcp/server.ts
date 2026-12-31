@@ -18,7 +18,7 @@ import "server-only";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { HttpError } from "../http";
-import { assistantConfirm, PROFIT_ACCEPTED } from "./profit";
+import { assistantConfirm, DELIVERY_TEXT_CHOICE, PROFIT_ACCEPTED } from "./profit";
 import { createStore } from "../manage-stores";
 import {
   createResearch,
@@ -1399,6 +1399,7 @@ export function buildMcpServer(
     },
   );
   const profitAccepted = z.boolean().optional().describe(PROFIT_ACCEPTED);
+  const deliveryText = z.enum(["correct", "keep"]).optional().describe(DELIVERY_TEXT_CHOICE);
   const confirmed = {
     ...siteIdInput,
     revision: z.number().int().min(0),
@@ -1411,11 +1412,11 @@ export function buildMcpServer(
       title: "Publish a ready product",
       annotations: write,
       description:
-        "Publish an owned physical or digital product after the user requests publication. Requires the exact name and revision. Runs the admin file, shipping, policies and merchant Stripe checks; does not charge a customer. Refused with PROFIT_CHECK the first time when it could lose money or its cost isn't known: ask the merchant for the cost, or for their go-ahead.",
-      input: { ...confirmed, product_id: z.string(), profit_warning_accepted: profitAccepted },
+        "Publish an owned physical or digital product after the user requests publication. Requires the exact name and revision. Runs the admin file, shipping, policies and merchant Stripe checks; does not charge a customer. Refused with PROFIT_CHECK the first time when it could lose money or its cost isn't known: ask the merchant for the cost, or for their go-ahead. Refused with DELIVERY_TEXT when text on its page gives another delivery price than its setting.",
+      input: { ...confirmed, product_id: z.string(), profit_warning_accepted: profitAccepted, delivery_text: deliveryText },
     },
-    ({ product_id, revision, confirm_name, profit_warning_accepted }) =>
-      assistantPublishProduct(storeId, product_id, revision, confirm_name, profit_warning_accepted),
+    ({ product_id, revision, confirm_name, profit_warning_accepted, delivery_text }) =>
+      assistantPublishProduct(storeId, product_id, revision, confirm_name, profit_warning_accepted, delivery_text),
   );
   tool(
     "manage",
@@ -1442,6 +1443,7 @@ export function buildMcpServer(
         confirm_name: z.string().min(1).max(120).describe("The exact product_name"),
         decision: z.enum(["approve", "decline"]),
         profit_warning_accepted: profitAccepted,
+        delivery_text: deliveryText,
       },
     },
     (input) => assistantConfirm(() => assistantDecideSuggestion(storeId, caller.connection.name, input)),
@@ -1453,10 +1455,10 @@ export function buildMcpServer(
       title: "Publish storefront design",
       annotations: write,
       description:
-        "Publish the saved storefront draft after the user requests going live. Requires its exact revision/name and a ready merchant Stripe account. Also publishes every draft product in its catalog through the product readiness checks; products that fail them stay hidden and are returned in held with the reason. Refused with PROFIT_CHECK when a new free-shipping amount could lose money, or a product going on sale has no known cost, until the merchant gives the cost or accepts that. Changes the public site.",
-      input: { ...confirmed, profit_warning_accepted: profitAccepted },
+        "Publish the saved storefront draft after the user requests going live. Requires its exact revision/name and a ready merchant Stripe account. Also publishes every draft product in its catalog through the product readiness checks; products that fail them stay hidden and are returned in held with the reason. Refused with PROFIT_CHECK when a new free-shipping amount could lose money, or a product going on sale has no known cost, until the merchant gives the cost or accepts that, and with DELIVERY_TEXT when a page gives another delivery price than the product's setting. Changes the public site.",
+      input: { ...confirmed, profit_warning_accepted: profitAccepted, delivery_text: deliveryText },
     },
-    ({ revision, confirm_name, storefront_id, profit_warning_accepted }) =>
+    ({ revision, confirm_name, storefront_id, profit_warning_accepted, delivery_text }) =>
       assistantManageSite(
         storeId,
         "publish",
@@ -1464,6 +1466,7 @@ export function buildMcpServer(
         confirm_name,
         storefront_id,
         profit_warning_accepted,
+        delivery_text,
       ),
   );
   tool(

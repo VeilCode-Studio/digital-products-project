@@ -3,6 +3,8 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Globe, Save } from "lucide-react";
+import { deliveryAsk, deliveryTextFailed, useDeliveryText } from "@/components/delivery-text";
+import type { DeliveryCorrection } from "@/lib/delivery-text";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ABROAD_COUNTRIES, COUNTRY_NAMES, type AbroadCountry, type ShippingSettings } from "@/lib/shipping-countries";
@@ -25,16 +27,18 @@ export function ShippingCountriesSettings({ saved }: { saved: ShippingSettings }
     else delete countries[code];
     change({ ...settings, countries });
   }
-  async function save(event: React.FormEvent) {
-    event.preventDefault();
+  const deliveryText = useDeliveryText();
+  async function save(corrections?: DeliveryCorrection[]): Promise<void> {
     setPending(true);
     setMessage("");
     try {
-      const response = await fetch("/api/admin/settings/shipping", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(settings) });
+      const response = await fetch("/api/admin/settings/shipping", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...settings, ...(corrections ? { deliveryText: { corrections } } : {}) }) });
       const data = await response.json().catch(() => ({}));
+      const texts = deliveryAsk(response.status, data);
+      if (texts) { const agreed = await deliveryText.ask(texts); if (agreed) await save(agreed); return; }
       if (!response.ok) throw new Error(data.error || "Unable to save.");
-      setFailed(false);
-      setMessage("Your shipping countries are saved.");
+      setFailed(!!data.deliveryTextFailed);
+      setMessage(deliveryTextFailed(data.deliveryTextFailed) || "Your shipping countries are saved.");
       router.refresh();
     } catch (error) {
       setFailed(true);
@@ -44,8 +48,9 @@ export function ShippingCountriesSettings({ saved }: { saved: ShippingSettings }
     }
   }
 
-  return (
-    <form className="workspace-panel form-panel settings-form ship-settings" onSubmit={save} aria-labelledby="ship-heading">
+  return (<>
+    {deliveryText.dialog}
+    <form className="workspace-panel form-panel settings-form ship-settings" onSubmit={(event) => { event.preventDefault(); void save(); }} aria-labelledby="ship-heading">
       <div className="settings-section-heading">
         <span className="settings-section-icon" aria-hidden="true"><Globe size={20} strokeWidth={1.7} /></span>
         <div><h2 id="ship-heading">Where you ship</h2><p className="muted">Abroad, delivery is priced by Printful or CJ for each order, and the buyer pays it unless you make it free. Other products ship to the United States only.</p></div>
@@ -82,5 +87,5 @@ export function ShippingCountriesSettings({ saved }: { saved: ShippingSettings }
         <Button type="submit" className="button primary" disabled={pending}><Save size={16} />{pending ? "Saving…" : "Save countries"}</Button>
       </div>
     </form>
-  );
+  </>);
 }

@@ -1,5 +1,6 @@
 import { requireWorkspace } from "@/lib/workspace";
 import { apiError, HttpError, jsonObject, sameOrigin } from "@/lib/http";
+import { goalFacts } from "@/lib/profit-check";
 import { codeCheck, commissionCheck, freeShippingCheck } from "@/lib/profit-questions";
 
 export const runtime = "nodejs";
@@ -10,6 +11,8 @@ export async function POST(req: Request) {
     sameOrigin(req);
     const { storeId } = await requireWorkspace();
     const body = await jsonObject(req, 200_000);
+    // Costs and prices alone, for a screen that works out the amounts itself.
+    if (body.kind === "free-shipping-facts") return Response.json({ ok: true, facts: await goalFacts(storeId) }, { headers: { "Cache-Control": "no-store" } });
     const check = body.kind === "code" ? codeCheck : body.kind === "commission" ? commissionCheck : body.kind === "free-shipping" ? freeShippingCheck : null;
     if (!check) throw new HttpError(400, "Choose what to check.");
     // `offer` keeps the code's own "kind" (percent or amount) apart from the question's.

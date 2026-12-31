@@ -27,3 +27,5 @@
 .pv-status { font-weight: 600; }
 .pv-choices .pv-button { border-color: currentColor; background: transparent; color: inherit; }
 .pv-choices .pv-actions { grid-template-columns: repeat(auto-fit, minmax(150px, max-content)); justify-content: start; width: 100%; }
+#choices:focus { outline: none; }
+.vc-legal-doc #choices { scroll-margin-top: 96px; }

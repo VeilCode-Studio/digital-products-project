@@ -2,19 +2,20 @@ import "server-only";
 import { getSupabase } from "./supabase";
 import { readAllIn } from "./read-all";
 import { HttpError } from "./http";
-import { listProducts } from "./catalog";
+import { getStore, listProducts } from "./catalog";
 import { listStorefronts } from "./storefronts";
 import { storefrontMediaBase, variantLabel } from "./storefront";
 import { parseStorePage } from "./store-page";
-import { deliveryTerms, freeShippingGoals } from "./delivery-terms";
+import { goalsIn, ownUsRates } from "./delivery-terms";
+import { parseShippingSettings, settingsFor } from "./shipping-countries";
+import { whoPays } from "./unit-margin";
 import { stripeLivemode } from "./payment-connections";
-import { appInstalled } from "./workspace-apps";
+import { appInstalled, shopperApps } from "./workspace-apps";
 import { bundleOffers } from "./bag-codes";
 import { listDiscountCodes } from "./discount-codes";
 import { coveredProducts, type Offer, type Scoped } from "./code-scope";
 import { saleOver, type Sale } from "./sales-shared";
-import { describeCode, isRisky, MOST_UNCOSTED, profitRow, profitWarnings, summarise, uncostedWarning, type CodeOffer, type OptionInput, type ProfitCheck, type UncostedProduct } from "./profit-shared";
-import { formatMoney } from "./store-config";
+import { checkFrom, describeCode, isRisky, profitWarnings, uncostedWarning, type ProfitCheck, type ProfitFacts, type ProfitProduct, type UncostedProduct } from "./profit-shared";
 import type { CatalogProduct, ProductVariant } from "./catalog.types";
 import type { StoreSite } from "./store-site";
 
@@ -61,11 +62,13 @@ async function topCommission(storeId: string) {
   return Math.max(0, ...((data ?? []) as { commission_percent: number }[]).map((row) => row.commission_percent));
 }
 
-export async function profitCheck(decision: Decision, storeId: string): Promise<ProfitCheck> {
+/** Everything the sums need, read once. A free-shipping amount can then be tried in the browser without asking again. */
+async function readFacts(decision: Decision, storeId: string): Promise<ProfitFacts> {
   const chosen = decision.kind === "code" ? decision.code : null, goal = decision.kind === "free-shipping" ? decision : null;
-  const [products, fronts, codes, commission] = await Promise.all([
+  const [products, fronts, codes, commission, apps, store, rates] = await Promise.all([
     listProducts(false, undefined, storeId), listStorefronts(storeId),
     chosen ? [] : liveCodes(storeId), decision.kind === "commission" ? decision.percent : topCommission(storeId),
+    shopperApps(storeId), getStore(storeId), ownUsRates(storeId),
   ]);
   const sites = new Map(fronts.flatMap((row) => { const site = row.site_published ?? row.site_draft; return site ? [[row.id, site] as const] : []; }));
   const covers = (code: Scoped, product: CatalogProduct) => {
@@ -75,60 +78,44 @@ export async function profitCheck(decision: Decision, storeId: string): Promise<
   };
   const members = goal?.site ? new Set(goal.site.productIds) : null;
   const selling = products.filter((product) =>
-    goal ? product.kind !== "digital" && (goal.productId ? product.id === goal.productId : !!members?.has(product.id))
+    goal ? product.kind !== "digital" && (goal.productId ? product.id === goal.productId : !members || members.has(product.id))
       : product.status === "published" && (!chosen || covers(chosen, product)));
-  if (!selling.length) return summarise([], [], []);
+  if (!selling.length) return { products: [], commission, codes: [] };
 
-  const physical = selling.filter((product) => product.kind !== "digital"), goals = await freeShippingGoals(storeId, physical);
-  const [variants, termsNow, terms] = await Promise.all([
-    readAllIn<ProductVariant>(physical.map((product) => product.id), (part, from, to) => getSupabase().from("product_variants").select("*").eq("store_id", storeId).eq("active", true).in("product_id", part).order("position").order("id").range(from, to),
-      () => new HttpError(503, "Your costs couldn't be read. Please try again.")),
-    deliveryTerms(storeId, physical, "US", goals),
-    goal ? deliveryTerms(storeId, physical, "US", new Map(physical.map((product) => [product.id, goal.threshold]))) : null,
-  ]);
+  const physical = selling.filter((product) => product.kind !== "digital"), settings = parseShippingSettings(store?.shipping_settings);
+  // The storefronts are already here, so their amounts are read from them.
+  const goals = goalsIn(physical, apps, new Map(fronts.map((row) => [row.id, row.site_published])));
+  const variants = await readAllIn<ProductVariant>(physical.map((product) => product.id), (part, from, to) => getSupabase().from("product_variants").select("*").eq("store_id", storeId).eq("active", true).in("product_id", part).order("position").order("id").range(from, to),
+    () => new HttpError(503, "Your costs couldn't be read. Please try again."));
 
   // Costs typed in the editor count before they're saved.
   const costOf = (variant: ProductVariant) => { const typed = goal?.costs?.get(variant.id); return { cost: (typed?.cost === undefined ? variant.unit_cost : typed.cost) ?? null, shipping: (typed?.shipping === undefined ? variant.supplier_shipping : typed.shipping) ?? null }; };
-  const used = new Set<string>();
-  let freeDelivery = false, deliveryFee = false, stock = false;
-  const rows = selling.flatMap((product) => {
-    const digital = product.kind === "digital";
-    const options: OptionInput[] = digital
-      ? product.price_amount ? [{ option: null, price: product.price_amount, cost: 0, shipping: 0 }] : []
-      : variants.filter((variant) => variant.product_id === product.id).map((variant) => ({ option: variantLabel(variant.options ?? {}) || null, price: goal?.prices?.get(variant.id) ?? variant.price_amount, ...costOf(variant) }));
-    const offers: CodeOffer[] = chosen ? [{ ...chosen, code: null, everywhere: chosen.scope === "all" }]
-      : codes.filter((code) => covers(code, product)).map((code) => ({ ...code, everywhere: code.scope === "all" }));
-    const none = { paidBy: "buyer" as const, ownRate: null }, now = (goods: number) => digital ? none : termsNow(product.id, goods);
-    const row = profitRow({
-      base: { productId: product.id, name: product.name, image: heroImage(product), currency: product.currency, digital },
-      options, deals: digital ? [] : bundleOffers(product), codes: offers, alwaysCode: !!chosen, goal: !!goal, commission, termsNow: now, terms: digital || !terms ? now : (goods) => terms(product.id, goods),
-    });
-    if (!row) return [];
-    if (row.code) used.add(row.code);
-    if (!digital) { stock = true; freeDelivery ||= goals.has(product.id); deliveryFee ||= options.some((option) => option.shipping === null); }
-    return [row];
-  });
-
-  const counted = [
-    ...codes.filter((code) => used.has(code.code)).slice(0, 3).map(describeCode),
-    ...(decision.kind !== "commission" && commission ? [`${commission}% to a creator`] : []),
-    ...(!goal && freeDelivery ? [goals.size === 1 || new Set(goals.values()).size === 1 ? `free US delivery from ${formatMoney([...goals.values()][0], "usd")}` : "free US delivery over each store's amount"] : []),
-  ];
-  const leavesOut = [
-    ...(stock ? ["Delivery is your supplier's saved US price for one item. Several items in one order, or another country, can cost more."] : []),
-    ...(deliveryFee ? ["Some delivery prices aren't saved yet. Where the buyer pays the supplier's price, the card fee on it is left out."] : []),
-    "Each line is an order of one product. Mixed bags, refunds, ads and sales tax aren't included.",
-  ];
-  const asked = new Map(rows.flatMap((row) => row.problem === "cost" || row.problem === "delivery" ? [[row.productId, row.problem] as const] : []));
-  const uncosted = physical.filter((product) => asked.has(product.id)).slice(0, MOST_UNCOSTED).map((product): UncostedProduct => ({
-    productId: product.id, name: product.name, currency: product.currency,
-    options: variants.filter((variant) => variant.product_id === product.id && (costOf(variant).cost === null || (asked.get(product.id) === "delivery" && costOf(variant).shipping === null))).map((variant) => {
-      const price = goal?.prices?.get(variant.id) ?? variant.price_amount;
-      return { id: variant.id, option: variantLabel(variant.options ?? {}) || null, price, ...costOf(variant), terms: (terms ?? termsNow)(product.id, price) };
+  return {
+    commission, codes: codes.map((code) => ({ code: code.code, text: describeCode(code) })),
+    products: selling.map((product): ProfitProduct => {
+      const digital = product.kind === "digital";
+      return {
+        base: { productId: product.id, name: product.name, image: heroImage(product), currency: product.currency, digital },
+        options: digital
+          ? product.price_amount ? [{ id: product.id, option: null, price: product.price_amount, cost: 0, shipping: 0 }] : []
+          : variants.filter((variant) => variant.product_id === product.id).map((variant) => ({ id: variant.id, option: variantLabel(variant.options ?? {}) || null, price: goal?.prices?.get(variant.id) ?? variant.price_amount, ...costOf(variant) })),
+        deals: digital ? [] : bundleOffers(product),
+        codes: chosen ? [{ ...offerOf(chosen), code: null, everywhere: chosen.scope === "all" }] : codes.filter((code) => covers(code, product)).map((code) => ({ ...offerOf(code), code: code.code, everywhere: code.scope === "all" })),
+        delivery: digital ? { paidBy: "buyer", ownRate: null } : { paidBy: whoPays(settingsFor(settings, product.us_shipping), "US"), ownRate: product.shipping_profile_id ? rates.get(product.shipping_profile_id) ?? null : null },
+        freeFrom: goals.get(product.id) ?? null,
+      };
     }),
-  }));
-  return { ...summarise(rows, counted, leavesOut), ...(uncosted.length ? { uncosted } : {}) };
+  };
 }
+/** Only what the sums use travels to the merchant's browser. */
+const offerOf = ({ percent_off, amount_off, currency }: Offer): Offer => ({ percent_off, amount_off, currency });
+
+export async function profitCheck(decision: Decision, storeId: string): Promise<ProfitCheck> {
+  return checkFrom(await readFacts(decision, storeId), decision.kind === "free-shipping" ? { goal: decision.threshold } : decision.kind === "code" ? { chosenCode: true } : { chosenCommission: true });
+}
+
+/** The figures behind any free-shipping amount for this workspace's physical products (goalCheckFrom in lib/profit-shared.ts). */
+export const goalFacts = (storeId: string): Promise<ProfitFacts> => readFacts({ kind: "free-shipping", threshold: 0 }, storeId);
 
 /**
  * Stops a save, a resume or a publish once, so the merchant sees what it could cost before choosing to go ahead.

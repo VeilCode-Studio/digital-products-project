@@ -2,6 +2,7 @@ import { pagePhotos, productPhotoUrl } from "@/lib/product-photos";
 import { Fragment, Suspense } from "react";
 import { pinterestForStorefront } from "@/lib/pinterest";
 import { PinterestEvent, PinterestSave } from "@/components/storefront/pinterest";
+import { requestedPublishedSite } from "@/lib/storefront-request";
 import { shopperApps } from "@/lib/workspace-apps";
 import { STORE_ID } from "@/lib/store-config";
 import type { Storefront } from "@/lib/storefront";
@@ -22,7 +23,7 @@ import type { SiteCollection, SiteProduct } from "@/lib/store-site";
 import { SECTION_LABELS, type Section } from "@/lib/store-page";
 import { StudioBridge } from "./studio-bridge";
 import { ByCountry } from "./delivery";
-import { destinationIn, LIVE_US, sectionFor } from "@/lib/shipping-copy";
+import { destinationIn, sectionFor, usDestination } from "@/lib/shipping-copy";
 import { US_ONLY, type ShipCountry } from "@/lib/shipping-countries";
 import "@/app/s/[slug]/storefront.css";
 
@@ -61,6 +62,13 @@ function withVerifiedReviews(sections: Section[], verified: PublicReview[]): Sec
   return before >= 0 ? [...sections.slice(0, before), added, ...sections.slice(before)] : [...sections, added];
 }
 
+/** The amount free US delivery starts from: the page's own, or its storefront's. Undefined where that storefront isn't the one being shown. */
+async function freeFrom(store: Storefront, own: { threshold: number } | null) {
+  if (!store.product.storefront_id) return own?.threshold ?? null;
+  const site = await requestedPublishedSite(store.product.store_id ?? STORE_ID).catch(() => null);
+  return site?.id === store.product.storefront_id ? site.freeShipping?.threshold ?? null : undefined;
+}
+
 /**
  * A physical product's page: the live store page, the owner's preview, and a shared draft preview link
  * (sharedPreview: no ads measurement or search data, and the bag stays a demo) all render this.
@@ -95,13 +103,15 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
   const priceLabel = `${variesInPrice ? "from " : ""}${money(lowest, store.product.currency)}`;
   const ctx = { mediaBase: store.mediaBase, productName: store.product.name, currency: store.product.currency, shipping: store.shipping, priceLabel };
   // The page is written for US orders. Where the store also delivers abroad, each section that says something
-  // only true of US delivery gets a version for those countries. Where the supplier prices US delivery live, typed
-  // US prices and days are left out for US shoppers too. The owner's editor and draft show it all as written.
-  const deliversTo = studio || store.product.draft ? US_ONLY : store.delivery ?? US_ONLY;
+  // only true of US delivery gets a version for those countries. For US shoppers a typed delivery price is left out
+  // unless it's what this product charges now. The owner's editor and draft show it all as written.
+  const asTyped = studio || store.product.draft;
+  const delivery = store.delivery && !asTyped ? { ...store.delivery, us: { ...store.delivery.us, freeFrom: await freeFrom(store, freeShipping) } } : store.delivery;
+  const deliversTo = asTyped ? US_ONLY : delivery ?? US_ONLY;
   const elsewhere = (deliversTo.abroad ?? []).map(({ code }) => ({ code, to: destinationIn(deliversTo, code) }));
-  const liveUs = !!deliversTo.liveUs;
+  const liveUs = !!deliversTo.liveUs, us = usDestination(deliversTo);
   const localSection = (section: Section) => {
-    const home = liveUs ? sectionFor(section, LIVE_US) : section;
+    const home = sectionFor(section, us);
     const homeCtx = liveUs ? { ...ctx, shipping: [] } : ctx;
     const versions = Object.fromEntries(elsewhere.flatMap(({ code, to }) => {
       const local = sectionFor(section, to);
@@ -114,7 +124,7 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
   };
   const hiddenFor = (type: string) => {
     const section = sections.find((item) => item.type === type);
-    return section ? [...(liveUs ? [LIVE_US] : []), ...elsewhere.map(({ to }) => to)].filter((to) => !sectionFor(section, to)).map((to) => to.country) : [];
+    return section ? [us, ...elsewhere.map(({ to }) => to)].filter((to) => !sectionFor(section, to)).map((to) => to.country) : [];
   };
   const has = (type: string) => sections.some((section) => section.type === type);
   const reviews = sections.find((section) => section.type === "reviews");
@@ -146,7 +156,7 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
           ? <Fragment key={section.id}><ProductHero productId={store.product.id} name={store.product.name} tagline={store.product.tagline}
               headline={section.data.headline} subheadline={section.data.subheadline} media={section.data.media}
               highlights={section.data.highlights} badges={section.data.badges} offers={section.data.offers} rating={rating} variants={store.variants} options={store.options}
-              shipping={store.shipping} delivery={store.delivery} processing={store.policies?.processingDays} storeId={storeId} storefrontId={store.product.storefront_id ?? undefined} currency={store.product.currency} mediaBase={store.mediaBase} draft={store.product.draft} initialVariant={variant} freeShipping={freeShipping} stockAlertsStore={stockAlertsStore} />
+              shipping={store.shipping} delivery={delivery} processing={store.policies?.processingDays} storeId={storeId} storefrontId={store.product.storefront_id ?? undefined} currency={store.product.currency} mediaBase={store.mediaBase} draft={store.product.draft} initialVariant={variant} freeShipping={freeShipping} stockAlertsStore={stockAlertsStore} />
               {pinterest && canonical && <Suspense fallback={null}><PhysicalPinterest store={store} pinterest={pinterest} canonical={canonical} /></Suspense>}</Fragment>
           : section.type === "related"
             ? related instanceof Promise

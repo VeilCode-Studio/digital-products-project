@@ -14,7 +14,7 @@ import { pixelGate, StoreVisitor } from "./store-visitor";
 import { CartButton } from "./cart-button";
 import { Countdown } from "@/components/countdown";
 import { ByCountry } from "./delivery";
-import { copyFor, destinationIn, LIVE_US } from "@/lib/shipping-copy";
+import { copyFor, destinationIn, usDestination } from "@/lib/shipping-copy";
 import type { DeliveryOptions, ShipCountry } from "@/lib/shipping-countries";
 
 type NavItem = { href: string; label: string; /** Countries whose version of the page has no such section. */ hiddenFor?: ShipCountry[] };
@@ -46,7 +46,7 @@ export function StoreFrame({ store, children, nav = [], announcement, shipping, 
     <div className={`st ${storeFontVariables}`} data-theme={store.brand.look ? "custom" : store.theme} data-dark={(!store.brand.look && THEME_TOKENS[store.theme].dark) || undefined} style={themeVariables(store.theme, store.brand) as React.CSSProperties}>
       {store.product.draft && !sharedPreview && <p className="st-draft" role="note">Draft preview · only you can see this page</p>}
       {announcement && inEachCountry(announcementBar(announcement), Object.fromEntries([
-        ...(shipping?.options.liveUs ? [LIVE_US] : []),
+        ...(shipping?.options.us ? [usDestination(shipping.options)] : []),
         ...(shipping?.options.abroad ?? []).map(({ code }) => destinationIn(shipping!.options, code)),
       ].flatMap((to) => {
         const text = copyFor(announcement, to);

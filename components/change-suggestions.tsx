@@ -7,6 +7,8 @@ import { AlertTriangle, Bot, Check, Loader2, PencilLine, X } from "lucide-react"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { deliveryAsk, useDeliveryText } from "@/components/delivery-text";
+import type { DeliveryAsk, DeliveryCorrection } from "@/lib/delivery-text";
 import { profitAsk, useProfitConfirm, type ProfitAsk } from "@/components/profit-check";
 import { monaSans } from "@/app/studio-fonts";
 import type { SuggestionDecision, SuggestionReview } from "@/lib/change-suggestions-shared";
@@ -15,12 +17,14 @@ const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "curren
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** Sends the decision. When approving could lose money, returns what the server wants looked at first; nothing has changed yet. */
-export async function sendDecision(id: string, decision: "approve" | "decline" | "used", acknowledged = false): Promise<ProfitAsk | null> {
-  const response = await fetch("/api/admin/suggestions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, decision, ...(acknowledged ? { acknowledged } : {}) }) });
+type Look = { profit: ProfitAsk; texts?: undefined } | { texts: DeliveryAsk[]; profit?: undefined };
+/** Sends the decision. When approving could lose money, or contradict the delivery price, returns what the server wants looked at first; nothing has changed yet. */
+export async function sendDecision(id: string, decision: "approve" | "decline" | "used", acknowledged = false, corrections?: DeliveryCorrection[]): Promise<Look | null> {
+  const response = await fetch("/api/admin/suggestions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, decision, ...(acknowledged ? { acknowledged } : {}), ...(corrections ? { deliveryText: { corrections } } : {}) }) });
   const data = await response.json().catch(() => ({}));
-  const ask = profitAsk(response.status, data);
-  if (ask) return ask;
+  const texts = deliveryAsk(response.status, data), profit = profitAsk(response.status, data);
+  if (texts) return { texts };
+  if (profit) return { profit };
   if (!response.ok) throw new Error(data.error || "That didn't go through. Nothing was changed; please try again.");
   return null;
 }
@@ -41,15 +45,23 @@ export function SuggestionCard({ review, onEdit, blocked, onDone }: {
   const costed = review.lines.some((line) => line.cost !== null), shown = all ? review.lines : review.lines.slice(0, first);
   const stop = review.outOfDate ? "You changed this product after this was suggested. Decline it and ask your assistant for a new one." : blocked;
 
-  const confirm = useProfitConfirm("free-shipping");
+  const confirm = useProfitConfirm("free-shipping"), deliveryText = useDeliveryText();
   const decide = async (decision: "approve" | "decline") => {
     setBusy(true);
     try {
-      for (let ask = await sendDecision(review.id, decision); ask;) {
+      let corrections: DeliveryCorrection[] | undefined;
+      for (let look = await sendDecision(review.id, decision); look;) {
         setAsking(null);
-        const answer = await confirm.ask(ask, `Update ${review.productName}?`, "Approve anyway");
+        if (look.texts) {
+          const agreed = await deliveryText.ask(look.texts);
+          if (!agreed) { setBusy(false); return; }
+          corrections = agreed;
+          look = await sendDecision(review.id, decision, false, corrections);
+          continue;
+        }
+        const answer = await confirm.ask(look.profit, `Update ${review.productName}?`, "Approve anyway");
         if (!answer) { setBusy(false); return; }
-        ask = await sendDecision(review.id, decision, answer === "go");
+        look = await sendDecision(review.id, decision, answer === "go", corrections);
       }
       if (decision === "approve") {
         toast.success(`${review.productName} updated`, { description: review.googleOnly ? "Google gets the details the next time it reads your products." : "Shoppers see the change now." });
@@ -62,7 +74,7 @@ export function SuggestionCard({ review, onEdit, blocked, onDone }: {
   };
 
   return <article className="cs-card">
-    {confirm.dialog}
+    {confirm.dialog}{deliveryText.dialog}
     <header>
       <div><strong>{onEdit ? "A change waiting for your approval" : review.productName}</strong><small>Suggested by {review.assistant ?? "an assistant"} · {day.format(new Date(review.createdAt))}</small></div>
       <ul>{added > 0 && <li>{plural(added, "option")} added</li>}{review.removed.length > 0 && <li className="is-warn">{review.removed.length} removed</li>}{repriced > 0 && <li>{plural(repriced, "price")} changed</li>}{review.other.map((label) => <li key={label}>{label}</li>)}</ul>

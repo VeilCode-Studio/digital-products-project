@@ -9,10 +9,11 @@ import { ownStorefront } from "./shop-identity";
 import { subscribeNewsletter, type Subscriber } from "./subscribers";
 import { STORE_UUID } from "./storefront-paths";
 import type { Checkout } from "./catalog.types";
-import type { EmailAutomation, EmailEnrolment } from "./email-automations-shared";
+import type { EmailAutomation, EmailEnrolment, SeriesKey } from "./email-automations-shared";
 
-// The unfinished-checkout series. Under the bag's email box a shopper can also tick "email me about new products
-// and offers". Only then, once they have confirmed that address, does the series start for the bag they left.
+// Agreeing to emails in the bag, and the unfinished-checkout series. Under the bag's email box a shopper can also tick "email me about new products
+// and offers", while any series that writes to buyers is on. Only then, once they have confirmed that address, does
+// the unfinished-checkout series start for the bag they left; the others find them once they are due.
 // Each bag has one follow-up to give: `checkouts.reminder_sent_at` is claimed by the plain reminder
 // (lib/bag-reminders.ts) or by this series, whichever has it first, so nobody ever gets both.
 
@@ -22,18 +23,20 @@ const HOUR = 3_600_000;
 const REST_DAYS = 7;
 
 /** The shop's unfinished-checkout series, when it is on and able to send. */
-async function runningSeries(storeId: string, storefrontId: string | null): Promise<EmailAutomation | null> {
-  const automation = await findAutomation(storeId, storefrontId, "checkout");
+async function runningSeries(storeId: string, storefrontId: string | null, series: SeriesKey = "checkout"): Promise<EmailAutomation | null> {
+  const automation = await findAutomation(storeId, storefrontId, series);
   if (!automation?.enabled) return null;
   const [installed, sender, state] = await Promise.all([appInstalled(storeId, "email_automations"), findSender(storeId, storefrontId), marketingState()]);
   return installed && senderReady(sender) && state.state === "live" ? automation : null;
 }
 
+/** The series that write to buyers, who mostly have nowhere else to agree. A welcome series has its own sign-up forms. */
+const FOR_BUYERS: SeriesKey[] = ["checkout", "purchase", "win_back"];
 /** Whether the bag offers the box at all: it promises emails, so it stays away while none would come. */
 export async function bagSeriesOn(storeId: unknown, storefrontId: unknown): Promise<boolean> {
   if (typeof storeId !== "string" || !STORE_UUID.test(storeId)) return false;
   const shop = await ownStorefront(storefrontId, storeId);
-  return !!shop && !!(await runningSeries(storeId, shop));
+  return !!shop && (await Promise.all(FOR_BUYERS.map((series) => runningSeries(storeId, shop, series)))).some(Boolean);
 }
 
 async function agreed(subscriberId: string, storefrontId: string) {

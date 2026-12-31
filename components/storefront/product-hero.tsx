@@ -19,7 +19,7 @@ import { ProductGoodToKnow, ProductSave } from "../catalog/product-extras";
 import { shipsFree, type FreeShipping } from "@/lib/free-shipping";
 import { inCountry, US_ONLY, type DeliveryOptions } from "@/lib/shipping-countries";
 import { ShipToSelect, useDelivery, useShipTo } from "./delivery";
-import { copyFor, destinationIn, fitsDestination, LIVE_US } from "@/lib/shipping-copy";
+import { copyFor, destinationIn, fitsDestination, usDestination } from "@/lib/shipping-copy";
 import { arrivalDays, businessDays, type DayRange } from "@/lib/delivery-days";
 
 type Props = {
@@ -148,14 +148,14 @@ export function ProductHero(props: Props) {
     items: !props.draft && variantId ? [{ productId: props.productId, variantId, quantity }] : [],
   });
   const own = [...shipping].sort((a, b) => a.amount - b.amount)[0];
-  // The merchant's own words about US shipping only show to someone buying for the US, and give way to a live
-  // US quote. A draft shows them all.
+  // The merchant's own words about US shipping only show to someone buying for the US, and only while the price
+  // they give is the one this product charges now. A draft shows them all.
   const shipCountry = useShipTo(props.storeId ?? "", props.draft ? US_ONLY : deliveryOptions);
-  const destination = !props.draft && shipCountry === "US" && props.delivery?.liveUs ? LIVE_US : destinationIn(deliveryOptions, shipCountry);
+  const destination = !props.draft && shipCountry === "US" && props.delivery ? usDestination(props.delivery) : destinationIn(deliveryOptions, shipCountry);
   const abroad = shipCountry !== "US";
   const badges = props.badges.filter((badge) => fitsDestination(badge, destination));
   const highlights = props.highlights.filter((item) => fitsDestination(item, destination));
-  const subheadline = copyFor(props.subheadline, destination);
+  const subheadline = copyFor(props.subheadline, destination), headline = copyFor(props.headline, destination), tagline = copyFor(props.tagline ?? "", destination);
   // From ordering to arrival. A quote already includes the processing time; the store's own rate is transit only.
   const quoted = delivery.quote;
   const days = delivery.active
@@ -285,10 +285,10 @@ export function ProductHero(props: Props) {
         </div>
 
         <div className="st-buybox" ref={buyRef}>
-          {props.tagline && <p className="st-eyebrow" data-edit="product">{props.tagline}</p>}
+          {tagline && <p className="st-eyebrow" data-edit="product">{tagline}</p>}
           <h1 className="st-title" data-edit="product">{props.name}</h1>
           {props.rating && <a className="st-rating-link" href="#reviews"><StarRow rating={props.rating.average} /><span>{props.rating.average.toFixed(1)} · {props.rating.count} review{props.rating.count === 1 ? "" : "s"}</span></a>}
-          {props.headline && <p className="st-hero-headline">{props.headline}</p>}
+          {headline && <p className="st-hero-headline">{headline}</p>}
           <div className="st-price-row" data-edit="product">
             <span className="st-price">{variant ? "" : "From "}{money(price, currency)}</span>
             {compareAt && <span className="st-compare"><span className="sr-only">Previously </span><s>{money(compareAt, currency)}</s></span>}

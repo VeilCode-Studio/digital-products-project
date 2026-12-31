@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ArrowUpRight, Check, ChevronDown, LoaderCircle, RefreshCw, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
+import { deliveryAsk, deliveryTextFailed, useDeliveryText } from "@/components/delivery-text";
+import type { DeliveryCorrection } from "@/lib/delivery-text";
 import { TextField } from "@/components/store-editor/fields";
 import { PolicyFields, policySummary, RuleChoice, ruleOf, type PolicyGroupId } from "@/components/store-editor/policy-fields";
 import { policiesDraft, policiesInput, type PoliciesDraft } from "@/components/store-editor/draft";
@@ -29,6 +31,7 @@ export function StoreDetailsForm({ storefrontId, onSaved, compact = false }: { s
   const [data, setData] = useState<StoreDetailsData | null>(null), [form, setForm] = useState<Form | null>(null);
   const [problem, setProblem] = useState(""), [saving, setSaving] = useState(false), [open, setOpen] = useState<string[]>([]);
 
+  const deliveryText = useDeliveryText();
   const take = useCallback((next: StoreDetailsData) => { setData(next); setForm(formOf(next)); }, []);
   const load = useCallback(async () => {
     setProblem("");
@@ -61,7 +64,7 @@ export function StoreDetailsForm({ storefrontId, onSaved, compact = false }: { s
   const following = data.products.length - data.products.filter((product) => product.own.length === 11).length;
   const missing = data.products.filter((product) => product.promises.length);
 
-  async function save() {
+  async function save(corrections?: DeliveryCorrection[]): Promise<void> {
     if (!data || !form) return;
     setSaving(true); setProblem("");
     try {
@@ -69,7 +72,7 @@ export function StoreDetailsForm({ storefrontId, onSaved, compact = false }: { s
       const response = await fetch("/api/admin/site/details", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          storefrontId, seen: data.seen, policies: policiesInput(form.policies),
+          storefrontId, seen: data.seen, ...(corrections ? { deliveryText: { corrections } } : {}), policies: policiesInput(form.policies),
           // Left as it was, the account's own setting keeps applying.
           shipping: form.shipping === before.shipping ? data.details.shipping : form.shipping,
           ...(JSON.stringify(form.delivery) === JSON.stringify(before.delivery) ? {} : {
@@ -78,8 +81,11 @@ export function StoreDetailsForm({ storefrontId, onSaved, compact = false }: { s
         }),
       });
       const next = await response.json().catch(() => ({}));
+      const texts = deliveryAsk(response.status, next);
+      if (texts) { const agreed = await deliveryText.ask(texts); if (agreed) await save(agreed); return; }
       if (!response.ok) throw new Error(next.error || "Your store details couldn't be saved. Please try again.");
       take(next); onSaved?.(next);
+      if (next.deliveryTextFailed) toast.warning(deliveryTextFailed(next.deliveryTextFailed), { duration: 12_000 });
       if (next.complete) setOpen([]);
       toast.success("Store details saved", { description: next.updated ? `${count(next.updated, "product")} updated.` : "Every product that follows them is up to date." });
     } catch (cause) {
@@ -94,6 +100,7 @@ export function StoreDetailsForm({ storefrontId, onSaved, compact = false }: { s
     : policySummary(id as PolicyGroupId, form.policies);
 
   return <div className={`sd-form${compact ? " is-compact" : ""}`}>
+    {deliveryText.dialog}
     <div className="sd-groups">
       {DETAIL_GROUPS.map((group) => {
         const shown = open.includes(group.id);
@@ -138,7 +145,7 @@ export function StoreDetailsForm({ storefrontId, onSaved, compact = false }: { s
     </div>}
     {!compact && missing.length > 0 && <div className="sd-list is-warning">
       <h3><TriangleAlert size={14} aria-hidden />Wording that no longer matches</h3>
-      <p className="field-help">These pages promise something your details don&apos;t. PodStore never rewrites your pages, so change the wording yourself.</p>
+      <p className="field-help">These pages say something your details don&apos;t. PodStore never rewrites your pages without asking, so open each one to change it.</p>
       <ul>{missing.map((product) => <li key={product.id}>
         <span><strong>{product.name}</strong><small>{product.promises.slice(0, 2).map((text) => `“${text}”`).join(" ")}</small></span>
         <Link className="se-text-button" href={`/admin/products/${product.id}#page`}>Fix<ArrowUpRight size={13} aria-hidden /></Link>

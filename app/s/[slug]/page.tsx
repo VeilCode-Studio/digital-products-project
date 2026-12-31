@@ -11,6 +11,7 @@ import { previewPath, signInForPreview } from "@/lib/preview-access";
 import { publicProductUrl } from "@/lib/domains";
 import { getEnv } from "@/lib/env";
 import { storefrontName } from "@/lib/storefront-seo";
+import { copyFor, usDestination } from "@/lib/shipping-copy";
 import { snippet } from "@/lib/seo";
 import { GOOGLE_FILE } from "@/lib/seo-settings";
 import { searchConsoleCode } from "@/lib/search-console";
@@ -54,7 +55,9 @@ export async function generateMetadata(props: Params): Promise<Metadata> {
   // A storefront product carries its storefront's name; a standalone store its own brand's.
   const brand = storefrontBrand ?? store.brand.name;
   const title = seo?.title || (!brand || brand === store.product.name ? store.product.name : `${store.product.name} | ${brand}`);
-  const description = seo?.description || snippet(store.product.tagline || heroOf(store)?.data.subheadline || store.product.description) || undefined;
+  // A delivery price typed there is left out once it isn't this product's.
+  const current = (text: string | null | undefined) => (text && store.delivery ? copyFor(text, usDestination(store.delivery)) : text);
+  const description = current(seo?.description) || snippet(current(store.product.tagline) || current(heroOf(store)?.data.subheadline) || store.product.description) || undefined;
   return {
     title: { absolute: title },
     description,

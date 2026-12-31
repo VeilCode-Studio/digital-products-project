@@ -119,7 +119,9 @@ export function SiteFrame({
   const shop = useShop(), delivery = useStoreCart()?.delivery ?? US_ONLY;
   const shipTo = useShipTo(shop?.storeId ?? "", preview ? US_ONLY : delivery);
   const selling = useSelling(sale);
-  const announcement = copyFor(selling?.announcement ?? site.announcement ?? "", destinationIn(delivery, shipTo));
+  // Nor is "free over $50" once the store's amount is another one, or none.
+  const to = destinationIn(delivery, shipTo), freeFrom = site.freeShipping?.threshold ?? null;
+  const announcement = copyFor(selling?.announcement ?? site.announcement ?? "", preview || shipTo !== "US" ? to : { ...to, us: { freeFrom } });
   const countdown = selling?.countdown ? { label: selling.countdown, endsAt: selling.endsAt } : site.countdown;
   const logo = site.logoPath
     ? (mediaUrls[siteMediaSrc(site.logoPath)] ?? siteMediaSrc(site.logoPath))

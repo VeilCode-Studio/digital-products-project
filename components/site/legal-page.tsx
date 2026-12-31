@@ -78,6 +78,7 @@ export async function LegalPage({ kind, storeId: requested }: { kind: LegalKind;
       ].filter(Boolean),
     });
     return <SiteLegalPage site={site} kind={kind} doc={siteDoc} base={await siteBaseForRequest(storeId)} support={support} updated={dateFormat.format(new Date(siteDoc.updatedAt))} titles={storefrontLegalTitles(goods)}
+      extraLink={kind === "privacy" ? { href: "#choices", label: "Your privacy choices" } : undefined}
       extra={kind === "privacy" ? <PrivacyChoices storeId={storeId} storefrontId={site.id ?? null} also={forProducts ? { storeId, storefrontId: null } : undefined} ads={adPlatforms} /> : null} />;
   }
   return (

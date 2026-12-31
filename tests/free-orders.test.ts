@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 import type Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { promotionCodesCreate, refundsCreate, resetFakes, seedPhysicalOrder, seedPhysicalStore, sendEmail, state } from "./fakes";
+import { promotionCodesCreate, refundsCreate, resetFakes, seedPhysicalOrder, seedPhysicalStore, seedProduct, seedStorefront, sendEmail, sessionsCreate, state } from "./fakes";
+import { startCartCheckout } from "../lib/cart-checkout";
+import { createDiscountCode } from "../lib/discount-codes";
+import { starterSite } from "../lib/store-site";
 import { STORE_ID } from "../lib/store-config";
 import { checkoutSettled } from "../lib/checkout-settled";
 import { GIFT_CARD_PAYMENT } from "../lib/code-scope";
@@ -161,5 +164,44 @@ describe("a gift card on the order record", () => {
     expect(used).toEqual({ discountCode: GIFT_CARD_PAYMENT, discountAmount: 3000 });
     const view = paymentBreakdown(order(2000, { discount_code: used.discountCode, discount_amount: used.discountAmount }))!;
     expect(view).toMatchObject({ giftCard: 3000, discount: 0, code: null, total: 2000 });
+  });
+});
+
+// Straight from the bag to the order: what Stripe reports, the order it makes, the emails, the files and the parcel.
+describe.each([
+  ["a code that makes it free", "no_payment_required", false],
+  ["a gift card that pays for all of it", "paid", true],
+] as const)("a bag paid for by %s", (_name, payment_status, byGiftCard) => {
+  it("makes exactly one order, one email, one download and one parcel to send, however often Stripe repeats it", async () => {
+    const guide = seedProduct({ slug: "guide", name: "Care Guide", price_amount: 900 }), lamp = state.products.find((entry) => entry.kind === "physical")!;
+    const front = seedStorefront({ ...starterSite("Lumora", "catalog"), productIds: [guide.id, lamp.id] });
+    const variant = state.product_variants.find((entry) => entry.product_id === lamp.id && entry.active)!;
+    lamp.us_shipping = "free";
+    if (byGiftCard) await post(giftCards, "/api/admin/gift-cards", { action: "issue", amount: 500, currency: "usd" });
+    else await createDiscountCode({ code: "ONUS", kind: "amount", value: 500 }, STORE_ID);
+    const promotion = byGiftCard ? state.gift_cards[0].stripe_promotion_code_id : state.discount_codes[0].stripe_promotion_code_id;
+    sendEmail.mockClear();
+    await startCartCheckout(STORE_ID, randomUUID(), [{ productId: guide.id, variantId: null, quantity: 1 }, { productId: lamp.id, variantId: variant.id, quantity: 1 }], front.id);
+    const checkout = state.checkouts.at(-1)!;
+    const session = {
+      ...state.sessions.get(checkout.stripe_session_id!), id: checkout.stripe_session_id, mode: "payment", status: "complete", payment_status, payment_intent: null, client_reference_id: checkout.id, currency: checkout.currency,
+      amount_subtotal: checkout.amount, amount_total: 0, total_details: { amount_discount: checkout.amount, amount_shipping: 0 }, discounts: [{ coupon: null, promotion_code: promotion }],
+      metadata: sessionsCreate.mock.calls.at(-1)![0].metadata, customer_details: { email: "buyer@example.com", name: "Test buyer" },
+      collected_information: { shipping_details: { name: "Test buyer", address: { line1: "1 Test Street", city: "Austin", state: "TX", postal_code: "78701", country: "US" } } },
+    };
+    state.sessions.set(session.id!, session as never);
+    for (let time = 0; time < 3; time++) expect((await post(webhook, "/api/stripe-webhook", { id: `evt_${time}`, type: "checkout.session.completed", data: { object: session } })).status).toBe(200);
+
+    expect(state.orders).toHaveLength(1);
+    expect(state.orders[0]).toMatchObject({ amount_total: 0, kind: "physical", email: "buyer@example.com", email_status: "sent", fulfillment_status: "needs_ordering", shipping_address: { line1: "1 Test Street", country: "US" }, ...(byGiftCard ? {} : { discount_code: "ONUS" }) });
+    const mail = sendEmail.mock.calls.map(([message]) => message as { to: string; text: string }).filter((message) => message.to === "buyer@example.com");
+    expect(mail).toHaveLength(1);
+    expect(mail[0].text).toContain("Total paid: $0.00");
+    expect(mail[0].text).toMatch(/Care Guide: https:\/\/\S+\/api\/cart\/download\?token=/);
+    expect(mail[0].text).toContain("1 Test Street");
+    expect(state.cart_downloads).toHaveLength(1);
+    expect(state.cart_downloads[0]).toMatchObject({ order_id: state.orders[0].id, product_id: guide.id });
+    expect(state.gift_card_redemptions).toHaveLength(byGiftCard ? 1 : 0);
+    if (byGiftCard) expect(state.gift_card_redemptions[0]).toMatchObject({ amount: checkout.amount, stripe_session_id: session.id });
   });
 });
