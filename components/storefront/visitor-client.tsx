@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { usePathname } from "next/navigation";
-import { PRIVACY_EVENT, siteKey, type SitePlace } from "@/lib/visitor";
+import { usePathname, useSelectedLayoutSegments } from "next/navigation";
+import { joinChoices, PRIVACY_EVENT, siteKey, type SitePlace } from "@/lib/visitor";
 import { choosePrivacy, currentChoice, startVisit, touchVisit, trackVisit, type VisitSite } from "./visit-client";
 
 // A store's visitor side: counts the visit, asks first where the law wants that, and lets anyone change their mind.
@@ -11,6 +11,16 @@ function onChoice(changed: () => void) {
   return () => window.removeEventListener(PRIVACY_EVENT, changed);
 }
 const useChoice = (key: string, ask: boolean, server: "yes" | "no" | null) => useSyncExternalStore(onChoice, () => currentChoice(key, ask), () => server);
+
+/**
+ * A storefront's visit counting, notice and ad pixels. They stand down on the pages of a product sold outside every
+ * storefront (`ownPages`, lib/own-pages.ts): such a page can show inside the storefront's frame, but its visits, sales
+ * and privacy answer belong to its own store, which counts and asks for itself.
+ */
+export function FrameVisitor({ ownPages, children }: { ownPages: string[]; children: React.ReactNode }) {
+  const [kind, slug] = useSelectedLayoutSegments();
+  return ownPages.includes(`${kind}/${slug}`) ? null : children;
+}
 
 export function VisitorTracker({ site, platform, name, ads, privacyHref, choice: server }: {
   site: VisitSite; platform: boolean; name: string;
@@ -60,13 +70,19 @@ export function ProductViewed({ productId, storeId, storefrontId }: { productId:
 }
 
 /** "Your privacy choices", on every store's privacy page. */
-export function PrivacyChoicesControl({ place, ask, ads, choice: server }: { place: SitePlace; ask: boolean; ads: string | null; choice: "yes" | "no" | null }) {
-  const choice = useChoice(siteKey(place), ask, server);
+export function PrivacyChoicesControl({ place, also = place, ask, ads, choice: server }: {
+  place: SitePlace;
+  /** A second store this page answers for: the workspace's products outside its storefronts. */
+  also?: SitePlace;
+  ask: boolean; ads: string | null; choice: "yes" | "no" | null;
+}) {
+  const choice = joinChoices(useChoice(siteKey(place), ask, server), useChoice(siteKey(also), ask, server));
   const signal = useSyncExternalStore(() => () => {}, () => navigator.globalPrivacyControl === true, () => false);
   const on = choice === "yes" || (choice === null && !ask);
   const sharing = ads && !signal ? `, and ${ads} can measure this store's ads` : "";
   const choose = (answer: "yes" | "no") => {
     choosePrivacy(place, answer);
+    if (siteKey(also) !== siteKey(place)) choosePrivacy(also, answer);
     // Ad tools already on this page only go away with a fresh one.
     if (ads) window.location.reload();
   };

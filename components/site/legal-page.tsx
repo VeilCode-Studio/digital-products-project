@@ -12,7 +12,7 @@ import { storefrontGoods } from "@/lib/storefront-legal-data";
 import { monaSans } from "@/app/studio-fonts";
 import { SiteFooter, SiteHeader, SUPPORT_FALLBACK } from "./chrome";
 import { PageEffects } from "./page-effects";
-import { requestedPublishedSite, requestSiteProducts } from "@/lib/storefront-request";
+import { requestedPublishedSite, requestedStorefrontId, requestSiteProducts } from "@/lib/storefront-request";
 import { siteBaseForRequest } from "@/lib/site-domains";
 import { SiteLegalPage } from "@/components/catalog/site-pages";
 import { pinterestForStorefront } from "@/lib/pinterest";
@@ -59,6 +59,8 @@ export async function LegalPage({ kind, storeId: requested }: { kind: LegalKind;
     const adPlatforms = siteAdPlatforms({ pixels, products: shown, pinterestTag });
     const pixelNames = adPlatforms.filter((name) => name !== "Pinterest");
     const goods = await storefrontGoods(storeId, site);
+    // Digital products outside every storefront link here for their privacy choices, so it answers for them too.
+    const forProducts = kind === "privacy" && !(await requestedStorefrontId()) && products.length > 0;
     const siteDoc = storefrontLegalDocument(kind, { store: site.name, support, goods, adPlatforms });
     if (pixelNames.length && kind === "privacy") siteDoc.sections.push({
       heading: `${pixelNames.join(" and ")} advertising`,
@@ -76,7 +78,7 @@ export async function LegalPage({ kind, storeId: requested }: { kind: LegalKind;
       ].filter(Boolean),
     });
     return <SiteLegalPage site={site} kind={kind} doc={siteDoc} base={await siteBaseForRequest(storeId)} support={support} updated={dateFormat.format(new Date(siteDoc.updatedAt))} titles={storefrontLegalTitles(goods)}
-      extra={kind === "privacy" ? <PrivacyChoices storeId={storeId} storefrontId={site.id ?? null} ads={adPlatforms} /> : null} />;
+      extra={kind === "privacy" ? <PrivacyChoices storeId={storeId} storefrontId={site.id ?? null} also={forProducts ? { storeId, storefrontId: null } : undefined} ads={adPlatforms} /> : null} />;
   }
   return (
     <div id={ROOT_ID} className={`vc ${monaSans.variable}`}>

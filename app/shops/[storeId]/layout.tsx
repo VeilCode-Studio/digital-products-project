@@ -32,6 +32,8 @@ import { pinterestTagLoader } from "@/lib/pinterest-tag";
 import { metaPixelLoader, pixelLoader } from "@/lib/tiktok-pixel";
 import { siteAdPlatforms, storefrontPixels } from "@/lib/storefront-pixels";
 import { pixelGate, StoreVisitor } from "@/components/storefront/store-visitor";
+import { FrameVisitor } from "@/components/storefront/visitor-client";
+import { ownPages } from "@/lib/own-pages";
 import { deliveryOptions } from "@/lib/shipping-countries";
 import "@/components/catalog/catalog-site.css";
 export async function generateMetadata({
@@ -84,7 +86,7 @@ export default async function ShopLayout({
     return children;
   const baseForShop = siteBaseForRequest(storeId);
   const account = deliveryOptions((await getStore(storeId).catch(() => null))?.shipping_settings);
-  const [base, products, pinterest, pixels, sale, codes, apps] = await Promise.all([
+  const [base, products, pinterest, pixels, sale, codes, apps, own] = await Promise.all([
     baseForShop,
     baseForShop.then((base) => siteProducts(storeId, true, base)),
     site.id ? pinterestForStorefront(storeId, site.id).catch(() => null) : null,
@@ -92,6 +94,7 @@ export default async function ShopLayout({
     site.id && site.checkoutEnabled !== false ? runningSale(storeId, site.id) : null,
     site.id && site.checkoutEnabled !== false ? hasBagCodes(storeId, site.id).catch(() => false) : false,
     shopperApps(storeId),
+    ownPages(storeId),
   ]);
   const delivery = account.quoted || !products.some((product) => product.quoted) ? account : { ...account, quoted: true };
   const place = { storeId, storefrontId: site.id ?? null }, gate = await pixelGate(place);
@@ -115,10 +118,12 @@ export default async function ShopLayout({
         <SiteFrame site={site} base={base} products={products} mediaUrls={publicSiteMediaUrls(site)} sale={liveSale(sale, apps)}>
           {children}
         </SiteFrame>
-        {pinTag && <Script id="pinterest-tag" strategy="afterInteractive">{pinTag}</Script>}
-        {pixels?.tiktokPixelId && <Script id="tiktok-pixel" strategy="afterInteractive">{pixelLoader(pixels.tiktokPixelId, gate)}</Script>}
-        {pixels?.metaPixelId && <Script id="meta-pixel" strategy="afterInteractive">{metaPixelLoader(pixels.metaPixelId, gate)}</Script>}
-        <StoreVisitor {...place} name={site.name} ads={ads} privacyHref={`${base}/privacy`} />
+        <FrameVisitor ownPages={own}>
+          {pinTag && <Script id="pinterest-tag" strategy="afterInteractive">{pinTag}</Script>}
+          {pixels?.tiktokPixelId && <Script id="tiktok-pixel" strategy="afterInteractive">{pixelLoader(pixels.tiktokPixelId, gate)}</Script>}
+          {pixels?.metaPixelId && <Script id="meta-pixel" strategy="afterInteractive">{metaPixelLoader(pixels.metaPixelId, gate)}</Script>}
+          <StoreVisitor {...place} name={site.name} ads={ads} privacyHref={`${base}/privacy`} />
+        </FrameVisitor>
         <Suspense fallback={null}><ShopPopups storeId={storeId} site={site} base={base} products={products} sale={sale} /></Suspense>
       </StoreCartProvider>
     </div>

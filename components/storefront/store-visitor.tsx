@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { getEnv } from "@/lib/env";
-import { choiceFrom, mustAsk, siteKey, type SitePlace } from "@/lib/visitor";
+import { choiceFrom, joinChoices, mustAsk, siteKey, type SitePlace } from "@/lib/visitor";
 import { PrivacyChoicesControl, VisitorTracker } from "./visitor-client";
 import "./visitor.css";
 
@@ -27,13 +27,14 @@ export async function StoreVisitor({ storeId, storefrontId, name, ads = [], priv
 }
 
 /** The section every store's privacy page carries, where a visitor can change their mind. */
-export async function PrivacyChoices({ storeId, storefrontId, ads = [], className }: SitePlace & { ads?: string[]; className?: string }) {
-  const place = { storeId, storefrontId }, { ask, choice } = await visitor(place), names = adNames(ads);
+export async function PrivacyChoices({ storeId, storefrontId, also, ads = [], className }: SitePlace & { also?: SitePlace; ads?: string[]; className?: string }) {
+  const place = { storeId, storefrontId }, { ask, choice: main } = await visitor(place), names = adNames(ads);
+  const choice = also ? joinChoices(main, (await visitor(also)).choice) : main;
   return (
     <section id="choices" className={className}>
       <h2>Your privacy choices</h2>
       <p>Choose whether this store may count your visits and remember how you found it{names ? `, and share what you do here with ${names} for advertising` : ""}. Your choice applies to this store in this browser. You can shop either way.</p>
-      <PrivacyChoicesControl place={place} ask={ask} ads={names} choice={choice} />
+      <PrivacyChoicesControl place={place} also={also} ask={ask} ads={names} choice={choice} />
     </section>
   );
 }

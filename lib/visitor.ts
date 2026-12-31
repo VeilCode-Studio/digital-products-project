@@ -37,6 +37,9 @@ export function choiceFrom(cookieHeader: string | null | undefined, key: string)
   return cookieValue(cookieHeader, LEGACY_OPT_OUT) === "1" ? "no" : null;
 }
 
+/** One answer for a privacy page that covers two stores: a no to either counts as no. */
+export const joinChoices = (a: VisitorChoice | null, b: VisitorChoice | null): VisitorChoice | null => a === "no" || b === "no" ? "no" : a ?? b;
+
 // The UK, the EU and the rest of the EEA, with the EU's outermost regions, which have country codes of their own.
 const ASK = new Set(("GB AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE IS LI NO "
   + "AX GF GP MF MQ RE YT").split(" "));
