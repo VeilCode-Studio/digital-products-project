@@ -1,8 +1,9 @@
 // Where a shopper arrived from, kept first-party so sales can be credited to their source (Analytics).
-// The storefront records it in a cookie when someone lands from a link, an ad or another site
-// (components/arrival-capture.tsx); checkout copies it onto the checkout (checkouts.arrival).
+// The storefront records it in that store's own cookie when someone lands from a link, an ad or another site
+// (components/storefront/visit-client.ts); checkout copies it onto the checkout (checkouts.arrival).
 // Nothing personal is stored: link tags, which ad network's click it was, and the referring site's host.
 
+/** The one cookie every store shared until 2027. Each store now has its own (lib/visitor.ts). */
 export const ARRIVAL_COOKIE = "pod_arrival";
 export const ARRIVAL_MAX_AGE = 30 * 24 * 60 * 60;
 /** The day sources started being recorded: older orders show as "Before source tracking". */
@@ -39,11 +40,15 @@ export function arrivalFrom(search: string, referrer: string, ownHost: string, n
 }
 
 /** The arrival a request carries, checked field by field (it comes from the browser). */
-export function arrivalFromCookie(header: string | null): Arrival | null {
-  const match = header?.match(new RegExp(`(?:^|;\\s*)${ARRIVAL_COOKIE}=([^;]{1,1200})`));
+export function arrivalFromCookie(header: string | null, name = ARRIVAL_COOKIE): Arrival | null {
+  const match = header?.match(new RegExp(`(?:^|;\\s*)${name}=([^;]{1,1200})`));
   if (!match) return null;
   try { return parseArrival(JSON.parse(decodeURIComponent(match[1]))); } catch { return null; }
 }
+
+/** The same arrival again (a reload, the same link twice), rather than a new one. */
+export const sameArrival = (a: Arrival | null, b: Arrival | null) => !!a && !!b
+  && (["source", "medium", "campaign", "content", "referrer", "click"] as const).every((field) => a[field] === b[field]);
 
 export function parseArrival(raw: unknown): Arrival | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;

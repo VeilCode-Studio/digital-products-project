@@ -7,7 +7,7 @@ import { getStorefront, type Storefront } from "@/lib/storefront";
 import { buildPolicy, POLICY_KINDS, POLICY_TITLES, type PolicyKind } from "@/lib/store-policies";
 import { adPlatforms } from "@/lib/store-themes";
 import { StoreFrame } from "@/components/storefront/store-frame";
-import { AdChoices } from "@/components/storefront/tiktok";
+import { PrivacyChoices } from "@/components/storefront/store-visitor";
 import { checkoutDestination } from "@/lib/domains";
 import { storefrontName } from "@/lib/storefront-seo";
 import { requestedPublishedSite } from "@/lib/storefront-request";
@@ -79,11 +79,7 @@ export default async function PolicyPage(props: Params) {
           <h1>{doc.title}</h1>
           <p className="st-lede">{doc.intro}</p>
           <p className="st-policy-updated">Last updated {dateFormat.format(new Date(doc.updatedAt))}</p>
-          {kind === "privacy" && adPlatforms(store.brand).length > 0 && <section id="choices" className="st-choices-section">
-            <h2>Your privacy choices</h2>
-            <p>You can opt out of us sharing your information with {adPlatforms(store.brand).join(" and ")} for advertising. Your choice applies to this browser.</p>
-            <AdChoices platforms={adPlatforms(store.brand).join(" and ")} />
-          </section>}
+          {kind === "privacy" && <PrivacyChoices storeId={storeId} storefrontId={store.product.storefront_id ?? null} ads={adPlatforms(store.brand)} className="st-choices-section" />}
           {doc.sections.map((section) => (
             <section key={section.heading}>
               <h2>{section.heading}</h2>

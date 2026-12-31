@@ -1,0 +1,83 @@
+"use client";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { usePathname } from "next/navigation";
+import { PRIVACY_EVENT, siteKey, type SitePlace } from "@/lib/visitor";
+import { choosePrivacy, currentChoice, startVisit, touchVisit, trackVisit, type VisitSite } from "./visit-client";
+
+// A store's visitor side: counts the visit, asks first where the law wants that, and lets anyone change their mind.
+
+function onChoice(changed: () => void) {
+  window.addEventListener(PRIVACY_EVENT, changed);
+  return () => window.removeEventListener(PRIVACY_EVENT, changed);
+}
+const useChoice = (key: string, ask: boolean, server: "yes" | "no" | null) => useSyncExternalStore(onChoice, () => currentChoice(key, ask), () => server);
+
+export function VisitorTracker({ site, platform, name, ads, privacyHref, choice: server }: {
+  site: VisitSite; platform: boolean; name: string;
+  /** Ad companies this store uses, named in the question. */
+  ads: string | null;
+  privacyHref: string; choice: "yes" | "no" | null;
+}) {
+  const { storeId, storefrontId, ask, landing } = site;
+  const path = usePathname();
+  const choice = useChoice(siteKey(site), ask, server);
+  useEffect(() => startVisit({ storeId, storefrontId, ask, landing }, platform), [storeId, storefrontId, ask, landing, platform]);
+  useEffect(() => { touchVisit(); }, [path]);
+  if (!ask || choice !== null) return null;
+  return <Question place={{ storeId, storefrontId }} name={name} ads={ads} privacyHref={privacyHref} />;
+}
+
+function Question({ place, name, ads, privacyHref }: { place: SitePlace; name: string; ads: string | null; privacyHref: string }) {
+  const [raised, setRaised] = useState(false);
+  // Move up while a product page's buy bar is showing at the bottom of the screen, so it never covers the button.
+  useEffect(() => {
+    const check = () => setRaised([...document.querySelectorAll(".st-sticky-bar.visible, .vc-buybar[data-shown]")].some((bar) => bar.getClientRects().length > 0));
+    let frame = 0;
+    const later = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(check); };
+    const watch = new MutationObserver(later);
+    watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class", "data-shown"] });
+    later();
+    return () => { watch.disconnect(); cancelAnimationFrame(frame); };
+  }, []);
+  return (
+    <section className="pv-ask" data-raised={raised || undefined} aria-label="Your privacy">
+      <p>
+        <strong>OK to count your visit?</strong>
+        {name} would like to remember this visit and how you found the shop, to see what works{ads ? `, and let ${ads} measure its ads` : ""}. You can shop either way. <a href={privacyHref}>Privacy policy</a>
+      </p>
+      <div className="pv-actions">
+        <button type="button" className="pv-button" onClick={() => choosePrivacy(place, "no")}>No thanks</button>
+        <button type="button" className="pv-button" onClick={() => choosePrivacy(place, "yes")}>Agree</button>
+      </div>
+    </section>
+  );
+}
+
+/** Counts a look at a product, on its own page. */
+export function ProductViewed({ productId, storeId, storefrontId }: { productId: string } & SitePlace) {
+  useEffect(() => { trackVisit("view", productId, { storeId, storefrontId }); }, [productId, storeId, storefrontId]);
+  return null;
+}
+
+/** "Your privacy choices", on every store's privacy page. */
+export function PrivacyChoicesControl({ place, ask, ads, choice: server }: { place: SitePlace; ask: boolean; ads: string | null; choice: "yes" | "no" | null }) {
+  const choice = useChoice(siteKey(place), ask, server);
+  const signal = useSyncExternalStore(() => () => {}, () => navigator.globalPrivacyControl === true, () => false);
+  const on = choice === "yes" || (choice === null && !ask);
+  const sharing = ads && !signal ? `, and ${ads} can measure this store's ads` : "";
+  const choose = (answer: "yes" | "no") => {
+    choosePrivacy(place, answer);
+    // Ad tools already on this page only go away with a fresh one.
+    if (ads) window.location.reload();
+  };
+  return (
+    <div className="pv-choices">
+      <p className="pv-status" role="status">{on ? `We count your visits${sharing}.` : choice === "no" ? `We don't count your visits${ads ? " or share them for advertising" : ""}.` : "You haven't answered yet, so we don't remember your visits."}</p>
+      {ads && signal && <p>Your browser is sending a Global Privacy Control signal, so we don&apos;t share your information for advertising, whatever you choose here.</p>}
+      <div className="pv-actions">
+        {on || choice === null ? <button type="button" className="pv-button" onClick={() => choose("no")}>{on ? "Stop counting my visits" : "No thanks"}</button> : null}
+        {!on ? <button type="button" className="pv-button" onClick={() => choose("yes")}>{choice === null ? "Agree" : "Allow it again"}</button> : null}
+      </div>
+    </div>
+  );
+}

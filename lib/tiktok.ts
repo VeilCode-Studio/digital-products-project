@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import { getSupabase } from "./supabase";
 import { getDeployment, getEnv } from "./env";
+import { choiceFrom, mayRemember, mustAsk, siteKey, type SitePlace } from "./visitor";
 import type { AdAttribution, Checkout } from "./catalog.types";
 export type { AdAttribution };
 import type { Order } from "./database.types";
@@ -39,14 +40,18 @@ function readCookie(header: string | null, name: string) {
 const SAFE = /^[\w.~:-]+$/;
 const safe = (value: string | null | undefined, max: number) => value && value.length <= max && SAFE.test(value) ? value : null;
 
-/** The browser opted out of ad tracking: a Global Privacy Control signal or the store's own choice. */
-export function optedOut(req: Request) {
-  return req.headers.get("sec-gpc") === "1" || readCookie(req.headers.get("cookie"), "st_ads_optout") === "1";
+/**
+ * The shopper isn't to be shared with ad platforms: a Global Privacy Control signal, a no, or, in the UK and EU, no
+ * answer yet. The store's own cookie (lib/visitor.ts) holds the answer.
+ */
+export function optedOut(req: Request, place: SitePlace) {
+  const choice = choiceFrom(req.headers.get("cookie"), siteKey(place));
+  return req.headers.get("sec-gpc") === "1" || !mayRemember(choice, mustAsk(req.headers.get("x-vercel-ip-country")));
 }
 
 /** Attribution details from a checkout request, or null when the shopper opted out. */
-export function attributionFrom(req: Request): AdAttribution | null {
-  if (optedOut(req)) return null;
+export function attributionFrom(req: Request, place: SitePlace): AdAttribution | null {
+  if (optedOut(req, place)) return null;
   const cookies = req.headers.get("cookie");
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip")?.trim() || null;
   const userAgent = req.headers.get("user-agent");

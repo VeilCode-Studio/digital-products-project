@@ -17,6 +17,8 @@ export const LIMITS = {
   "stock-alert": { limit: 10, windowSeconds: 600 },
   "popup-signup": { limit: 10, windowSeconds: 600 },
   "popup-track": { limit: 120, windowSeconds: 600 },
+  // Per store, not per visitor (app/api/visit): far above a busy store, it only stops a runaway script.
+  visits: { limit: 6000, windowSeconds: 600 },
   "printful-mockups": { limit: 10, windowSeconds: 60 },
   "printful-artwork": { limit: 30, windowSeconds: 60 },
   "printful-queue": { limit: 30, windowSeconds: 60 },

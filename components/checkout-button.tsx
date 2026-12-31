@@ -1,5 +1,6 @@
 "use client";
 import { useStoreCart } from "./catalog/store-cart";
+import { continueVisit, trackVisit } from "./storefront/visit-client";
 import { useRef, useState } from "react";
 import { ArrowRight, LockKeyhole } from "lucide-react";
 
@@ -16,6 +17,8 @@ export function CheckoutButton({ productId, price, compact = false }: { productI
     if (cart) { cart.addById(productId); return; }
     setPending(true); setError("");
     requestId.current ??= crypto.randomUUID();
+    trackVisit("bag", productId);
+    continueVisit();
     try {
       const response = await fetch("/api/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ productId, checkoutId: requestId.current }) });
       const data = await response.json();

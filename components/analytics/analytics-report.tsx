@@ -1,8 +1,10 @@
 import { ArrowDownRight, ArrowUpRight, Minus, ShoppingBag } from "lucide-react";
-import type { Analytics, Metric } from "@/lib/analytics";
+import type { Analytics, Filters, Metric } from "@/lib/analytics";
+import type { VisitsToSales } from "@/lib/analytics-data";
 import { formatMoney } from "@/lib/store-config";
 import { SaleSources } from "./sale-sources";
 import { TrendChart } from "./trend-chart";
+import { VisitsToSalesPanel, type PathNames } from "./visits-to-sales";
 
 const percent = (value: number | null, digits = 0) => (value === null ? "—" : `${(value * 100).toFixed(digits)}%`);
 
@@ -19,20 +21,13 @@ function Kpi({ label, value, metric, note }: { label: string; value: string; met
 }
 
 /** The analytics page body: headline numbers, the trend, and the breakdowns below it. */
-export function AnalyticsReport({ data }: { data: Analytics & { truncated?: boolean } }) {
+export function AnalyticsReport({ data, visits, filters, names }: { data: Analytics & { truncated?: boolean }; visits: VisitsToSales; filters: Filters; names: PathNames }) {
   const money = (amount: number) => formatMoney(amount, data.currency);
   const { kpis, funnel } = data;
   const empty = kpis.orders.value === 0 && kpis.orders.previous === 0 && funnel.started === 0;
   const splitTotal = data.split.digital + data.split.physical;
   const weekdayPeak = Math.max(1, ...data.weekdays.map((day) => day.revenue));
   const bestDay = data.weekdays.reduce((best, day) => (day.revenue > best.revenue ? day : best), data.weekdays[0]);
-  const funnelSteps = [
-    { label: "Checkouts started", value: funnel.started, tone: "is-start" },
-    { label: "Paid orders", value: funnel.paid, tone: "is-paid" },
-    { label: "Abandoned", value: funnel.abandoned, tone: "is-lost" },
-    { label: "Recovered by link", value: funnel.recovered, tone: "is-recovered" },
-  ];
-  const funnelPeak = Math.max(1, ...funnelSteps.map((step) => step.value));
 
   return <>
     <div className="an-kpis">
@@ -47,34 +42,26 @@ export function AnalyticsReport({ data }: { data: Analytics & { truncated?: bool
     </p>}
 
     <section className="workspace-panel an-trend">
-      {empty ? <><div className="panel-heading"><div><h2>Sales trend</h2><p>By {data.granularity}, compared with the period just before.</p></div></div><div className="empty-state"><ShoppingBag size={28} /><h3>No sales in this period yet.</h3><p>Try a longer period, or clear the type and product filters.</p></div></>
+      {empty ? <><div className="panel-heading"><div><h2>Sales trend</h2><p>By {data.granularity}, compared with the period just before.</p></div></div><div className="empty-state"><ShoppingBag size={28} /><h3>No sales in this period yet.</h3><p>Try a longer period, or clear the filters.</p></div></>
         : <TrendChart points={data.trend} currency={data.currency} granularity={data.granularity} />}
     </section>
 
+    <VisitsToSalesPanel data={visits} funnel={funnel} filters={filters} names={names} />
+
     {!empty && <SaleSources rows={data.sources} money={money} />}
 
-    <div className="an-split">
-      <section className="workspace-panel">
-        <div className="panel-heading"><div><h2>Top products</h2><p>What earned the most this period.</p></div></div>
-        {data.products.length ? <div className="table-scroll"><table className="an-table">
-          <thead><tr><th>Product</th><th>Orders</th><th>Revenue</th><th>Share</th></tr></thead>
-          <tbody>{data.products.slice(0, 8).map((product) => <tr key={product.id}>
-            <td><strong>{product.name}</strong><span className="an-type-line"><span className={`an-type is-${product.kind === "physical" ? "physical" : "digital"}`}>{product.kind === "physical" ? "Physical" : "Digital"}</span>{product.kind === "physical" && <>{product.units} {product.units === 1 ? "item" : "items"}</>}</span></td>
-            <td>{product.orders}</td>
-            <td>{money(product.revenue)}</td>
-            <td><span className="an-share-cell"><span className="an-share"><i style={{ width: `${Math.max(2, product.share * 100)}%` }} /></span><small>{percent(product.share)}</small></span></td>
-          </tr>)}</tbody>
-        </table></div> : <p className="an-empty">No products sold in this period.</p>}
-      </section>
-
-      <section className="workspace-panel">
-        <div className="panel-heading"><div><h2>Checkout funnel</h2><p>{funnel.conversion === null ? "No checkouts started in this period." : `${percent(funnel.conversion)} of checkouts became orders.`}</p></div></div>
-        <ul className="an-bars an-funnel">{funnelSteps.map((step) => <li key={step.label} className={step.tone}>
-          <span>{step.label}</span><b>{step.value.toLocaleString("en-US")}</b>
-          <span className="an-bar"><i style={{ width: `${step.value ? Math.max(1.5, (step.value / funnelPeak) * 100) : 0}%` }} /></span>
-        </li>)}</ul>
-      </section>
-    </div>
+    <section className="workspace-panel">
+      <div className="panel-heading"><div><h2>Top products</h2><p>What earned the most this period.</p></div></div>
+      {data.products.length ? <div className="table-scroll"><table className="an-table">
+        <thead><tr><th>Product</th><th>Orders</th><th>Revenue</th><th>Share</th></tr></thead>
+        <tbody>{data.products.slice(0, 8).map((product) => <tr key={product.id}>
+          <td><strong>{product.name}</strong><span className="an-type-line"><span className={`an-type is-${product.kind === "physical" ? "physical" : "digital"}`}>{product.kind === "physical" ? "Physical" : "Digital"}</span>{product.kind === "physical" && <>{product.units} {product.units === 1 ? "item" : "items"}</>}</span></td>
+          <td>{product.orders}</td>
+          <td>{money(product.revenue)}</td>
+          <td><span className="an-share-cell"><span className="an-share"><i style={{ width: `${Math.max(2, product.share * 100)}%` }} /></span><small>{percent(product.share)}</small></span></td>
+        </tr>)}</tbody>
+      </table></div> : <p className="an-empty">No products sold in this period.</p>}
+    </section>
 
     <div className="an-trio">
       <section className="workspace-panel an-card">

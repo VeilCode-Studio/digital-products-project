@@ -30,7 +30,8 @@ import Script from "next/script";
 import { pinterestForStorefront } from "@/lib/pinterest";
 import { pinterestTagLoader } from "@/lib/pinterest-tag";
 import { metaPixelLoader, pixelLoader } from "@/lib/tiktok-pixel";
-import { storefrontPixels } from "@/lib/storefront-pixels";
+import { siteAdPlatforms, storefrontPixels } from "@/lib/storefront-pixels";
+import { pixelGate, StoreVisitor } from "@/components/storefront/store-visitor";
 import { deliveryOptions } from "@/lib/shipping-countries";
 import "@/components/catalog/catalog-site.css";
 export async function generateMetadata({
@@ -93,7 +94,9 @@ export default async function ShopLayout({
     shopperApps(storeId),
   ]);
   const delivery = account.quoted || !products.some((product) => product.quoted) ? account : { ...account, quoted: true };
-  const pinTag = pinterest?.tagId && site.checkoutEnabled !== false ? pinterestTagLoader(pinterest.tagId) : "";
+  const place = { storeId, storefrontId: site.id ?? null }, gate = await pixelGate(place);
+  const pinTag = pinterest?.tagId && site.checkoutEnabled !== false ? pinterestTagLoader(pinterest.tagId, gate) : "";
+  const ads = siteAdPlatforms({ pixels, products, pinterestTag: !!pinTag });
   return (
     // The look's variables sit above the bag and saved-items drawers too, which render outside the frame.
     <div className={`catalog-root ${storeFontVariables}`} style={siteVariables(site.look) as React.CSSProperties}>
@@ -113,8 +116,9 @@ export default async function ShopLayout({
           {children}
         </SiteFrame>
         {pinTag && <Script id="pinterest-tag" strategy="afterInteractive">{pinTag}</Script>}
-        {pixels?.tiktokPixelId && <Script id="tiktok-pixel" strategy="afterInteractive">{pixelLoader(pixels.tiktokPixelId)}</Script>}
-        {pixels?.metaPixelId && <Script id="meta-pixel" strategy="afterInteractive">{metaPixelLoader(pixels.metaPixelId)}</Script>}
+        {pixels?.tiktokPixelId && <Script id="tiktok-pixel" strategy="afterInteractive">{pixelLoader(pixels.tiktokPixelId, gate)}</Script>}
+        {pixels?.metaPixelId && <Script id="meta-pixel" strategy="afterInteractive">{metaPixelLoader(pixels.metaPixelId, gate)}</Script>}
+        <StoreVisitor {...place} name={site.name} ads={ads} privacyHref={`${base}/privacy`} />
         <Suspense fallback={null}><ShopPopups storeId={storeId} site={site} base={base} products={products} sale={sale} /></Suspense>
       </StoreCartProvider>
     </div>

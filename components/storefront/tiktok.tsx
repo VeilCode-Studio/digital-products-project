@@ -1,9 +1,9 @@
 "use client";
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef } from "react";
 import { OPT_OUT_COOKIE } from "@/lib/tiktok-pixel";
 
-// The ad pixels on store pages (TikTok and Meta), and the store's ad-tracking opt-out. No pixel loads for
-// a browser sending a Global Privacy Control signal, or after the shopper opts out on the store.
+// The ad pixels on store pages (TikTok and Meta). No pixel loads for a browser sending a Global Privacy Control
+// signal, after the shopper says no (components/storefront/visitor-client.tsx), or, in the UK and EU, before a yes.
 
 type Ttq = { track: (event: string, params?: Record<string, unknown>, options?: { event_id?: string }) => void };
 type Pending = [string, Record<string, unknown> | undefined, { event_id?: string } | undefined];
@@ -62,25 +62,4 @@ export function AdEvent({ event, params, eventId }: { event: string; params: Rec
     trackAds(event, params, eventId);
   }, [event, params, eventId]);
   return null;
-}
-
-const subscribe = () => () => {};
-const readChoice = () => navigator.globalPrivacyControl === true ? "gpc" : new RegExp(`(?:^|; )${OPT_OUT_COOKIE}=1`).test(document.cookie) ? "out" : "in";
-
-/** "Your privacy choices": opt out of ad tracking on this store (a US state privacy right). */
-export function AdChoices({ platforms }: { platforms: string }) {
-  const choice = useSyncExternalStore(subscribe, readChoice, () => null);
-  if (choice === null) return null;
-  if (choice === "gpc") return <p className="st-choices-status" role="status">Your browser is sending a Global Privacy Control signal, so we don&apos;t share your information for advertising.</p>;
-  const set = (out: boolean) => {
-    const secure = location.protocol === "https:" ? "; secure" : "";
-    document.cookie = out ? `${OPT_OUT_COOKIE}=1; path=/; max-age=31536000; samesite=lax${secure}` : `${OPT_OUT_COOKIE}=; path=/; max-age=0; samesite=lax${secure}`;
-    if (out) for (const name of ["st_ttclid", "_fbc", "_fbp", "_epik"]) document.cookie = `${name}=; path=/; max-age=0; samesite=lax${secure}`;
-    // Reload so the pixel is loaded, or not, from a clean page.
-    location.reload();
-  };
-  return <div className="st-choices">
-    <p className="st-choices-status" role="status">{choice === "out" ? `You've opted out: we don't share your information with ${platforms} for advertising on this browser.` : `We currently use the ${platforms} pixel${platforms.includes(" and ") ? "s" : ""} on this browser to measure our ads.`}</p>
-    <button type="button" className="st-button small" onClick={() => set(choice !== "out")}>{choice === "out" ? "Allow ad measurement again" : "Don't share my information for ads"}</button>
-  </div>;
 }

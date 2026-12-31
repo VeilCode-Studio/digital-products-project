@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { resetFakes, state } from "./fakes";
-import { cleanupStaleRecords } from "../lib/cleanup";
+import { cleanupStaleRecords, forgetVisits } from "../lib/cleanup";
 
 const DAY = 86_400_000;
 const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
@@ -36,6 +36,12 @@ describe("daily cleanup", () => {
     expect(state.gift_cards.map((c) => c.id)).toEqual(["g-fresh", "g-paid", "g-spent", "g-owner"]);
     expect(state.mcp_clients.map((c) => c.client_id)).toEqual(["used-old", "revoked-old", "unused-new"]);
     expect(state.mcp_connections).toHaveLength(2);
+  });
+
+  it("forgets visit ids well inside the 7 days the privacy pages promise", async () => {
+    state.store_visits.push({ id: "old", created_at: ago(5.1) }, { id: "recent", created_at: ago(4.9) });
+    expect(await forgetVisits()).toEqual({ forgotten: 1 });
+    expect(state.store_visits.map((v) => v.id)).toEqual(["recent"]);
   });
 
   it("does nothing when there's nothing stale", async () => {

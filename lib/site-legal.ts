@@ -2,10 +2,11 @@
 // lib/platform-legal.ts. Physical product stores publish their own policies at /s/<slug>/policies (lib/store-policies.ts).
 // Starting templates written to match how the site actually works, not legal advice.
 
+import { STORE_COOKIES, VISIT_SECTION } from "./visit-privacy";
 import { MAX_DOWNLOADS, TOKEN_LIFETIME_DAYS } from "./tokens";
 
 /** Change this when the wording changes, so the pages show the right date. */
-export const LEGAL_UPDATED = "2026-12-28";
+export const LEGAL_UPDATED = "2026-12-31";
 /** The person or business that sells. */
 export const SELLER = "PodStore";
 /** Where disputes are decided. */
@@ -67,8 +68,10 @@ export function legalDocument(kind: LegalKind, support: string, seller = SELLER)
             "We share only what each service needs to do its job: Stripe processes payments, Resend sends our emails, Supabase stores orders and product files, Vercel hosts the site, and Sentry tells us when something on it breaks. Error reports to Sentry say what failed and on which page; we strip out email addresses, cookies, form contents and the private part of links before they are sent. Each one handles your data under its own privacy terms and only on our instructions.",
             "We use Meta's Ad Library to research products. That tool reads public advertising data only. It doesn't receive anything about you, and this site has no Facebook login for visitors.",
           ] },
+          VISIT_SECTION,
           { heading: "Cookies", paragraphs: [
-            "The pages of the digital collection don't use advertising or analytics cookies. If you arrive through one of our short links (for example from a video), we set a small cookie for 30 days that remembers which link it was, so we can tell which videos lead to sales. It holds only the link's name, nothing about you. If you arrive from an ad, an affiliate or another website, a similar cookie remembers that for up to 30 days. The other cookies are only for people who run a store: one keeps them signed in to the admin area, and short-lived ones carry a Google sign-in through. If this changes, we'll update this policy first.",
+            ...STORE_COOKIES,
+            "The pages of the digital collection don't use advertising cookies. The other cookies are only for people who run a store: one keeps them signed in to the admin area, one marks their own device so their visits to their store aren't counted, and short-lived ones carry a Google sign-in through. If this changes, we'll update this policy first.",
           ] },
           { heading: "How long we keep it", paragraphs: [
             "We keep order records for as long as we need them for delivery, refunds, accounting and legal obligations, typically up to seven years, and then delete them. Download links stop working after they expire.",

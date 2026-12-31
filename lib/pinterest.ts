@@ -580,7 +580,7 @@ export async function savePinterestStorefront(storeId: string, input: Record<str
 export async function rememberPinterestAttribution(req: Request, storeId: string, storefrontId: unknown, checkoutId: unknown) {
   if (typeof storefrontId !== "string" || typeof checkoutId !== "string" || !/^[0-9a-f-]{36}$/.test(checkoutId)) return;
   const settings = await pinterestForStorefront(storeId, storefrontId).catch(() => null);
-  if (!settings?.conversions || optedOut(req)) return;
+  if (!settings?.conversions || optedOut(req, { storeId, storefrontId })) return;
   const cookie = req.headers.get("cookie") ?? "";
   const epik = /(?:^|;\s*)_epik=([^;]{1,500})/.exec(cookie)?.[1] ?? null;
   const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip")?.trim() || null;

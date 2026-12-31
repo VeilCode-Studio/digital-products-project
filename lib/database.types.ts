@@ -142,6 +142,8 @@ export type ShortLink = {
   created_at: string;
   updated_at: string;
 };
+/** One day of visits to one store from one source: the whole visit (product_id "") or one product. */
+export type VisitDay = { store_id: string; place: string; day: string; source: string; product_id: string; visits: number; viewed: number; added: number; checkouts: number; paid: number };
 export type ShortLinkClick = {
   id: number;
   link_id: string;
@@ -575,6 +577,19 @@ export type Database = {
         Update: Partial<DiscountCode>;
         Relationships: [];
       };
+      /** Visit ids, kept at most 7 days (lib/visits.ts). */
+      store_visits: {
+        Row: { id: string; store_id: string; storefront_id: string | null; source: string; day: string; created_at: string };
+        Insert: { id: string; store_id: string; storefront_id?: string | null; source: string };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
+      store_visit_days: {
+        Row: VisitDay;
+        Insert: VisitDay;
+        Update: Partial<VisitDay>;
+        Relationships: [];
+      };
       short_link_clicks: {
         Row: ShortLinkClick;
         Insert: Pick<ShortLinkClick, "link_id"> & Partial<ShortLinkClick>;
@@ -642,6 +657,10 @@ export type Database = {
       platform_customer_stats: { Args: Record<PropertyKey, never>; Returns: { store_id: string; products: number; published: number; orders: number; revenue: Record<string, number>; last_order: string | null; storefronts: number; domains: number; subscribers: number }[] };
       delete_workspace: { Args: { p_user_id: string; p_protected_user: string }; Returns: undefined };
       popup_campaign_count: { Args: { p_id: string; p_store: string; p_kind: string }; Returns: undefined };
+      record_visit: { Args: { p_visit: string; p_store: string; p_storefront: string | null; p_source: string; p_viewed: string[]; p_added: string[] }; Returns: boolean };
+      visit_report: { Args: { p_store: string; p_from: string; p_to: string; p_place: string | null; p_source: string | null; p_product: string | null }; Returns: import("./visit-path").VisitReport };
+      record_plain_arrival: { Args: { p_store: string; p_storefront: string | null }; Returns: boolean };
+      record_visit_checkout: { Args: { p_checkout: string; p_visit: string; p_store: string; p_storefront: string | null; p_source: string }; Returns: undefined };
       record_affiliate_click: { Args: { p_affiliate_id: string }; Returns: undefined };
       save_email_automation: { Args: { p_store_id: string; p_automation_id: string; p_stop_on_purchase: boolean; p_steps: unknown }; Returns: undefined };
       claim_email_enrolments: { Args: { p_limit: number; p_per_store: number; p_lease_seconds: number }; Returns: import("./email-automations-shared").EmailEnrolment[] };

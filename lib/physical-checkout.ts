@@ -21,6 +21,7 @@ import { shipsFree, type FreeShipping } from "./free-shipping";
 import { inCountry, isShipCountry, parseShippingSettings, ruleRates, settingsFor, shipsTo, type ShipCountry } from "./shipping-countries";
 import { quoteShipping } from "./shipping-quote";
 import { shopperApps } from "./workspace-apps";
+import type { SitePlace } from "./visitor";
 import type { AdAttribution, Checkout, PhysicalSnapshot, ProductVariant, ShippingRate } from "./catalog.types";
 
 // Checkout for physical single-product stores. Every amount comes from the database: the browser
@@ -33,8 +34,8 @@ const MAX_SHIPPING_OPTIONS = 5;
 
 export type PhysicalCheckoutRequest = {
   productId: string; variantId: string; quantity: number; checkoutId: string;
-  /** Ad attribution from the request; null when the shopper opted out (lib/tiktok.ts). */
-  attribution?: AdAttribution | null;
+  /** Ad attribution from the request, once the product's store is known; null when the shopper opted out (lib/tiktok.ts). */
+  attribution?: (place: SitePlace) => AdAttribution | null;
   /** The short link the shopper arrived through (lib/short-links.ts), when there was one. */
   linkSlug?: string | null;
   /** Where the shopper said it's going (lib/shipping-countries.ts); the United States when unsaid. */
@@ -163,7 +164,7 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
       stripe_price_id: null, product_snapshot: null, stripe_session_id: null,
       payment_connection_id: context.connectionId, checkout_origin: new URL(getEnv().APP_URL).origin,
       // Only kept when the store measures ads with a pixel, and only until the purchase is sent.
-      attribution: brand.tiktokPixelId || brand.metaPixelId ? input.attribution ?? null : null,
+      attribution: brand.tiktokPixelId || brand.metaPixelId ? input.attribution?.({ storeId, storefrontId: product.storefront_id ?? null }) ?? null : null,
       ...(creditedLink(input.linkSlug, storeId) ? { link_slug: creditedLink(input.linkSlug, storeId) } : {}),
     };
     const { data, error } = await getSupabase().from("checkouts").insert(reservation).select("*").single();

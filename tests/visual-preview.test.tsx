@@ -8,7 +8,7 @@ import { resetFakes, seedOrder, seedProduct, seedPhysicalStore, seedPhysicalOrde
 import { startPhysicalCheckout } from "../lib/physical-checkout";
 import PhysicalThankYou from "../app/s/[slug]/thank-you/page";
 
-vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => ({ value: "fixture-token" }) }) }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "delivery.example.com", "x-vercel-ip-country": "US" }), cookies: async () => ({ get: () => ({ value: "fixture-token" }) }) }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push() {}, replace() {}, refresh() {} }),
   usePathname: () => "/admin",
@@ -89,24 +89,31 @@ it("keeps catalog actions and private-file boundaries while displaying uploaded 
   expect(fallback).toContain(`/admin/products/${product.id}`);
 });
 
+/** Live store pages count visits in an async component, which renderToStaticMarkup can't wait for. */
+async function renderPage(view: React.ReactNode) {
+  const stream = await renderToReadableStream(view);
+  await stream.allReady;
+  return (await new Response(stream).text()).replaceAll("<!-- -->", "");
+}
+
 it("shows payment confirmation only after the physical order has been recorded", async () => {
   resetFakes(); seedPhysicalStore();
   const checkoutId = crypto.randomUUID();
   await startPhysicalCheckout({ productId: "glow-lamp", variantId: "0b5e3c3e-6f4a-4f63-9a3c-1f0d3a1e2b01", quantity: 1, checkoutId });
   const props = { params: Promise.resolve({ slug: "glow" }), searchParams: Promise.resolve({ ref: checkoutId }) };
-  const pending = renderToStaticMarkup(await PhysicalThankYou(props));
+  const pending = await renderPage(await PhysicalThankYou(props));
   expect(pending).toContain("Checking your payment");
   expect(pending).not.toContain("Confirmation on its way");
   expect(pending).not.toContain("We&#x27;ve emailed your receipt");
   seedPhysicalOrder({ stripe_session_id: state.checkouts[0].stripe_session_id! });
   const order = state.orders[0];
   order.physical_snapshot = { ...order.physical_snapshot!, processingDays: { min: 1, max: 3 }, shipping: { name: "Canada", amount: 670, minDays: 6, maxDays: 9 } };
-  const confirmed = renderToStaticMarkup(await PhysicalThankYou(props));
+  const confirmed = await renderPage(await PhysicalThankYou(props));
   expect(confirmed).toContain("Thank you. Your order is confirmed.");
   // This buyer's own option plus processing, not the store's US rates.
   expect(confirmed).toContain("usually arrive 7–12 business days after ordering");
   order.physical_snapshot = { ...order.physical_snapshot!, shipping: { name: "Canada", amount: 670, minDays: 0, maxDays: 0 } };
-  const unknown = renderToStaticMarkup(await PhysicalThankYou(props));
+  const unknown = await renderPage(await PhysicalThankYou(props));
   expect(unknown).toContain("tracking link as soon as it ships");
   expect(unknown).not.toContain("business day");
 });
@@ -162,7 +169,7 @@ it("renders real store and owner pages with an isolated catalog for browser revi
   const output = join(process.cwd(), ".preview");
   await mkdir(output, { recursive: true });
   for (const [filename, view] of Object.entries(views)) {
-    const markup = renderToStaticMarkup(view);
+    const markup = await renderPage(view);
     expect(markup).not.toContain("owner-token");
     await writeFile(join(output, filename), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Local visual fixture</title><style>${css}${filename === "settings.html" ? settingsCss : filename === "connections.html" ? connectionCss : filename === "domains.html" ? domainCss : filename === "store-editor.html" ? editorCss : ["dashboard.html", "products.html", "stores.html", "payments.html", "payments-setup.html"].includes(filename) ? (await Promise.all(["admin-theme.css","admin/products.css","admin/workspace-summary.css","admin/overview.css"].map(file=>readFile(join(process.cwd(),"app",file),"utf8")))).join("\n") : ""}</style></head><body>${markup}</body></html>`, "utf8");
   }

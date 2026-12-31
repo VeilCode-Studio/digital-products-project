@@ -13,14 +13,14 @@ const checkout = (day: string, extra: Partial<AnalyticsCheckout> = {}): Analytic
 
 describe("analytics filters", () => {
   it("defaults to the last 30 days of everything", () => {
-    expect(parseFilters({}, NOW)).toEqual({ range: "30d", from: "2026-10-21", to: "2026-11-19", kind: "all", product: "all" });
+    expect(parseFilters({}, NOW)).toEqual({ range: "30d", from: "2026-10-21", to: "2026-11-19", kind: "all", product: "all", store: "all", source: "all" });
   });
   it("accepts a custom range, orders it, and stops at today", () => {
     expect(parseFilters({ range: "custom", from: "2026-12-30", to: "2026-11-01" }, NOW)).toMatchObject({ range: "custom", from: "2026-11-01", to: "2026-11-19" });
     expect(parseFilters({ range: "custom", from: "nonsense", to: "2026-11-01" }, NOW).range).toBe("30d");
   });
   it("ignores unknown values", () => {
-    expect(parseFilters({ range: "5y", kind: "both", product: "<script>" }, NOW)).toMatchObject({ range: "30d", kind: "all", product: "all" });
+    expect(parseFilters({ range: "5y", kind: "both", product: "<script>", store: "1 or 1", source: "myspace" }, NOW)).toMatchObject({ range: "30d", kind: "all", product: "all", store: "all", source: "all" });
   });
   it("picks a bucket size the chart can show", () => {
     expect(granularityFor(30)).toBe("day");
@@ -56,6 +56,18 @@ describe("computeAnalytics", () => {
     expect(all.fulfilment).toMatchObject({ physicalOrders: 1, shipped: 1, medianHoursToShip: 24 });
     expect(computeAnalytics(orders, [], { ...filters, kind: "digital" }).kpis.revenue.value).toBe(2000);
     expect(computeAnalytics(orders, [], { ...filters, product: "p2" }).kpis.orders.value).toBe(1);
+  });
+
+  it("filters sales and checkouts by store and by source, comparing with the period before", () => {
+    const front = "0b5e3c3e-6f4a-4f63-9a3c-1f0d3a1e2b01";
+    const orders = [order("2026-11-14", 2000), order("2026-11-15", 3000, { product_id: "p2" }), order("2026-11-10", 500)];
+    const tagged = (link_slug: string | null) => ({ affiliate_code: null, link_slug, arrival: null });
+    const lookups = { popupCodes: new Set<string>(), storefronts: new Map([["p1", front], ["p2", null]]),
+      checkouts: new Map([[orders[0].stripe_session_id, tagged("bio")], [orders[2].stripe_session_id, tagged("bio")]]) };
+    const attempts = [checkout("2026-11-14", { stripe_session_id: orders[0].stripe_session_id }), checkout("2026-11-15", { product_id: "p2" }), checkout("2026-11-16", { link_slug: "bio" })];
+    expect(computeAnalytics(orders, attempts, { ...filters, store: front }, lookups)).toMatchObject({ kpis: { revenue: { value: 2000, previous: 500 } }, funnel: { started: 2 } });
+    expect(computeAnalytics(orders, attempts, { ...filters, store: "outside" }, lookups)).toMatchObject({ kpis: { revenue: { value: 3000 } }, funnel: { started: 1 } });
+    expect(computeAnalytics(orders, attempts, { ...filters, source: "short_link" }, lookups)).toMatchObject({ kpis: { revenue: { value: 2000, previous: 500 } }, funnel: { started: 2, paid: 1 } });
   });
 
   it("reports the checkout funnel and repeat customers", () => {

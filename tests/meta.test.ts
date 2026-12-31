@@ -21,7 +21,7 @@ function checkoutRequest(checkoutId: string, headers: Record<string, string> = {
     method: "POST",
     headers: {
       "Content-Type": "application/json", origin: "https://delivery.example.com", referer: "https://delivery.example.com/s/glow?fbclid=abc",
-      cookie: "_fbc=fb.1.1700000000000.abc; _fbp=fb.1.1700000000000.123456; _ttp=2abcTTPcookie", "x-forwarded-for": "203.0.113.7", "user-agent": "Mozilla/5.0 Test",
+      cookie: "_fbc=fb.1.1700000000000.abc; _fbp=fb.1.1700000000000.123456; _ttp=2abcTTPcookie", "x-forwarded-for": "203.0.113.7", "user-agent": "Mozilla/5.0 Test", "x-vercel-ip-country": "US",
       ...headers,
     },
     body: JSON.stringify({ productId: "glow-lamp", variantId: BLACK, quantity: 2, checkoutId }),

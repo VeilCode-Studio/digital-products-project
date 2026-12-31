@@ -3,6 +3,7 @@
 // rates, so what the policies say always matches what checkout charges and promises.
 // These are starting templates, not legal advice: the admin says so where the owner edits them.
 
+import { privacyUpdated, STORE_COOKIES, VISIT_SECTION } from "./visit-privacy";
 import { countryList, type ShipCountry } from "./shipping-countries";
 
 export const POLICIES_VERSION = 1;
@@ -201,13 +202,14 @@ export function buildPolicy(kind: PolicyKind, ctx: PolicyContext): PolicyDocumen
             "We share only what each service needs: Stripe to process your payment; our fulfilment partners and carriers, who receive your name, shipping address, and phone number to deliver your order; and the providers that host this store and send its emails.",
             ...(adTracking ? [`We also share details of your visit and purchase with ${platforms}, including your email address and phone number in hashed (scrambled) form, so we can measure how our ${owners} ads perform and show them to people likely to be interested.` + " Under some US state privacy laws this counts as “sharing” personal information for advertising. You can opt out at any time; see Your choices below."] : []),
           ] },
+          VISIT_SECTION,
           { heading: "How long we keep it", paragraphs: ["We keep order records for as long as we need them for delivery, returns, accounting, and legal obligations, typically up to seven years, and then delete them."] },
-          { heading: "Cookies", paragraphs: [adTracking
-            ? `This store uses the cookies it needs to work, and the ${owners} pixel${ads.length > 1 ? "s'" : "'s"} cookies to measure our ads. If you opt out, or your browser sends a Global Privacy Control signal, ${ads.length > 1 ? "these pixels don't" : "the pixel doesn't"} load.`
-            : "This store uses only the cookies needed for it to work. If that changes, for example to measure advertising, we'll update this policy first."] },
+          { heading: "Cookies", paragraphs: [...STORE_COOKIES, ...(adTracking
+            ? [`We also use the ${owners} pixel${ads.length > 1 ? "s'" : "'s"} cookies to measure our ads. If you opt out, or your browser sends a Global Privacy Control signal, ${ads.length > 1 ? "these pixels don't" : "the pixel doesn't"} load. In the UK and the European Economic Area ${ads.length > 1 ? "they load" : "it loads"} only after you agree.`]
+            : ["This store doesn't use advertising cookies. If that changes, we'll update this policy first."])] },
           { heading: "Your choices", paragraphs: [
             `You can ask us what information we hold about you, or ask us to correct or delete it, by ${ctx.supportEmail ? `emailing ${ctx.supportEmail}` : "contacting us through this site"}. We'll reply ${p.responseTime}. This store is not intended for children under 13.`,
-            ...(adTracking ? ["To opt out of sharing for advertising, use “Your privacy choices” on this page or at the bottom of any page of the store. We also honour Global Privacy Control signals from your browser as an opt-out."] : []),
+            ...(adTracking ? ["To opt out of sharing for advertising, use “Your privacy choices” on this page or at the bottom of any page of the store. The same choice stops us counting your visits. We also honour Global Privacy Control signals from your browser as an opt-out."] : []),
           ] },
           ...extra,
         ],
@@ -225,7 +227,7 @@ export function buildPolicy(kind: PolicyKind, ctx: PolicyContext): PolicyDocumen
       };
       break;
   }
-  return { ...doc, updatedAt: p.updatedAt };
+  return { ...doc, updatedAt: kind === "privacy" ? privacyUpdated(p.updatedAt) : p.updatedAt };
 }
 
 /** Everything a physical store needs before it can be published and take payments. */

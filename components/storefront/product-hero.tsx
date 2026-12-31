@@ -5,6 +5,7 @@ import { galleryFor } from "@/lib/product-gallery";
 import { useStoreCart } from "../catalog/store-cart";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { trackAds } from "./tiktok";
+import { continueVisit, trackVisit } from "./visit-client";
 import { ChevronLeft, ChevronRight, Lock, Minus, Play, Plus, Truck } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { OPEN_CART_EVENT } from "./cart-button";
@@ -197,6 +198,8 @@ export function ProductHero(props: Props) {
     const key = `${variant.id}:${quantity}:${country ?? ""}`;
     if (reservation.current?.key !== key) reservation.current = { key, id: crypto.randomUUID() };
     const charged = discountedUnit(variant.price, offerFor(props.offers, quantity));
+    trackVisit("bag", props.productId);
+    continueVisit();
     trackAds("InitiateCheckout", {
       content_type: "product", currency: props.currency.toUpperCase(), value: (charged * quantity) / 100,
       contents: [{ content_id: props.productId, content_name: props.name, quantity, price: charged / 100 }],

@@ -16,6 +16,7 @@ import type { CartSelection } from "@/lib/cart-types";
 import { leftForFreeShipping, type FreeShipping } from "@/lib/free-shipping";
 import { pinterestCartData, trackPinterest } from "@/components/storefront/pinterest";
 import { trackAds } from "@/components/storefront/tiktok";
+import { continueVisit, trackVisit } from "@/components/storefront/visit-client";
 import { ShipToSelect, useDelivery } from "@/components/storefront/delivery";
 import { businessDays } from "@/lib/delivery-days";
 import { canOffer } from "@/lib/option-picks";
@@ -270,6 +271,7 @@ export function StoreCartProvider({
     setOpened(true);
     // The Pinterest tag (when the storefront has one and the shopper hasn't opted out); ids match the catalogue feed.
     if (!demo) {
+      trackVisit("bag", product.id, { storeId, storefrontId: storefrontId ?? null });
       const chosen = product.variants.find((v) => v.id === variant);
       const unit = chosen?.price ?? product.price;
       // TikTok and Meta, when the storefront has them (lib/storefront-pixels.ts); events queue until a pixel loads.
@@ -342,6 +344,7 @@ export function StoreCartProvider({
     const signature = JSON.stringify([items, bagCode.applied?.code ?? null]);
     if (reservation.current?.key !== signature)
       reservation.current = { key: signature, id: crypto.randomUUID() };
+    continueVisit();
     try {
       trackAds("InitiateCheckout", { content_type: "product", contents: items.map((item) => ({ content_id: item.variantId ?? item.productId, quantity: item.quantity, price: 0 })) });
       const response = await fetch("/api/cart/checkout", {

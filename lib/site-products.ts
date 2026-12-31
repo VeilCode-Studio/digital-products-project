@@ -4,6 +4,7 @@ import { soldOut } from "./stock";
 import { getSupabase } from "./supabase";
 import { parseStorePage } from "./store-page";
 import { storefrontMediaBase, variantLabel } from "./storefront";
+import { adPlatforms } from "./store-themes";
 import { type SiteProduct, type StoreSite } from "./store-site";
 
 export async function siteProducts(
@@ -65,6 +66,10 @@ export async function siteProducts(
           image = options[0]?.image ?? null;
         }
       }
+      const ads = p.kind === "physical" ? adPlatforms({
+        tiktokPixelId: (p.brand as { tiktokPixelId?: string | null } | null)?.tiktokPixelId ?? null,
+        metaPixelId: (p.brand as { metaPixelId?: string | null } | null)?.metaPixelId ?? null,
+      }) : [];
       return {
         id: p.id,
         storefrontId: p.storefront_id ?? null,
@@ -87,6 +92,7 @@ export async function siteProducts(
         offers,
         ...(options.length && options.every((v) => v.soldOut) ? { soldOut: true } : {}),
         ...(p.kind === "physical" && (p.us_shipping === "supplier" || p.us_shipping === "free") ? { quoted: true } : {}),
+        ...(ads.length ? { adPlatforms: ads } : {}),
         variants: options,
       };
     });

@@ -40,3 +40,14 @@ export async function cleanupStaleRecords() {
   }
   return result;
 }
+
+/**
+ * Visit ids, with what each looked at and the checkout it led to (lib/visits.ts). The privacy pages promise they're
+ * gone within 7 days. This runs once a day, so they go after 5: a run that fails still leaves another in time. The
+ * daily totals hold no ids and stay.
+ */
+export async function forgetVisits() {
+  const { error, count } = await getSupabase().from("store_visits").delete({ count: "exact" }).lt("created_at", ago(5));
+  if (error) throw new Error("Visit cleanup failed");
+  return { forgotten: count ?? 0 };
+}

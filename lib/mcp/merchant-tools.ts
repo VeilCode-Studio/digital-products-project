@@ -269,6 +269,30 @@ export function registerMerchantTools(tool: MerchantTool, storeId: string) {
     return { from: filters.from, to: filters.to, currency, sources, truncated };
   });
 
+  tool("read", "get_visits_to_sales", {
+    title: "Report visits to sales", description: "How many visits went on to look at a product, add it to the bag or press Buy now, start a checkout and pay, for a period and optionally one storefront, product or source, with the step that loses the most and what usually helps. Says so when there are too few visits to judge. Counts only: nothing about individual visitors. UK and EU visitors who haven't agreed to be counted are one plain number.", annotations: read,
+    input: {
+      range: z.enum(["7d", "30d", "90d", "12m"]).default("30d"),
+      storefront_id: z.union([z.uuid(), z.literal("outside")]).optional().describe("One storefront, or 'outside' for pages outside any storefront."),
+      product_id: z.string().max(80).optional(),
+      source: z.string().max(20).optional().describe("A source key as get_sales_by_source returns it, such as tiktok, email or direct."),
+    },
+  }, async (input) => {
+    const { parseFilters } = await import("../analytics");
+    const { isVisitSource, helpFor } = await import("../visit-path");
+    if (input.source && !isVisitSource(input.source)) return { error: "That source is only known at checkout, or isn't one PodStore records, so it has no visits. Use get_sales_by_source for its sales." };
+    const filters = parseFilters({ range: input.range, store: input.storefront_id, product: input.product_id, source: input.source });
+    const { total, verdict, notAsked, since, sources, places, products, unavailable } = await (await import("../analytics-data")).loadVisits(filters, storeId);
+    if (unavailable) return { error: "Visits can't be loaded right now." };
+    const single = filters.product !== "all";
+    return {
+      from: filters.from, to: filters.to, countedSince: since, total: single ? { ...total, visits: null } : total,
+      biggestDrop: verdict, advice: verdict.kind === "steady" ? null : helpFor(verdict.kind === "few" ? "few" : verdict.step),
+      ukEuArrivalsNotCounted: notAsked, sources, storefronts: places.map(({ key, ...row }) => ({ storefrontId: key === storeId ? "outside" : key, ...row })),
+      products: products.map(({ key, viewed, added, checkouts, paid }) => ({ productId: key, viewed, added, checkouts, paid })), adminPath: "/admin/analytics",
+    };
+  });
+
   tool("read", "get_sales_tax_status", {
     title: "Check sales tax setup", description: "Check Stripe Tax readiness and registrations without exposing the business address or changing tax settings.", annotations: lookup, input: {},
   }, async () => {

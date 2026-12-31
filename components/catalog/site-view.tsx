@@ -239,6 +239,7 @@ export function SiteFrame({
                   {label}
                 </Link>
               ))}
+              <Link href={`${base}/privacy#choices`}>Your privacy choices</Link>
             </nav>
           </div>
           {site.look.footerLayout === "statement" && (
@@ -272,6 +273,7 @@ function RowFooter({ site, base, brand }: { site: StoreSite; base: string; brand
     [`${base}/support`, "Contact"],
     [`${base}/refunds`, "Shipping and returns"],
     [`${base}/privacy`, "Privacy"],
+    [`${base}/privacy#choices`, "Your privacy choices"],
     [`${base}/terms`, "Terms"],
   ];
   return (

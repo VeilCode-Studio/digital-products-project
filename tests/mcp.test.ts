@@ -237,7 +237,7 @@ describe("the MCP endpoint", () => {
   it("discovers merchant workflows by scope and keeps partner operations in the dashboard", async () => {
     const readOnly = await connect(["read"]);
     const readerNames = (await rpc(readOnly, "tools/list")).body.result!.tools!.map((entry) => entry.name);
-    expect(readerNames).toEqual(expect.arrayContaining(["list_workspace_apps", "get_printful_overview", "list_ads_tracking", "get_sales_by_source"]));
+    expect(readerNames).toEqual(expect.arrayContaining(["list_workspace_apps", "get_printful_overview", "list_ads_tracking", "get_sales_by_source", "get_visits_to_sales"]));
     expect(readerNames).not.toContain("start_printful_mockups");
     expect(readerNames).not.toContain("search_pinterest_trends");
     const builder = (await rpc(await connect(["read", "research", "build"]), "tools/list")).body.result!.tools!.map((entry) => entry.name);

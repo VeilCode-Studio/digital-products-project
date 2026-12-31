@@ -1,3 +1,4 @@
+import { VISIT_PRIVACY_UPDATED } from "../lib/visit-privacy";
 import { randomUUID } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetFakes, seedPhysicalStore, sessionsCreate } from "./fakes";
@@ -63,7 +64,8 @@ describe("generated policy pages", () => {
     expect(terms.intro).toContain("Lumora is operated by Lumora Co. Ltd, 1 High St, London.");
     expect(allText(terms)).toContain("governed by the laws of the State of Delaware, USA");
     expect(terms.sections.at(-1)).toEqual({ heading: "Additional information", paragraphs: ["First extra.", "Second extra."] });
-    for (const kind of POLICY_KINDS) expect(buildPolicy(kind, ctx(policies)).updatedAt).toBe("2026-11-12");
+    // Privacy also shows the day PodStore's own wording about counting visits changed.
+    for (const kind of POLICY_KINDS) expect(buildPolicy(kind, ctx(policies)).updatedAt).toBe(kind === "privacy" ? VISIT_PRIVACY_UPDATED : "2026-11-12");
   });
 
   it("reads naturally when a store has no support email", () => {

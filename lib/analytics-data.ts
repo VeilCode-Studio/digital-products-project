@@ -3,6 +3,53 @@ import { getSupabase } from "./supabase";
 import { STORE_ID } from "./store-config";
 import { computeAnalytics, periods, type AnalyticsCheckout, type AnalyticsOrder, type Filters, type SourceLookups } from "./analytics";
 import { parseArrival } from "./arrival";
+import { listStorefronts } from "./storefronts";
+import { isVisitSource, NO_VISITS, weakestStep, type PathVerdict, type VisitReport } from "./visit-path";
+
+export type VisitsToSales = VisitReport & { verdict: PathVerdict; /** Why the chosen source has no visits of its own. */ codeSource: boolean; unavailable: boolean };
+
+const DAY = 86_400_000;
+/** The store's own earlier results come from this many days before the period, so a quiet week doesn't set the bar. */
+const EARLIER_DAYS = 90;
+
+/** Visits to sales for the chosen period, store, product and source (supabase/migrations/20270105090000_visits.sql). */
+export async function loadVisits(filters: Filters, storeId = STORE_ID): Promise<VisitsToSales> {
+  const codeSource = filters.source !== "all" && !isVisitSource(filters.source);
+  const none = { ...NO_VISITS, verdict: weakestStep(NO_VISITS.total, null), codeSource, unavailable: false };
+  if (codeSource) return none;
+  const { start } = periods(filters);
+  const day = (time: number) => new Date(time).toISOString().slice(0, 10);
+  const report = async (from: string, to: string) => {
+    const { data, error } = await getSupabase().rpc("visit_report", {
+      p_store: storeId, p_from: from, p_to: to,
+      p_place: filters.store === "all" ? null : filters.store === "outside" ? storeId : filters.store,
+      p_source: filters.source === "all" ? null : filters.source, p_product: filters.product === "all" ? null : filters.product,
+    });
+    if (error || !data) throw new Error("Could not load visits", { cause: error });
+    return data;
+  };
+  try {
+    const [now, earlier] = await Promise.all([report(filters.from, filters.to), report(day(start - EARLIER_DAYS * DAY), day(start - DAY))]);
+    return { ...now, verdict: weakestStep(now.total, earlier.total, filters.product === "all" ? "visits" : "viewed"), codeSource, unavailable: false };
+  } catch (error) {
+    // The rest of the report doesn't depend on visits.
+    console.error("Visits unavailable", error instanceof Error ? error.message : "");
+    return { ...none, unavailable: true };
+  }
+}
+
+/** The workspace's storefronts for the Store filter and the breakdown. */
+export async function namedStorefronts(storeId: string) {
+  const rows = await listStorefronts(storeId).catch(() => []);
+  return rows.map((row) => ({ id: row.id, name: row.site_draft?.name || row.site_published?.name || "Storefront" }));
+}
+
+/** Which storefront each product belongs to, removed products included. */
+async function productStorefronts(storeId: string) {
+  const { data, error } = await getSupabase().from("products").select("id, storefront_id").eq("store_id", storeId).limit(5000);
+  if (error) throw new Error("Could not load products for analytics");
+  return new Map(((data ?? []) as { id: string; storefront_id: string | null }[]).map((row) => [row.id, row.storefront_id]));
+}
 
 /** Each order's checkout (affiliate, short link, arrival) and the workspace's pop-up codes, for sales by source. */
 async function sourceLookups(orders: AnalyticsOrder[], storeId: string): Promise<SourceLookups> {
@@ -24,7 +71,7 @@ const PAGE = 1000;
 /** A hard ceiling so a very busy store can't turn one page view into an unbounded read. */
 const MAX_ROWS = 20_000;
 const ORDER_COLUMNS = "id, stripe_session_id, discount_code, product_id, email, amount_total, currency, created_at, kind, product_snapshot, physical_snapshot, shipping_address, fulfillment_status, shipped_at, cancelled_at, refunded_amount";
-const CHECKOUT_COLUMNS = "id, product_id, created_at, kind, expired_at, recovered_at, stripe_session_id";
+const CHECKOUT_COLUMNS = "id, product_id, created_at, kind, expired_at, recovered_at, stripe_session_id, affiliate_code, link_slug, arrival";
 
 async function readAll<T>(table: "orders" | "checkouts", columns: string, from: number, to: number, storeId: string) {
   const rows: T[] = [];
@@ -42,11 +89,15 @@ async function readAll<T>(table: "orders" | "checkouts", columns: string, from: 
 /** Orders for the period and the one before it (for comparisons), and the period's checkout attempts. */
 export async function loadAnalytics(filters: Filters, storeId = STORE_ID) {
   const { start, end, prevStart } = periods(filters);
-  const [orders, checkouts] = await Promise.all([
+  const [orders, checkouts, storefronts] = await Promise.all([
     readAll<AnalyticsOrder>("orders", ORDER_COLUMNS, prevStart, end, storeId),
     readAll<AnalyticsCheckout>("checkouts", CHECKOUT_COLUMNS, start, end, storeId),
+    filters.store === "all" ? undefined : productStorefronts(storeId),
   ]);
-  const current = orders.rows.filter((o) => Date.parse(o.created_at) >= start);
-  const lookups = await sourceLookups(current, storeId).catch(() => undefined);
+  // Comparing a source with the period before needs that period's sources too.
+  const wanted = filters.source === "all" ? orders.rows.filter((o) => Date.parse(o.created_at) >= start) : orders.rows;
+  const found = await sourceLookups(wanted, storeId).catch(() => ({ checkouts: new Map(), popupCodes: new Set<string>() }));
+  const lookups: SourceLookups = { ...found, storefronts };
+  for (const row of checkouts.rows) row.arrival = parseArrival(row.arrival);
   return { ...computeAnalytics(orders.rows, checkouts.rows, filters, lookups), truncated: orders.truncated || checkouts.truncated };
 }

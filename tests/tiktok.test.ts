@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { siteKey, visitorCookies } from "../lib/visitor";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetFakes, seedPhysicalStore, state } from "./fakes";
 import { STORE_ID } from "../lib/store-config";
@@ -21,7 +22,7 @@ function checkoutRequest(checkoutId: string, headers: Record<string, string> = {
     method: "POST",
     headers: {
       "Content-Type": "application/json", origin: "https://delivery.example.com", referer: "https://delivery.example.com/s/glow?ttclid=E.C.P.abc",
-      cookie: "_ttp=2abcTTPcookie; st_ttclid=E.C.P.abc123; other=1", "x-forwarded-for": "203.0.113.7, 10.0.0.1", "user-agent": "Mozilla/5.0 Test",
+      cookie: "_ttp=2abcTTPcookie; st_ttclid=E.C.P.abc123; other=1", "x-forwarded-for": "203.0.113.7, 10.0.0.1", "user-agent": "Mozilla/5.0 Test", "x-vercel-ip-country": "US",
       ...headers,
     },
     body: JSON.stringify({ productId: "glow-lamp", variantId: BLACK, quantity: 2, checkoutId }),
@@ -49,16 +50,20 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 
+const PLACE = { storeId: STORE_ID, storefrontId: null };
 describe("ad attribution", () => {
   it("reads TikTok identifiers from the checkout request, and nothing after an opt-out", () => {
-    expect(attributionFrom(checkoutRequest(randomUUID()))).toEqual({
+    expect(attributionFrom(checkoutRequest(randomUUID()), PLACE)).toEqual({
       ttclid: "E.C.P.abc123", ttp: "2abcTTPcookie", ip: "203.0.113.7", userAgent: "Mozilla/5.0 Test", url: "https://delivery.example.com/s/glow?ttclid=E.C.P.abc",
       fbc: null, fbp: null,
     });
-    expect(attributionFrom(checkoutRequest(randomUUID(), { "sec-gpc": "1" }))).toBeNull();
-    expect(attributionFrom(checkoutRequest(randomUUID(), { cookie: "st_ads_optout=1; _ttp=x" }))).toBeNull();
-    const hostile = attributionFrom(checkoutRequest(randomUUID(), { cookie: "_ttp=<script>; st_ttclid=a\"b", referer: "https://evil.example/x" }))!;
+    expect(attributionFrom(checkoutRequest(randomUUID(), { "sec-gpc": "1" }), PLACE)).toBeNull();
+    expect(attributionFrom(checkoutRequest(randomUUID(), { cookie: "st_ads_optout=1; _ttp=x" }), PLACE)).toBeNull();
+    const hostile = attributionFrom(checkoutRequest(randomUUID(), { cookie: "_ttp=<script>; st_ttclid=a\"b", referer: "https://evil.example/x" }), PLACE)!;
     expect(hostile).toMatchObject({ ttp: null, ttclid: null, url: null });
+    // UK and EU shoppers are asked first: nothing is shared until this store's own yes.
+    expect(attributionFrom(checkoutRequest(randomUUID(), { "x-vercel-ip-country": "GB" }), PLACE)).toBeNull();
+    expect(attributionFrom(checkoutRequest(randomUUID(), { "x-vercel-ip-country": "GB", cookie: `_ttp=x; ${visitorCookies(siteKey(PLACE)).choice}=yes` }), PLACE)).not.toBeNull();
   });
 
   it("normalises US phone numbers the way TikTok matches them", () => {
@@ -150,6 +155,6 @@ describe("pixel and privacy policy", () => {
     expect(text(true)).toContain("Global Privacy Control");
     expect(text(true)).toContain("“sharing”");
     expect(text(false)).not.toContain("TikTok");
-    expect(text(false)).toContain("only the cookies needed for it to work");
+    expect(text(false)).toContain("random number for your visit");
   });
 });

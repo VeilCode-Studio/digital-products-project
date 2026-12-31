@@ -12,12 +12,12 @@ import { storefrontGoods } from "@/lib/storefront-legal-data";
 import { monaSans } from "@/app/studio-fonts";
 import { SiteFooter, SiteHeader, SUPPORT_FALLBACK } from "./chrome";
 import { PageEffects } from "./page-effects";
-import { requestedPublishedSite } from "@/lib/storefront-request";
+import { requestedPublishedSite, requestSiteProducts } from "@/lib/storefront-request";
 import { siteBaseForRequest } from "@/lib/site-domains";
 import { SiteLegalPage } from "@/components/catalog/site-pages";
 import { pinterestForStorefront } from "@/lib/pinterest";
-import { storefrontPixels } from "@/lib/storefront-pixels";
-import { AdChoices } from "@/components/storefront/tiktok";
+import { siteAdPlatforms, storefrontPixels } from "@/lib/storefront-pixels";
+import { PrivacyChoices, StoreVisitor } from "@/components/storefront/store-visitor";
 
 // One layout for a shop's /support, /privacy, /terms, /refunds and /data-deletion. PodStore's own are in platform-legal-page.tsx. Styles: app/studio.css (.vc-legal).
 
@@ -55,15 +55,16 @@ export async function LegalPage({ kind, storeId: requested }: { kind: LegalKind;
     const pinterest = kind === "privacy" && site.id ? await pinterestForStorefront(storeId, site.id).catch(() => null) : null;
     const pinterestTag = !!pinterest?.tagId && site.checkoutEnabled !== false;
     const pixels = kind === "privacy" && site.id && site.checkoutEnabled !== false ? await storefrontPixels(storeId, site.id).catch(() => null) : null;
-    const pixelNames = [pixels?.tiktokPixelId ? "TikTok" : null, pixels?.metaPixelId ? "Meta" : null].filter((name): name is string => !!name);
+    const shown = kind === "privacy" ? await requestSiteProducts(storeId, true, await siteBaseForRequest(storeId)).catch(() => []) : [];
+    const adPlatforms = siteAdPlatforms({ pixels, products: shown, pinterestTag });
+    const pixelNames = adPlatforms.filter((name) => name !== "Pinterest");
     const goods = await storefrontGoods(storeId, site);
-    const adPlatforms = [...pixelNames, ...(pinterestTag ? ["Pinterest"] : [])];
     const siteDoc = storefrontLegalDocument(kind, { store: site.name, support, goods, adPlatforms });
     if (pixelNames.length && kind === "privacy") siteDoc.sections.push({
       heading: `${pixelNames.join(" and ")} advertising`,
       paragraphs: [
         `${site.name} uses the ${pixelNames.join(" and the ")} pixel to measure its ads. When you visit, view a product, add something to your bag, check out or buy, your browser tells ${pixelNames.join(" and ")} which page or product it was and the order value, and they may connect that to an account you have with them.`,
-        "We don't load these pixels if your browser sends Global Privacy Control, or after you opt out below.",
+        "We don't load these pixels if your browser sends Global Privacy Control, or after you opt out below. In the UK and EU we load them only after you agree.",
       ],
     });
     if (pinterestTag && kind === "privacy") siteDoc.sections.push({
@@ -71,11 +72,11 @@ export async function LegalPage({ kind, storeId: requested }: { kind: LegalKind;
       paragraphs: [
         `${site.name} uses the Pinterest tag to measure its ads on Pinterest. When you visit, add something to your bag or check out, your browser tells Pinterest which page or product it was, and Pinterest may connect that to your Pinterest account if you have one. Pinterest's privacy policy explains how it uses this.`,
         pinterest.conversions ? "When you place an order after coming from Pinterest, we also send Pinterest the order's value, the products and a scrambled (hashed) form of your email address, name and delivery area, so it can count the sale once. We never send these in readable form." : "",
-        "We don't load the Pinterest tag if your browser sends Global Privacy Control, or after you opt out below.",
+        "We don't load the Pinterest tag if your browser sends Global Privacy Control, or after you opt out below. In the UK and EU we load it only after you agree.",
       ].filter(Boolean),
     });
     return <SiteLegalPage site={site} kind={kind} doc={siteDoc} base={await siteBaseForRequest(storeId)} support={support} updated={dateFormat.format(new Date(siteDoc.updatedAt))} titles={storefrontLegalTitles(goods)}
-      extra={kind === "privacy" && adPlatforms.length ? <section id="choices"><h2>Your privacy choices</h2><p>You can opt out of us sharing your information with {adPlatforms.join(", ").replace(/, ([^,]*)$/, " and $1")} for advertising. Your choice applies to this browser.</p><AdChoices platforms={adPlatforms.join(", ").replace(/, ([^,]*)$/, " and $1")} /></section> : null} />;
+      extra={kind === "privacy" ? <PrivacyChoices storeId={storeId} storefrontId={site.id ?? null} ads={adPlatforms} /> : null} />;
   }
   return (
     <div id={ROOT_ID} className={`vc ${monaSans.variable}`}>
@@ -100,10 +101,12 @@ export async function LegalPage({ kind, storeId: requested }: { kind: LegalKind;
                 {section.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
               </section>
             ))}
+            {kind === "privacy" && <PrivacyChoices storeId={storeId} storefrontId={null} />}
           </article>
         </div>
       </main>
       <SiteFooter store={store ?? FALLBACK_STORE} products={products} support={support} base={home} />
+      <StoreVisitor storeId={storeId} storefrontId={null} name={store?.name ?? "PodStore"} privacyHref={legalPath("privacy", storeId)} />
     </div>
   );
 }

@@ -3,13 +3,14 @@ import { notFound } from "next/navigation";
 import { getStore, listProducts } from "@/lib/catalog";
 import { ProductTile, SiteFooter, SiteHeader } from "@/components/site/chrome";
 import { monaSans } from "@/app/studio-fonts";
-import { productPath, STORE_UUID } from "@/lib/storefront-paths";
+import { legalPath, productPath, STORE_UUID } from "@/lib/storefront-paths";
 import "@/app/studio.css";
 import { siteBaseForRequest } from "@/lib/site-domains";
 import {
   requestedPublishedSite,
   requestSiteProducts as siteProducts,
 } from "@/lib/storefront-request";
+import { StoreVisitor } from "@/components/storefront/store-visitor";
 import { SiteHome } from "@/components/catalog/site-view";
 import { JsonLd } from "@/components/site/json-ld";
 import { siteImageUrl, storefrontMetadata, storefrontUrl } from "@/lib/storefront-seo";
@@ -83,6 +84,7 @@ export default async function Shop({
         support={store.support_email}
         base={`/shops/${storeId}`}
       />
+      <StoreVisitor storeId={storeId} storefrontId={null} name={store.name} privacyHref={legalPath("privacy", storeId)} />
     </div>
   );
 }

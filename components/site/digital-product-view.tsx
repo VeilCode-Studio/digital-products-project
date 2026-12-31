@@ -13,6 +13,8 @@ import {
 import { getStore } from "@/lib/catalog";
 import type { CatalogProduct } from "@/lib/catalog.types";
 import { formatMoney } from "@/lib/store-config";
+import { StoreVisitor } from "@/components/storefront/store-visitor";
+import { ProductViewed } from "@/components/storefront/visitor-client";
 import { CheckoutButton } from "@/components/checkout-button";
 import { Monogram } from "@/components/site/monogram";
 import { DigitalProductGallery, type DigitalProductImage } from "@/components/site/digital-product-gallery";
@@ -243,6 +245,8 @@ export async function DigitalProductView({
 
       {!draft && !sharedPreview && (
         <>
+          <ProductViewed productId={product.id} storeId={product.store_id} storefrontId={product.storefront_id ?? null} />
+          {!product.storefront_id && <StoreVisitor storeId={product.store_id} storefrontId={null} name={store.name} privacyHref={legalPath("privacy", product.store_id)} />}
           <Suspense fallback={null}><DigitalReviews product={product} storeName={store.name} /></Suspense>
           {!product.storefront_id && <Suspense fallback={null}><DigitalGift product={product} /></Suspense>}
         </>
@@ -261,6 +265,7 @@ export async function DigitalProductView({
               {LEGAL_TITLES[kind]}
             </Link>
           ))}
+          <Link href={`${privacyHref ?? (product.storefront_id ? `/sites/${product.storefront_id}/privacy` : legalPath("privacy", product.store_id))}#choices`}>Your privacy choices</Link>
         </nav>
       </footer>
       {!draft && !sharedPreview && (

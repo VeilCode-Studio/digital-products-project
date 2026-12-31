@@ -6,6 +6,7 @@ import type { NextRequest } from "next/server";
 import { renewOwnerSession } from "@/lib/owner-session";
 import { NextResponse } from "next/server";
 import { domainsEnabled, productDomain, publicProductUrl } from "@/lib/domains";
+import { OWN_PARAM, ownDeviceFromLink } from "@/lib/own-visits";
 import { CARRIED, movedTo, type Moved } from "@/lib/domain-redirect";
 import type { DomainRole } from "@/lib/domain-types";
 import { domainPath, storefrontPath } from "@/lib/domain-rules";
@@ -74,6 +75,17 @@ function arrived(request: NextRequest) {
   return response;
 }
 
+/** The merchant opening their own store from the dashboard: this device's visits there aren't counted (lib/own-visits.ts). */
+function openedByOwner(request: NextRequest) {
+  if (request.method !== "GET" || !request.nextUrl.searchParams.has(OWN_PARAM)) return null;
+  const url = request.nextUrl.clone();
+  url.searchParams.delete(OWN_PARAM);
+  const response = NextResponse.redirect(url, { status: 307, headers: { "Cache-Control": "no-store" } });
+  const marker = ownDeviceFromLink(request.nextUrl.searchParams.get(OWN_PARAM), url.protocol === "https:");
+  if (marker) response.cookies.set(marker);
+  return response;
+}
+
 /**
  * A domain that isn't its store's address now: the same page there. Browsers must ask again each time (no-store),
  * so a merchant can go back to an old domain without anyone being sent round in circles. Null when it should
@@ -97,6 +109,8 @@ async function moved(request: NextRequest, role: DomainRole, target: Moved) {
 export async function proxy(request: NextRequest) {
   const credited = arrived(request);
   if (credited) return credited;
+  const opened = openedByOwner(request);
+  if (opened) return opened;
   const gated = featureForPath(request.nextUrl.pathname);
   if (gated) {
     try {

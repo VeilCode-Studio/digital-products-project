@@ -1,4 +1,5 @@
 import { publicSiteUrl } from "@/lib/site-domains";
+import { listDomains } from "@/lib/domains";
 import { Suspense } from "react";
 import { ownerPage } from "@/lib/auth";
 import { getStore } from "@/lib/catalog";
@@ -49,12 +50,13 @@ export default async function WorkspaceLayout({
 }) {
   const owner = await ownerPage();
   const { storeId } = await workspaceForUser(owner.id);
-  const [store, { flags }, billing, apps, stripe] = await Promise.all([
+  const [store, { flags }, billing, apps, stripe, domains] = await Promise.all([
     getStore(storeId),
     platformFeatures(),
     billingConfig().then((config) => config.enabled ? workspaceBilling(storeId) : undefined),
     installedApps(storeId).catch(() => undefined),
     stripeNotice(storeId),
+    listDomains(storeId).catch(() => []),
   ]);
   const access = billing !== undefined ? await workspaceAccess(storeId) : null;
   const platformAdmin = isPlatformAdmin(owner.id);
@@ -68,6 +70,7 @@ export default async function WorkspaceLayout({
       planProgress={billing !== undefined && !expired ? planProgress(billing, store.workspace_trial_started_at ?? null) : null}
       sidebarCollapsed={(await cookies()).get(SIDEBAR_COOKIE)?.value === "collapsed"}
       storeName={store.name}
+      ownHosts={domains.filter((domain) => domain.status === "active").map((domain) => domain.hostname)}
       storefrontHref={
         flags.storefronts && store.site_published
           ? await publicSiteUrl(storeId)

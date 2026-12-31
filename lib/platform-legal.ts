@@ -7,7 +7,7 @@ import { SUPPORT_EMAIL } from "./platform-email";
 import type { LegalKind } from "./site-legal";
 
 /** Change this when the wording here changes, so the pages show the right date. */
-export const PLATFORM_LEGAL_UPDATED = "2026-12-28";
+export const PLATFORM_LEGAL_UPDATED = "2026-12-31";
 export const PLATFORM_LEGAL_TITLES: Record<LegalKind, string> = {
   support: "Support", privacy: "Privacy policy", terms: "Terms of service", refunds: "Subscription refunds", "data-deletion": "Data deletion",
 };
@@ -40,7 +40,8 @@ export const PLATFORM_LEGAL: Record<LegalKind, PlatformDocument> = {
       { heading: "If you visit or buy from a store", paragraphs: [
         "When you buy, the store receives your name, email address, order details and, for something that ships, your delivery address and phone number if you give one. You enter card details on Stripe's secure checkout, and PodStore never sees or stores them in full.",
         "If you sign up for a store's emails, ask for a bag reminder or a back-in-stock alert, buy or receive a gift card, or leave a review, we keep what you enter so the store can do what you asked.",
-        "If you arrive from an ad, a link or another website, we record that with your order so the store can see what leads to sales. When someone opens one of a store's short links, we count the click with its country and type of device, not who they are.",
+        "Each store counts its visits: a random number for the visit, the day, where you came from, the products you looked at or put in your bag, and whether you checked out and paid. It holds no name, email address, IP address, location or device. The number and its link to a checkout are deleted within 7 days, and only daily totals stay. In the UK and the European Economic Area a store asks you first, and without your agreement only adds one to that day's number of arrivals. Every store's privacy policy has a place to say no.",
+        "If you arrive from an ad, a link or another website and allow it, we record that with your order so the store can see what leads to sales. When someone opens one of a store's short links, we count the click with its country and type of device, not who they are.",
       ] },
       { heading: "If you visit PodStore or email us", paragraphs: [
         "You can read PodStore's own pages without giving us your details. If you email us, we keep the message and your address so we can answer you.",
@@ -63,7 +64,7 @@ export const PLATFORM_LEGAL: Record<LegalKind, PlatformDocument> = {
         "AI assistants such as Claude, ChatGPT or Gemini: a connected assistant can read the workspace and prepare drafts, and change live products if the merchant allows it. That includes opening an order with the shopper's name and address.",
       ] },
       { heading: "Advertising choices", paragraphs: [
-        "A store that uses advertising tools says so in its own privacy policy, where you can opt out. The tools don't load if you opt out or if your browser sends the Global Privacy Control signal.",
+        "A store that uses advertising tools says so in its own privacy policy, where you can opt out. The tools don't load if you opt out or if your browser sends the Global Privacy Control signal. In the UK and the European Economic Area they load only after you agree.",
         "PodStore doesn't sell personal information. We share it with others only as this policy describes or where the law requires it.",
         "We use Meta's Ad Library to research products. That tool reads public advertising data only. It doesn't receive anything about you, and this site has no Facebook login.",
       ] },
@@ -94,8 +95,9 @@ export const PLATFORM_LEGAL: Record<LegalKind, PlatformDocument> = {
       ] },
       { heading: "Cookies and similar storage", paragraphs: [
         "For merchants, we use cookies to keep you signed in, to complete a sign-in or a connection to another service, and to remember how you like the dashboard laid out.",
-        "For visitors and shoppers, if you arrive from a link, an ad, an affiliate or another website, small cookies remember for up to 30 days where you came from. They hold the link's name or tags and the website you came from, not who you are. Your browser also remembers your bag, the items you save and the delivery country you pick.",
-        "PodStore's own pages don't use advertising or analytics cookies. Stores that use advertising tools may set those companies' cookies, as described above.",
+        "For merchants we also mark the device you open your own store from, for up to a year, so your visits to it aren't counted.",
+        "For shoppers, each store has its own cookies, never shared between stores. One holds a random number for the visit and goes after 30 minutes without activity; one remembers for up to 30 days where you came from, as the link's tags and the website, not who you are; and one keeps your privacy choice for a year. In the UK and the European Economic Area the first two are set only after you agree. If you open a store's short link or a creator's link, a small cookie remembers that link for up to 30 days. Your browser also remembers your bag, the items you save, the pop-ups you've seen and the delivery country you pick.",
+        "PodStore's own pages don't use advertising or analytics cookies. Stores that use advertising tools may set those companies' cookies, as described above; in the UK and the European Economic Area only after you agree.",
       ] },
       { heading: "Keeping information safe", paragraphs: [
         "Connections to PodStore are encrypted. The access that services such as Printful and Pinterest give us is encrypted again before it is stored. No system is perfectly secure, so please use a strong password and tell us if something looks wrong.",

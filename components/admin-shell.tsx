@@ -15,6 +15,7 @@ import { SidebarToggle } from "./sidebar-toggle";
 import { MobileAdminMenu } from "./mobile-admin-menu";
 import { GlobalSearch } from "./global-search";
 import { TopbarTitle } from "./topbar-title";
+import { OwnStoreLinks } from "./own-store-links";
 
 /**
  * The workspace frame: sidebar, top bar and content area. It is rendered once by the workspace layout
@@ -30,6 +31,7 @@ export function AdminShell({
   apps,
   sidebarCollapsed = false,
   planProgress,
+  ownHosts = [],
 }: {
   children: React.ReactNode;
   /** Older callers named the active link; the nav now reads it from the URL. */
@@ -46,6 +48,8 @@ export function AdminShell({
   sidebarCollapsed?: boolean;
   /** The current trial or billing period, shown as a quiet "day 6 of 14" chip. */
   planProgress?: PlanProgress | null;
+  /** The workspace's own domains, so opening one from here marks the merchant's device (lib/own-visits.ts). */
+  ownHosts?: string[];
 }) {
   const profile = ownerProfile(owner);
   const navigation = (
@@ -63,6 +67,7 @@ export function AdminShell({
   );
   return (
     <AdminNavProvider>
+      <OwnStoreLinks hosts={ownHosts} />
       <div
         className={`admin-shell ${monaSans.variable} ${overviewInter.variable}`}
         data-sidebar={sidebarCollapsed ? "collapsed" : "open"}

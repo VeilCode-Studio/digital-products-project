@@ -9,6 +9,7 @@ import { ProductHero } from "@/components/storefront/product-hero";
 import { reviewSummary, StoreSection } from "@/components/storefront/sections";
 import { StoreFrame } from "@/components/storefront/store-frame";
 import { RelatedProducts } from "@/components/storefront/related-products";
+import { ProductViewed } from "@/components/storefront/visitor-client";
 import { AdEvent } from "@/components/storefront/tiktok";
 import { storefrontPixels } from "@/lib/storefront-pixels";
 import { JsonLd } from "@/components/site/json-ld";
@@ -130,6 +131,7 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
 
   return (
     <StoreFrame store={store} nav={nav} shipping={{ storeId, options: deliversTo }} sharedPreview={sharedPreview} announcement={announcement?.type === "announcement" ? announcement.data.text : undefined} countdownEndsAt={announcement?.type === "announcement" && apps.includes("countdown") ? announcement.data.endsAt : null} onStorePage>
+      {!sharedPreview && !studio && !store.product.draft && <ProductViewed productId={store.product.id} storeId={storeId} storefrontId={storefrontId ?? null} />}
       {!sharedPreview && <Suspense fallback={null}>
         <PhysicalTracking store={store} storeId={storeId} liveBrand={!!liveBrand} lowest={lowest} />
       </Suspense>}

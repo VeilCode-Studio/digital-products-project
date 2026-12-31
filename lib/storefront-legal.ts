@@ -4,6 +4,7 @@
 // so shoppers only ever see one set of policies.
 
 import { LEGAL_TITLES, LEGAL_UPDATED, legalDocument, type LegalDocument, type LegalKind, type LegalSection } from "./site-legal";
+import { privacyUpdated, STORE_COOKIES, VISIT_SECTION } from "./visit-privacy";
 import { buildPolicy, type PolicyContext, type PolicyKind, type StorePolicies } from "./store-policies";
 
 export type PhysicalTerms = { name: string; currency: string; rates: PolicyContext["rates"]; policies: StorePolicies;
@@ -54,7 +55,7 @@ export function storefrontLegalDocument(kind: LegalKind, input: {
   const ask = `Email ${support} and we'll reply ${main?.[0].policies.responseTime ?? "as soon as we can"}.`;
   // No finished policy settings yet (a draft storefront), or they couldn't be read: say so, never download wording.
   const pending: LegalSection[] = [{ heading: "Details", paragraphs: [`Ask us about ${title.toLowerCase()} before you order. ${ask}`] }];
-  const page = (intro: string, sections: LegalSection[]): StorefrontLegal => ({ title, intro, sections, updatedAt });
+  const page = (intro: string, sections: LegalSection[]): StorefrontLegal => ({ title, intro, sections, updatedAt: kind === "privacy" ? privacyUpdated(updatedAt) : updatedAt });
 
   switch (kind) {
     case "refunds":
@@ -69,7 +70,7 @@ export function storefrontLegalDocument(kind: LegalKind, input: {
       return page(main ? build("privacy", main).intro : `This policy explains how ${store} uses your personal information.`, main
         ? [...build("privacy", main).sections,
           ...(goods.digital ? [{ heading: "Digital downloads", paragraphs: ["For a digital product we also use your email address to send your download link. If you ask for a free download we keep your address to send it, and we only send you news if you ticked the box for it."] }] : [])]
-        : pending);
+        : [...pending, VISIT_SECTION, { heading: "Cookies", paragraphs: STORE_COOKIES }]);
     case "support":
       return page(`Need help with an order or a product? ${ask}`, [
         { heading: "About your order", paragraphs: ["Write from the address you used at checkout if you can, and include your order reference from the confirmation email."] },

@@ -130,6 +130,9 @@ export const state = {
   rate_limits: [] as Row[],
   saved_sections: [] as Row[],
   stock_alerts: [] as Row[],
+  store_visits: [] as Row[],
+  /** Calls to the visit-counting functions, which only the database can run. */
+  visitCalls: [] as { name: string; args: Row }[],
   /** Request counts by key for hit_rate_limit (lib/rate-limit.ts). */
   rateLimitHits: new Map<string, number>(),
   dbError: false,
@@ -326,6 +329,7 @@ function rows(table: string): Row[] {
       "saved_sections",
       "stock_alerts",
       "product_change_suggestions",
+      "store_visits",
     ].includes(table)
   )
     throw new Error(`Unexpected table: ${table}`);
@@ -817,6 +821,10 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
     const column = `${args.p_kind}s`;
     if (row) row[column] = Number(row[column] ?? 0) + 1;
     return { data: null, error: null };
+  }
+  if (["record_visit", "record_plain_arrival", "record_visit_checkout"].includes(name)) {
+    state.visitCalls.push({ name, args });
+    return { data: true, error: null };
   }
   if (name === "record_affiliate_click") {
     const row = state.affiliates.find((a) => a.id === args.p_affiliate_id && a.active);
@@ -1515,6 +1523,8 @@ export function resetFakes() {
   state.rate_limits = [];
   state.saved_sections = [];
   state.stock_alerts = [];
+  state.store_visits = [];
+  state.visitCalls = [];
   state.rateLimitHits = new Map();
   sendBatch.mockReset().mockResolvedValue({ data: { data: [] }, error: null });
   couponsCreate.mockReset().mockImplementation(async (input: Row) => ({

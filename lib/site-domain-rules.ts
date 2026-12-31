@@ -4,7 +4,7 @@ export const AFFILIATE_LINK = /^\/via\/[^/]{1,60}$/;
  * What any store's pages call from the shopper's browser, on every kind of store domain. A route missing here
  * answers 404 on stores' own domains while it works on PodStore's (tests/store-domain-routes.test.ts).
  */
-export const SHOPPER_API = ["/api/popups", "/api/stock-alerts", "/api/subscribe", "/api/via", "/api/csp-report", "/api/checkout", "/api/checkout/physical", "/api/cart/shipping"];
+export const SHOPPER_API = ["/api/popups", "/api/visit", "/api/stock-alerts", "/api/subscribe", "/api/via", "/api/csp-report", "/api/checkout", "/api/checkout/physical", "/api/cart/shipping"];
 /** A brand's browser-tab and home-screen icons (lib/site-icons.ts). */
 export const SITE_ICON = /^\/api\/site-icon\/(?:site|store|shop)\/[0-9a-z-]+\/[0-9a-z]+\/\d+(?:\.png)?$/i;
 /**

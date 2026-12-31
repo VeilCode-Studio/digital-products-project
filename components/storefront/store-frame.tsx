@@ -5,9 +5,12 @@ import Script from "next/script";
 import { Lock } from "lucide-react";
 import type { Storefront } from "@/lib/storefront";
 import { POLICY_KINDS, POLICY_TITLES } from "@/lib/store-policies";
-import { themeVariables, THEME_TOKENS } from "@/lib/store-themes";
+import { adPlatforms, themeVariables, THEME_TOKENS } from "@/lib/store-themes";
 import { storeFontVariables } from "@/app/s/[slug]/fonts";
 import { metaPixelLoader, pixelLoader } from "@/lib/tiktok-pixel";
+import { STORE_ID } from "@/lib/store-config";
+import type { SitePlace } from "@/lib/visitor";
+import { pixelGate, StoreVisitor } from "./store-visitor";
 import { CartButton } from "./cart-button";
 import { Countdown } from "@/components/countdown";
 import { ByCountry } from "./delivery";
@@ -30,6 +33,7 @@ export function StoreFrame({ store, children, nav = [], announcement, shipping, 
   sharedPreview?: boolean;
 }) {
   // A draft is only visible in the owner's preview; keep its links in preview too.
+  const place: SitePlace = { storeId: store.product.store_id ?? STORE_ID, storefrontId: store.product.storefront_id ?? null };
   const query = store.product.draft ? "?preview=1" : "";
   const home = `${productPath({ ...store.product, kind: "physical" })}${query}`;
   const policyBase = `${productPath({ ...store.product, kind: "physical" })}/policies`;
@@ -72,13 +76,22 @@ export function StoreFrame({ store, children, nav = [], announcement, shipping, 
         {store.policies && (
           <nav className="st-shell st-footer-policies" aria-label="Store policies" data-edit="policies">
             {POLICY_KINDS.map((kind) => <a key={kind} href={`${policyBase}/${kind}${query}`}>{POLICY_TITLES[kind]}</a>)}
-            {(store.brand.tiktokPixelId || store.brand.metaPixelId) && <a href={`${policyBase}/privacy${query}#choices`}>Your privacy choices</a>}
+            <a href={`${policyBase}/privacy${query}#choices`}>Your privacy choices</a>
           </nav>
         )}
       </footer>
-      {/* Ads measurement, when the store has a pixel and the shopper hasn't opted out (checked in the loader). */}
-      {store.brand.tiktokPixelId && <Script id="tiktok-pixel" strategy="afterInteractive">{pixelLoader(store.brand.tiktokPixelId)}</Script>}
-      {store.brand.metaPixelId && <Script id="meta-pixel" strategy="afterInteractive">{metaPixelLoader(store.brand.metaPixelId)}</Script>}
+      {/* Ads measurement, when the store has a pixel and the shopper allows it (checked in the loader). */}
+      {(store.brand.tiktokPixelId || store.brand.metaPixelId) && <StorePixels store={store} place={place} />}
+      {/* A storefront's product sits inside the storefront's own layout, which counts the visit. */}
+      {!store.product.draft && !sharedPreview && !place.storefrontId && <StoreVisitor {...place} name={store.brand.name} ads={adPlatforms(store.brand)} privacyHref={`${policyBase}/privacy`} />}
     </div>
   );
+}
+
+async function StorePixels({ store, place }: { store: Storefront; place: SitePlace }) {
+  const gate = await pixelGate(place);
+  return <>
+    {store.brand.tiktokPixelId && <Script id="tiktok-pixel" strategy="afterInteractive">{pixelLoader(store.brand.tiktokPixelId, gate)}</Script>}
+    {store.brand.metaPixelId && <Script id="meta-pixel" strategy="afterInteractive">{metaPixelLoader(store.brand.metaPixelId, gate)}</Script>}
+  </>;
 }

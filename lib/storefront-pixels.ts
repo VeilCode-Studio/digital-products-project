@@ -18,6 +18,12 @@ export const storefrontPixels = cache(async (storeId: string, storefrontId: stri
   return { tiktokPixelId: row.tiktok_pixel_id, metaPixelId: row.meta_pixel_id };
 });
 
+/** Every ad company a storefront's pages can report to: its own pixels, its Pinterest tag, and any product's own pixel. */
+export function siteAdPlatforms({ pixels, products, pinterestTag }: { pixels: StorefrontPixels | null; products: { adPlatforms?: string[] }[]; pinterestTag: boolean }) {
+  const names = new Set([pixels?.tiktokPixelId ? "TikTok" : "", pixels?.metaPixelId ? "Meta" : "", ...products.flatMap((product) => product.adPlatforms ?? []), pinterestTag ? "Pinterest" : ""]);
+  return ["TikTok", "Meta", "Pinterest"].filter((name) => names.has(name));
+}
+
 /** Sets or clears one pixel on one of the workspace's storefronts. */
 export async function saveStorefrontPixel(body: Record<string, unknown>, storeId: string) {
   const storefrontId = typeof body.storefrontId === "string" ? body.storefrontId : "";

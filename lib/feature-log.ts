@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Visits to sales", area: "Grow", added: "2026-12-31", href: "/admin/analytics",
+    summary: "Analytics now starts at the visit: how many people came, looked at a product, added it or pressed Buy now, reached checkout and paid, by store, product and source. It points to the step that loses the most and links to the tool that helps, or says when there are too few visits to judge. It works on your own domains and leaves out bots and your own visits. Shoppers can say no on your privacy page, and UK and EU visitors are asked first, before any counting or ad pixel." },
   { name: "Your cost, beside the price", area: "Sell", added: "2026-12-31", href: "/admin/margins",
     summary: "Type what a product costs you and what sending it costs, right beside its price, and see what you keep on one as you type. CJ's and Printful's prices still fill in by themselves, and you're told when CJ's can't be found. If a product is about to go on sale with no known cost, you're asked for it first and can still publish anyway. A profit table that's missing a cost lets you add it on the spot, and a copied product keeps its costs." },
   { name: "Profit left before you save", area: "Sell", added: "2026-12-31", href: "/admin/discounts?tab=codes",

@@ -6,6 +6,7 @@ import { getSupabase } from "./supabase";
 import { STORE_ID } from "./store-config";
 import { HttpError } from "./http";
 import { getEnv } from "./env";
+import { isBot } from "./visitor";
 import { linkChoices, parseTarget } from "./link-destinations";
 import { targetValue, type LinkChoice } from "./link-choices";
 import type { ShortLink } from "./database.types";
@@ -127,8 +128,7 @@ export function clickContext(headers: Headers) {
   const device = /iPad|Tablet|PlayBook|Silk|(Android(?!.*Mobile))/i.test(agent) ? "tablet" : /Mobi|iPhone|Android/i.test(agent) ? "mobile" : "desktop";
   const inApp = /musical_ly|BytedanceWebview|TikTok/i.test(agent) ? "tiktok" : /Instagram/i.test(agent) ? "instagram" : /FBAN|FBAV|FB_IAB/i.test(agent) ? "facebook" : null;
   // Link previews and crawlers shouldn't count as people.
-  const bot = !agent || /bot|crawl|spider|preview|facebookexternalhit|slurp|headless|curl|wget|python|httpclient/i.test(agent);
-  return { country: /^[A-Z]{2}$/.test(country) ? country : null, device, inApp, bot } as const;
+  return { country: /^[A-Z]{2}$/.test(country) ? country : null, device, inApp, bot: isBot(agent) } as const;
 }
 
 export async function recordClick(linkId: string, context: ReturnType<typeof clickContext>) {

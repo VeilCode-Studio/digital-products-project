@@ -7,6 +7,8 @@ import { listStoreCards, type StoreCard } from "@/lib/storefront";
 import { homePhotos } from "@/lib/home-photos";
 import type { CatalogProduct, Store } from "@/lib/catalog.types";
 import { formatMoney } from "@/lib/store-config";
+import { legalPath } from "@/lib/storefront-paths";
+import { StoreVisitor } from "@/components/storefront/store-visitor";
 import { HeroStage } from "@/components/site/hero-stage";
 import { PageEffects } from "@/components/site/page-effects";
 import { Monogram } from "@/components/site/monogram";
@@ -220,6 +222,7 @@ export default async function Home() {
       </main>
 
       <SiteFooter store={store} products={products} support={support} />
+      <StoreVisitor storeId={store.id} storefrontId={null} name={store.name} privacyHref={legalPath("privacy", store.id)} />
     </div>
   );
 }

@@ -304,14 +304,12 @@ export function SkMargins() {
 
 export function SkAnalytics() {
   return <Busy label="Loading analytics">
-    <SkHeading eyebrow="HOW THE STORE IS DOING" title="Analytics" text="Sales over time, what sells, and where shoppers drop off." actions={1} />
+    <SkHeading eyebrow="HOW THE STORE IS DOING" title="Analytics" text="Visits, sales over time, what sells, and where shoppers drop off." actions={1} />
     <div className="an-filters">{[230, 150, 190].map((width, index) => <Bone key={index} w={width} h={40} r={12} />)}</div>
     <div className="an-kpis">{times(4).map((index) => <div className="an-kpi" key={index}><Bone w={90} h={11} /><Bone w={130} h={30} className="sk-gap-lg" /><Bone w={110} h={11} className="sk-gap" /></div>)}</div>
     <Panel title="Sales trend" className="an-trend"><div className="an-chart-wrap"><div className="sk-area" /></div></Panel>
-    <div className="an-split">
-      <Panel title="Top products"><Table columns={[["Product", "text"], ["Orders", "short"], ["Revenue", "short"], ["Share", "text"]]} /></Panel>
-      <Panel title="Checkout funnel" className="sk-pad-body">{times(4).map((index) => <div className="sk-bar-row" key={index}><Bone w={`${76 - index * 8}%`} h={12} /><Bone w={`${96 - index * 20}%`} h={10} r={99} /></div>)}</Panel>
-    </div>
+    <Panel title="Visits to sales" className="sk-pad-body an-path">{times(5).map((index) => <div className="sk-bar-row" key={index}><Bone w={`${76 - index * 8}%`} h={12} /><Bone w={`${96 - index * 18}%`} h={10} r={99} /></div>)}</Panel>
+    <Panel title="Top products"><Table columns={[["Product", "text"], ["Orders", "short"], ["Revenue", "short"], ["Share", "text"]]} /></Panel>
   </Busy>;
 }
 

@@ -76,6 +76,7 @@ export function SiteFooter({ store, products, support, base = "" }: { store: Sto
             <div>
               <h3>Legal</h3>
               {LEGAL_KINDS.map((kind) => <Link key={kind} href={legalPath(kind, store.id || undefined)}>{LEGAL_TITLES[kind]}</Link>)}
+              <Link href={`${legalPath("privacy", store.id || undefined)}#choices`}>Your privacy choices</Link>
             </div>
           </nav>
         </div>

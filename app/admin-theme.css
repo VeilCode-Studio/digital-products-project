@@ -354,7 +354,7 @@ html:has(.admin-shell) .admin-sidebar nav::-webkit-scrollbar-thumb:hover { backg
 /* Analytics (the workspace analytics page) */
 .admin-shell .an-filters { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 18px; margin-bottom: 16px; padding: 14px 18px; border: 1px solid var(--ad-edge); border-radius: 18px; background: var(--ad-card); box-shadow: var(--ad-shadow); }
 .admin-shell .an-filter { display: grid; gap: 5px; margin: 0; font-weight: 400; }
-.admin-shell .an-filter-grow { flex: 1 1 220px; }
+.admin-shell .an-filter-pick { flex: 1 1 170px; min-width: 0; max-width: 300px; }
 .admin-shell .an-filter-label { font-size: 11.5px; font-weight: 600; color: var(--ad-soft); }
 .admin-shell .an-trigger { height: 38px; min-width: 160px; border: 1px solid var(--ad-edge); border-radius: 10px; background: #fff; color: var(--ad-ink); font-size: 13px; box-shadow: none; }
 .admin-shell .an-trigger-wide { width: 100%; max-width: 340px; }
@@ -409,8 +409,7 @@ html:has(.admin-shell) .admin-sidebar nav::-webkit-scrollbar-thumb:hover { backg
 .admin-shell .an-tooltip small { color: rgba(222, 228, 255, .6); }
 .admin-shell .an-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.admin-shell .an-split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-.admin-shell .an-split .workspace-panel, .admin-shell .an-trio .workspace-panel { margin-bottom: 20px; }
+.admin-shell .an-trio .workspace-panel { margin-bottom: 20px; }
 .admin-shell .an-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .admin-shell .an-table th { padding: 10px 24px; text-align: left; font-size: 11.5px; font-weight: 600; color: var(--ad-soft); border-bottom: 1px solid var(--ad-edge); }
 .admin-shell .an-table td { padding: 14px 24px; border-bottom: 1px solid var(--ad-edge); vertical-align: middle; }
@@ -432,10 +431,6 @@ html:has(.admin-shell) .admin-sidebar nav::-webkit-scrollbar-thumb:hover { backg
 .admin-shell .an-bars b { font-weight: 650; }
 .admin-shell .an-bars b small { font-weight: 400; color: var(--ad-soft); }
 .admin-shell .an-bar { grid-column: 1 / -1; display: block; height: 8px; border-radius: 99px; background: var(--ad-wash); overflow: hidden; }
-.admin-shell .an-funnel .is-paid .an-bar i { background: #5b7dff; }
-.admin-shell .an-funnel .is-lost .an-bar i { background: #b8bfcc; }
-.admin-shell .an-funnel .is-recovered .an-bar i { background: #12b5a5; }
-.admin-shell .an-funnel .is-lost b, .admin-shell .an-funnel .is-recovered b { color: var(--ad-soft); }
 
 .admin-shell .an-trio { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
 .admin-shell .an-card { display: flex; flex-direction: column; padding: 20px 22px; }
@@ -462,7 +457,7 @@ html:has(.admin-shell) .admin-sidebar nav::-webkit-scrollbar-thumb:hover { backg
 
 @media (max-width: 1100px) {
   .admin-shell .an-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .admin-shell .an-split, .admin-shell .an-trio { grid-template-columns: minmax(0, 1fr); }
+  .admin-shell .an-trio { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 600px) {
   .admin-shell .an-filters { padding: 14px; }
@@ -697,6 +692,38 @@ html:has(.admin-shell) .admin-sidebar nav::-webkit-scrollbar-thumb:hover { backg
 @media (min-width: 851px) and (max-height: 700px) { .admin-shell:not([data-sidebar="collapsed"]) .nav-sub-toggle { padding-block: 7px; } }
 @media (max-width: 850px) { .admin-shell .sidebar-toggle { display: none; } }
 @media (prefers-reduced-motion: reduce) { .admin-shell { transition: none; } }
+
+/* Analytics: visits to sales */
+.admin-shell .an-path { margin-bottom: 16px; }
+.admin-shell .an-verdict { display: flex; align-items: flex-start; gap: 14px; margin: 18px 24px 0; padding: 16px 18px; border-radius: 14px; background: #f6f7fa; }
+.admin-shell .an-verdict-icon { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 10px; background: #fff; color: var(--ad-soft); }
+.admin-shell .an-verdict.is-drop { background: #fff5ed; }
+.admin-shell .an-verdict.is-drop .an-verdict-icon { color: #b4530a; }
+.admin-shell .an-verdict.is-steady .an-verdict-icon { color: #0f7b4a; }
+.admin-shell .an-verdict h3 { margin: 0; font-size: 14.5px; font-weight: 650; color: var(--ad-text); }
+.admin-shell .an-verdict p { max-width: 74ch; margin: 4px 0 0; font-size: 13px; line-height: 1.55; color: #4d5568; }
+.admin-shell .an-verdict-tools { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 10px; }
+.admin-shell .an-verdict-tools a { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; font-size: 13px; font-weight: 600; color: var(--ad-cobalt); text-decoration: none; }
+.admin-shell .an-verdict-tools a:hover { color: var(--ad-cobalt-deep); text-decoration: underline; }
+.admin-shell .an-path-steps .is-drop .an-bar i { background: #e07a2f; }
+.admin-shell .an-path-tables { border-top: 1px solid var(--ad-edge); }
+.admin-shell .an-path-more { border-bottom: 1px solid var(--ad-edge); }
+.admin-shell .an-path-more summary { padding: 13px 24px; font-size: 13px; font-weight: 600; color: var(--ad-text); cursor: pointer; }
+.admin-shell .an-path-more summary:hover { color: var(--ad-cobalt-deep); }
+.admin-shell .an-path-more summary:focus-visible { outline: 2px solid var(--ad-cobalt); outline-offset: -2px; }
+.admin-shell .an-path-table th:not(:first-child), .admin-shell .an-path-table td:not(:first-child) { text-align: right; }
+.admin-shell .an-path-all { margin: 16px 24px 14px; font-size: 12.5px; line-height: 1.55; color: var(--ad-soft); }
+.admin-shell .an-path-all b { font-weight: 600; color: var(--ad-text); }
+@media (max-width: 600px) {
+  .admin-shell .an-verdict { margin-inline: 14px; padding: 14px; }
+  .admin-shell .an-path-steps, .admin-shell .an-path-more summary { padding-inline: 16px; }
+  .admin-shell .an-path-all { margin-inline: 16px; }
+  .admin-shell .an-path-table { font-size: 12.5px; }
+  .admin-shell .an-path-table th, .admin-shell .an-path-table td { padding: 11px 5px; }
+  .admin-shell .an-path-table th { font-size: 11px; }
+  .admin-shell .an-path-table th:first-child, .admin-shell .an-path-table td:first-child { padding-left: 16px; }
+  .admin-shell .an-path-table th:last-child, .admin-shell .an-path-table td:last-child { padding-right: 16px; }
+}
 
 /* Analytics: where sales came from */
 .admin-shell .an-sources .panel-heading { align-items: flex-start; }
