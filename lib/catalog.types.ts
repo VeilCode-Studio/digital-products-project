@@ -234,6 +234,8 @@ export type Checkout = {
   recovery_url?: string | null;
   recovery_email?: string | null;
   recovered_at?: string | null;
+  /** When they also ticked "Email me about new products and offers" in the bag (lib/bag-follow-up.ts). */
+  marketing_asked_at?: string | null;
   /** The short link the shopper arrived through (lib/short-links.ts). */
   link_slug?: string | null;
   /** The code the bag was priced with, when PodStore checked it (lib/bag-codes.ts). */

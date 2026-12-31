@@ -180,7 +180,8 @@ export function StoreCartProvider({
   const reservation = useRef<{ key: string; id: string } | null>(null);
   const scope = `${storeId}${storefrontId ? "-" + storefrontId : ""}${demo ? "-preview" : ""}`;
   const key = `veilcode-cart-v1-${scope}`,
-    savedKey = `podstore-saved-v1-${scope}`;
+    savedKey = `podstore-saved-v1-${scope}`,
+    fromKey = `podstore-bag-from-${scope}`;
   const [items, setItems] = useState<CartSelection[]>([]),
     [saved, setSaved] = useState<string[]>([]),
     [ready, setReady] = useState(false),
@@ -189,6 +190,8 @@ export function StoreCartProvider({
     [pending, setPending] = useState(false),
     [error, setError] = useState(""),
     [reminder, setReminder] = useState(""),
+    [alsoEmails, setAlsoEmails] = useState(false),
+    [offersEmails, setOffersEmails] = useState(false),
     [announce, setAnnounce] = useState("");
   const lines = useRef<HTMLUListElement>(null),
     offerAdded = useRef(false);
@@ -219,6 +222,8 @@ export function StoreCartProvider({
       .then((data: { items?: CartSelection[] } | null) => {
         const restored = (data?.items ?? []).filter(validLine);
         if (!restored.length) return;
+        // So paying for it also ends any emails about the bag it came from.
+        try { sessionStorage.setItem(fromKey, bag); } catch {}
         setItems((current) => {
           const next = [...current];
           for (const line of restored)
@@ -228,7 +233,17 @@ export function StoreCartProvider({
         setOpened(true);
       })
       .catch(() => {});
-  }, [ready, demo, storeId]);
+  }, [ready, demo, storeId, fromKey]);
+  // The box for the shop's emails is only offered while the shop has unfinished-checkout emails to send.
+  useEffect(() => {
+    if (!opened || demo || !storefrontId) return;
+    const asked = new AbortController();
+    fetch(`/api/cart/follow-up?store=${encodeURIComponent(storeId)}&storefront=${encodeURIComponent(storefrontId)}`, { signal: asked.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { emails?: boolean } | null) => setOffersEmails(data?.emails === true))
+      .catch(() => {});
+    return () => asked.abort();
+  }, [opened, demo, storeId, storefrontId]);
   useEffect(() => {
     if (!ready) return;
     try {
@@ -347,6 +362,8 @@ export function StoreCartProvider({
     continueVisit();
     try {
       trackAds("InitiateCheckout", { content_type: "product", contents: items.map((item) => ({ content_id: item.variantId ?? item.productId, quantity: item.quantity, price: 0 })) });
+      let restored: string | null = null;
+      try { restored = sessionStorage.getItem(fromKey); } catch {}
       const response = await fetch("/api/cart/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -356,6 +373,8 @@ export function StoreCartProvider({
           checkoutId: reservation.current.id,
           items,
           reminderEmail: reminder.trim() || undefined,
+          ...(offersEmails && alsoEmails && reminder.trim() ? { marketing: true } : {}),
+          ...(restored ? { restored } : {}),
           ...(shipping.active && shipping.country ? { country: shipping.country } : {}),
           ...(bagCode.applied ? { code: bagCode.applied.code } : {}),
         }),
@@ -383,20 +402,30 @@ export function StoreCartProvider({
     return product ? [product] : [];
   });
   const reminderField = (
-    <label className="catalog-cart-reminder">
-      <span>Email me this bag if I don&apos;t finish <small>(optional)</small></span>
-      <input
-        type="email"
-        autoComplete="email"
-        inputMode="email"
-        placeholder="you@example.com"
-        maxLength={254}
-        value={reminder}
-        onChange={(e) => setReminder(e.target.value)}
-        disabled={pending}
-      />
-      <small>One reminder with a link back to these items, and nothing else.</small>
-    </label>
+    <div className="catalog-cart-reminder">
+      <label>
+        <span>Email me this bag if I don&apos;t finish <small>(optional)</small></span>
+        <input
+          type="email"
+          autoComplete="email"
+          inputMode="email"
+          placeholder="you@example.com"
+          maxLength={254}
+          value={reminder}
+          onChange={(e) => setReminder(e.target.value)}
+          disabled={pending}
+        />
+      </label>
+      {offersEmails && (
+        <label className="catalog-cart-reminder-also">
+          <input type="checkbox" checked={alsoEmails} onChange={(e) => setAlsoEmails(e.target.checked)} disabled={pending} />
+          <span>Also email me about new products and offers. Unsubscribe any time.</span>
+        </label>
+      )}
+      <small>{offersEmails && alsoEmails
+        ? "If you're new to our list, we'll email you a link to confirm first."
+        : "One reminder with a link back to these items, and nothing else."}</small>
+    </div>
   );
   return (
     <ShopContext.Provider value={shop}>

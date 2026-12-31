@@ -1,6 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resetFakes, rpc as databaseRpc, seedOrder, seedProduct, state, storageList, upload } from "./fakes";
+import { seedStorefront, resetFakes, rpc as databaseRpc, seedOrder, seedProduct, state, storageList, upload } from "./fakes";
 import { approveAuthorization, createPersonalToken, exchangeToken, readAuthorizeRequest, redirectWith, registerClient, revokeConnection, verifyBearer, verifyPkce } from "../lib/mcp/oauth";
 import { appendUpload, finishUpload, privateAddress, startUpload, downloadFile } from "../lib/mcp/files";
 import type { McpScope } from "../lib/database.types";
@@ -234,10 +235,20 @@ describe("assistant sign-in (OAuth 2.1)", () => {
 });
 
 describe("the MCP endpoint", () => {
+  it("reports a workspace's email series, all off to begin with, and nobody else's", async () => {
+    const reader = await connect(["read"]), theirs = randomUUID();
+    expect(await call(reader, "get_email_series")).toMatchObject({ structuredContent: { error: expect.stringMatching(/isn't installed/) } });
+    state.workspace_apps.push({ store_id: STORE_ID, app_key: "email_automations" });
+    const front = seedStorefront(undefined, STORE_ID, true), other = seedStorefront(undefined, theirs, true);
+    expect((await call(reader, "get_email_series", { storefront_id: front.id })).structuredContent).toMatchObject({
+      stores: [{ storefrontId: front.id, canSend: false, series: ["Welcome", "Unfinished checkout", "After purchase", "Win back"].map((name) => ({ name, on: false, written: false, results: { sent: 0 } })) }],
+    });
+    expect((await call(reader, "get_email_series", { storefront_id: other.id })).structuredContent).toMatchObject({ error: expect.stringMatching(/isn't in this workspace/) });
+  });
   it("discovers merchant workflows by scope and keeps partner operations in the dashboard", async () => {
     const readOnly = await connect(["read"]);
     const readerNames = (await rpc(readOnly, "tools/list")).body.result!.tools!.map((entry) => entry.name);
-    expect(readerNames).toEqual(expect.arrayContaining(["list_workspace_apps", "get_printful_overview", "list_ads_tracking", "get_sales_by_source", "get_visits_to_sales"]));
+    expect(readerNames).toEqual(expect.arrayContaining(["list_workspace_apps", "get_printful_overview", "list_ads_tracking", "get_sales_by_source", "get_visits_to_sales", "get_email_series"]));
     expect(readerNames).not.toContain("start_printful_mockups");
     expect(readerNames).not.toContain("search_pinterest_trends");
     const builder = (await rpc(await connect(["read", "research", "build"]), "tools/list")).body.result!.tools!.map((entry) => entry.name);

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Details } from "./marketing-actions";
 import { Info, Gift, Store, Tag } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SignUpFollowUp } from "@/components/sign-up-follow-up";
 import { RecordList, StateChip } from "@/components/record-list";
 import { SUBSCRIBER_STATES, type RecordFacts, type RecordView, type SortLabels } from "@/lib/record-list";
 import { brandName, type Brand, type Segment } from "@/lib/audience-lists";
@@ -87,6 +88,7 @@ export function SubscribersView({ giftProductId, products, subscribers, summary,
           </Select>
           <small className="sl-hint">{usable.length ? "Only digital products with an uploaded file can be given away." : "Upload a digital product's file first; it then appears here."}</small>
         </div>
+        <SignUpFollowUp once="If they tick the box for your emails, once they open the download" />
       </div>
     </section>}
     <div className="mk-summary">

@@ -11,6 +11,7 @@ import { DateTimeField } from "@/components/date-time-field";
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { SignUpFollowUp } from "@/components/sign-up-follow-up";
 import { PopupView } from "@/components/popup-view";
 import {
   campaignState, fromTemplate, liveProblems, POPUP_TEMPLATES, themeColors,
@@ -398,6 +399,7 @@ function PopupEditor({ draft, setDraft, brands, products, codes, setCodes, media
               </div>
             )}
             {c.offer === "email" && <>
+              <SignUpFollowUp shops={draft.storefrontIds ?? []} />
               <Field label="Email box placeholder" htmlFor="pu-email-ph"><input id="pu-email-ph" value={c.emailPlaceholder} maxLength={40} onChange={(e) => setC({ emailPlaceholder: e.target.value })} /></Field>
               <Field label="After they sign up: heading" htmlFor="pu-success-h"><input id="pu-success-h" value={c.successHeading} maxLength={80} onChange={(e) => setC({ successHeading: e.target.value })} /></Field>
               <Field label="After they sign up: text" wide htmlFor="pu-success-b"><textarea id="pu-success-b" rows={2} value={c.successBody} maxLength={300} onChange={(e) => setC({ successBody: e.target.value })} /></Field>

@@ -195,6 +195,7 @@ export function buildPolicy(kind: PolicyKind, ctx: PolicyContext): PolicyDocumen
         sections: [
           { heading: "What we collect", paragraphs: [
             "When you order, we collect your name, email address, shipping address, phone number, and the details of what you bought. Card details are entered on Stripe's secure checkout and are never shared with us in full.",
+            "If you ask us to email you a reminder of your bag, we use your address for that. We add you to our marketing emails only if you also agree to them. In some marketing emails we note whether a link was clicked, once for each email, so we know which emails are useful. We don't note who opened an email, where from or on what device.",
             ...(adTracking ? [`While you browse, the ${pixels} on this store record${ads.length > 1 ? "" : "s"} the pages you view, the products you look at and buy, your IP address, and details of your device and browser.`] : []),
           ] },
           { heading: "How we use it", paragraphs: ["We use your information to process and deliver your order, send order confirmations and tracking updates, answer your questions, prevent fraud, and keep the records the law requires. We don't sell your personal information, and we don't send marketing emails unless you've asked for them."] },

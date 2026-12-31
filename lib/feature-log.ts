@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Email follow-up", area: "Grow", added: "2026-12-31", href: "/admin/automations",
+    summary: "Automations is now a list of four series: welcome, unfinished checkout, after purchase and win back. Each has drafts in your shop's look, its own timing, a test send and an on/off switch, and all start switched off. Shoppers can tick a box in the bag to hear from you; buying stops the unfinished-checkout emails, and someone who only wants the bag reminder still gets just that. Nobody gets more than one marketing email a day from a shop, campaigns included. See what each series sent, its clicks, orders, revenue and unsubscribes. Pop-ups, sign-up forms and the free download now say which emails follow, or warn you when none do." },
   { name: "Visits to sales", area: "Grow", added: "2026-12-31", href: "/admin/analytics",
     summary: "Analytics now starts at the visit: how many people came, looked at a product, added it or pressed Buy now, reached checkout and paid, by store, product and source. It points to the step that loses the most and links to the tool that helps, or says when there are too few visits to judge. It works on your own domains and leaves out bots and your own visits. Shoppers can say no on your privacy page, and UK and EU visitors are asked first, before any counting or ad pixel." },
   { name: "Your cost, beside the price", area: "Sell", added: "2026-12-31", href: "/admin/margins",

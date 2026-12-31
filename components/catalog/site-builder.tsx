@@ -1140,6 +1140,7 @@ export function SiteBuilder({
                       openBlock={openBlock}
                       setOpenBlock={setOpenBlock}
                       onAdded={showBlock}
+                      storefrontId={initial.storefrontId ?? undefined}
                       onError={setError}
                     />
                   </PageCard>
@@ -1659,6 +1660,7 @@ export function SiteBuilder({
                   openBlock={openBlock}
                   setOpenBlock={setOpenBlock}
                   onAdded={showBlock}
+                  storefrontId={initial.storefrontId ?? undefined}
                   onError={setError}
                 />
               </SavedBlocksProvider>

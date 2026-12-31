@@ -58,6 +58,7 @@ export function legalDocument(kind: LegalKind, support: string, seller = SELLER)
             "When you buy, we receive your name, email address, billing country and the details of your order. You enter card details on Stripe's secure checkout, and we never see or store them in full.",
             "When you email us, we keep the message and your email address so we can answer you.",
             "When you ask for a free download, we keep your email address to send it. If you also tick the box to hear about new products and offers, we record that choice, the exact wording you agreed to and when.",
+            "In some marketing emails we note whether a link was clicked, once for each email, so we know which emails are useful. We don't note who opened an email, where from or on what device.",
             "Our hosting provider keeps short-lived technical logs, such as IP address, browser type and the pages requested, to keep the site secure and working.",
           ] },
           { heading: "How we use it", paragraphs: [

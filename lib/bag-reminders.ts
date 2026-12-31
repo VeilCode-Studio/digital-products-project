@@ -5,7 +5,7 @@ import { getSupabase } from "./supabase";
 import { getDeployment, getEnv } from "./env";
 import { emailAllowed } from "./deployment-rules";
 import { senderName } from "./physical-email";
-import { publicSiteUrl } from "./site-domains";
+import { restoreLink } from "./bag-links";
 import { validEmail } from "./subscribers";
 import { HttpError } from "./http";
 import { STORE_UUID } from "./storefront-paths";
@@ -16,8 +16,9 @@ import { ORDERS_EMAIL, SUPPORT_EMAIL } from "./platform-email";
 
 // Bag reminders: in a storefront's bag, a shopper can leave their email for one reminder if they don't
 // finish checking out. Stripe tells us when an unpaid checkout expires (24 hours after it opened); we
-// then send a single email with a link that puts the same items back in their bag. Nothing else is ever
-// sent to that address, and the reminder is claimed in the database first so it can only go out once.
+// then send a single email with a link that puts the same items back in their bag. Nothing else is sent to that
+// address unless they also ticked the box for the shop's emails, in which case the unfinished-checkout series
+// takes the reminder's place. Either one claims the bag in the database first, so only one ever goes out.
 
 export const REMINDER_CONSENT = "Email me a link to this bag if I don't finish checking out.";
 
@@ -41,12 +42,6 @@ export async function setBagReminder(checkoutId: unknown, storeId: unknown, emai
   const { error } = await getSupabase().from("checkouts").update({ reminder_email: email })
     .eq("id", checkoutId).eq("store_id", storeId).is("reminder_sent_at", null).not("cart_snapshot", "is", null);
   if (error) console.error("Bag reminder not saved", error.message?.slice(0, 200) ?? "");
-}
-
-/** The link that refills the bag: the storefront's shop page with the checkout to restore. */
-export async function restoreLink(checkout: Pick<Checkout, "id" | "store_id" | "cart_snapshot">) {
-  const base = await publicSiteUrl(checkout.store_id, checkout.cart_snapshot?.storefrontId);
-  return `${base}/shop?bag=${checkout.id}`;
 }
 
 export function buildReminderEmail(checkout: Pick<Checkout, "cart_snapshot" | "currency">, link: string) {
@@ -94,7 +89,10 @@ export async function handleExpiredCart(session: Stripe.Checkout.Session, storeI
     recovery_url: link.startsWith("https://") ? link : null,
     recovery_email: checkout.reminder_email ?? null,
   }).eq("id", checkout.id).eq("store_id", store);
-  if (!checkout.reminder_email || checkout.reminder_sent_at) return true;
+  if (!checkout.reminder_email) return true;
+  // Bought since, or the unfinished-checkout emails they agreed to are doing this job (lib/bag-follow-up.ts).
+  const { reminderStillDue } = await import("./bag-follow-up");
+  if (!(await reminderStillDue(checkout))) return true;
   const deployment = getDeployment();
   if (!deployment.production && !emailAllowed(checkout.reminder_email, deployment.emailAllowlist)) {
     console.warn("Non-production email blocked: recipient is not on EMAIL_ALLOWLIST");

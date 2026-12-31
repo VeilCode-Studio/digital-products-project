@@ -9,11 +9,13 @@ import { emailAllowed } from "./deployment-rules";
 import { HttpError } from "./http";
 import { unsubscribeUrl, validEmail } from "./subscribers";
 import { liveProducts } from "./site-products";
+import type { SiteProduct } from "./store-site";
 import { publicProductUrl } from "./domains";
 import { emailImageUrl } from "./email-images";
 import { emailButton } from "./email-button";
 import { listSenders, ownDomainSending, senderAddress, senderReady } from "./email-senders";
-import { allowanceLeft, deliver, deliverTest, paced } from "./marketing-send";
+import { createHash } from "node:crypto";
+import { allowanceLeft, claimEmail, deliver, deliverTest, paced } from "./marketing-send";
 import { marketingState } from "./ses";
 import type { EmailSender } from "./email-automations-shared";
 import type { EmailCampaign, Order } from "./database.types";
@@ -76,25 +78,27 @@ export function parseCampaign(body: Record<string, unknown>) {
 const money = (amount: number, currency: string) =>
   new Intl.NumberFormat("en", { style: "currency", currency }).format(amount / 100);
 
+export async function asShowcase(p: SiteProduct, storeId: string): Promise<ShowcaseProduct> {
+  return {
+    id: p.id, name: p.name, tagline: p.tagline, price: p.price, currency: p.currency,
+    // A small JPEG made for inboxes, never the original upload (lib/email-images.ts).
+    image: p.image ? emailImageUrl(p.id, new URL(p.image, getEnv().APP_URL).toString()) : null,
+    url: await publicProductUrl({ id: p.id, slug: p.slug, kind: p.kind, store_id: storeId, storefront_id: p.storefrontId ?? null }),
+  };
+}
+
 /** The live products an email showcases, in the order the owner picked them. Drafts are left out. */
 export async function showcaseProducts(ids: string[], storeId: string): Promise<ShowcaseProduct[]> {
   if (!ids.length) return [];
-  const app = getEnv().APP_URL;
   const all = await liveProducts(storeId);
-  const picked = ids.flatMap((id) => all.filter((p) => p.id === id));
-  return Promise.all(picked.map(async (p) => ({
-    id: p.id, name: p.name, tagline: p.tagline, price: p.price, currency: p.currency,
-    // A small JPEG made for inboxes, never the original upload (lib/email-images.ts).
-    image: p.image ? emailImageUrl(p.id, new URL(p.image, app).toString()) : null,
-    url: await publicProductUrl({ id: p.id, slug: p.slug, kind: p.kind, store_id: storeId, storefront_id: p.storefrontId ?? null }),
-  })));
+  return Promise.all(ids.flatMap((id) => all.filter((p) => p.id === id)).map((p) => asShowcase(p, storeId)));
 }
 
 /**
  * Tags the links that lead to this store (its products, and a button pointing at the same sites) so sales they
  * bring in are credited to the campaign in Analytics (lib/arrival.ts). Links to other sites are left as written.
  */
-export function tagCampaignLinks<T extends Pick<EmailCampaign, "subject" | "button_url" | "sale_id">>(campaign: T, products: ShowcaseProduct[]): { campaign: T; products: ShowcaseProduct[] } {
+export function tagCampaignLinks<T extends Pick<EmailCampaign, "subject" | "button_url" | "sale_id">>(campaign: T, products: ShowcaseProduct[], ownPages: (string | null)[] = []): { campaign: T; products: ShowcaseProduct[] } {
   const name = campaign.subject.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "campaign";
   const hosts = new Set<string>();
   const tagged = (url: string) => {
@@ -104,7 +108,7 @@ export function tagCampaignLinks<T extends Pick<EmailCampaign, "subject" | "butt
       return u.toString();
     } catch { return url; }
   };
-  for (const p of products) { try { hosts.add(new URL(p.url).host); } catch { /* not a link */ } }
+  for (const page of [...products.map((p) => p.url), ...ownPages]) { try { hosts.add(new URL(page ?? "").host); } catch { /* not a link */ } }
   try { hosts.add(new URL(getEnv().APP_URL).host); } catch { /* not configured */ }
   // A sale's button always leads to the store's own page.
   const ownButton = !!campaign.sale_id || (() => { try { return !!campaign.button_url && hosts.has(new URL(campaign.button_url).host); } catch { return false; } })();
@@ -354,6 +358,12 @@ export async function deleteCampaign(id: unknown, storeId: string) {
   if (error) throw new HttpError(503, "The draft could not be deleted.");
 }
 
+/** One id per person per campaign, so a repeated request is the same email to the provider too. */
+function campaignSendId(campaignId: string, personId: string) {
+  const h = createHash("sha256").update(`campaign:${campaignId}:${personId}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
 function mailer() {
   const env = getEnv();
   return { resend: new Resend(env.RESEND_API_KEY), deployment: getDeployment() };
@@ -434,19 +444,21 @@ export async function sendCampaign(id: unknown, storeId: string) {
   let sentNow = 0;
   /** Why some people are still waiting, when it is more than the time one press has. */
   let held: string | undefined;
+  /** People who unsubscribed while this was going out: they are never sent it, so they aren't waiting either. */
+  let left = 0, today = 0;
   if (own) {
     const allowance = new Map<string, number>(), refused = new Set<string>();
     for (const from of new Set(waiting.flatMap((p) => own(sender(p.shops).id) ?? []))) allowance.set(from.id, await allowanceLeft(from));
     await paced(waiting.slice(0, PER_REQUEST), (await marketingState()).perSecond, Date.now() + 45_000, async (person) => {
       const { id: shop, name } = sender(person.shops), from = own(shop)!;
       if (refused.has(from.id)) return true;
-      const left = allowance.get(from.id) ?? 0;
-      if (left <= 0) { held = "This shop has reached its sending limit for today. New domains start small so inboxes learn to trust them. Continue tomorrow."; return true; }
-      allowance.set(from.id, left - 1);
-      const message = buildCampaignEmail(linked.campaign, name, unsubscribeUrl(person.unsubscribe_token, shop), products, from.postal_address);
-      const result = await deliver(from, person, message, { campaign_id: campaign.id });
+      const room = allowance.get(from.id) ?? 0;
+      if (room <= 0) { held = "This shop has reached its sending limit for today. New domains start small so inboxes learn to trust them. Continue tomorrow."; return true; }
+      allowance.set(from.id, room - 1);
+      const { result } = await deliver(from, person, (sendId) => buildCampaignEmail(linked.campaign, name, unsubscribeUrl(person.unsubscribe_token, shop, sendId), products, from.postal_address), { campaign_id: campaign.id });
+      if (result === "today" || result === "unsubscribed") { allowance.set(from.id, room); if (result === "today") today++; else left++; return true; }
       if (result === "later" || result === "stop") {
-        allowance.set(from.id, left);
+        allowance.set(from.id, room);
         held = result === "later" ? "The email service asked us to slow down. Continue in a few minutes." : "The email service refused this shop's emails. Check Email senders, then continue.";
         if (result === "stop") refused.add(from.id);
         return result === "stop";
@@ -457,28 +469,48 @@ export async function sendCampaign(id: unknown, storeId: string) {
       return true;
     });
   } else for (let start = 0; start < Math.min(waiting.length, PER_REQUEST); start += BATCH) {
-    const group = waiting.slice(start, Math.min(start + BATCH, PER_REQUEST));
+    // The same last check as every other marketing email (lib/marketing-send.ts), a few people at a time.
+    const group: Recipient[] = [], had: Recipient[] = [], batch = waiting.slice(start, Math.min(start + BATCH, PER_REQUEST));
+    for (let at = 0; at < batch.length; at += 10) await Promise.all(batch.slice(at, at + 10).map(async (person) => {
+      const { result } = await claimEmail(campaignSendId(campaign.id, person.id), { storeId, storefrontId: sender(person.shops).id, senderId: null }, person.id, { campaign_id: campaign.id });
+      if (result === "ok") group.push(person);
+      else if (result === "duplicate") had.push(person);
+      else if (result === "today") today++;
+      else left++;
+    }));
+    group.sort((a, b) => a.id.localeCompare(b.id));
+    if (had.length) {
+      await db.from("email_campaign_sends").upsert(had.map((person) => ({ campaign_id: campaign.id, subscriber_id: person.id })), { onConflict: "campaign_id,subscriber_id", ignoreDuplicates: true });
+      sentNow += had.length;
+    }
+    if (!group.length) continue;
+    const sendIds = group.map((person) => campaignSendId(campaign.id, person.id));
     const { error } = await resend.batch.send(group.map((person) => {
-      const { id: shop, name } = sender(person.shops);
-      const message = buildCampaignEmail(linked.campaign, name, unsubscribeUrl(person.unsubscribe_token, shop), products);
+      const { id: shop, name } = sender(person.shops), sendId = campaignSendId(campaign.id, person.id);
+      const message = buildCampaignEmail(linked.campaign, name, unsubscribeUrl(person.unsubscribe_token, shop, sendId), products);
       const oneClick = new URL("/api/unsubscribe", app);
       oneClick.searchParams.set("token", person.unsubscribe_token);
+      oneClick.searchParams.set("e", sendId);
       return {
         from: `${senderName(name)} <${ORDERS_EMAIL}>`, to: person.email, replyTo: store.support_email || SUPPORT_EMAIL, ...message, subject: tag(message.subject, deployment),
         headers: { "List-Unsubscribe": `<${oneClick.toString()}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
       };
-    }), { idempotencyKey: `campaign-${campaign.id}-${group[0].id}-${group.length}` });
+    }), { idempotencyKey: `campaign-${campaign.id}-${createHash("sha256").update(sendIds.join()).digest("hex").slice(0, 32)}` });
     if (error) {
+      // Not sent: forget the attempt, so the next press can try these people again.
+      await db.from("email_sends").delete().in("id", sendIds);
       if (!sentNow) throw new HttpError(502, "Your email provider refused the send. Check your sending limit and try again.");
       break;
     }
     const { error: recordError } = await db.from("email_campaign_sends").upsert(
       group.map((person) => ({ campaign_id: campaign.id, subscriber_id: person.id })), { onConflict: "campaign_id,subscriber_id", ignoreDuplicates: true });
+    await db.from("email_sends").update({ status: "sent" }).in("id", sendIds).eq("status", "sending");
     if (recordError) throw new HttpError(503, "Emails went out but couldn't be recorded. Don't press Send again; reload in a minute.");
     sentNow += group.length;
   }
   const total = done.size + sentNow;
-  const remaining = Math.max(0, waiting.length - sentNow);
+  const remaining = Math.max(0, waiting.length - sentNow - left);
+  if (today && !held) held = `${today === 1 ? "1 person has" : `${today} people have`} already had an email from this shop in the last 24 hours. Continue tomorrow to reach ${today === 1 ? "them" : "the rest"}.`;
   await db.from("email_campaigns").update({
     status: remaining ? "sending" : "sent", sent_count: total, recipients: eligible.length,
     ...(remaining ? {} : { sent_at: new Date().toISOString() }), updated_at: new Date().toISOString(),

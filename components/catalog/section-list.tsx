@@ -1,4 +1,6 @@
 "use client";
+import { OWN_SHOP } from "@/lib/email-automations-shared";
+import { SignUpFollowUp } from "@/components/sign-up-follow-up";
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -73,6 +75,7 @@ export function SectionList({
   onAdded,
   onError,
   page = false,
+  storefrontId,
 }: {
   sections: SiteSection[];
   onChange: (sections: SiteSection[]) => void;
@@ -86,6 +89,8 @@ export function SectionList({
   onError: (message: string) => void;
   /** A custom page rather than the homepage: every block can be added and removed. */
   page?: boolean;
+  /** The storefront being built; none for the workspace's own shop. */
+  storefrontId?: string;
 }) {
   const update = (id: string, change: Partial<SiteSection>) => onChange(sections.map((s) => (s.id === id ? { ...s, ...change } : s)));
   const move = (index: number, by: number) => {
@@ -132,6 +137,7 @@ export function SectionList({
             </div>
             {open && <p className="builder-block-help">{block.help}</p>}
             {open && !s.enabled && <p className="builder-hint">This block is hidden. Tick it to show and edit it.</p>}
+            {s.enabled && open && s.type === "newsletter" && <SignUpFollowUp shops={[storefrontId ?? OWN_SHOP]} />}
             {s.enabled && open && (
               <>
                 <label>

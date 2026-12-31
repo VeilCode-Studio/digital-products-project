@@ -1,0 +1,6 @@
+/* What follows a sign-up (components/sign-up-follow-up.tsx): pop-ups, the newsletter block and the free download. */
+.follow-up { display: grid; grid-column: 1 / -1; gap: 6px; margin: 4px 0; }
+.follow-up p { display: flex; align-items: flex-start; gap: 9px; margin: 0; padding: 10px 12px; border-radius: 9px; background: #fff4dc; color: #4d3200; font-size: 13px; line-height: 1.5; }
+.follow-up p.is-good { background: #e6f6eb; color: #17502f; }
+.follow-up svg { flex: none; margin-top: 2px; }
+.follow-up a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }

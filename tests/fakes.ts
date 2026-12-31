@@ -556,7 +556,7 @@ class Query implements PromiseLike<Result> {
             (this.table === "email_senders" && row.domain === this.values.domain) ||
             (this.table === "store_domains" && (row.hostname === this.values.hostname || (row.role !== "previous" && (row.role ?? "primary") === (this.values.role ?? "primary") &&
               ((!!row.storefront_id && row.storefront_id === this.values.storefront_id) || (!!row.product_id && row.product_id === this.values.product_id && row.store_id === this.values.store_id))))) ||
-            (this.table === "email_enrolments" && row.automation_id === this.values.automation_id && row.subscriber_id === this.values.subscriber_id) ||
+            (this.table === "email_enrolments" && row.automation_id === this.values.automation_id && row.subscriber_id === this.values.subscriber_id && (row.occurrence ?? "once") === (this.values.occurrence ?? "once")) ||
             (this.table === "email_sends" && row.subscriber_id === this.values.subscriber_id &&
               ((this.values.step_id != null && row.step_id === this.values.step_id) || (this.values.campaign_id != null && row.campaign_id === this.values.campaign_id))) ||
             (this.table === "reviews" && row.order_id === this.values.order_id) ||
@@ -1323,6 +1323,62 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
     }).slice(0, Number(args.p_limit));
     claimed.forEach((row) => { row.claimed_until = new Date(Date.now() + Number(args.p_lease_seconds) * 1000).toISOString(); });
     return { data: claimed.map((row) => ({ ...row })), error: null };
+  }
+  // The rules of 20270106090000_email_series.sql, kept in step by hand; the SQL itself is tested on the preview database.
+  const agreedSince = (id: unknown, shop: unknown): string | null => {
+    const person = state.subscribers.find((s) => s.id === id);
+    if (!person?.marketing_consent || person.unsubscribed_at || state.email_suppressions.some((x) => x.store_id === person.store_id && x.email === String(person.email).toLowerCase())) return null;
+    if ((person.storefront_id ?? null) === (shop ?? null)) return String(person.consented_at ?? person.created_at);
+    return (state.subscriber_storefronts.find((j) => j.subscriber_id === id && j.storefront_id === shop)?.confirmed_at as string | null | undefined) ?? null;
+  };
+  const shopOfOrder = (o: { store_id?: unknown; product_id?: unknown; cart_snapshot?: unknown }) => (o.cart_snapshot as { storefrontId?: string } | null)?.storefrontId ?? state.products.find((p) => p.id === o.product_id && p.store_id === o.store_id)?.storefront_id ?? null;
+  if (name === "email_agreed_since") return { data: agreedSince(args.p_subscriber_id, args.p_storefront_id), error: null };
+  if (name === "claim_marketing_email") {
+    const answer = (result: string, again_at: string | null = null) => ({ data: [{ result, again_at }], error: null });
+    const person = state.subscribers.find((s) => s.id === args.p_subscriber_id && s.store_id === args.p_store_id), shop = args.p_storefront_id ?? args.p_store_id;
+    if (!person?.marketing_consent || person.unsubscribed_at || state.email_suppressions.some((x) => x.store_id === person.store_id && x.email === String(person.email).toLowerCase())
+      || (args.p_step_id && !agreedSince(person.id, args.p_storefront_id))) return answer("unsubscribed");
+    if (args.p_automation_id && !state.email_automations.some((a) => a.id === args.p_automation_id && a.enabled)) return answer("off");
+    const theirs = state.email_sends.filter((e) => e.subscriber_id === person.id);
+    if (theirs.some((e) => (args.p_campaign_id && e.campaign_id === args.p_campaign_id) || (args.p_step_id && e.step_id === args.p_step_id && (e.enrolment_id ?? null) === (args.p_enrolment_id ?? null)))) return answer("duplicate");
+    const last = theirs.filter((e) => e.shop_id === shop && e.status !== "failed" && Date.parse(String(e.created_at)) > Date.now() - 86_400_000).map((e) => Date.parse(String(e.created_at)));
+    if (last.length) return answer("today", new Date(Math.max(...last) + 86_400_000).toISOString());
+    state.email_sends.push({ id: args.p_id, store_id: args.p_store_id, shop_id: shop, sender_id: args.p_sender_id, subscriber_id: person.id, automation_id: args.p_automation_id, step_id: args.p_step_id, enrolment_id: args.p_enrolment_id, campaign_id: args.p_campaign_id,
+      status: "sending", message_id: null, file_product_id: args.p_file_product_id, file_token_hash: args.p_file_token_hash, file_downloads: 0, file_expires_at: args.p_file_expires_at, clicked_at: null, unsubscribed_at: null, created_at: new Date().toISOString() });
+    return answer("ok");
+  }
+  const quiet = (storeId: unknown, shop: unknown, automationId: unknown, days: number) => state.subscribers.filter((s) => s.store_id === storeId).flatMap((s) => {
+    const since = agreedSince(s.id, shop); if (!since) return [];
+    const last = state.orders.filter((o) => o.store_id === storeId && o.email?.trim().toLowerCase() === s.email && shopOfOrder(o) === (shop ?? null)).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+    const occurrence = last?.id ?? "signup", from = Math.max(Date.parse(since), last ? Date.parse(last.created_at) : 0);
+    if (from >= Date.now() - days * 86_400_000 || state.email_enrolments.some((e) => e.subscriber_id === s.id && ((e.automation_id === automationId && (e.status === "active" || e.occurrence === occurrence))
+      || (e.status === "active" && state.email_automations.some((a) => a.id === e.automation_id && a.enabled && (a.storefront_id ?? null) === (shop ?? null)))))) return [];
+    return [{ subscriber_id: String(s.id), occurrence }];
+  });
+  if (name === "win_back_people") return { data: quiet(args.p_store_id, args.p_storefront_id, args.p_automation_id, Number(args.p_days)), error: null };
+  if (name === "start_email_series") {
+    const enrol = (a: Row, subscriber_id: string, occurrence: string) => state.email_enrolments.push({ id: `enrolment-${state.email_enrolments.length + 1}`, store_id: a.store_id, automation_id: a.id, subscriber_id, occurrence, status: "active", stop_reason: null, next_send_at: new Date().toISOString(), claimed_until: null, created_at: new Date().toISOString() });
+    const ago = (at: unknown) => (at ? (Date.now() - Date.parse(String(at))) / 86_400_000 : Infinity);
+    for (const a of state.email_automations.filter((x) => x.enabled)) {
+      if (a.trigger === "win_back") quiet(a.store_id, a.storefront_id, a.id, Number(a.quiet_days ?? 60)).forEach((p) => enrol(a, p.subscriber_id, p.occurrence));
+      if (a.trigger === "purchase") for (const o of [...state.orders].sort((x, y) => y.created_at.localeCompare(x.created_at))) {
+        const person = state.subscribers.find((s) => s.store_id === o.store_id && s.email === o.email?.trim().toLowerCase());
+        const arrived = (o.kind ?? "digital") === "digital" ? ago(o.created_at) < 7 : o.delivered_at ? ago(o.delivered_at) < 14 : ago(o.shipped_at) >= 12 && ago(o.shipped_at) <= 26;
+        if (!person || o.store_id !== a.store_id || o.created_at < String(a.enabled_at) || o.cancelled_at || o.refunded_amount || !arrived || shopOfOrder(o) !== (a.storefront_id ?? null) || !agreedSince(person.id, a.storefront_id)
+          || state.email_enrolments.some((e) => e.automation_id === a.id && e.subscriber_id === person.id && (e.status === "active" || ago(e.created_at) < 30 || e.occurrence === o.id))) continue;
+        enrol(a, String(person.id), o.id);
+      }
+    }
+    return { data: 0, error: null };
+  }
+  if (name === "email_series_results") {
+    const rows = new Map<string, Row>();
+    for (const e of state.email_sends.filter((x) => x.store_id === args.p_store_id && x.automation_id && x.status !== "failed")) {
+      const key = `${e.automation_id}:${e.step_id}`, row = rows.get(key) ?? { automation_id: e.automation_id, step_id: e.step_id, sent: 0, clicked: 0, unsubscribed: 0, orders: 0, revenue: {} };
+      row.sent = Number(row.sent) + 1; row.clicked = Number(row.clicked) + (e.clicked_at ? 1 : 0); row.unsubscribed = Number(row.unsubscribed) + (e.unsubscribed_at ? 1 : 0);
+      rows.set(key, row);
+    }
+    return { data: [...rows.values()], error: null };
   }
   if (name === "consume_email_file") {
     const row = state.email_sends.find((s) => s.file_token_hash === args.p_token_hash && Number(s.file_downloads ?? 0) < Number(args.p_max) && Date.parse(String(s.file_expires_at)) > Date.now());

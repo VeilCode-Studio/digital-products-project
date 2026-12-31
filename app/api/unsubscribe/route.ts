@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 export async function POST(req: Request) {
   const { searchParams } = new URL(req.url);
   const token = searchParams.get("token"), shop = searchParams.get("shop");
-  try { await unsubscribe(token); }
+  try { await unsubscribe(token, searchParams.get("e")); }
   catch { return new Response("Please try again shortly.", { status: 503, headers: { "Cache-Control": "no-store" } }); }
   const form = await req.formData().catch(() => null);
   if (form?.get("from") === "page") {

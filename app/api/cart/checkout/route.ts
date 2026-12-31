@@ -6,7 +6,9 @@ import { getEnv } from "@/lib/env";
 import { tagCheckoutAffiliate } from "@/lib/affiliates";
 import { tagCheckoutLink } from "@/lib/short-links";
 import { rememberCheckout } from "@/lib/visits";
+import { after } from "next/server";
 import { reminderEmail, setBagReminder } from "@/lib/bag-reminders";
+import { askedInBag, continueBag } from "@/lib/bag-follow-up";
 import { rememberPinterestAttribution } from "@/lib/pinterest";
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -46,6 +48,11 @@ export async function POST(req: Request) {
       // Pinterest conversions: only when the storefront sends them and the shopper hasn't opted out.
       typeof body.storeId === "string" ? rememberPinterestAttribution(req, body.storeId, body.storefrontId, body.checkoutId).catch(() => {}) : null,
     ]);
+    // Once the shopper is on their way to pay: nothing here may hold up or stop a checkout.
+    if (body.restored || (reminder && body.marketing === true)) after(async () => {
+      await continueBag(body.restored, body.checkoutId, body.storeId);
+      if (reminder && body.marketing === true) await askedInBag(body.storeId, body.storefrontId, body.checkoutId, reminder);
+    });
     return Response.json({ url: checkoutUrl }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return apiError(error);

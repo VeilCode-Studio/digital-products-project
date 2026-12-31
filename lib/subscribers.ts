@@ -27,7 +27,7 @@ export const RESEND_COOLDOWN_MS = 10 * 60_000;
 
 export type Subscriber = {
   id: string; store_id: string; email: string; marketing_consent: boolean; consent_text: string | null; consented_at: string | null;
-  source: "free-download" | "manual" | "newsletter" | "popup"; gift_product_id: string | null; download_token_hash: string | null; download_count: number;
+  source: "free-download" | "manual" | "newsletter" | "popup" | "bag"; gift_product_id: string | null; download_token_hash: string | null; download_count: number;
   token_expires_at: string | null; unsubscribe_token: string; unsubscribed_at: string | null; last_sent_at: string | null;
   /** A pending newsletter confirmation (hash only); cleared once confirmed. */
   confirm_token_hash?: string | null; confirm_expires_at?: string | null;
@@ -109,10 +109,12 @@ function escape(value: string) {
 }
 
 /** Always on the platform address, so the link keeps working if a shop later drops its domain. `shop` is who the email is from. */
-export const unsubscribeUrl = (token: string, shop?: string | null) => {
+export const unsubscribeUrl = (token: string, shop?: string | null, sendId?: string) => {
   const url = new URL("/unsubscribe", getEnv().APP_URL);
   url.searchParams.set("token", token);
   if (shop) url.searchParams.set("shop", shop);
+  // Which email they left from, for that series' results.
+  if (sendId) url.searchParams.set("e", sendId);
   return url.toString();
 };
 
@@ -229,7 +231,7 @@ export async function findByUnsubscribeToken(token: unknown): Promise<Subscriber
 }
 
 /** Stops marketing emails from every shop in the workspace. Idempotent; an unknown token is quietly ignored. */
-export async function unsubscribe(token: unknown) {
+export async function unsubscribe(token: unknown, sendId?: unknown) {
   const subscriber = await findByUnsubscribeToken(token);
   if (!subscriber) return false;
   if (!subscriber.marketing_consent && subscriber.unsubscribed_at) return true;
@@ -239,6 +241,13 @@ export async function unsubscribe(token: unknown) {
   if (others.error) throw new Error("Could not unsubscribe");
   const { error } = await getSupabase().from("subscribers").update({ marketing_consent: false, unsubscribed_at: now, updated_at: now }).eq("id", subscriber.id);
   if (error) throw new Error("Could not unsubscribe");
+  // Already certain by now: nothing leaves without checking consent as it goes. These keep the pages and results right.
+  const db = getSupabase();
+  await Promise.all([
+    db.from("email_enrolments").update({ status: "stopped", stop_reason: "unsubscribed", claimed_until: null }).eq("subscriber_id", subscriber.id).eq("status", "active"),
+    typeof sendId === "string" && /^[0-9a-f-]{36}$/.test(sendId)
+      ? db.from("email_sends").update({ unsubscribed_at: now }).eq("id", sendId).eq("subscriber_id", subscriber.id).is("unsubscribed_at", null) : null,
+  ]);
   return true;
 }
 
@@ -299,7 +308,7 @@ async function sendConfirmEmail(subscriber: Subscriber, token: string, storefron
  * The newsletter form. Answers the same way whether the address is new, pending or already subscribed,
  * so it can't be used to find out who is on a list, and resends wait out the cooldown.
  */
-export async function subscribeNewsletter(body: Record<string, unknown>, storeId = STORE_ID, source: "newsletter" | "popup" = "newsletter") {
+export async function subscribeNewsletter(body: Record<string, unknown>, storeId = STORE_ID, source: "newsletter" | "popup" | "bag" = "newsletter") {
   if (typeof body.website === "string" && body.website.trim()) return { ok: true };
   if (!validEmail(body.email)) throw new HttpError(400, "Enter a valid email address.");
   const email = body.email.trim().toLowerCase();
@@ -409,6 +418,9 @@ export async function confirmNewsletter(token: unknown): Promise<string | null> 
 async function startSeries(subscriber: Pick<Subscriber, "id" | "store_id">, storefrontId: string | null) {
   const { enrolSignup } = await import("./email-automations");
   await enrolSignup(subscriber.store_id, storefrontId, subscriber.id);
+  // They may have agreed from a bag they then left (lib/bag-follow-up.ts).
+  const { startWaitingBags } = await import("./bag-follow-up");
+  await startWaitingBags(subscriber.store_id, storefrontId, subscriber.id);
 }
 
 /**

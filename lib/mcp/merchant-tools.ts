@@ -293,6 +293,24 @@ export function registerMerchantTools(tool: MerchantTool, storeId: string) {
     };
   });
 
+  tool("read", "get_email_series", {
+    title: "Report email series", description: "Each store's automatic email series (welcome, unfinished checkout, after purchase, win back): whether it is on, how many emails it has, what stops it going out, and its results: sent, clicked, orders and revenue within 7 days of a click, and unsubscribes. Amounts are in the currency's smallest unit. Totals only, nothing about individual subscribers. The merchant writes the emails and switches series on or off in the dashboard.", annotations: read,
+    input: { storefront_id: z.union([z.uuid(), z.literal("outside")]).optional().describe("One storefront, or 'outside' for products outside any storefront.") },
+  }, async ({ storefront_id }) => {
+    const { appInstalled } = await import("../workspace-apps");
+    if (!(await appInstalled(storeId, "email_automations"))) return { error: "The Email automations app isn't installed. The merchant can add it at /admin/apps." };
+    const { followUps, seriesSummaries } = await import("../email-automations");
+    const { OWN_SHOP, SERIES } = await import("../email-automations-shared");
+    const wanted = storefront_id === "outside" ? OWN_SHOP : storefront_id, all = await followUps(storeId);
+    const shops = Object.entries(all).filter(([id]) => !wanted || id === wanted);
+    if (!shops.length) return { error: "That store isn't in this workspace." };
+    const found = await seriesSummaries(storeId, shops.map(([id]) => (id === OWN_SHOP ? null : id)));
+    return { stores: shops.map(([id, shop]) => ({
+      storefrontId: id === OWN_SHOP ? "outside" : id, name: shop.name, canSend: shop.canSend, adminPath: `/admin/automations?shop=${id}`,
+      series: found.get(id === OWN_SHOP ? null : id)!.map((s) => ({ name: SERIES[s.series].name, reaches: SERIES[s.series].who, on: s.enabled, written: s.saved, emails: s.delays.length, problem: s.problem, peoplePartwayThrough: s.active, ...(s.series === "win_back" ? { quietDays: s.quietDays } : {}), results: s.results })),
+    })) };
+  });
+
   tool("read", "get_sales_tax_status", {
     title: "Check sales tax setup", description: "Check Stripe Tax readiness and registrations without exposing the business address or changing tax settings.", annotations: lookup, input: {},
   }, async () => {

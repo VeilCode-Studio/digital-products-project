@@ -53,6 +53,9 @@ beforeEach(() => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
+/** People get one marketing email a day from a shop, so a second campaign waits until tomorrow. */
+const nextDay = () => state.email_sends.forEach((e) => { e.created_at = new Date(Date.parse(String(e.created_at)) - 25 * 3_600_000).toISOString(); });
+
 describe("choosing an audience", () => {
   it("treats every list without a buyers filter as everyone, and refuses an empty or unknown choice", () => {
     expect(parseAudience(null)).toBeNull();
@@ -92,6 +95,7 @@ describe("email lists", () => {
     expect(batch.map((m) => m.to).sort()).toEqual(["alice@example.com", "carol@example.com"]);
     expect(state.email_campaigns[0]).toMatchObject({ recipients: 2, sent_count: 2 });
 
+    nextDay();
     const buyers = await (await campaigns({ action: "save", subject: "Thanks", body: "Restock.", audience: { lists: ["physical"], buyersOnly: true } })).json();
     await campaigns({ action: "send", id: buyers.campaign.id });
     expect((sendBatch.mock.calls[1][0] as { to: string }[]).map((m) => m.to)).toEqual(["carol@example.com"]);
@@ -143,6 +147,7 @@ describe("email lists", () => {
     state.subscriber_storefronts.push({ subscriber_id: dave.id, storefront_id: second.id, store_id: STORE_ID, confirmed_at: null });
     const lists = ["digital", "physical", "other"];
     const send = async (audience: unknown) => {
+      nextDay();
       const { campaign } = await (await campaigns({ action: "save", subject: "News", body: "Hello.", audience })).json();
       await campaigns({ action: "send", id: campaign.id });
       return (sendBatch.mock.calls.at(-1)![0] as { to: string; from: string }[]).filter((m) => ["bob@example.com", "dave@example.com"].includes(m.to)).map((m) => [m.to, m.from.split(" <")[0]]);

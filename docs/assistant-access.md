@@ -29,7 +29,7 @@ Storefront tools: `get_storefront`, `generate_storefront_look`, `preview_storefr
 
 ## Tools
 
-Read: `get_store_overview`, `list_orders`, `get_order`, `list_products`, `get_store`, `get_digital_product`, `list_research_ideas`, `get_research_idea`.
+Read: `get_store_overview`, `get_email_series`, `list_orders`, `get_order`, `list_products`, `get_store`, `get_digital_product`, `list_research_ideas`, `get_research_idea`.
 Research: `search_meta_ads`, `search_cj_products`, `get_cj_product_costs`, `save_research_idea`, `update_research_idea`.
 Build: `create_store`, `save_store_draft`, `create_digital_product_draft`, `update_digital_product_draft`, `import_file`, `start_file_upload`, `upload_file_part`.
 

@@ -373,18 +373,13 @@ export function SkSubscribers() {
   </Busy>;
 }
 
-/** The welcome series editor: the sequence, the email being written and its preview. */
+/** Email automations: a shop's four series, one under the other. */
 export function SkAutomations() {
   return <Busy label="Loading email automations" className="sk-bleed">
     <div className="sk-bleed-pad">
-      <Bone w={150} h={12} />
-      <div className="sk-between sk-gap-lg"><div className="sk-row"><h1 className="sk-h1">Welcome series</h1><Bone w={160} h={38} r={10} /></div><div className="sk-row"><Bone w={110} h={40} r={10} /><Bone w={120} h={40} r={10} /></div></div>
+      <div className="sk-row"><h1 className="sk-h1">Email automations</h1><Bone w={200} h={38} r={10} /></div>
       <Bone w={340} h={12} className="sk-gap-lg" />
-      <div className="sk-thirds is-panes">
-        <div className="sk-box"><h2>Sequence</h2>{times(4).map((index) => <Bone key={index} h={70} r={11} className="sk-gap-lg" />)}</div>
-        <div className="sk-box"><Bone w={200} h={18} /><Fields labels={["Subject", "Preview text", "Message"]} wide={["Subject", "Preview text", "Message"]} /><Bone h={120} r={11} className="sk-gap-lg" /></div>
-        <div className="sk-box"><h2>Live preview</h2><Bone h={380} r={12} className="sk-gap-lg" /></div>
-      </div>
+      {times(4).map((index) => <Bone key={index} h={112} r={12} className="sk-gap-lg" />)}
     </div>
   </Busy>;
 }

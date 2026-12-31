@@ -664,6 +664,14 @@ export type Database = {
       record_affiliate_click: { Args: { p_affiliate_id: string }; Returns: undefined };
       save_email_automation: { Args: { p_store_id: string; p_automation_id: string; p_stop_on_purchase: boolean; p_steps: unknown }; Returns: undefined };
       claim_email_enrolments: { Args: { p_limit: number; p_per_store: number; p_lease_seconds: number }; Returns: import("./email-automations-shared").EmailEnrolment[] };
+      claim_marketing_email: {
+        Args: { p_id: string; p_store_id: string; p_storefront_id: string | null; p_subscriber_id: string; p_sender_id: string | null; p_automation_id: string | null; p_step_id: string | null; p_enrolment_id: string | null; p_campaign_id: string | null; p_file_product_id: string | null; p_file_token_hash: string | null; p_file_expires_at: string | null };
+        Returns: { result: "ok" | "duplicate" | "unsubscribed" | "off" | "today"; again_at: string | null }[];
+      };
+      email_agreed_since: { Args: { p_subscriber_id: string; p_storefront_id: string | null }; Returns: string | null };
+      win_back_people: { Args: { p_store_id: string; p_storefront_id: string | null; p_automation_id: string; p_days: number }; Returns: { subscriber_id: string; occurrence: string }[] };
+      start_email_series: { Args: { p_limit: number }; Returns: number };
+      email_series_results: { Args: { p_store_id: string }; Returns: { automation_id: string; step_id: string; sent: number; clicked: number; unsubscribed: number; orders: number; revenue: Record<string, number> }[] };
       consume_email_file: { Args: { p_token_hash: string; p_max: number }; Returns: { store_id: string; product_id: string }[] };
       hit_rate_limit: { Args: { p_key: string; p_limit: number; p_window_seconds: number }; Returns: boolean };
       workspace_billing_usage: {Args:{p_store_id:string};Returns:{products:number;researchIdeas:number;storedBytes:number}};
