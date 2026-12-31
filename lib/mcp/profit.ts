@@ -1,6 +1,6 @@
 import "server-only";
 import { HttpError } from "../http";
-import { profitCheck, submittedPrices } from "../profit-check";
+import { profitCheck, submittedCosts, submittedPrices } from "../profit-check";
 import { profitWarnings, type ProfitCheck } from "../profit-shared";
 import { appInstalled } from "../workspace-apps";
 import { getCatalogProduct } from "../catalog";
@@ -54,14 +54,14 @@ export async function pageGoalProfit(storeId: string, document: Record<string, u
   return goalProfit(storeId, async () => {
     const product = await getCatalogProduct(productId, storeId);
     // A storefront's product follows the storefront's amount, not its own page.
-    return !product || product.storefront_id ? null : profitCheck({ kind: "free-shipping", threshold, productId, prices: submittedPrices(document.variants) }, storeId);
+    return !product || product.storefront_id ? null : profitCheck({ kind: "free-shipping", threshold, productId, prices: submittedPrices(document.variants), costs: submittedCosts(document.variants) }, storeId);
   });
 }
 
 /** Tells an assistant how to go ahead once the merchant has heard the warning. */
 export async function assistantConfirm<T>(run: () => Promise<T>): Promise<T> {
   try { return await run(); } catch (error) {
-    if (error instanceof HttpError && error.details?.error_code === "PROFIT_CHECK") throw new HttpError(409, `${error.message} Tell the merchant, and call this again with profit_warning_accepted true only if they choose to go ahead.`, { error_code: "PROFIT_CHECK" });
+    if (error instanceof HttpError && error.details?.error_code === "PROFIT_CHECK") throw new HttpError(409, `${error.message} Tell the merchant${error.details.uncosted ? " and ask what each one costs them, then save it as unit_cost and supplier_shipping on its variants with save_store_draft" : ""}. Call this again with profit_warning_accepted true only if they choose to go ahead anyway.`, { error_code: "PROFIT_CHECK" });
     throw error;
   }
 }

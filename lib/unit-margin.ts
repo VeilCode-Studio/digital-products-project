@@ -35,6 +35,16 @@ export function unitMargin(price: number, unitCost: number | null | undefined, s
   return { profit, margin: profit / price };
 }
 
+/** "You keep about $12.30 on one", for wherever a cost is typed. Null until there is a price and a cost. */
+export function keepLine(price: number | null, unitCost: number | null, supplierShipping: number | null, terms: DeliveryTerms, money: (cents: number) => string): { text: string; tone: "ok" | "loss" } | null {
+  if (price === null || unitCost === null || !Number.isFinite(price) || !Number.isFinite(unitCost) || (supplierShipping !== null && !Number.isFinite(supplierShipping))) return null;
+  const { profit, margin } = unitMargin(price, unitCost, supplierShipping, deliveryCharged(terms, supplierShipping));
+  if (profit === null || margin === null) return null;
+  const rest = supplierShipping === null ? terms.paidBy === "buyer" ? "Delivery isn't counted: your customer pays it." : "Delivery isn't counted yet, and it comes out of this. Add the supplier shipping." : "After card fees, before ads and discounts.";
+  return profit > 0 ? { text: `You keep about ${money(profit)} on one (${Math.round(margin * 100)}%). ${rest}`, tone: "ok" }
+    : { text: `${profit === 0 ? "You'd make nothing on one." : `You'd lose about ${money(-profit)} on each one.`} ${rest}`, tone: "loss" };
+}
+
 /** The margin under the store's delivery settings, beside the one it would be if the other side paid. */
 export function marginBothWays(price: number, unitCost: number | null | undefined, supplierShipping: number | null | undefined, terms: DeliveryTerms) {
   const now = unitMargin(price, unitCost, supplierShipping, deliveryCharged(terms, supplierShipping));

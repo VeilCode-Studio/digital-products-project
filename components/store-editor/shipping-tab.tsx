@@ -14,7 +14,7 @@ import type { UsRule } from "@/lib/shipping-countries";
 import { Inherited } from "./inherited";
 import { RuleChoice, ruleOf } from "./policy-fields";
 import { ProfitPanel } from "@/components/profit-check";
-import { blankRate, variantInputs, type Draft, type ProfileDraft, type RateDraft } from "./draft";
+import { blankRate, variantInputs, withGivenCosts, type Draft, type ProfileDraft, type RateDraft } from "./draft";
 
 type Props = {
   draft: Draft;
@@ -145,7 +145,8 @@ function FreeShippingGoal({ draft, update, locked, productId }: { draft: Draft; 
             return { ...current, page };
           });
         }} />
-      {productId && draft.page.freeShipping && !invalid && <ProfitPanel kind="free-shipping" question={{ kind: "free-shipping", threshold: draft.page.freeShipping.threshold, productId, variants: variantInputs(draft).flatMap(({ id, price_amount }) => Number.isInteger(price_amount) ? [{ id, price_amount }] : []) }} />}
+      {productId && draft.page.freeShipping && !invalid && <ProfitPanel kind="free-shipping" question={{ kind: "free-shipping", threshold: draft.page.freeShipping.threshold, productId, variants: variantInputs(draft).flatMap(({ id, price_amount, unit_cost, unit_cost_seen, supplier_shipping, supplier_shipping_seen }) => Number.isInteger(price_amount) ? [{ id, price_amount, unit_cost, unit_cost_seen, supplier_shipping, supplier_shipping_seen }] : []) }}
+        keep={(costs) => update((current) => withGivenCosts(current, costs))} />}
     </>}
   </div>;
 }

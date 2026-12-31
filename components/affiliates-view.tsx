@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { formatMoney } from "@/lib/store-config";
 import type { AffiliateRow } from "@/lib/affiliates";
-import { profitAsk, ProfitPanel, useProfitConfirm, type ProfitAsk } from "@/components/profit-check";
+import { profitAsk, ProfitPanel, useProfitConfirm, type ProfitAnswer, type ProfitAsk } from "@/components/profit-check";
 
 // Mirrors lib/short-link-rules.ts normalizeSlug, so the preview matches what gets saved.
 const clean = (value: string) =>
@@ -61,10 +61,13 @@ export function AffiliatesView({ affiliates, choices, links }: {
   const confirm = useProfitConfirm("commission");
   /** Sends it, and when the server holds it back over the profit left, asks before sending it again. */
   const send = async (body: Record<string, unknown>, title: string, go: string) => {
-    try { await call(body); return true; } catch (failure) {
-      if (!(failure instanceof HeldBack)) throw failure;
-      if (!(await confirm.ask(failure.ask, title, go))) return false;
-      await call({ ...body, acknowledged: true }); return true;
+    // Once costs were given, it's checked again with them.
+    for (let answer: ProfitAnswer = "recheck"; ;) {
+      try { await call(answer === "go" ? { ...body, acknowledged: true } : body); return true; } catch (failure) {
+        if (!(failure instanceof HeldBack)) throw failure;
+        answer = await confirm.ask(failure.ask, title, go);
+        if (!answer) return false;
+      }
     }
   };
   const create = async () => {

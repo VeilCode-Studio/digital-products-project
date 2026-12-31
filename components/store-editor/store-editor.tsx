@@ -50,6 +50,11 @@ import { MediaProvider } from "./media";
 import { MediaGallery } from "./media-gallery";
 import { EditorApps, EditorProducts, PageBuilder } from "./page-builder";
 import type { AppKey } from "@/lib/apps";
+import { effectiveRuleOf } from "@/lib/store-details";
+import { parseMoney } from "@/lib/store-input";
+import type { DeliveryTerms } from "@/lib/unit-margin";
+import { isCjLink } from "./cj-panel";
+import { supplierCall } from "./cj-shipping";
 import { ProductTab } from "./product-tab";
 import { BrandTab } from "./brand-tab";
 import { ShippingTab } from "./shipping-tab";
@@ -61,7 +66,13 @@ import {
   saveProblems,
   saveRequest,
   toDraft,
-  settleStock,
+  settleSaved,
+  costInput,
+  restoredDraft,
+  typedCost,
+  withGivenCosts,
+  withSavedCosts,
+  type SavedCost,
   type Draft,
   type Problem,
   type TabId,
@@ -172,9 +183,11 @@ function ConfirmDialog({
 }
 
 /** The suggestion as unsaved edits: stock is compared with what this page loaded, and shipping rates stay as they are. */
-function settleSuggested(draft: Draft, baseline: Draft): Draft {
-  const seen = new Map(baseline.variants.map((variant) => [variant.id, variant.stockSeen]));
-  return { ...draft, status: baseline.status, profiles: baseline.profiles, variants: draft.variants.map((variant) => ({ ...variant, stockSeen: seen.get(variant.id) ?? null })) };
+function settleSuggested(draft: Draft, baseline: Draft, suggested: StoreEditorData["variants"]): Draft {
+  // A suggestion that says nothing about a cost leaves the one that's saved.
+  const says = new Map(suggested.map((variant) => [variant.id, variant]));
+  const seen = new Map(baseline.variants.map((variant) => [variant.id, variant]));
+  return { ...draft, status: baseline.status, profiles: baseline.profiles, variants: draft.variants.map((variant) => { const was = seen.get(variant.id); const said = says.get(variant.id); return { ...variant, stockSeen: was?.stockSeen ?? null, costSeen: was?.costSeen ?? null, shippingSeen: was?.shippingSeen ?? null, costSource: was?.costSource ?? null, ...(was && said?.unit_cost === undefined ? { cost: was.cost } : {}), ...(was && said?.supplier_shipping === undefined ? { shipping: was.shipping } : {}) }; }) };
 }
 
 async function postSave(body: Record<string, unknown>) {
@@ -271,6 +284,14 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
     (path: string) => usage.includes(JSON.stringify(path)),
     [usage],
   );
+  // Who pays US delivery on one, for the profit shown beside each cost.
+  const termsFor = useCallback((price: number): DeliveryTerms => {
+    const own = !data.product.storefrontId || !!draft.own?.includes("shipping");
+    const rule = effectiveRuleOf(own ? draft.usShipping : data.storeDetails?.shipping, data.accountRule ?? "supplier");
+    const goal = data.product.storefrontId ? data.freeShippingFrom ?? null : apps?.includes("free_shipping") ? draft.page.freeShipping?.threshold ?? null : null;
+    const rates = draft.profiles.find((profile) => profile.id === draft.shippingProfileId)?.rates.filter((rate) => rate.market === "US" && rate.active).map((rate) => parseMoney(rate.amount)).filter(Number.isFinite) ?? [];
+    return { paidBy: rule === "free" || (goal !== null && price >= goal) ? "store" : rule === "rates" ? "own-rate" : "buyer", ownRate: rates.length ? Math.min(...rates) : null };
+  }, [data, apps, draft.own, draft.usShipping, draft.page.freeShipping, draft.profiles, draft.shippingProfileId]);
   const published = saved.status === "published";
   // Published isn't always on sale: a storefront product also needs its storefront, and shows as Hidden without it.
   const hidden = published && shop !== "live" && shop !== "draft";
@@ -402,6 +423,30 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
   }, []);
 
   const { ask: askProfit, dialog: profitDialog } = useProfitConfirm("free-shipping");
+  const [choosingCj, setChoosingCj] = useState(false);
+  /** Fills in what the supplier charges, then says which options still have no cost. The save is already done, so this never fails it. */
+  const fillCosts = useCallback(async (sent: Draft, changed: string[]) => {
+    let costs: SavedCost[] = [], unmatched = 0, start = 0, failed = false;
+    try {
+      for (let round = 0; round < 8; round++) {
+        const answer = await supplierCall<{ unmatched: number; remaining: number; next?: number; costs: SavedCost[] }>({ action: "record-costs", productId, changed, start });
+        costs = answer.costs; unmatched += answer.unmatched;
+        if (!answer.remaining || (answer.next ?? 0) <= start) break;
+        start = answer.next!;
+      }
+    } catch { failed = true; }
+    if (costs.length) { setBaseline((current) => withSavedCosts(current, costs)); setDraft((current) => withSavedCosts(current, costs)); }
+    const known = new Map(costs.map((row) => [row.id, row.unit_cost ?? null]));
+    const missing = sent.variants.filter((variant) => variant.active && isCjLink(variant.supplierUrl) && (known.has(variant.id) ? known.get(variant.id) === null : costInput(variant.cost) === null)).length;
+    if (!missing) return;
+    const what = missing === 1 ? "1 option has no cost yet" : `${missing} options have no cost yet`;
+    if (unmatched) toast.warning(what, {
+      id: "cj-costs", duration: 20_000,
+      description: `Choose which CJ option ${missing === 1 ? "it is" : "each one is"}, and PodStore fills in the price and shows your profit.`,
+      action: { label: "Choose options", onClick: () => { choose("product"); setChoosingCj(true); window.setTimeout(() => document.getElementById("se-cj")?.scrollIntoView({ block: "start" }), 60); } },
+    });
+    else if (failed) toast.warning(what, { id: "cj-costs", duration: 12_000, description: "CJ didn't answer. Save again in a few minutes, or type what you pay under Your cost." });
+  }, [productId, choose]);
   const save = useCallback(
     async (status: Draft["status"] = draft.status) => {
       if (saving) return false;
@@ -409,7 +454,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
         showProblem(problems[0]);
         return false;
       }
-      const sent = { ...draft, status };
+      let sent: Draft = { ...draft, status };
       setSaving(
         status === draft.status
           ? "save"
@@ -419,13 +464,14 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
       );
       setError(null);
       try {
-        const request = saveRequest(sent, productId, revision, changedProfiles, status);
-        let { response, result } = await postSave(request);
-        const ask = profitAsk(response.status, result);
-        if (ask) {
-          const goAhead = await askProfit(ask, "Make this free-shipping amount live?", "Go ahead");
-          if (!goAhead) return false;
-          ({ response, result } = await postSave({ ...request, acknowledged: true }));
+        let { response, result } = await postSave(saveRequest(sent, productId, revision, changedProfiles, status));
+        for (let ask = profitAsk(response.status, result); ask; ask = profitAsk(response.status, result)) {
+          // Costs given here go into the draft, as an option may not be saved yet. Then it's checked again with them.
+          const answer = await askProfit(ask, "Make this free-shipping amount live?", "Go ahead", (typed) => {
+            sent = withGivenCosts(sent, typed); setDraft((current) => withGivenCosts(current, typed));
+          });
+          if (!answer) return false;
+          ({ response, result } = await postSave({ ...saveRequest(sent, productId, revision, changedProfiles, status), ...(answer === "go" ? { acknowledged: true } : {}) }));
         }
         if (!response.ok) {
           setError(
@@ -450,19 +496,22 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
           });
           return false;
         }
-        // Fill in what the supplier charges for new or re-matched options, for the Margins page. Never blocks the save.
-        if (sent.variants.some((variant) => variant.supplierSku.startsWith("printful:") || /cjdropshipping\.com\//i.test(variant.supplierUrl))) {
+        // Fill in what the supplier charges for new or re-matched options. Never blocks the save, or replaces a cost just typed.
+        const suppliers = () => { if (sent.variants.some((variant) => variant.supplierSku.startsWith("printful:") || /cjdropshipping\.com\//i.test(variant.supplierUrl))) {
           const before = new Map(baseline.variants.map((variant) => [variant.id, variant.supplierSku]));
-          const changed = sent.variants.filter((variant) => before.has(variant.id) && before.get(variant.id) !== variant.supplierSku).map((variant) => variant.id);
-          void fetch("/api/admin/suppliers", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "record-costs", productId, changed }) }).catch(() => {});
-        }
+          const changed = sent.variants.filter((variant) => before.has(variant.id) && before.get(variant.id) !== variant.supplierSku && !typedCost(variant)).map((variant) => variant.id);
+          void fillCosts(sent, changed);
+        } };
         if (usingSuggestion && suggested) {
           setUsingSuggestion(false); setSuggested(null);
           void sendDecision(suggested.id, "used").catch(() => {});
         }
-        setBaseline(settleStock(sent));
+        const costsSaved = !result.costsNotSaved;
+        setBaseline(settleSaved(sent, sent, costsSaved));
         writeBackup(productId, null);
-        setDraft((current) => settleStock({ ...current, status }));
+        setDraft((current) => settleSaved({ ...current, status }, sent, costsSaved));
+        if (costsSaved) suppliers();
+        else toast.warning("Your costs weren't saved", { description: "Everything else was. Press Save again to save what you typed under Your cost.", duration: 12_000 });
         setRevision(result.revision);
         setSaved({ slug: result.slug, status });
         if (result.alerted > 0) {
@@ -511,6 +560,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
       shop,
       data.product.storefrontId,
       askProfit,
+      fillCosts,
     ],
   );
 
@@ -656,7 +706,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
               onDone={() => setSuggested(null)}
               onEdit={() => {
                 const { document } = suggested;
-                setDraft(settleSuggested(toDraft({ ...data, product: { ...data.product, ...(document as Partial<StoreEditorData["product"]>), id: productId }, variants: document.variants as StoreEditorData["variants"] }), baseline));
+                setDraft(settleSuggested(toDraft({ ...data, product: { ...data.product, ...(document as Partial<StoreEditorData["product"]>), id: productId }, variants: document.variants as StoreEditorData["variants"] }), baseline, document.variants as StoreEditorData["variants"]));
                 setUsingSuggestion(true);
                 toast("The suggestion is open below", { description: "Nothing is saved yet. Change what you like, then save." });
               }}
@@ -680,7 +730,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
               className="button primary small"
               onClick={() => {
                 // Drafts kept before a new field existed take that field from the saved product.
-                setDraft({ ...baseline, ...restorable.draft });
+                setDraft(restoredDraft(baseline, restorable.draft));
                 setRestorable(null);
                 toast.success("Changes restored", {
                   description: "Review them, then save.",
@@ -771,6 +821,9 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
                 published={published}
                 savedSlug={saved.slug}
                 waiting={waiting}
+                terms={termsFor}
+                choosingCj={choosingCj}
+                onCjChosen={() => setChoosingCj(false)}
               />
             )}
             {tab === "page" && (
@@ -942,9 +995,9 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
                 {problems.length > 0 && (
                   <p className="form-error">
                     {problems.length === 1
-                      ? "One thing"
-                      : `${problems.length} things`}{" "}
-                    need fixing before you can save: {problems[0].text}{" "}
+                      ? "One thing needs"
+                      : `${problems.length} things need`}{" "}
+                    fixing before you can save: {problems[0].text}{" "}
                     <button
                       type="button"
                       className="se-text-button"

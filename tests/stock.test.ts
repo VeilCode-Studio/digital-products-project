@@ -9,7 +9,7 @@ import { startPhysicalCheckout } from "../lib/physical-checkout";
 import { startCartCheckout } from "../lib/cart-checkout";
 import { getStorefront } from "../lib/storefront";
 import { siteProducts } from "../lib/site-products";
-import { settleStock, stockInput, variantInputs, type Draft } from "../components/store-editor/draft";
+import { settleSaved, stockInput, variantInputs, type Draft } from "../components/store-editor/draft";
 import { GET as storeFeed } from "../app/feeds/stores/[file]/route";
 
 const BLACK = "0b5e3c3e-6f4a-4f63-9a3c-1f0d3a1e2b01";
@@ -46,13 +46,13 @@ describe("stock counts", () => {
   });
 
   it("are sent from the editor with the count it loaded, so orders in between aren't overwritten", () => {
-    const variant = { id: BLACK, options: {}, price: "49", compareAt: "", sku: "", image: null, supplierUrl: "", supplierSku: "", active: true, stock: "12", stockSeen: 10 };
+    const variant = { id: BLACK, options: {}, price: "49", compareAt: "", sku: "", image: null, supplierUrl: "", supplierSku: "", active: true, stock: "12", stockSeen: 10, cost: "", costSeen: null, shipping: "", shippingSeen: null };
     const draft = { variants: [variant] } as unknown as Draft;
     expect(variantInputs(draft)[0]).toMatchObject({ stock: 12, stock_seen: 10 });
     expect(stockInput("")).toBeNull();
     expect(stockInput("1,200")).toBe(1200);
     expect(stockInput("two")).toBeNaN();
-    expect(settleStock(draft).variants[0].stockSeen).toBe(12);
+    expect(settleSaved(draft).variants[0].stockSeen).toBe(12);
   });
 });
 

@@ -1271,6 +1271,7 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
     const now = new Date().toISOString();
     // Like the database: stock is written only where the owner changed it (sent differs from seen).
     const before = new Map(state.product_variants.map((variant) => [variant.id, variant.stock ?? null]));
+    const kept = new Map(state.product_variants.map((variant) => [variant.id, variant]));
     state.product_variants = [
       ...state.product_variants.filter(
         (variant) => variant.product_id !== product.id,
@@ -1278,6 +1279,8 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
       ...variants.map(
         ({ stock_seen, ...variant }, position) =>
           ({
+            // Like the database: costs aren't part of this save, so a row keeps its own.
+            ...kept.get(variant.id as string),
             ...variant,
             stock: before.has(variant.id as string) && (variant.stock ?? null) === (stock_seen ?? null) ? before.get(variant.id as string) : (variant.stock ?? null),
             store_id: product.store_id,

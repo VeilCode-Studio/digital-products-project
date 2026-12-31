@@ -118,6 +118,7 @@ function Editor({ initial, shops, apps, fontClass }: Props) {
 
   const target = useMemo(() => JSON.stringify({ storefrontId: draft.storefrontId, kind: draft.kind, value: Number(draft.value), currency: "usd", scope: draft.scope, collectionId: draft.collectionId, productIds: draft.productIds }), [draft.storefrontId, draft.kind, draft.value, draft.scope, draft.collectionId, draft.productIds]);
   const checkable = !over && !(problem && /percentage|amount|collection|product/.test(problem));
+  const [round, setRound] = useState(0);
   const [checked, setChecked] = useState<{ for: string; profit: ProfitCheck | null; error: string } | null>(null);
   useEffect(() => {
     if (!checkable) return;
@@ -127,7 +128,7 @@ function Editor({ initial, shops, apps, fontClass }: Props) {
       catch (failure) { if (!control.signal.aborted) setChecked({ for: target, profit: null, error: (failure as Error).message }); }
     }, 350);
     return () => { clearTimeout(timer); control.abort(); };
-  }, [target, checkable]);
+  }, [target, checkable, round]);
   const profit = checked?.for === target ? checked.profit : null;
   const risky = !!profit && isRisky(profit);
 
@@ -239,7 +240,7 @@ function Editor({ initial, shops, apps, fontClass }: Props) {
           {over ? <p className="sale-quiet">This sale is over.</p> : !checkable ? <p className="sale-quiet">{problem}</p>
             : checked?.for !== target ? <p className="sale-quiet"><LoaderCircle className="spin" size={15} />Working it out…</p>
             : checked.error ? <p className="form-error" role="alert">{checked.error}</p>
-            : <ProfitTable profit={profit!} kind="sale" />}
+            : <ProfitTable profit={profit!} kind="sale" onCosts={() => setRound((n) => n + 1)} />}
         </section>
 
         <fieldset className="workspace-panel sale-panel" disabled={over || !!pending}>

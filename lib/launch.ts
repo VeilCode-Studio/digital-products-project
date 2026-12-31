@@ -4,6 +4,7 @@ import { HttpError } from "./http";
 import { getCatalogProduct } from "./catalog";
 import { getStorefrontRecord } from "./storefronts";
 import { saveStoreSite } from "./store-sites";
+import { uncostedInStorefront } from "./uncosted";
 import { confirmProfit, publishedGoalCheck } from "./profit-check";
 import { installedApps } from "./workspace-apps";
 import { STANDALONE, brandCount } from "./audience-lists";
@@ -175,6 +176,6 @@ export async function launchStatus(storeId: string, productId: unknown): Promise
 export async function publishSavedStorefront(storeId: string, ownerId: string, storefrontId: unknown, acknowledged?: unknown) {
   const row = typeof storefrontId === "string" ? await getStorefrontRecord(storeId, storefrontId) : null;
   if (!row?.site_draft) throw new HttpError(404, "Choose one of your storefronts.");
-  await confirmProfit(acknowledged, () => publishedGoalCheck(storeId, row.id, row.site_draft));
+  await confirmProfit(acknowledged, () => publishedGoalCheck(storeId, row.id, row.site_draft), () => uncostedInStorefront(storeId, row.id, row.site_draft));
   return saveStoreSite(storeId, ownerId, { action: "publish", storefrontId: row.id, revision: row.revision, site: row.site_draft });
 }

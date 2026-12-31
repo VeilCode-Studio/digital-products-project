@@ -17,7 +17,11 @@ export type VariantDraft = {
   image: string | null; supplierUrl: string; supplierSku: string; active: boolean;
   /** Units in stock as typed; empty when not counted. stockSeen is the count loaded from the database. */
   stock: string; stockSeen: number | null;
+  /** What one costs the merchant and what sending it costs them, as typed; empty when not known. The Seen ones are what's saved. */
+  cost: string; costSeen: number | null; shipping: string; shippingSeen: number | null; costSource: VariantInput["cost_source"];
 };
+type CostFields = Pick<VariantDraft, "cost" | "costSeen" | "shipping" | "shippingSeen" | "costSource">;
+const NO_COST: CostFields = { cost: "", costSeen: null, shipping: "", shippingSeen: null, costSource: null };
 export type RateDraft = { id: string; market: "US" | "GB"; name: string; amount: string; minDays: string; maxDays: string; active: boolean };
 export type ProfileDraft = { id: string; name: string; rates: RateDraft[]; usedBy: { id: string; name: string }[] };
 export type PoliciesDraft = {
@@ -84,6 +88,7 @@ export function toDraft(data: StoreEditorData): Draft {
       id: variant.id, options: variant.options, price: moneyInput(variant.price_amount), compareAt: moneyInput(variant.compare_at_amount),
       sku: variant.sku ?? "", image: variant.image_path, supplierUrl: variant.supplier_url ?? "", supplierSku: variant.supplier_sku ?? "", active: variant.active,
       stock: variant.stock === null || variant.stock === undefined ? "" : String(variant.stock), stockSeen: variant.stock ?? null,
+      ...savedCost(variant),
     })),
     shippingProfileId: product.shippingProfileId,
     profiles: data.profiles.map((profile) => ({
@@ -113,13 +118,13 @@ export function regenerateVariants(options: OptionDraft[], variants: VariantDraf
     if (closest && !taken.has(closest.id)) { taken.add(closest.id); return { ...closest, options: combo }; }
     const template = closest ?? variants[0];
     return { ...(template ?? blankVariant()), id: crypto.randomUUID(), options: combo, sku: "", active: true, stockSeen: null,
-      // A CJ SKU names one exact option, so a new choice never borrows another's.
-      ...(/cjdropshipping\.com\//i.test(template?.supplierUrl ?? "") ? { supplierSku: "" } : {}) };
+      // A CJ SKU names one exact option with its own price, so a new choice never borrows another's.
+      ...(/cjdropshipping\.com\//i.test(template?.supplierUrl ?? "") ? { supplierSku: "", ...NO_COST } : template?.supplierSku.startsWith("printful:") ? NO_COST : { costSeen: null, shippingSeen: null, costSource: null }) };
   });
 }
 
 export function blankVariant(): VariantDraft {
-  return { id: crypto.randomUUID(), options: {}, price: "", compareAt: "", sku: "", image: null, supplierUrl: "", supplierSku: "", active: true, stock: "", stockSeen: null };
+  return { id: crypto.randomUUID(), options: {}, price: "", compareAt: "", sku: "", image: null, supplierUrl: "", supplierSku: "", active: true, stock: "", stockSeen: null, ...NO_COST };
 }
 export function blankRate(): RateDraft {
   return { id: crypto.randomUUID(), market: "US", name: "", amount: "0", minDays: "7", maxDays: "12", active: true };
@@ -133,6 +138,7 @@ export function variantInputs(draft: Draft) {
     supplier_url: variant.supplierUrl, supplier_sku: variant.supplierSku,
     price_amount: parseMoney(variant.price), compare_at_amount: variant.compareAt.trim() ? parseMoney(variant.compareAt) : null,
     stock: stockInput(variant.stock), stock_seen: variant.stockSeen,
+    unit_cost: costInput(variant.cost), unit_cost_seen: variant.costSeen, supplier_shipping: costInput(variant.shipping), supplier_shipping_seen: variant.shippingSeen,
   }));
 }
 /** Typed stock: empty is "not counted"; anything else not a whole number is sent as-is for the checks to report. */
@@ -140,9 +146,49 @@ export function stockInput(text: string): number | null {
   const value = text.trim().replace(/,/g, "");
   return value ? (/^\d{1,7}$/.test(value) ? Number(value) : NaN) : null;
 }
-/** After a save, the stock the owner set is what the database holds. */
-export function settleStock(draft: Draft): Draft {
-  return { ...draft, variants: draft.variants.map((variant) => ({ ...variant, stockSeen: stockInput(variant.stock) })) };
+/** A typed cost: empty is "not known", and anything that isn't an amount is sent as-is for the checks to report. */
+export const costInput = (text: string): number | null => text.trim() ? parseMoney(text) : null;
+export function savedCost(row: Pick<VariantInput, "unit_cost" | "supplier_shipping" | "cost_source">): CostFields {
+  const cost = row.unit_cost ?? null, shipping = row.supplier_shipping ?? null;
+  return { cost: moneyInput(cost), costSeen: cost, shipping: moneyInput(shipping), shippingSeen: shipping, costSource: row.cost_source ?? null };
+}
+/** This option is now a different supplier item, so what the last one cost says nothing about it. What's typed next, or the supplier's own price, takes its place. */
+export const rematched = (variant: VariantDraft, supplierSku: string): VariantDraft =>
+  variant.supplierSku.trim().toLowerCase() === supplierSku.trim().toLowerCase() ? { ...variant, supplierSku } : { ...variant, supplierSku, cost: "", shipping: "", costSource: null };
+/** Costs given outside the variant's own boxes: in the profit table, or when asked before publishing. */
+export function withGivenCosts(draft: Draft, costs: { id: string; cost: string; shipping: string }[]): Draft {
+  const given = new Map(costs.map((entry) => [entry.id, entry]));
+  return { ...draft, variants: draft.variants.map((variant) => { const entry = given.get(variant.id); return entry ? { ...variant, ...(entry.cost ? { cost: entry.cost } : {}), ...(entry.shipping ? { shipping: entry.shipping } : {}) } : variant; }) };
+}
+/** The merchant typed this option's cost, so the supplier's own price must not replace it. */
+export const typedCost = (variant: VariantDraft) => { const cost = costInput(variant.cost); return cost !== null && cost !== variant.costSeen; };
+
+/** After a save, the stock and costs that were sent are what the database holds. What was typed meanwhile still waits for the next save. */
+export function settleSaved(draft: Draft, sent: Draft = draft, costsSaved = true): Draft {
+  const saved = new Map(sent.variants.map((variant) => [variant.id, variant]));
+  return { ...draft, variants: draft.variants.map((now) => {
+    const variant = saved.get(now.id);
+    if (!variant) return now;
+    const cost = costInput(variant.cost), shipping = costInput(variant.shipping), typed = cost !== variant.costSeen || shipping !== variant.shippingSeen;
+    return { ...now, stockSeen: stockInput(variant.stock), ...(costsSaved ? { costSeen: cost, shippingSeen: shipping, costSource: !typed ? variant.costSource : cost === null && shipping === null ? null : "manual" as const } : {}) };
+  }) };
+}
+export type SavedCost = Pick<VariantInput, "id" | "unit_cost" | "supplier_shipping" | "cost_source">;
+/** The costs the database holds now. A figure being typed stays as typed. */
+export function withSavedCosts(draft: Draft, costs: SavedCost[]): Draft {
+  const rows = new Map(costs.map((row) => [row.id, row]));
+  return { ...draft, variants: draft.variants.map((variant) => {
+    const row = rows.get(variant.id);
+    if (!row) return variant;
+    const saved = savedCost(row);
+    return { ...variant, ...saved,
+      ...(costInput(variant.cost) === variant.costSeen ? {} : { cost: variant.cost }), ...(costInput(variant.shipping) === variant.shippingSeen ? {} : { shipping: variant.shipping }) };
+  }) };
+}
+/** A draft kept by this browser, whose costs the owner hadn't touched, shows the ones saved since. */
+export function restoredDraft(baseline: Draft, kept: Draft): Draft {
+  const whole = { ...baseline, ...kept, variants: kept.variants.map((variant) => ({ ...NO_COST, ...variant })) };
+  return withSavedCosts(whole, baseline.variants.map((variant) => ({ id: variant.id, unit_cost: variant.costSeen, supplier_shipping: variant.shippingSeen, cost_source: variant.costSource })));
 }
 export function profileInput(profile: ProfileDraft) {
   return {

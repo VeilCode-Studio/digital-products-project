@@ -7,7 +7,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { monaSans } from "@/app/studio-fonts";
 import { formatMoney } from "@/lib/store-config";
-import { MOST_OF_ONE, profitWarnings, type ProfitCheck, type ProfitRow } from "@/lib/profit-shared";
+import { MOST_OF_ONE, profitWarnings, uncostedWarning, type ProfitCheck, type ProfitRow, type UncostedProduct } from "@/lib/profit-shared";
+import { anyTyped, badCosts, CostFields, costEntries, saveCosts, type TypedCost, type TypedCosts } from "@/components/cost-fields";
 import "@/app/admin/profit.css";
 
 // The profit left per sale, wherever a merchant sets something that takes from it: a sale, a code, a creator's
@@ -23,7 +24,15 @@ const COLUMNS: Record<ProfitFor, { middle: string | null; after: string }> = {
   commission: { middle: "Creator earns", after: "Profit after commission" }, "free-shipping": { middle: null, after: "Profit with free delivery" },
 };
 
-export function ProfitTable({ profit, kind }: { profit: ProfitCheck; kind: ProfitFor }) {
+export function ProfitTable({ profit, kind, onCosts, keep, costs }: {
+  profit: ProfitCheck; kind: ProfitFor;
+  /** Lets the merchant type a missing cost right here; called once it's saved, to work the figures out again. */
+  onCosts?: () => void;
+  /** Takes the typed costs instead of saving them, where the caller saves them itself. */
+  keep?: (costs: TypedCost[]) => void;
+  /** The dialog's own cost fields, shown in the same place: its button saves them. */
+  costs?: ReactNode;
+}) {
   const [all, setAll] = useState(false), columns = COLUMNS[kind];
   if (!profit.rows.length) return <p className="pc-quiet">{kind === "free-shipping" ? "No physical products here yet, so there's nothing to deliver." : "No published products here yet, so there's nothing to sell."}</p>;
   const rows = all ? profit.rows : profit.rows.slice(0, 5), warnings = profitWarnings(profit);
@@ -33,7 +42,9 @@ export function ProfitTable({ profit, kind }: { profit: ProfitCheck; kind: Profi
   return <div className="pc-check">
     {warnings.length > 0 && <div className="pc-warn"><AlertTriangle size={16} aria-hidden="true" /><span>
       {warnings.map((text) => <span key={text}>{text}</span>)}
-      {profit.unknown > 0 && <span><Link href="/admin/margins">Add costs in Margins</Link></span>}</span></div>}
+      {profit.unknown > 0 && !((onCosts || costs) && profit.uncosted?.length) && <span><Link href="/admin/margins">Add costs in Margins</Link></span>}</span></div>}
+    {onCosts && !!profit.uncosted?.length && <AddCosts key={profit.uncosted.map((product) => product.productId).join()} products={profit.uncosted} onSaved={onCosts} keep={keep} />}
+    {costs}
     <div className="pc-scroll"><table className={`pc-table${goal ? " is-goal" : ""}`}><thead><tr><th>Product</th><th>{goal ? "Smallest free order" : "Price"}</th>{columns.middle && <th>{columns.middle}</th>}<th>Profit now</th><th>{columns.after}</th></tr></thead>
       <tbody>{rows.map((row) => <tr key={row.productId} className={row.problem ? `is-${row.problem}` : undefined}>
         <td><strong>{row.name}</strong>{(row.option || row.problem) && <small>{[row.option && `Lowest of ${row.options}: ${row.option}`, problemOf(row)].filter(Boolean).join(" · ")}</small>}</td>
@@ -54,6 +65,7 @@ export function ProfitTable({ profit, kind }: { profit: ProfitCheck; kind: Profi
 type Checked = { for: string; profit: ProfitCheck | null; error: string };
 /** The figures for what's typed so far. Null while there's nothing to check, or it can't be checked yet. */
 export function useProfitCheck(question: Record<string, unknown> | null) {
+  const [round, setRound] = useState(0), again = () => setRound((n) => n + 1);
   const target = question ? JSON.stringify(question) : "", [checked, setChecked] = useState<Checked | null>(null);
   useEffect(() => {
     if (!target) return;
@@ -67,41 +79,83 @@ export function useProfitCheck(question: Record<string, unknown> | null) {
       } catch (failure) { if (!control.signal.aborted) setChecked({ for: target, profit: null, error: failure instanceof TypeError ? "You seem to be offline, so the profit left can't be worked out." : (failure as Error).message }); }
     }, 400);
     return () => { clearTimeout(timer); control.abort(); };
-  }, [target]);
-  return target && checked?.for === target ? checked : null;
+  }, [target, round]);
+  return { checked: target && checked?.for === target ? checked : null, again };
+}
+
+/** The missing costs, typed under the table that needs them. */
+function AddCosts({ products, onSaved, keep }: { products: UncostedProduct[]; onSaved: () => void; keep?: (costs: TypedCost[]) => void }) {
+  const [typed, setTyped] = useState<TypedCosts>({}), [pending, setPending] = useState(false), [error, setError] = useState("");
+  const save = async () => {
+    setPending(true); setError("");
+    try { const costs = costEntries(products, typed); if (keep) keep(costs); else await saveCosts(costs); setTyped({}); onSaved(); }
+    catch (failure) { setError((failure as Error).message); }
+    setPending(false);
+  };
+  return <div className="pc-costs">
+    <div className="pc-costs-head"><b>Add what you pay</b><span>Only you see this.</span></div>
+    <CostFields products={products} typed={typed} onChange={setTyped} />
+    {error && <p className="form-error" role="alert">{error}</p>}
+    <button type="button" className="button secondary small" disabled={pending || !anyTyped(typed) || badCosts(typed)} onClick={() => void save()}>{pending ? "Saving…" : keep ? "Use these costs" : "Save costs"}</button>
+  </div>;
 }
 
 /** "Profit left per sale", kept up to date under the field that changes it. */
-export function ProfitPanel({ question, kind, waiting }: { question: Record<string, unknown> | null; kind: ProfitFor; waiting?: string }) {
-  const checked = useProfitCheck(question);
+export function ProfitPanel({ question, kind, waiting, keep }: { question: Record<string, unknown> | null; kind: ProfitFor; waiting?: string; keep?: (costs: TypedCost[]) => void }) {
+  const { checked, again } = useProfitCheck(question);
   return <div className="pc-panel" role="group" aria-label="Profit left per sale">
     <div className="pc-head"><h3>Profit left per sale</h3><span>After the product, delivery and card fees</span></div>
     {!question ? <p className="pc-quiet">{waiting ?? "Fill in the details above to see it."}</p>
       : !checked ? <p className="pc-quiet" role="status"><LoaderCircle className="spin" size={15} aria-hidden="true" />Working it out…</p>
-      : checked.profit ? <ProfitTable profit={checked.profit} kind={kind} /> : <p className="pc-quiet" role="alert">{checked.error}</p>}
+      : checked.profit ? <ProfitTable profit={checked.profit} kind={kind} onCosts={again} keep={keep} /> : <p className="pc-quiet" role="alert">{checked.error}</p>}
   </div>;
 }
 
-export type ProfitAsk = { message: string; profit: ProfitCheck | null };
+export type ProfitAsk = { message: string; profit: ProfitCheck | null; uncosted?: UncostedProduct[] };
 /** The server's "look at this first" answer, or null for any other. */
-export function profitAsk(status: number, data: { error?: string; error_code?: string; profit?: ProfitCheck | null }): ProfitAsk | null {
-  return status === 409 && data.error_code === "PROFIT_CHECK" ? { message: data.error ?? "", profit: data.profit ?? null } : null;
+export function profitAsk(status: number, data: { error?: string; error_code?: string; profit?: ProfitCheck | null; uncosted?: UncostedProduct[] }): ProfitAsk | null {
+  return status === 409 && data.error_code === "PROFIT_CHECK" ? { message: data.error ?? "", profit: data.profit ?? null, ...(data.uncosted?.length ? { uncosted: data.uncosted } : {}) } : null;
 }
 
-/** Shows the figures before something that could lose money goes ahead. `ask` resolves to whether the merchant said yes. */
+/** What the merchant chose: go ahead as it is, or check again now that costs were given. False: go back. */
+export type ProfitAnswer = false | "go" | "recheck";
+type Asking = ProfitAsk & { title: string; go: string; keep?: (costs: TypedCost[]) => void };
+
+/** Shows the figures, and asks for costs that aren't known, before something that could lose money goes ahead. */
 export function useProfitConfirm(kind: ProfitFor) {
-  const [asking, setAsking] = useState<(ProfitAsk & { title: string; go: string }) | null>(null);
-  const answer = useRef<((yes: boolean) => void) | null>(null);
-  const settle = (yes: boolean) => { answer.current?.(yes); answer.current = null; setAsking(null); };
-  const ask = useCallback((found: ProfitAsk, title: string, go: string) => new Promise<boolean>((resolve) => { answer.current?.(false); answer.current = resolve; setAsking({ ...found, title, go }); }), []);
-  const dialog: ReactNode = <AlertDialog open={!!asking} onOpenChange={(open) => { if (!open) settle(false); }}>
+  const [asking, setAsking] = useState<Asking | null>(null), [typed, setTyped] = useState<TypedCosts>({}), [saving, setSaving] = useState(false), [error, setError] = useState("");
+  const answer = useRef<((choice: ProfitAnswer) => void) | null>(null);
+  const settle = (choice: ProfitAnswer) => { answer.current?.(choice); answer.current = null; setAsking(null); };
+  /** `keep` takes the typed costs instead of saving them, where the caller saves them itself. */
+  const ask = useCallback((found: ProfitAsk, title: string, go: string, keep?: (costs: TypedCost[]) => void) => new Promise<ProfitAnswer>((resolve) => {
+    answer.current?.(false); answer.current = resolve; setTyped({}); setError(""); setSaving(false); setAsking({ ...found, title, go, keep });
+  }), []);
+  const products = asking?.uncosted ?? asking?.profit?.uncosted ?? [], given = anyTyped(typed);
+  // Nothing here is a loss: products are only missing what they cost.
+  const only = !!asking && !asking.profit && products.length > 0;
+  const goOn = async () => {
+    if (!given || !asking) return settle("go");
+    const costs = costEntries(products, typed);
+    if (asking.keep) { asking.keep(costs); return settle("recheck"); }
+    setSaving(true); setError("");
+    try { await saveCosts(costs); settle("recheck"); } catch (failure) { setError((failure as Error).message); }
+    setSaving(false);
+  };
+  // Before the figures, so on a phone they aren't out of sight below a long table.
+  const fields = products.length > 0 && <div className="pc-costs">{!only && <div className="pc-costs-head"><b>Add what you pay</b><span>Only you see this.</span></div>}
+    <CostFields products={products} typed={typed} onChange={setTyped} /></div>;
+  const dialog: ReactNode = <AlertDialog open={!!asking} onOpenChange={(open) => { if (!open && !saving) settle(false); }}>
     <AlertDialogContent className={`${monaSans.variable} confirm-dialog pc-dialog`}>
-      <AlertDialogHeader><AlertDialogTitle>{asking?.title}</AlertDialogTitle>
-        <AlertDialogDescription>{asking?.profit ? "Some products could lose money, or have a cost PodStore doesn't know. It's your call." : asking?.message}</AlertDialogDescription></AlertDialogHeader>
-      {asking?.profit && <ProfitTable profit={asking.profit} kind={kind} />}
+      <AlertDialogHeader><AlertDialogTitle>{only ? products.length === 1 ? `What does ${products[0].name} cost you?` : "What do these cost you?" : asking?.title}</AlertDialogTitle>
+        <AlertDialogDescription>{only ? `${uncostedWarning(products)} Add ${products.length === 1 ? "it" : "them"} now, or publish anyway and add ${products.length === 1 ? "it" : "them"} later.`
+          : asking?.profit ? "Some products could lose money, or have a cost PodStore doesn't know. It's your call." : asking?.message}</AlertDialogDescription></AlertDialogHeader>
+      {(asking?.profit || fields) && <div className="pc-dialog-body">
+        {asking?.profit ? <ProfitTable profit={asking.profit} kind={kind} costs={fields} /> : fields}
+      </div>}
+      {error && <p className="form-error" role="alert">{error}</p>}
       <AlertDialogFooter>
-        <AlertDialogCancel className="button secondary">Go back</AlertDialogCancel>
-        <AlertDialogAction className="button primary" onClick={() => settle(true)}>{asking?.go}</AlertDialogAction>
+        <AlertDialogCancel className="button secondary" disabled={saving}>Go back</AlertDialogCancel>
+        <AlertDialogAction type="button" className="button primary" disabled={saving || badCosts(typed)} onClick={(event) => { event.preventDefault(); void goOn(); }}>{saving ? "Saving…" : given ? "Save costs and continue" : only ? "Publish anyway" : asking?.go}</AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>;

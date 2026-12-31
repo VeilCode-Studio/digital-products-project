@@ -1,6 +1,6 @@
 // Turns chosen CJ options into the editor's options and variants. Pure, and nothing is saved until the
 // owner saves: existing variants keep their id, price, photo and stock when their choices match.
-import { optionsFromVariants, relinkPage, blankVariant, type Draft, type VariantDraft } from "./draft";
+import { optionsFromVariants, relinkPage, blankVariant, rematched, type Draft, type VariantDraft } from "./draft";
 import { findCjVariant, sameChoices, type CjProductDetails, type CjVariant } from "@/lib/cj-options";
 import { MAX_VARIANTS } from "@/lib/store-input";
 
@@ -57,9 +57,9 @@ export function applyCjOptions(draft: Draft, picked: CjVariant[], all: CjVariant
   const variants = picked.map((cj): VariantDraft => {
     const own = pairs.get(cj.vid);
     return {
-      ...(own ?? { ...blankVariant(), price: template.price, compareAt: template.compareAt, image: template.image }),
+      ...rematched(own ?? { ...blankVariant(), price: template.price, compareAt: template.compareAt, image: template.image }, cj.sku ?? cj.vid),
       options: Object.fromEntries(Object.entries(cj.options).map(([name, value]) => [rename(name), value])),
-      supplierUrl: url, supplierSku: cj.sku ?? cj.vid,
+      supplierUrl: url,
       ...(cj.image && photos[cj.image] ? { image: photos[cj.image] } : {}),
     };
   });

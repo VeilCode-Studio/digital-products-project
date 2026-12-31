@@ -57,6 +57,8 @@ import {
 } from "./store-media";
 import { storefrontMediaBase } from "./storefront";
 import { pixelsWithServerEvents } from "./tiktok";
+import { saveTypedCosts, withoutCosts } from "./variant-costs";
+import { freeShippingGoals } from "./delivery-terms";
 import { metaPixelsWithServerEvents } from "./meta";
 import { paymentContext } from "./payment-connections";
 import type {
@@ -110,6 +112,8 @@ export type StoreEditorData = {
   /** A storefront product's orders use the workspace's support email when its own brand has none. */
   sharedSupportEmail: string | null;
   variants: VariantInput[];
+  /** The storefront's live free-shipping amount, in cents: from there the store pays US delivery. */
+  freeShippingFrom?: number | null;
   /** Shoppers waiting on each sold-out option (Back-in-stock alerts app), by variant id. */
   waiting: Record<string, number>;
   profiles: StoreEditorProfile[];
@@ -321,7 +325,13 @@ export async function loadStoreEditor(
       active: variant.active,
       supplier_url: variant.supplier_url,
       supplier_sku: variant.supplier_sku,
+      unit_cost: variant.unit_cost ?? null,
+      unit_cost_seen: variant.unit_cost ?? null,
+      supplier_shipping: variant.supplier_shipping ?? null,
+      supplier_shipping_seen: variant.supplier_shipping ?? null,
+      cost_source: variant.cost_source ?? null,
     })),
+    freeShippingFrom: product.storefront_id ? (await freeShippingGoals(storeId, [product])).get(product.id) ?? null : null,
     profiles: ((profiles.data ?? []) as ShippingProfile[]).map((profile) => ({
       id: profile.id,
       name: profile.name,
@@ -566,6 +576,13 @@ export async function duplicateStore(
     active: variant.active,
     supplier_url: variant.supplier_url,
     supplier_sku: variant.supplier_sku,
+    // The copy is bought from the same place, so it costs the same.
+    unit_cost: variant.unit_cost ?? null,
+    supplier_shipping: variant.supplier_shipping ?? null,
+    cost_source: variant.cost_source ?? null,
+    cost_updated_at: variant.cost_updated_at ?? null,
+    supplier_checked_at: variant.supplier_checked_at ?? null,
+    supplier_price_seen: variant.supplier_price_seen ?? null,
   }));
   if (copies.length) {
     const { error: copyError } = await db
@@ -774,7 +791,7 @@ export async function saveStore(
       own_details: own,
       us_shipping: usShipping,
     },
-    p_variants: variants,
+    p_variants: variants.map(withoutCosts),
   });
   if (error) {
     if (error.code === "PT409") throw conflict();
@@ -799,8 +816,8 @@ export async function saveStore(
     );
   }
   // Back-in-stock alerts app: shoppers waiting on an option that has stock again hear about it now.
-  const alerted = await sendStockAlerts(product.id, storeId);
-  return { revision: data as number, slug, status, policies, alerted };
+  const [alerted, costsSaved] = await Promise.all([sendStockAlerts(product.id, storeId), saveTypedCosts(storeId, product.id, variants)]);
+  return { revision: data as number, slug, status, policies, alerted, ...(costsSaved ? {} : { costsNotSaved: true }) };
 }
 
 /**

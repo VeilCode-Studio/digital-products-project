@@ -9,7 +9,7 @@ const cj = (label: string, options: Record<string, string>, extra: Partial<CjVar
   ({ vid: `vid-${label}`, sku: `CJ-${label}`, label, options, image: `https://cf.cjdropshipping.com/${label}.jpg`, cost: 597, weight: 320, size: [280, 250, 30], stock: 10, usStock: 0, parcel: "a", ...extra });
 const all = [cj("Khaki-S", { Color: "Khaki", Size: "S" }), cj("Khaki-M", { Color: "Khaki", Size: "M" }), cj("Black-S", { Color: "Black", Size: "S" })];
 const variant = (options: Record<string, string>, extra: Partial<VariantDraft> = {}): VariantDraft =>
-  ({ id: crypto.randomUUID(), options, price: "49", compareAt: "", sku: "MINE", image: "mine.webp", supplierUrl: URL, supplierSku: "", active: true, stock: "7", stockSeen: 7, ...extra });
+  ({ id: crypto.randomUUID(), options, price: "49", compareAt: "", sku: "MINE", image: "mine.webp", supplierUrl: URL, supplierSku: "", active: true, stock: "7", stockSeen: 7, cost: "", costSeen: null, shipping: "", shippingSeen: null, costSource: null, ...extra });
 const draft = (variants: VariantDraft[], options: Draft["options"] = []) => ({ variants, options, page: { version: 1, sections: [] } }) as unknown as Draft;
 
 describe("reading CJ's options", () => {

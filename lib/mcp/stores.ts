@@ -9,6 +9,8 @@ import { requireGoogleCategory, saveGoogleListing } from "../google-listings";
 import { googleListingOf, GoogleListingError, parseGoogleListing } from "../google-product";
 import { importStoreMediaBytes, loadStoreEditor, saveStore } from "../manage-stores";
 import { THEMES } from "../store-themes";
+import { cjPidFromUrl } from "../cj";
+import { describeVariant } from "../store-input";
 import { ICONS } from "../store-page";
 
 // Physical product stores for assistants (scope "build"). An assistant reads a store as one editable
@@ -59,6 +61,16 @@ export async function publishPhysicalProduct(id: string, storeId = STORE_ID) {
   return saveStore({ ...document, profiles: [], status: "published" }, storeId);
 }
 
+/** Options with no known cost, so an assistant asks the merchant instead of leaving their profit unknown. */
+async function costsToAsk(productId: string, storeId: string) {
+  try {
+    const { variants } = await loadStoreEditor(productId, storeId);
+    const missing = variants.filter((variant) => variant.active && (variant.unit_cost ?? null) === null);
+    if (!missing.length) return {};
+    return { missingCosts: { options: missing.slice(0, 20).map((variant) => ({ id: variant.id, option: describeVariant(variant.options) })), count: missing.length, next: missing.some((variant) => cjPidFromUrl(variant.supplier_url)) ? "For a CJ product, match each option to CJ's own with suggest_cj_options and PodStore fills the cost in. For anything else, ask the merchant what one costs them and what sending it costs, then save unit_cost and supplier_shipping." : "Ask the merchant what one costs them and what sending it costs, then save unit_cost and supplier_shipping. Never guess." } };
+  } catch { return {}; }
+}
+
 /** Saves the whole document as a draft; for a live store, keeps it as a suggestion for the merchant to approve. */
 export async function saveStoreDraft(document: Record<string, unknown>, storeId = STORE_ID, connectionId: string | null = null, note = "") {
   // Google's details alone don't need the whole page sent back.
@@ -66,7 +78,7 @@ export async function saveStoreDraft(document: Record<string, unknown>, storeId 
   const product = await draftStore(document.id, storeId);
   if (product.status !== "draft") return { ...(await suggestChange(storeId, connectionId, document, note)), ...(await pageGoalProfit(storeId, { ...document, id: product.id })) };
   const result = await saveStore({ ...document, status: "draft" }, storeId);
-  return { revision: result.revision, slug: result.slug, status: result.status, previewUrl: `${productPath({ ...product, slug: result.slug })}?preview=1`, editorUrl: `/admin/products/${product.id}#product`, ...(await pageGoalProfit(storeId, { ...document, id: product.id })) };
+  return { revision: result.revision, slug: result.slug, status: result.status, ...(await costsToAsk(product.id, storeId)), ...(result.costsNotSaved ? { costsNotSaved: "The draft is saved, but its costs couldn't be. Read it again and save the costs once more." } : {}), previewUrl: `${productPath({ ...product, slug: result.slug })}?preview=1`, editorUrl: `/admin/products/${product.id}#product`, ...(await pageGoalProfit(storeId, { ...document, id: product.id })) };
 }
 
 /** Adds Google details to one product, keeping those already there unless given again. A draft is saved; a live one waits for approval. */
@@ -110,7 +122,8 @@ export const STORE_GUIDE = `How a store document works (save it back whole with 
   related { title, source: "auto"|"picked", productIds: string[] (up to 8 product ids from the same storefront, or from the workspace's other standalone stores, used when source is "picked"), count (2-8, for "auto"), layout: "grid"|"row" } (once per page; "auto" shows products from the same storefront collection first; only published products ever show to shoppers)
   Media = { path, kind: "image"|"video", alt, poster: null } using paths from this store's media (add files with import_file). tone: "plain"|"soft"|"accent".
   icon: ${ICONS.join(", ")}.
-- variants: [{ id (uuid), options: { "Color": "Black" }, sku, price_amount (cents), compare_at_amount (cents or null), image_path, active, supplier_url, supplier_sku }]. New variants need a new uuid.
+- variants: [{ id (uuid), options: { "Color": "Black" }, sku, price_amount (cents), compare_at_amount (cents or null), image_path, active, supplier_url, supplier_sku, unit_cost, supplier_shipping }]. New variants need a new uuid.
+  unit_cost is what one costs the merchant and supplier_shipping what sending one to the US costs them, both in cents and private; null means not known. They decide the profit shown everywhere, so ask the merchant for them when they're null and never guess. CJ's and Printful's own prices are filled in by PodStore: leave those alone. Keep unit_cost_seen and supplier_shipping_seen as you received them.
 - profiles: shipping profiles to save with the store: [{ id (uuid), name, rates: [{ id (uuid), market: "US"|"GB", name, amount (cents), currency: "usd"|"gbp", min_days, max_days, active }] }]. shippingProfileId picks the store's profile: the document holds that one, and otherProfiles lists the workspace's others by id, which shippingProfileId may also name.
 - page.google (what Google and Pinterest are told; shoppers never see it): { category (Google category id), gender: "female"|"male"|"unisex", ageGroup: "newborn"|"infant"|"toddler"|"kids"|"adult", colorOption and sizeOption (which option holds each, when not the one named Color or Size), color and size (only when no option holds it), sizes: { "M Recommended 85kg": "M" } }. To change only these, send save_store_draft { id, google: {…} }, or use suggest_google_details for several products. Never guess who a product is for.
 - policies: { version: 1, sellerName, sellerAddress, processingDays: { min, max }, returnWindowDays, returnShippingPaidBy: "customer"|"store", refundDays, lostParcelDays, responseTime, governingLaw, extra: {}, updatedAt } (or {} until known). In a storefront these come from its store details (storefrontDetails in the response): leave them alone unless this one product really differs, and use save_storefront_details to change them for every product. A value you change here becomes this product's own; send ownDetails (the full list of names it sets itself, [] for none) to make it follow the storefront again.

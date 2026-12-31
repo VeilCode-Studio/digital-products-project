@@ -10,6 +10,7 @@ import { importCjPhotos } from "./cj-media";
 import { loadStoreEditor, saveStore } from "./manage-stores";
 import { combinationKey, describeVariant, MAX_VARIANTS, type VariantInput } from "./store-input";
 import { marginBothWays } from "./unit-margin";
+import { formatMoney } from "./store-config";
 import { AGE_LABELS, GENDER_LABELS, googleListingOf, type GoogleListing } from "./google-product";
 import { googleCategoryPath } from "./google-taxonomy";
 import type { ProductChangeSuggestion } from "./database.types";
@@ -44,7 +45,8 @@ export async function suggestChange(storeId: string, connectionId: string | null
   const variants = (Array.isArray(raw.variants) ? raw.variants : []).map((entry) => {
     const variant = record(entry), current = now.get(String(variant.id));
     // Orders keep lowering stock while this waits, so stock the assistant didn't change is never written back.
-    return current ? { ...variant, stock: variant.stock === undefined ? current.stock : variant.stock, stock_seen: current.stock } : variant;
+    // Costs work the same way: suppliers' prices are filled in meanwhile.
+    return current ? { ...variant, stock: variant.stock === undefined ? current.stock : variant.stock, stock_seen: current.stock, unit_cost_seen: current.unit_cost ?? null, supplier_shipping_seen: current.supplier_shipping ?? null } : variant;
   });
   // Shipping profiles are shared between products, so a suggestion about one product never edits them.
   const document = { ...raw, action: undefined, variants, profiles: [], status: "published" };
@@ -83,6 +85,8 @@ function reviewOf(row: ProductChangeSuggestion, data: Awaited<ReturnType<typeof 
       (was.sku || null) !== (variant.sku || null) ? "SKU" : "",
       was.active !== variant.active ? (variant.active ? "back on sale" : "taken off sale") : "",
       (variant.stock ?? null) !== (variant.stock_seen ?? null) ? `stock set to ${variant.stock ?? "not counted"}` : "",
+      typeof variant.unit_cost === "number" && variant.unit_cost !== (variant.unit_cost_seen ?? null) ? `your cost set to ${formatMoney(variant.unit_cost, "usd")}` : "",
+      typeof variant.supplier_shipping === "number" && variant.supplier_shipping !== (variant.supplier_shipping_seen ?? null) ? `supplier shipping set to ${formatMoney(variant.supplier_shipping, "usd")}` : "",
     ].filter(Boolean) : [];
     return { id: variant.id, label: describeVariant(variant.options) || "Your product", isNew: !was, price: variant.price_amount, was: was && was.price_amount !== variant.price_amount ? was.price_amount : null, cost: known?.cost ?? null, keep: kept?.profit ?? null, margin: kept?.margin ?? null, changes };
   });

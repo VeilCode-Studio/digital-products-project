@@ -83,7 +83,7 @@ export function LaunchPanel({ productId, refresh = 0, products, onState, onChang
         .catch(() => { throw new Error("You seem to be offline. Check your connection and try again."); });
       const result = await response.json().catch(() => ({})) as { error?: string; held?: { name: string }[] };
       const ask = profitAsk(response.status, result);
-      if (ask) { setConfirm(false); if (await profitConfirm.ask(ask, "Publish this free-shipping amount?", "Publish anyway")) await publish(true); return; }
+      if (ask) { setConfirm(false); const answer = await profitConfirm.ask(ask, "Publish this free-shipping amount?", "Publish anyway"); if (answer) await publish(answer === "go"); return; }
       if (!response.ok) {
         // What's missing, with the way to fix it.
         const fix = response.status === 402 ? { label: "See plans", href: "/admin/billing" } : /stripe/i.test(result.error ?? "") ? { label: "Open payments", href: "/admin/settings" } : null;

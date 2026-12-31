@@ -54,12 +54,27 @@ export type ProfitRow = {
   covers: { amount: number; everywhere: boolean; code: string | null } | null;
 };
 
+/** An option whose cost, or whose delivery cost where that matters, isn't known. `terms`: who pays delivery on one. */
+export type UncostedOption = { id: string; option: string | null; price: number; cost: number | null; shipping: number | null; terms: DeliveryTerms };
+export type UncostedProduct = { productId: string; name: string; currency: string; options: UncostedOption[] };
+/** Products a merchant is asked about at once. Margins lists every one. */
+export const MOST_UNCOSTED = 25;
+
+/** "PodStore doesn't know what Oak Tray costs you" and what follows from it. Empty when every cost is known. */
+export function uncostedWarning(products: Pick<UncostedProduct, "name">[]) {
+  if (!products.length) return "";
+  const one = products.length === 1;
+  return `PodStore doesn't know what ${someNames(products.map((product) => product.name))} ${one ? "costs" : "cost"} you, so it can't show your profit on ${one ? "it" : "them"} or warn you about a loss.`;
+}
+
 export type ProfitCheck = {
   rows: ProfitRow[]; losses: number; unknown: number; lowest: number | null;
   /** Offers counted that the merchant didn't choose here: "15% to a creator". */
   counted: string[];
   /** What the figures can't include, in plain words. */
   leavesOut: string[];
+  /** What to ask the merchant for, where a cost isn't known. */
+  uncosted?: UncostedProduct[];
 };
 
 export type OptionInput = { option: string | null; price: number; cost: number | null; shipping: number | null };

@@ -12,6 +12,7 @@ import {
 import { HttpError } from "../http";
 import { confirmProfit, pageGoalCheck, publishedGoalCheck } from "../profit-check";
 import { assistantConfirm, siteGoalProfit } from "./profit";
+import { uncostedInStorefront, uncostedProduct } from "../uncosted";
 import { getEnv } from "../env";
 import { getSupabase } from "../supabase";
 import { saveSiteImage } from "../site-media";
@@ -128,7 +129,7 @@ export async function assistantManageSite(
   if (config.name !== confirm_name)
     throw new HttpError(400, "Confirm the exact storefront name.");
   if (action === "publish")
-    await assistantConfirm(() => confirmProfit(profitAccepted, () => publishedGoalCheck(storeId, row?.id, config)));
+    await assistantConfirm(() => confirmProfit(profitAccepted, () => publishedGoalCheck(storeId, row?.id, config), () => uncostedInStorefront(storeId, row?.id, config)));
   return action === "publish"
     ? saveStoreSite(storeId, await ownerId(storeId), {
         action,
@@ -160,7 +161,7 @@ export async function assistantPublishProduct(
   if (p.name !== confirm_name)
     throw new HttpError(400, "Confirm the exact product name.");
   if (p.kind === "digital") return publishDigitalProduct(p, storeId);
-  await assistantConfirm(() => confirmProfit(profitAccepted, () => pageGoalCheck(storeId, { id, page: p.page })));
+  await assistantConfirm(() => confirmProfit(profitAccepted, () => pageGoalCheck(storeId, { id, page: p.page }), () => uncostedProduct(storeId, id)));
   return publishPhysicalProduct(id, storeId);
 }
 export async function assistantSiteImage(storeId: string, bytes: Uint8Array) {

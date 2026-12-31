@@ -1,4 +1,5 @@
 import { requireWorkspace } from "@/lib/workspace";
+import { savedCosts } from "@/lib/variant-costs";
 import { apiError, HttpError, jsonObject, sameOrigin } from "@/lib/http";
 import { enforceScopedRateLimit } from "@/lib/rate-limit";
 import { withCjLookups } from "@/lib/cj-connections";
@@ -18,7 +19,10 @@ export async function POST(req: Request) {
     switch (body.action) {
       case "cj-product": result = { product: await withCjLookups(storeId, () => cjDetailsFromLink(body.url, body.fresh)) }; break;
       case "cj-shipping": result = await withCjLookups(storeId, () => cjQuotes(storeId, body.pid, body.country, body.vids, body.productId)); break;
-      case "record-costs": result = await withCjLookups(storeId, () => recordSupplierCosts(storeId, body.productId, body.mode, body.changed, undefined, body.start)); break;
+      case "record-costs": {
+        const recorded = await withCjLookups(storeId, () => recordSupplierCosts(storeId, body.productId, body.mode, body.changed, undefined, body.start));
+        result = { ...recorded, costs: await savedCosts(storeId, String(body.productId)) }; break;
+      }
       default: throw new HttpError(400, "Unknown action.");
     }
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });

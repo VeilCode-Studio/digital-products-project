@@ -5,12 +5,18 @@ import { describeVariant, MAX_OPTIONS, MAX_STOCK, MAX_VARIANTS, parseMoney, slug
 import { CjPanel, isCjLink } from "./cj-panel";
 import { ImagePathField } from "./media";
 import { Switch, TextField } from "./fields";
-import { blankVariant, regenerateVariants, relinkPage, stockInput, type Draft, type OptionDraft, type VariantDraft } from "./draft";
+import { formatMoney } from "@/lib/store-config";
+import { keepLine, type DeliveryTerms } from "@/lib/unit-margin";
+import { blankVariant, costInput, regenerateVariants, relinkPage, stockInput, type Draft, type OptionDraft, type VariantDraft } from "./draft";
 
 type Props = {
   draft: Draft; update: (update: (draft: Draft) => Draft) => void; published: boolean; savedSlug: string;
   /** Shoppers waiting on each sold-out option (Back-in-stock alerts app), by variant id. */
   waiting?: Record<string, number>;
+  /** Who pays US delivery on an order of one at this price. */
+  terms: (price: number) => DeliveryTerms;
+  /** Opens CJ's option chooser, asked for after a save that couldn't find CJ's cost. */
+  choosingCj?: boolean; onCjChosen?: () => void;
 };
 
 function priceProblem(variant: VariantDraft) {
@@ -24,7 +30,16 @@ function priceProblem(variant: VariantDraft) {
   if (variant.supplierUrl.trim() && !/^https:\/\/\S+$/i.test(variant.supplierUrl.trim())) return "The supplier link must start with https://.";
   const stock = stockInput(variant.stock);
   if (stock !== null && (Number.isNaN(stock) || stock > MAX_STOCK)) return "Stock must be a whole number from 0 to 1,000,000, or left empty.";
+  for (const [text, label] of [[variant.cost, "Your cost"], [variant.shipping, "Supplier shipping"]] as const) if (Number.isNaN(costInput(text))) return `${label} must be an amount like 12 or 12.50, or left empty.`;
   return null;
+}
+
+const FROM = { cj: "From CJ.", printful: "From Printful.", order: "From your last order.", manual: "" };
+/** What the cost box needs to say: where the figure came from, or what fills it in. */
+function costHelp(variant: VariantDraft) {
+  if (variant.cost.trim()) return costInput(variant.cost) === variant.costSeen && variant.costSource ? FROM[variant.costSource] || "What you pay for one." : "What you pay for one.";
+  if (isCjLink(variant.supplierUrl)) return variant.supplierSku.trim() ? "CJ's price fills in when you save." : "Choose the CJ option above and its price fills in when you save.";
+  return "What you pay for one. PodStore can't show your profit without it.";
 }
 
 /** What the stock count does for shoppers, under the field. */
@@ -62,8 +77,13 @@ function OptionRow({ option, index, onRename, onAdd, onRemoveValue, onRemove }: 
   </li>;
 }
 
-export function ProductTab({ draft, update, published, savedSlug, waiting = {} }: Props) {
-  const [bulkPrice, setBulkPrice] = useState("");
+export function ProductTab({ draft, update, published, savedSlug, waiting = {}, terms, choosingCj, onCjChosen }: Props) {
+  const [bulkPrice, setBulkPrice] = useState(""), [bulkCost, setBulkCost] = useState(""), [bulkShipping, setBulkShipping] = useState("");
+  const bulk = [bulkPrice, bulkCost, bulkShipping], bulkReady = bulk.some((text) => text.trim()) && !bulk.some((text) => text.trim() && Number.isNaN(parseMoney(text)));
+  const applyBulk = () => {
+    update((current) => ({ ...current, variants: current.variants.map((variant) => ({ ...variant, ...(bulkPrice.trim() ? { price: bulkPrice.trim() } : {}), ...(bulkCost.trim() ? { cost: bulkCost.trim() } : {}), ...(bulkShipping.trim() ? { shipping: bulkShipping.trim() } : {}) })) }));
+    setBulkPrice(""); setBulkCost(""); setBulkShipping("");
+  };
   const [slugTouched, setSlugTouched] = useState(draft.slug !== slugify(draft.name));
   const setOptions = (change: (options: OptionDraft[]) => OptionDraft[], regenerate = true) => update((current) => {
     const options = change(current.options);
@@ -121,21 +141,22 @@ export function ProductTab({ draft, update, published, savedSlug, waiting = {} }
       {combinations > MAX_VARIANTS && <p className="form-error" role="alert">That makes {combinations} variants. A store can have at most {MAX_VARIANTS}; remove some values.</p>}
     </section>
 
-    {!draft.variants.some((variant) => variant.supplierSku.startsWith("printful:")) && <CjPanel draft={draft} update={update} />}
+    {!draft.variants.some((variant) => variant.supplierSku.startsWith("printful:")) && <CjPanel draft={draft} update={update} choosing={choosingCj} onChosen={onCjChosen} />}
 
     <section className="workspace-panel form-panel">
-      <div className="form-section-heading"><span className="step-number">03</span><div><h2>{draft.options.some((option) => option.values.length) ? `Variants (${draft.variants.length})` : "Price and supplier"}</h2><p>What each version costs, and where you order it from.</p></div></div>
+      <div className="form-section-heading"><span className="step-number">03</span><div><h2>{draft.options.some((option) => option.values.length) ? `Variants (${draft.variants.length})` : "Price and supplier"}</h2><p>What each version sells for, what it costs you, and where you order it from.</p></div></div>
       {draft.variants.length > 1 && <div className="se-bulk">
         <TextField label="Set every price" prefix="$" inputMode="decimal" value={bulkPrice} placeholder="49.99" onChange={setBulkPrice} />
-        <button type="button" className="button secondary small" disabled={Number.isNaN(parseMoney(bulkPrice))}
-          onClick={() => { update((current) => ({ ...current, variants: current.variants.map((variant) => ({ ...variant, price: bulkPrice.trim() })) })); setBulkPrice(""); }}>Apply to all</button>
+        <TextField label="Set every cost" prefix="$" inputMode="decimal" value={bulkCost} placeholder="12.50" onChange={setBulkCost} />
+        <TextField label="Set every shipping" prefix="$" inputMode="decimal" value={bulkShipping} placeholder="4.20" onChange={setBulkShipping} />
+        <button type="button" className="button secondary small" disabled={!bulkReady} onClick={applyBulk}>Apply to all</button>
       </div>}
       {draft.variants.length === 0 ? <div className="se-empty">
         <Tag size={24} aria-hidden /><p>Set a price to start selling. Add options first if the product comes in colours or sizes.</p>
         <button type="button" className="button primary small" onClick={() => update((current) => ({ ...current, variants: [blankVariant()] }))}><Plus size={15} aria-hidden />Set a price</button>
       </div> : <ul className="se-variants">
         {draft.variants.map((variant) => {
-          const problem = priceProblem(variant);
+          const problem = priceProblem(variant), price = parseMoney(variant.price), keep = keepLine(price, costInput(variant.cost), costInput(variant.shipping), terms(price), (cents) => formatMoney(cents, "usd"));
           const label = Object.keys(variant.options).length ? describeVariant(variant.options, order) : null;
           return <li key={variant.id} className={`se-variant${variant.active ? "" : " is-off"}`}>
             <div className="se-variant-head">
@@ -155,6 +176,11 @@ export function ProductTab({ draft, update, published, savedSlug, waiting = {} }
             </div>
             <div className="se-private">
               <span className="se-private-label"><Lock size={12} aria-hidden />Private · never shown to customers</span>
+              <div className="se-grid-2">
+                <TextField label="Your cost" prefix="$" inputMode="decimal" value={variant.cost} placeholder="12.50" invalid={Number.isNaN(costInput(variant.cost))} help={costHelp(variant)} onChange={(cost) => setVariant(variant.id, { cost })} />
+                <TextField label="Supplier shipping" prefix="$" inputMode="decimal" value={variant.shipping} placeholder="4.20" invalid={Number.isNaN(costInput(variant.shipping))} help="What sending one to the US costs you." onChange={(shipping) => setVariant(variant.id, { shipping })} />
+              </div>
+              {keep && <p className={`se-keep is-${keep.tone}`} aria-live="polite">{keep.text}</p>}
               <div className="se-grid-2">
                 <TextField label="Supplier link" type="url" value={variant.supplierUrl} placeholder="https://www.aliexpress.com/item/…" onChange={(supplierUrl) => setVariant(variant.id, { supplierUrl })} />
                 <TextField label="Supplier SKU or option" optional max={120} value={variant.supplierSku} placeholder="Black, US plug" help={isCjLink(variant.supplierUrl) ? "CJ's SKU. Choosing the option under CJ supplier details fills this in." : undefined} onChange={(supplierSku) => setVariant(variant.id, { supplierSku })} />

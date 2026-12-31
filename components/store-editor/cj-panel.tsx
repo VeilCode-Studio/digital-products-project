@@ -13,7 +13,7 @@ import { describeVariant, MAX_VARIANTS, parseMoney } from "@/lib/store-input";
 import { marginBothWays, type PaidBy } from "@/lib/unit-margin";
 import { applyCjOptions, cjChanges } from "./cj-draft";
 import { supplierCall as call, useCjShipping } from "./cj-shipping";
-import type { Draft, VariantDraft } from "./draft";
+import { rematched, type Draft, type VariantDraft } from "./draft";
 import { useMedia } from "./media";
 
 const COUNTRIES = SHIP_COUNTRIES.map((code) => ({ value: code, label: COUNTRY_NAMES[code] }));
@@ -128,7 +128,11 @@ function OptionRow({ variant, label, product, match, shared, country, quote, wai
 }
 
 /** The product's CJ listing: real options, cost, stock and delivery, and which CJ option each of yours is. */
-export function CjPanel({ draft, update }: { draft: Draft; update: (change: (draft: Draft) => Draft) => void }) {
+export function CjPanel({ draft, update, choosing = false, onChosen }: {
+  draft: Draft; update: (change: (draft: Draft) => Draft) => void;
+  /** Opens the option chooser once the product is in, asked for from outside the panel. */
+  choosing?: boolean; onChosen?: () => void;
+}) {
   const { productId } = useMedia();
   const linked = draft.variants.find((v) => isCjLink(v.supplierUrl))?.supplierUrl.trim() ?? null;
   const [typed, setTyped] = useState(""), [pasted, setPasted] = useState<string | null>(null);
@@ -158,7 +162,7 @@ export function CjPanel({ draft, update }: { draft: Draft; update: (change: (dra
   for (const row of rows) if (row.match) uses.set(row.match.vid, (uses.get(row.match.vid) ?? 0) + 1);
   const byName = product ? rows.flatMap(({ variant, match }) => { const same = sameChoices(product.variants, variant.options); return same && same.vid !== match?.vid ? [{ id: variant.id, cj: same }] : []; }) : [];
   const rates = draft.profiles.find((profile) => profile.id === draft.shippingProfileId)?.rates.filter((rate) => rate.market === "US" && rate.active).map((rate) => parseMoney(rate.amount)).filter(Number.isFinite) ?? [];
-  const setSku = (changes: { id: string; cj: CjVariant }[]) => update((current) => ({ ...current, variants: current.variants.map((v) => { const change = changes.find((entry) => entry.id === v.id); return change ? { ...v, supplierSku: change.cj.sku ?? change.cj.vid } : v; }) }));
+  const setSku = (changes: { id: string; cj: CjVariant }[]) => update((current) => ({ ...current, variants: current.variants.map((v) => { const change = changes.find((entry) => entry.id === v.id); return change ? rematched(v, change.cj.sku ?? change.cj.vid) : v; }) }));
   const order = draft.options.map((option) => option.name);
   const refresh = () => { setRefreshing(true); setAttempt((n) => n + 1); };
   const needsChoices = !!product && product.variants.length > 1 && rows.length === 1 && !Object.keys(rows[0].variant.options).length;
@@ -199,7 +203,7 @@ export function CjPanel({ draft, update }: { draft: Draft; update: (change: (dra
       {rows.length > FIRST_ROWS && <button type="button" className="se-text-button cj-more" onClick={() => setAll((open) => !open)}>{all ? "Show fewer" : `Show all ${rows.length} options`}</button>}
       {shipping.problem && <p className="cj-warn" role="alert"><AlertTriangle size={14} aria-hidden /><span>{shipping.problem} <button type="button" className="se-text-button" onClick={shipping.retry}>Reload shipping prices</button></span></p>}
       {rows.length > 0 && shipping.payer && <p className="field-help">Shipping is CJ&apos;s cheapest live price for one item to {inCountry(country)}. {PAYER_NOTE[shipping.payer.paidBy](inCountry(country))} What you keep is after estimated card fees, before ads.</p>}
-      {picking && url && <OptionPicker product={product} draft={draft} url={url} open onClose={() => setPicking(false)} update={update} />}
+      {(picking || (choosing && product.variants.length > 1)) && url && <OptionPicker product={product} draft={draft} url={url} open onClose={() => { setPicking(false); onChosen?.(); }} update={update} />}
     </>}
   </section>;
 }

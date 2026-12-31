@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { formatMoney } from "@/lib/store-config";
 import type { DiscountCodeRow } from "@/lib/discount-codes";
 import type { SaleShop } from "@/lib/sale-shops";
-import { profitAsk, ProfitPanel, useProfitConfirm, type ProfitAsk } from "@/components/profit-check";
+import { profitAsk, ProfitPanel, useProfitConfirm, type ProfitAnswer, type ProfitAsk } from "@/components/profit-check";
 import { whatIsOnSale, type SaleScope } from "@/lib/sales-shared";
 import Link from "next/link";
 
@@ -100,10 +100,13 @@ export function DiscountCodes({ codes, shops, thankYouCodeId, view }: { codes: D
   const confirm = useProfitConfirm("code");
   /** Sends it, and when the server holds it back over the profit left, asks before sending it again. */
   const send = async (body: Record<string, unknown>, title: string, go: string) => {
-    try { await call(body); return true; } catch (failure) {
-      if (!(failure instanceof HeldBack)) throw failure;
-      if (!(await confirm.ask(failure.ask, title, go))) return false;
-      await call({ ...body, acknowledged: true }); return true;
+    // Once costs were given, it's checked again with them.
+    for (let answer: ProfitAnswer = "recheck"; ;) {
+      try { await call(answer === "go" ? { ...body, acknowledged: true } : body); return true; } catch (failure) {
+        if (!(failure instanceof HeldBack)) throw failure;
+        answer = await confirm.ask(failure.ask, title, go);
+        if (!answer) return false;
+      }
     }
   };
 

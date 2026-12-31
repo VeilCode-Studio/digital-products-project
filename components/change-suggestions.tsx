@@ -45,11 +45,11 @@ export function SuggestionCard({ review, onEdit, blocked, onDone }: {
   const decide = async (decision: "approve" | "decline") => {
     setBusy(true);
     try {
-      const ask = await sendDecision(review.id, decision);
-      if (ask) {
+      for (let ask = await sendDecision(review.id, decision); ask;) {
         setAsking(null);
-        if (!(await confirm.ask(ask, `Update ${review.productName}?`, "Approve anyway"))) { setBusy(false); return; }
-        await sendDecision(review.id, decision, true);
+        const answer = await confirm.ask(ask, `Update ${review.productName}?`, "Approve anyway");
+        if (!answer) { setBusy(false); return; }
+        ask = await sendDecision(review.id, decision, answer === "go");
       }
       if (decision === "approve") {
         toast.success(`${review.productName} updated`, { description: review.googleOnly ? "Google gets the details the next time it reads your products." : "Shoppers see the change now." });

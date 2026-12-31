@@ -109,13 +109,13 @@ describe("supplier details for any workspace", () => {
   it("fills in missing costs, leaves typed ones alone, and replaces only when asked or re-matched", async () => {
     const [black, white] = state.product_variants, productId = black.product_id;
     white.unit_cost = 1234; white.cost_source = "manual";
-    expect((await ask({ action: "record-costs", productId })).body).toEqual({ updated: 2, unmatched: 0, remaining: 0 });
+    expect((await ask({ action: "record-costs", productId })).body).toEqual({ updated: 2, unmatched: 0, remaining: 0, costs: expect.any(Array) });
     expect(black).toMatchObject({ unit_cost: 500, supplier_shipping: 800, cost_source: "cj" });
     expect(white).toMatchObject({ unit_cost: 1234, supplier_shipping: 800, cost_source: "manual" });
     expect((await ask({ action: "record-costs", productId, changed: [white.id] })).body.updated).toBe(1);
     expect(white).toMatchObject({ unit_cost: 700, cost_source: "cj" });
     black.supplier_sku = "confirm before launch";
-    expect((await ask({ action: "record-costs", productId, mode: "replace" })).body).toEqual({ updated: 1, unmatched: 1, remaining: 0 });
+    expect((await ask({ action: "record-costs", productId, mode: "replace" })).body).toEqual({ updated: 1, unmatched: 1, remaining: 0, costs: expect.any(Array) });
     // Buyers pay the live price in this workspace, so shipping isn't taken off the margin.
     const row = (await listMarginRows(Date.now(), OTHER)).find((entry) => entry.variantId === white.id)!;
     expect(row.delivery.paidBy).toBe("buyer");
@@ -124,7 +124,7 @@ describe("supplier details for any workspace", () => {
   it("refreshes everything but the owner's own figures", async () => {
     const [black, white] = state.product_variants, productId = black.product_id;
     Object.assign(black, { unit_cost: 450, supplier_shipping: 700, cost_source: "cj" }); Object.assign(white, { unit_cost: 1234, supplier_shipping: 600, cost_source: "order" });
-    expect((await ask({ action: "record-costs", productId, mode: "refresh" })).body).toEqual({ updated: 2, unmatched: 0, remaining: 0, kept: 1 });
+    expect((await ask({ action: "record-costs", productId, mode: "refresh" })).body).toEqual({ updated: 2, unmatched: 0, remaining: 0, kept: 1, costs: expect.any(Array) });
     expect(black).toMatchObject({ unit_cost: 500, supplier_shipping: 800, cost_source: "cj" });
     expect(white).toMatchObject({ unit_cost: 1234, supplier_shipping: 800, cost_source: "order" });
     // Typed shipping stays too, where buyers don't pay the live price.
@@ -136,7 +136,7 @@ describe("supplier details for any workspace", () => {
   it("carries on from where it ran out of time", async () => {
     const [black, white] = state.product_variants, productId = black.product_id;
     expect(await recordSupplierCosts(OTHER, productId, "replace", [], -1)).toEqual({ updated: 0, unmatched: 0, remaining: 2, next: 0 });
-    expect((await ask({ action: "record-costs", productId, mode: "replace", start: 1 })).body).toEqual({ updated: 1, unmatched: 0, remaining: 0 });
+    expect((await ask({ action: "record-costs", productId, mode: "replace", start: 1 })).body).toEqual({ updated: 1, unmatched: 0, remaining: 0, costs: expect.any(Array) });
     expect([black.unit_cost, white.unit_cost].filter((cost) => cost !== null)).toHaveLength(1);
   });
   it("never touches another workspace's product", async () => {

@@ -1,4 +1,5 @@
 import { requireWorkspace } from "@/lib/workspace";
+import { uncostedInStorefront } from "@/lib/uncosted";
 import { apiError, sameOrigin, jsonObject, HttpError } from "@/lib/http";
 import { saveStoreSite, manageStoreSite } from "@/lib/store-sites";
 import { createStorefront, resolveStorefront } from "@/lib/storefronts";
@@ -46,9 +47,10 @@ export async function POST(req: Request) {
       !["save", "publish", "delete", "unpublish"].includes(String(body.action))
     )
       throw new HttpError(400, "Choose save or publish.");
-    // A new free-shipping amount going live is held back once if it could lose money.
+    // Held back once: a new free-shipping amount that could lose money, or products going on sale with a cost not known.
     if (body.action === "publish")
-      await confirmProfit(body.acknowledged, () => publishedGoalCheck(storeId, typeof body.storefrontId === "string" ? body.storefrontId : undefined, body.site));
+      await confirmProfit(body.acknowledged, () => publishedGoalCheck(storeId, typeof body.storefrontId === "string" ? body.storefrontId : undefined, body.site),
+        () => uncostedInStorefront(storeId, typeof body.storefrontId === "string" ? body.storefrontId : undefined, body.site));
     return Response.json(
       await (body.action === "delete" || body.action === "unpublish"
         ? manageStoreSite(storeId, ownerId, body)

@@ -4,7 +4,7 @@ import { HttpError } from "./http";
 import { parseScope } from "./code-targets";
 import { parseOffer, type DiscountCode } from "./discount-codes";
 import { FREE_SHIPPING_MAX, FREE_SHIPPING_MIN } from "./free-shipping";
-import { profitCheck, submittedPrices } from "./profit-check";
+import { profitCheck, submittedCosts, submittedPrices } from "./profit-check";
 import type { Affiliate } from "./database.types";
 
 // The four questions a merchant's screens ask the profit check (lib/profit-check.ts), read strictly from what
@@ -47,7 +47,7 @@ export async function savedCommissionCheck(id: unknown, storeId: string) {
 export async function freeShippingCheck(body: Body, storeId: string) {
   const threshold = body.threshold;
   if (typeof threshold !== "number" || !Number.isInteger(threshold) || threshold < FREE_SHIPPING_MIN || threshold > FREE_SHIPPING_MAX) throw new HttpError(400, "Set free shipping from $1 to $10,000.");
-  if (typeof body.productId === "string") return profitCheck({ kind: "free-shipping", threshold, productId: body.productId, prices: submittedPrices(body.variants) }, storeId);
+  if (typeof body.productId === "string") return profitCheck({ kind: "free-shipping", threshold, productId: body.productId, prices: submittedPrices(body.variants), costs: submittedCosts(body.variants) }, storeId);
   if (!Array.isArray(body.productIds)) throw new HttpError(400, "Choose a storefront or a product.");
   return profitCheck({ kind: "free-shipping", threshold, site: { productIds: body.productIds.filter((id): id is string => typeof id === "string").slice(0, 2_000) } }, storeId);
 }

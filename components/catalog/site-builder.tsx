@@ -305,7 +305,10 @@ export function SiteBuilder({
       });
       const result = await response.json().catch(() => ({}));
       const ask = profitAsk(response.status, result);
-      if (ask) return (await profitConfirm.ask(ask, "Publish this free-shipping amount?", "Publish anyway")) ? await save(publish, true) : false;
+      if (ask) {
+        const answer = await profitConfirm.ask(ask, "Publish this free-shipping amount?", "Publish anyway");
+        return answer ? await save(publish, answer === "go") : false;
+      }
       if (Array.isArray(result.held)) setFixes(result.held);
       if (!response.ok || result.revision == null)
         throw Error(result.error || "Your store could not be saved. Please try again.");

@@ -57,7 +57,22 @@ export type VariantInput = {
   stock: number | null;
   /** The count the editor loaded: the save only writes stock the owner changed, since orders lower it meanwhile. */
   stock_seen: number | null;
+  /** What one unit costs the merchant, and what sending one costs them, in cents. Null: not known. Absent: leave as it is. */
+  unit_cost?: number | null; unit_cost_seen?: number | null;
+  supplier_shipping?: number | null; supplier_shipping_seen?: number | null;
+  /** Where the cost came from. Read only: a save never takes it from here. */
+  cost_source?: "manual" | "order" | "cj" | "printful" | null;
 };
+
+/** The most a unit may cost, in cents. */
+export const MAX_COST = 10_000_000;
+/** A cost, or null when it isn't known. Zero is a real answer: it costs nothing. */
+function parseCost(value: unknown, label: string) {
+  if (value === null) return null;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0 || value > MAX_COST) fail(`${label} must be an amount from $0 to $100,000, or left empty.`);
+  return value;
+}
+const seenCost = (value: unknown) => typeof value === "number" && Number.isInteger(value) ? value : null;
 
 export const MAX_STOCK = 1_000_000;
 
@@ -150,6 +165,8 @@ export function parseVariants(value: unknown, storeId: string, productId: string
       stock: parseStock(raw.stock, label),
       // What the editor loaded; anything unreadable counts as unknown, so the sent stock is written.
       stock_seen: typeof raw.stock_seen === "number" && Number.isInteger(raw.stock_seen) ? raw.stock_seen : null,
+      ...(raw.unit_cost === undefined ? {} : { unit_cost: parseCost(raw.unit_cost, `${label}: your cost`), unit_cost_seen: seenCost(raw.unit_cost_seen) }),
+      ...(raw.supplier_shipping === undefined ? {} : { supplier_shipping: parseCost(raw.supplier_shipping, `${label}: supplier shipping`), supplier_shipping_seen: seenCost(raw.supplier_shipping_seen) }),
     };
   });
 }

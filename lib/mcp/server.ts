@@ -738,7 +738,7 @@ export function buildMcpServer(
       title: "Save a store, or suggest changes to a live one",
       annotations: write,
       description:
-        "Saves a store document (from get_store, edited). Send the whole document with the revision you received. A draft store is saved. A LIVE store is not changed: the edit becomes a suggestion the merchant approves or declines in the admin, replacing any earlier one waiting for that product. With page.freeShipping set on a single-product store, it also returns the profit left at that amount.",
+        "Saves a store document (from get_store, edited). Send the whole document with the revision you received. A draft store is saved. A LIVE store is not changed: the edit becomes a suggestion the merchant approves or declines in the admin, replacing any earlier one waiting for that product. With page.freeShipping set on a single-product store, it also returns the profit left at that amount. missingCosts lists options whose cost isn't known: ask the merchant what they pay, then save it as unit_cost and supplier_shipping.",
       input: {
         document: z
           .record(z.string(), z.unknown())
@@ -1390,7 +1390,7 @@ export function buildMcpServer(
       title: "Publish a ready product",
       annotations: write,
       description:
-        "Publish an owned physical or digital product after the user requests publication. Requires the exact name and revision. Runs the admin file, shipping, policies and merchant Stripe checks; does not charge a customer.",
+        "Publish an owned physical or digital product after the user requests publication. Requires the exact name and revision. Runs the admin file, shipping, policies and merchant Stripe checks; does not charge a customer. Refused with PROFIT_CHECK the first time when it could lose money or its cost isn't known: ask the merchant for the cost, or for their go-ahead.",
       input: { ...confirmed, product_id: z.string(), profit_warning_accepted: profitAccepted },
     },
     ({ product_id, revision, confirm_name, profit_warning_accepted }) =>
@@ -1432,7 +1432,7 @@ export function buildMcpServer(
       title: "Publish storefront design",
       annotations: write,
       description:
-        "Publish the saved storefront draft after the user requests going live. Requires its exact revision/name and a ready merchant Stripe account. Also publishes every draft product in its catalog through the product readiness checks; products that fail them stay hidden and are returned in held with the reason. Refused with PROFIT_CHECK when a new free-shipping amount could lose money, until the merchant accepts that. Changes the public site.",
+        "Publish the saved storefront draft after the user requests going live. Requires its exact revision/name and a ready merchant Stripe account. Also publishes every draft product in its catalog through the product readiness checks; products that fail them stay hidden and are returned in held with the reason. Refused with PROFIT_CHECK when a new free-shipping amount could lose money, or a product going on sale has no known cost, until the merchant gives the cost or accepts that. Changes the public site.",
       input: { ...confirmed, profit_warning_accepted: profitAccepted },
     },
     ({ revision, confirm_name, storefront_id, profit_warning_accepted }) =>
@@ -1502,7 +1502,7 @@ export function buildMcpServer(
     {
       title: "Add a product to a storefront",
       description:
-        "Create a catalog item inside one owned branded storefront, not a standalone store. Automatically adds its id to that storefront draft productIds. Use get_store/save_store_draft to complete physical variants/media/shipping; digital products use update_digital_product_draft/import_file. Storefront products use their parent storefront look.",
+        "Create a catalog item inside one owned branded storefront, not a standalone store. Automatically adds its id to that storefront draft productIds. Use get_store/save_store_draft to complete physical variants/media/shipping, and ask the merchant what one costs them (unit_cost, supplier_shipping); digital products use update_digital_product_draft/import_file. Storefront products use their parent storefront look.",
       annotations: write,
       input: {
         storefront_id: z.string().uuid(),

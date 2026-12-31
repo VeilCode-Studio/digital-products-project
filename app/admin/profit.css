@@ -27,7 +27,30 @@
 .pc-notes p { margin: 0; color: inherit; font-size: inherit; line-height: inherit; }
 .pc-notes b { color: var(--ad-text, #20232b); font-weight: 600; }
 [data-slot="alert-dialog-content"].pc-dialog { max-width: 620px; font-family: var(--font-mona), system-ui, sans-serif; }
-.pc-dialog .pc-check { max-height: min(48vh, 420px); overflow-y: auto; text-align: left; }
+.pc-dialog .pc-dialog-body { display: grid; gap: 16px; min-width: 0; max-height: min(52vh, 460px); padding: 2px; overflow-y: auto; text-align: left; }
+/* Asking for a cost that isn't known (components/cost-fields.tsx). */
+.pc-costs { container: cf / inline-size; display: grid; gap: 12px; min-width: 0; padding: 14px 16px; border: 1px solid var(--ad-edge, #e3e7ee); border-radius: 12px; background: #fafbfd; }
+.pc-costs > .button { justify-self: start; margin: 0; }
+.pc-costs-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; color: var(--ad-text, #20232b); font-size: 13.5px; }
+.pc-costs-head span { color: var(--ad-soft, #667085); font-size: 12.5px; }
+.cf-list { display: grid; gap: 14px; min-width: 0; }
+.cf-list > * + * { padding-top: 14px; border-top: 1px solid var(--ad-edge, #e3e7ee); }
+.cf-product { display: grid; gap: 10px; min-width: 0; }
+.cf-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 6px 16px; min-width: 0; }
+.cf-name { align-self: center; min-width: 0; }
+.cf-name strong, .cf-title { display: block; color: var(--ad-text, #20232b); font-size: 13.5px; font-weight: 600; overflow-wrap: anywhere; }
+.cf-name small { display: block; margin-top: 2px; color: var(--ad-soft, #667085); font-size: 12px; line-height: 1.4; }
+.cf-inputs { display: grid; grid-template-columns: 132px 132px; gap: 10px; }
+.cf-money { min-width: 0; }
+.cf-money label { display: block; margin: 0 0 5px; color: var(--ad-soft, #667085); font-size: 12px; font-weight: 550; }
+.cf-money .input-prefix { height: 40px; }
+.cf-money .input-prefix input:not([type="hidden"]) { width: 100%; min-width: 0; height: 100%; margin: 0; padding-block: 0; }
+.pc-costs .cf-keep { grid-column: 1 / -1; margin: 0; color: #14653a; font-size: 12.5px; line-height: 1.5; }
+.pc-costs .cf-keep.is-loss { color: #b42318; }
+@container cf (max-width: 500px) {
+  .cf-line { grid-template-columns: minmax(0, 1fr); }
+  .cf-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 /* In a narrow panel or on a phone, the product's name takes a line of its own above its figures. */
 @container pc (max-width: 460px) {
   .pc-table thead tr, .pc-table tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 10px; }

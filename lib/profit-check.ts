@@ -13,7 +13,7 @@ import { bundleOffers } from "./bag-codes";
 import { listDiscountCodes } from "./discount-codes";
 import { coveredProducts, type Offer, type Scoped } from "./code-scope";
 import { saleOver, type Sale } from "./sales-shared";
-import { describeCode, isRisky, profitRow, profitWarnings, summarise, type CodeOffer, type OptionInput, type ProfitCheck } from "./profit-shared";
+import { describeCode, isRisky, MOST_UNCOSTED, profitRow, profitWarnings, summarise, uncostedWarning, type CodeOffer, type OptionInput, type ProfitCheck, type UncostedProduct } from "./profit-shared";
 import { formatMoney } from "./store-config";
 import type { CatalogProduct, ProductVariant } from "./catalog.types";
 import type { StoreSite } from "./store-site";
@@ -26,8 +26,9 @@ import type { StoreSite } from "./store-site";
 export type Decision =
   | { kind: "code"; code: Offer & Scoped }
   | { kind: "commission"; percent: number }
-  | { kind: "free-shipping"; threshold: number; storefrontId?: string; site?: Pick<StoreSite, "productIds">; productId?: string; prices?: Map<string, number> };
+  | { kind: "free-shipping"; threshold: number; storefrontId?: string; site?: Pick<StoreSite, "productIds">; productId?: string; prices?: Map<string, number>; costs?: SubmittedCosts };
 
+type SubmittedCosts = Map<string, { cost?: number | null; shipping?: number | null }>;
 type LiveCode = Offer & Scoped & { code: string };
 
 export function heroImage(product: CatalogProduct) {
@@ -86,13 +87,15 @@ export async function profitCheck(decision: Decision, storeId: string): Promise<
     goal ? deliveryTerms(storeId, physical, "US", new Map(physical.map((product) => [product.id, goal.threshold]))) : null,
   ]);
 
+  // Costs typed in the editor count before they're saved.
+  const costOf = (variant: ProductVariant) => { const typed = goal?.costs?.get(variant.id); return { cost: (typed?.cost === undefined ? variant.unit_cost : typed.cost) ?? null, shipping: (typed?.shipping === undefined ? variant.supplier_shipping : typed.shipping) ?? null }; };
   const used = new Set<string>();
   let freeDelivery = false, deliveryFee = false, stock = false;
   const rows = selling.flatMap((product) => {
     const digital = product.kind === "digital";
     const options: OptionInput[] = digital
       ? product.price_amount ? [{ option: null, price: product.price_amount, cost: 0, shipping: 0 }] : []
-      : variants.filter((variant) => variant.product_id === product.id).map((variant) => ({ option: variantLabel(variant.options ?? {}) || null, price: goal?.prices?.get(variant.id) ?? variant.price_amount, cost: variant.unit_cost ?? null, shipping: variant.supplier_shipping ?? null }));
+      : variants.filter((variant) => variant.product_id === product.id).map((variant) => ({ option: variantLabel(variant.options ?? {}) || null, price: goal?.prices?.get(variant.id) ?? variant.price_amount, ...costOf(variant) }));
     const offers: CodeOffer[] = chosen ? [{ ...chosen, code: null, everywhere: chosen.scope === "all" }]
       : codes.filter((code) => covers(code, product)).map((code) => ({ ...code, everywhere: code.scope === "all" }));
     const none = { paidBy: "buyer" as const, ownRate: null }, now = (goods: number) => digital ? none : termsNow(product.id, goods);
@@ -116,22 +119,37 @@ export async function profitCheck(decision: Decision, storeId: string): Promise<
     ...(deliveryFee ? ["Some delivery prices aren't saved yet. Where the buyer pays the supplier's price, the card fee on it is left out."] : []),
     "Each line is an order of one product. Mixed bags, refunds, ads and sales tax aren't included.",
   ];
-  return summarise(rows, counted, leavesOut);
+  const asked = new Map(rows.flatMap((row) => row.problem === "cost" || row.problem === "delivery" ? [[row.productId, row.problem] as const] : []));
+  const uncosted = physical.filter((product) => asked.has(product.id)).slice(0, MOST_UNCOSTED).map((product): UncostedProduct => ({
+    productId: product.id, name: product.name, currency: product.currency,
+    options: variants.filter((variant) => variant.product_id === product.id && (costOf(variant).cost === null || (asked.get(product.id) === "delivery" && costOf(variant).shipping === null))).map((variant) => {
+      const price = goal?.prices?.get(variant.id) ?? variant.price_amount;
+      return { id: variant.id, option: variantLabel(variant.options ?? {}) || null, price, ...costOf(variant), terms: (terms ?? termsNow)(product.id, price) };
+    }),
+  }));
+  return { ...summarise(rows, counted, leavesOut), ...(uncosted.length ? { uncosted } : {}) };
 }
 
 /**
  * Stops a save, a resume or a publish once, so the merchant sees what it could cost before choosing to go ahead.
- * When the check itself can't be done, it says so and still lets them.
+ * When the check itself can't be done, it says so and still lets them. `loadUncosted`: products about to go on
+ * sale whose cost isn't known (lib/uncosted.ts), asked for in the same breath.
  */
-export async function confirmProfit(acknowledged: unknown, load: () => Promise<ProfitCheck | null>) {
+export async function confirmProfit(acknowledged: unknown, load: () => Promise<ProfitCheck | null>, loadUncosted?: () => Promise<UncostedProduct[]>) {
   if (acknowledged === true) return;
-  let profit: ProfitCheck | null;
-  try { profit = await load(); } catch (error) {
+  let profit: ProfitCheck | null, uncosted: UncostedProduct[];
+  try { [profit, uncosted] = await Promise.all([load(), loadUncosted?.() ?? []]); } catch (error) {
     if (error instanceof HttpError && error.status < 500) throw error;
     console.error("Profit check unavailable", error instanceof Error ? error.message.slice(0, 200) : "");
     throw new HttpError(409, "The profit left on your products couldn't be worked out just now. Try again, or go ahead without it.", { error_code: "PROFIT_CHECK", profit: null });
   }
-  if (profit && isRisky(profit)) throw new HttpError(409, profitWarnings(profit).join(" "), { error_code: "PROFIT_CHECK", profit });
+  const risky = !!profit && isRisky(profit);
+  if (!risky && !uncosted.length) return;
+  // The profit table already names the ones it couldn't work out.
+  const told = new Set(risky ? profit!.rows.flatMap((row) => row.problem === "cost" ? [row.productId] : []) : []);
+  const message = [...(risky ? profitWarnings(profit!) : []), uncostedWarning(uncosted.filter((product) => !told.has(product.productId)))].filter(Boolean).join(" ");
+  const all = [...uncosted, ...(risky ? profit!.uncosted ?? [] : []).filter((product) => !uncosted.some((entry) => entry.productId === product.productId))];
+  throw new HttpError(409, message, { error_code: "PROFIT_CHECK", profit: risky ? profit : null, ...(all.length ? { uncosted: all } : {}) });
 }
 
 /** The free-shipping amount a storefront is about to publish, when it's one shoppers don't have yet. */
@@ -152,7 +170,16 @@ export async function pageGoalCheck(storeId: string, body: Record<string, unknow
   if (!product || product.storefront_id) return null;
   const live = product.status === "published" ? (product.page as { freeShipping?: { threshold?: number } } | null)?.freeShipping?.threshold : undefined;
   if (live === threshold || !(await appInstalled(storeId, "free_shipping"))) return null;
-  return profitCheck({ kind: "free-shipping", threshold, productId: product.id, prices: submittedPrices(body.variants) }, storeId);
+  return profitCheck({ kind: "free-shipping", threshold, productId: product.id, prices: submittedPrices(body.variants), costs: submittedCosts(body.variants) }, storeId);
+}
+
+/** Costs changed in the editor but not saved yet. One that matches what was loaded is left to what's saved now. */
+export function submittedCosts(variants: unknown): SubmittedCosts {
+  const changed = (value: unknown, seen: unknown) => (value === null || (typeof value === "number" && Number.isSafeInteger(value) && value >= 0)) && value !== (seen ?? null) ? value : undefined;
+  return new Map((Array.isArray(variants) ? variants : []).flatMap((entry): [string, { cost?: number | null; shipping?: number | null }][] => {
+    const row = (entry ?? {}) as Record<string, unknown>;
+    return typeof row.id === "string" ? [[row.id, { cost: changed(row.unit_cost, row.unit_cost_seen), shipping: changed(row.supplier_shipping, row.supplier_shipping_seen) }]] : [];
+  }));
 }
 
 export function submittedPrices(variants: unknown) {
