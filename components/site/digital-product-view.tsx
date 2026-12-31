@@ -64,6 +64,7 @@ export async function DigitalProductView({
   sharedPreview = false,
   sharedCover,
   privacyHref,
+  linkedReview,
 }: {
   product: CatalogProduct;
   related: RelatedTileData[] | Promise<RelatedTileData[]>;
@@ -72,6 +73,8 @@ export async function DigitalProductView({
   /** The cover address a shared preview signed for this product. */
   sharedCover?: string | null;
   privacyHref?: string;
+  /** The review a link asked for (?review=<id>). */
+  linkedReview?: unknown;
 }) {
   const draft = product.status !== "published";
   const store = await getStore(product.store_id);
@@ -247,7 +250,7 @@ export async function DigitalProductView({
         <>
           <ProductViewed productId={product.id} storeId={product.store_id} storefrontId={product.storefront_id ?? null} />
           {!product.storefront_id && <StoreVisitor storeId={product.store_id} storefrontId={null} name={store.name} privacyHref={legalPath("privacy", product.store_id)} />}
-          <Suspense fallback={null}><DigitalReviews product={product} storeName={store.name} /></Suspense>
+          <Suspense fallback={null}><DigitalReviews product={product} storeName={store.name} linked={linkedReview} /></Suspense>
           {!product.storefront_id && <Suspense fallback={null}><DigitalGift product={product} /></Suspense>}
         </>
       )}
@@ -281,9 +284,9 @@ export async function DigitalProductView({
   );
 }
 
-async function DigitalReviews({ product, storeName }: { product: CatalogProduct; storeName: string }) {
+async function DigitalReviews({ product, storeName, linked }: { product: CatalogProduct; storeName: string; linked: unknown }) {
   const [ratings, canonical] = await Promise.all([
-    approvedReviews(product.id, product.store_id).catch(() => null),
+    approvedReviews(product.id, product.store_id, linked).catch(() => null),
     publicProductUrl(product),
   ]);
   return (

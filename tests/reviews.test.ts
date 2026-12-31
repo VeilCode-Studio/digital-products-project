@@ -63,24 +63,27 @@ describe("review requests", () => {
 describe("leaving and publishing reviews", () => {
   it("takes a verified review, lets the buyer edit it until it's published, then shows it with a rating", async () => {
     const product = seedProduct({ slug: "kit" });
-    seedOrder({ product_id: product.id, email_status: "sent", created_at: ago(6), customer_name: "Samantha Kerr Jones" });
+    seedOrder({ product_id: product.id, email_status: "sent", created_at: ago(6), customer_name: "Samantha Kerr Jones", stripe_session_id: "cs_live_sam" });
     await sendReviewRequests();
     const token = tokenFromEmail();
     expect((await reviewContext(token))?.suggestedName).toBe("Samantha K.");
 
     expect((await reviewRoute(json("/api/reviews", { token, rating: 6, name: "Sam" }))).status).toBe(400);
     expect((await reviewRoute(json("/api/reviews", { token, rating: 5 }))).status).toBe(400);
+    expect((await reviewRoute(json("/api/reviews", { token, rating: 5, name: "Sam K." }))).status).toBe(400);
     expect((await reviewRoute(json("/api/reviews", { token: "x".repeat(43), rating: 5, name: "Sam" }))).status).toBe(404);
-    expect((await reviewRoute(json("/api/reviews", { token, rating: 4, name: "Sam K.", body: "Useful." }))).status).toBe(200);
-    expect((await reviewRoute(json("/api/reviews", { token, rating: 5, name: "Sam K.", title: "Great", body: "Really useful." }))).status).toBe(200);
+    expect((await reviewRoute(json("/api/reviews", { token, rating: 4, name: "Sam K.", body: "Useful.", marketing: false }))).status).toBe(200);
+    expect((await reviewRoute(json("/api/reviews", { token, rating: 5, name: "Sam K.", title: "Great", body: "Really useful.", marketing: true }))).status).toBe(200);
     expect(state.reviews).toHaveLength(1);
     expect(state.reviews[0]).toMatchObject({ rating: 5, status: "pending", title: "Great", product_id: product.id });
     expect((await approvedReviews(product.id)).count).toBe(0);
 
     expect((await adminRoute(json("/api/admin/reviews", { action: "status", id: state.reviews[0].id, status: "approved" }))).status).toBe(401);
     jar.set("veilcode_owner", "owner-token");
-    expect((await adminRoute(json("/api/admin/reviews", { action: "status", id: state.reviews[0].id, status: "approved" }))).status).toBe(200);
-    expect((await reviewRoute(json("/api/reviews", { token, rating: 1, name: "Sam K." }))).status).toBe(409);
+    // Publishing needs the version the owner read: the buyer could have edited it since.
+    expect((await adminRoute(json("/api/admin/reviews", { action: "status", id: state.reviews[0].id, status: "approved", updatedAt: ago(1) }))).status).toBe(409);
+    expect((await adminRoute(json("/api/admin/reviews", { action: "status", id: state.reviews[0].id, status: "approved", updatedAt: state.reviews[0].updated_at }))).status).toBe(200);
+    expect((await reviewRoute(json("/api/reviews", { token, rating: 1, name: "Sam K.", marketing: true }))).status).toBe(409);
 
     const ratings = await approvedReviews(product.id);
     expect(ratings).toMatchObject({ count: 1, average: 5 });
@@ -95,7 +98,7 @@ describe("emails after the sale carry the shop it was bought from", () => {
   it("sends a storefront's download and review emails, and opens its review page, under its own name", async () => {
     const shop = seedStorefront(starterSite("Morrow & Thread", "catalog"));
     const product = seedProduct({ name: "Pattern Book", storefront_id: shop.id, storage_path: "store/book.pdf" });
-    const order = seedOrder({ product_id: product.id, email_status: "pending", created_at: ago(6) });
+    const order = seedOrder({ product_id: product.id, email_status: "pending", created_at: ago(6), stripe_session_id: "cs_live_book" });
     await deliverOrder({ order });
     expect(sent(0).from).toMatch(/^Morrow & Thread </);
     expect(sent(0).html).toContain("Morrow &amp; Thread");

@@ -24,6 +24,8 @@ import { saleState, type Sale } from "./sales-shared";
 import type { Checkout } from "./catalog.types";
 import { inAudience, parseAudience, segmentKey, STANDALONE, type AudienceSummary, type Brand, type Segment } from "./audience-lists";
 import { ORDERS_EMAIL, SUPPORT_EMAIL } from "./platform-email";
+import { emailReviews, type EmailReview } from "./review-marketing";
+import { parseReviewRef, reviewText, VERIFIED } from "./review-refs";
 
 // Email campaigns (/admin/campaigns): the owner writes one email and sends it to every subscriber who
 // agreed to marketing emails and hasn't unsubscribed. Each email carries that person's own unsubscribe
@@ -72,7 +74,13 @@ export function parseCampaign(body: Record<string, unknown>) {
   if (productIds.includes(null)) throw new HttpError(400, "Choose products from your store.");
   let audience;
   try { audience = parseAudience(body.audience); } catch (error) { throw new HttpError(400, (error as Error).message); }
-  return { subject, body: text, button_label: buttonLabel || null, button_url: buttonUrl || null, product_ids: productIds as string[], audience };
+  const review = body.review == null ? null : parseReviewRef(body.review);
+  if (body.review != null && !review) throw new HttpError(400, "Choose the review again.");
+  return {
+    subject, body: text, button_label: buttonLabel || null, button_url: buttonUrl || null, product_ids: productIds as string[], audience,
+    // Left out entirely, the draft keeps the review it has.
+    ...(body.review === undefined ? {} : { review }),
+  };
 }
 
 const money = (amount: number, currency: string) =>
@@ -98,7 +106,7 @@ export async function showcaseProducts(ids: string[], storeId: string): Promise<
  * Tags the links that lead to this store (its products, and a button pointing at the same sites) so sales they
  * bring in are credited to the campaign in Analytics (lib/arrival.ts). Links to other sites are left as written.
  */
-export function tagCampaignLinks<T extends Pick<EmailCampaign, "subject" | "button_url" | "sale_id">>(campaign: T, products: ShowcaseProduct[], ownPages: (string | null)[] = []): { campaign: T; products: ShowcaseProduct[] } {
+export function tagCampaignLinks<T extends Pick<EmailCampaign, "subject" | "button_url" | "sale_id">>(campaign: T, products: ShowcaseProduct[], ownPages: (string | null)[] = [], review: EmailReview | null = null): { campaign: T; products: ShowcaseProduct[]; review: EmailReview | null } {
   const name = campaign.subject.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "campaign";
   const hosts = new Set<string>();
   const tagged = (url: string) => {
@@ -115,6 +123,7 @@ export function tagCampaignLinks<T extends Pick<EmailCampaign, "subject" | "butt
   return {
     campaign: ownButton && campaign.button_url ? { ...campaign, button_url: tagged(campaign.button_url) } : campaign,
     products: products.map((p) => ({ ...p, url: tagged(p.url) })),
+    review: review && { ...review, url: tagged(review.url) },
   };
 }
 
@@ -127,6 +136,30 @@ ${emailButton("Shop now", p.url, { size: "small", margin: "12px 0 0", color })}<
 export const productLine = (p: ShowcaseProduct) =>
   `${p.name}${p.price != null ? ` (${money(p.price, p.currency)})` : ""}${p.tagline ? `\n${p.tagline}` : ""}\nShop now: ${p.url}`;
 
+/** A buyer's review inside an email: their words, stars and name as they gave them, the cut marked, and the full review a click away. */
+export const reviewCard = (review: EmailReview) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;border:1px solid #e5e5e5;border-radius:12px;border-collapse:separate">
+<tr><td style="padding:18px 20px;text-align:left"><p style="margin:0;font-size:18px;line-height:22px;color:#b07900" aria-label="Rated ${review.rating} out of 5">${"★".repeat(review.rating)}${"☆".repeat(5 - review.rating)}</p>${review.title ? `<p style="margin:8px 0 0;font-size:16px;font-weight:700;color:#171717">${escape(review.title)}</p>` : ""}${review.text ? `<p style="margin:8px 0 0;font-size:16px;line-height:24px;color:#171717">${escape(reviewText(review)).replace(/\n/g, "<br>")}</p>` : ""}
+<p style="margin:10px 0 0;font-size:14px;line-height:20px;color:#525252"><strong>${escape(review.name)}</strong> · ${VERIFIED} of ${escape(review.productName)}<br><a style="color:#525252" href="${escape(review.url)}">${review.before || review.after ? "Read the full review" : "See it on the product page"}</a></p></td></tr></table>`;
+export const reviewLine = (review: EmailReview) =>
+  `${review.rating} out of 5 stars${review.title ? `\n${review.title}` : ""}${review.text ? `\n${reviewText(review)}` : ""}\n${review.name}, ${VERIFIED.toLowerCase()} of ${review.productName}\n${review.before || review.after ? "Read the full review" : "See it on the product page"}: ${review.url}`;
+
+/**
+ * The buyer's review a campaign shows. An email can't be taken back, so one that names a review which can't be
+ * used right now isn't sent at all, and a review only goes out under the shop whose product it is about.
+ */
+export async function campaignReview(campaign: Pick<EmailCampaign, "review" | "audience">, storeId: string): Promise<EmailReview | null> {
+  if (!campaign.review) return null;
+  const [review] = await emailReviews(storeId, [campaign.review]);
+  if (!review) throw new HttpError(409, "This email's review can't be used any more. It was hidden, withdrawn, changed or refunded, or the buyer said no to marketing. Choose another review or remove it.");
+  let shops = campaign.audience?.brands ?? [];
+  if (!shops.length) {
+    const [brands, loose] = await Promise.all([workspaceBrands(storeId), getSupabase().from("products").select("id").eq("store_id", storeId).is("storefront_id", null).is("deleted_at", null).limit(1)]);
+    shops = [...brands.map((brand) => brand.id), ...(loose.data?.length ? [STANDALONE] : [])];
+  }
+  if (shops.length !== 1 || shops[0] !== (review.storefrontId ?? STANDALONE)) throw new HttpError(409, "A review can only go out from the store that sells the product. Choose just that store for this email, or remove the review.");
+  return review;
+}
+
 /** The email itself: paragraphs from blank lines, an optional button, and the unsubscribe footer. */
 export function buildCampaignEmail(
   campaign: Pick<EmailCampaign, "subject" | "body" | "button_label" | "button_url">,
@@ -134,18 +167,19 @@ export function buildCampaignEmail(
   unsubscribe: string,
   products: ShowcaseProduct[] = [],
   postalAddress: string | null = null,
+  review: EmailReview | null = null,
 ) {
   const address = postalAddress?.split("\n").join(", ");
   const paragraphs = campaign.body.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
   // Tables, not flexbox: email apps (Outlook especially) only lay out tables reliably.
-  const showcase = products.map((p) => productCard(p)).join("\n");
+  const showcase = [...products.map((p) => productCard(p)), ...(review ? [reviewCard(review)] : [])].join("\n");
   const html = `<div style="font-family:Arial,sans-serif;line-height:1.6;color:#171717;max-width:560px">
 ${paragraphs.map((p) => `<p>${escape(p).replace(/\n/g, "<br>")}</p>`).join("\n")}
 ${showcase}
 ${campaign.button_label && campaign.button_url ? emailButton(campaign.button_label, campaign.button_url) : ""}
 <p style="font-size:12px;color:#737373;margin-top:32px">You're getting this because you asked to hear from ${escape(storeName)} about new products and offers. <a style="color:#737373" href="${escape(unsubscribe)}">Unsubscribe</a>${address ? `<br>${escape(storeName)}, ${escape(address)}` : ""}</p>
 </div>`;
-  const productText = products.map((p) => `\n\n${productLine(p)}`).join("");
+  const productText = products.map((p) => `\n\n${productLine(p)}`).join("") + (review ? `\n\n${reviewLine(review)}` : "");
   const text = `${paragraphs.join("\n\n")}${productText}${campaign.button_label && campaign.button_url ? `\n\n${campaign.button_label}: ${campaign.button_url}` : ""}
 
 You're getting this because you asked to hear from ${storeName} about new products and offers. Unsubscribe: ${unsubscribe}${address ? `\n${storeName}, ${address}` : ""}`;
@@ -379,14 +413,14 @@ export async function sendTestCampaign(id: unknown, to: unknown, storeId: string
   if (!deployment.production && !emailAllowed(to, deployment.emailAllowlist)) throw new HttpError(403, "Test emails outside production only go to addresses on the email allowlist.");
   const store = await getStore(storeId);
   const { id: shop, name } = (await senderFor(campaign, store.name, storeId))();
-  const linked = tagCampaignLinks(campaign, await showcaseProducts(campaign.product_ids ?? [], storeId));
+  const linked = tagCampaignLinks(campaign, await showcaseProducts(campaign.product_ids ?? [], storeId), [], await campaignReview(campaign, storeId));
   const own = await ownSenders(storeId);
   if (own) {
     const from = own(shop);
     if (!from) throw new HttpError(409, NO_SENDER);
-    return deliverTest(from, to.trim(), buildCampaignEmail(linked.campaign, name, unsubscribeUrl("test", shop), linked.products, from.postal_address));
+    return deliverTest(from, to.trim(), buildCampaignEmail(linked.campaign, name, unsubscribeUrl("test", shop), linked.products, from.postal_address, linked.review));
   }
-  const message = buildCampaignEmail(linked.campaign, name, unsubscribeUrl("test", shop), linked.products);
+  const message = buildCampaignEmail(linked.campaign, name, unsubscribeUrl("test", shop), linked.products, null, linked.review);
   const { error } = await resend.emails.send({
     from: `${senderName(name)} <${ORDERS_EMAIL}>`, replyTo: store.support_email || SUPPORT_EMAIL, to: to.trim(),
     ...message, subject: tag(`[Test] ${message.subject}`, deployment),
@@ -415,6 +449,7 @@ export async function sendCampaign(id: unknown, storeId: string) {
   if (campaign.status === "sent") throw new HttpError(409, "This campaign has already gone out.");
   const sale = await findSale(storeId, campaign.sale_id), blocked = saleBlock(sale);
   if (blocked) throw new HttpError(409, blocked);
+  const review = await campaignReview(campaign, storeId);
   const db = getSupabase();
   const [everyone, already] = await Promise.all([
     audience(storeId),
@@ -438,7 +473,7 @@ export async function sendCampaign(id: unknown, storeId: string) {
       : "Nobody can receive this yet. Subscribers appear here once they confirm they want your emails.");
   await db.from("email_campaigns").update({ status: "sending", recipients: eligible.length, ...(sale && !campaign.sale_facts ? { sale_facts: saleSaid(sale) } : {}), updated_at: new Date().toISOString() }).eq("id", campaign.id).eq("store_id", storeId);
   const showcase = await showcaseProducts(campaign.product_ids ?? [], storeId);
-  const linked = tagCampaignLinks(campaign, showcase);
+  const linked = tagCampaignLinks(campaign, showcase, [], review);
   const products = linked.products;
   const app = getEnv().APP_URL;
   let sentNow = 0;
@@ -455,7 +490,7 @@ export async function sendCampaign(id: unknown, storeId: string) {
       const room = allowance.get(from.id) ?? 0;
       if (room <= 0) { held = "This shop has reached its sending limit for today. New domains start small so inboxes learn to trust them. Continue tomorrow."; return true; }
       allowance.set(from.id, room - 1);
-      const { result } = await deliver(from, person, (sendId) => buildCampaignEmail(linked.campaign, name, unsubscribeUrl(person.unsubscribe_token, shop, sendId), products, from.postal_address), { campaign_id: campaign.id });
+      const { result } = await deliver(from, person, (sendId) => buildCampaignEmail(linked.campaign, name, unsubscribeUrl(person.unsubscribe_token, shop, sendId), products, from.postal_address, linked.review), { campaign_id: campaign.id });
       if (result === "today" || result === "unsubscribed") { allowance.set(from.id, room); if (result === "today") today++; else left++; return true; }
       if (result === "later" || result === "stop") {
         allowance.set(from.id, room);
@@ -487,7 +522,7 @@ export async function sendCampaign(id: unknown, storeId: string) {
     const sendIds = group.map((person) => campaignSendId(campaign.id, person.id));
     const { error } = await resend.batch.send(group.map((person) => {
       const { id: shop, name } = sender(person.shops), sendId = campaignSendId(campaign.id, person.id);
-      const message = buildCampaignEmail(linked.campaign, name, unsubscribeUrl(person.unsubscribe_token, shop, sendId), products);
+      const message = buildCampaignEmail(linked.campaign, name, unsubscribeUrl(person.unsubscribe_token, shop, sendId), products, null, linked.review);
       const oneClick = new URL("/api/unsubscribe", app);
       oneClick.searchParams.set("token", person.unsubscribe_token);
       oneClick.searchParams.set("e", sendId);

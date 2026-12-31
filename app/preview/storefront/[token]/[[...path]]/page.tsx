@@ -148,6 +148,7 @@ export default async function SharedStorefrontPreview({
           <SiteContentPage
             site={site}
             page={page}
+            reviews={data.reviews}
             products={products}
             base={base}
             preview
@@ -192,6 +193,7 @@ export default async function SharedStorefrontPreview({
             base={base}
             preview
             mediaUrls={data.imageUrls}
+            reviews={data.reviews}
           />
         )}
       </SiteFrame>

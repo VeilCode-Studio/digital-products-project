@@ -80,6 +80,7 @@ export default async function ProductPage(props: Params) {
   return await DigitalProductView({
     product,
     cancelled: query.checkout === "cancelled",
+    linkedReview: query.review,
     related: liveRelated(product).catch(() => []),
   });
 }

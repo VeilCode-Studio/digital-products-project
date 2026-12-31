@@ -5,9 +5,10 @@ import {
 } from "@/lib/storefront-request";
 import { siteBaseForRequest } from "@/lib/site-domains";
 import { SiteContentPage } from "@/components/catalog/site-pages";
-import { pageText } from "@/lib/page-sections";
+import { pageSections, pageText } from "@/lib/page-sections";
 import { STORE_UUID } from "@/lib/storefront-paths";
 import { publicSiteMediaUrls } from "@/lib/site-media";
+import { siteReviews } from "@/lib/review-marketing";
 import { storefrontMetadata, storefrontUrl } from "@/lib/storefront-seo";
 import { breadcrumbLd } from "@/lib/seo";
 import { JsonLd } from "@/components/site/json-ld";
@@ -46,6 +47,7 @@ export default async function Content({
       page={page}
       base={base}
       products={await requestSiteProducts(storeId, true, base)}
+      reviews={await siteReviews(storeId, site!, pageSections(page) ?? [])}
     />
     </>
   );

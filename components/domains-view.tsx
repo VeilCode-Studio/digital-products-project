@@ -146,7 +146,7 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
   };
 
   const switchingFrom = familyOf(moving).primary?.hostname;
-  const quoted = canPreview(quote), registrable = targets.filter((t) => t.kind !== "site");
+  const quoted = canPreview(quote);
   const intro = purchaseMode === "sandbox" ? "Try the full purchase flow: test payments, simulated registration and refunds. No real money moves and no real domain is registered."
     : purchaseMode === "live" ? "Find an available address, review its price and registrant details, then pay securely through Stripe."
     : paymentTest ? "Search a domain, review its quote, then test successful or declined payments in Stripe Checkout. No real money moves and no real domain is registered."
@@ -222,8 +222,8 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
                 <dl><div><dt>Successful payment</dt><dd><code>4242 4242 4242 4242</code></dd></div><div><dt>Card declined</dt><dd><code>4000 0000 0000 0002</code></dd></div></dl>
                 <p>Do not enter a real card. A declined payment can be retried in the same Checkout session.</p></details>}
             </> }}>
-          {purchaseMode && quoted && quote && review && <DomainRegistrationDialog key={requestId} requestId={requestId} quote={quote} products={registrable}
-            productId={registrable.find((t) => t.id === chosen)?.id ?? registrable[0]?.id ?? ""} sandbox={purchaseMode === "sandbox"} open={review} onOpenChange={setReview} />}
+          {purchaseMode && quoted && quote && review && <DomainRegistrationDialog key={requestId} requestId={requestId} quote={quote} targets={free}
+            target={free.find((t) => t.id === chosen)?.id ?? (free.length === 1 ? free[0].id : "")} sandbox={purchaseMode === "sandbox"} open={review} onOpenChange={setReview} />}
           {!purchaseMode && paymentTest && quoted && quote && <DomainPurchaseDialog quote={quote} open={review} onOpenChange={setReview} pending={!!busy} renew={renew} onRenewChange={setRenew} error={error} paymentTest={paymentTest} onConfirm={() => void testPayment()} />}
           <AlertDialog open={removing && !!active} onOpenChange={(open) => { if (!open && !busy) setRemoving(false); }}>
             <AlertDialogContent className="dm-remove">

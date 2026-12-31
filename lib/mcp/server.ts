@@ -51,6 +51,7 @@ import { searchGoogleCategories } from "../google-taxonomy";
 import { AGE_GROUPS, GENDERS } from "../google-product";
 import { assistantCampaigns, assistantSaveCampaign } from "./campaigns";
 import { assistantPopups, assistantSavePopup } from "./popups";
+import { assistantReviews } from "./reviews";
 import { assistantSales, assistantSaveSale } from "./sales";
 import { SALE_PARTS } from "../sales-shared";
 import { POPUP_DECORATIONS, POPUP_DEVICES, POPUP_FREQUENCIES, POPUP_IMAGE_PLACEMENTS, POPUP_LAYOUTS, POPUP_OFFERS, POPUP_PAGES, POPUP_POSITIONS, POPUP_TEMPLATES, POPUP_THEMES, POPUP_TRIGGERS, POPUP_VISITORS } from "../popups-shared";
@@ -103,6 +104,7 @@ Use these tools to report on the store, research products, and build drafts:
 - Building: create_store (optionally from a research idea), get_store, edit the document, save_store_draft. Add images with import_file (a link, an uploaded file, or pieces via start_file_upload/upload_file_part). Digital products: create_digital_product_draft, update_digital_product_draft, and import_file for the cover and the PDF/ZIP.
 - Google and Pinterest listings: list_google_details shows what each product is missing and what PodStore can already read from it; search_google_categories finds a category; suggest_google_details fills them in for many products. Use only what the product or its supplier states, and ask the merchant who it's for when nothing says so.
 - Sales: list_sales, then save_sale_draft. One sale is one offer, code and end date behind a pop-up, countdown, announcement bar, email and short link in one storefront. Use it whenever a merchant wants a promotion, instead of making those parts one by one. It returns the profit left on each product: report any loss or unknown cost. Drafts only: the merchant starts and stops a sale, and sends its email, in the dashboard.
+- Buyers' reviews: list_reviews shows the ones a store may use in its blocks, pop-ups and emails. Place them by id; never type, reword, translate or invent one.
 - Pop-up campaigns (if the Pop-up campaigns app is installed): list_popups, then save_popup_draft from a template (Black Friday, Christmas, sign-up offer, exit offer, flash sale, new arrivals, free shipping, announcement) with dates, storefronts, a discount code and display rules. Drafts only: the owner goes live from the admin.
 - Email campaigns: list_email_campaigns (with digital/physical list and brand sizes), save_email_campaign_draft (subject, body, lists, brands, optional button, up to 3 published products to showcase). Drafts only: the owner sends from the admin.
 - Email series (if the Email automations app is installed): get_email_series shows each store's welcome, unfinished checkout, after purchase and win back emails, whether they are on, and what they brought in. The merchant writes them and switches them on in the dashboard.
@@ -137,6 +139,9 @@ const failure = (message: string, error?: HttpError): Result => ({
   } } : {}),
   isError: true,
 });
+
+/** A buyer's review by id, shortened by sentence number if at all. start, end and mark are only for sending back what a draft already holds. */
+const REVIEW_INPUT = z.object({ id: z.string(), from_sentence: z.number().int().min(1).optional(), to_sentence: z.number().int().min(1).optional(), start: z.number().int().optional(), end: z.number().int().optional(), mark: z.string().max(20).optional() });
 
 const read = {
   readOnlyHint: true,
@@ -910,6 +915,7 @@ export function buildMcpServer(
         lists: z.array(z.enum(["digital", "physical", "other"])).min(1).optional()
           .describe("Who gets it: digital (digital-product subscribers and buyers), physical (shipped-product subscribers and buyers), other (not linked to a product yet). Someone on both gets it once. Leave out for everyone; match it to the products showcased."),
         buyers_only: z.boolean().optional().describe("Only people who have bought from the store"),
+        review: REVIEW_INPUT.nullable().optional().describe("A buyer's review shown word for word, by id from list_reviews. The email must go to just the one store that sells the product (brands). Leave out to keep the draft's review; null removes it."),
         brands: z.array(z.string()).max(15).optional()
           .describe("Keep to these brands: storefront ids from list_email_campaigns, or \"standalone\" for products outside any storefront. A campaign for one storefront is sent under that storefront's name. Leave out for every brand."),
       },
@@ -965,6 +971,19 @@ export function buildMcpServer(
 
   tool(
     "read",
+    "list_reviews",
+    {
+      title: "List reviews to use in marketing",
+      annotations: read,
+      description:
+        "Buyers' published reviews that may be shown in storefront blocks, pop-ups and emails: verified purchases where the buyer agreed to marketing use. Each has its rating, exact words, the name the buyer chose, its product and its numbered sentences. Use them only by id through the review fields, never as typed text, and never write, reword or translate a review.",
+      input: { storefront_id: z.string().optional().describe("Only reviews of this storefront's products") },
+    },
+    (input) => assistantReviews(storeId, input.storefront_id),
+  );
+
+  tool(
+    "read",
     "list_popups",
     {
       title: "List pop-up campaigns",
@@ -1006,6 +1025,7 @@ export function buildMcpServer(
           successBody: z.string().max(300).optional(),
           countdown: z.boolean().optional(),
           productId: z.string().nullable().optional().describe("A product to feature as a card"),
+          review: REVIEW_INPUT.nullable().optional().describe("A buyer's review as a card (not in the bar layout), by id from list_reviews; it shows only in the storefront that sells the product"),
           decoration: z.enum(POPUP_DECORATIONS).optional(),
         }).optional(),
         rules: z.object({

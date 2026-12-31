@@ -90,7 +90,7 @@ export default async function StorePage(props: Params) {
     );
   }
 
-  return await PhysicalProductView({ store, cancelled: query.checkout === "cancelled", variant: typeof query.variant === "string" ? query.variant : undefined, studio: query.preview === "1" && query.studio === "1", related: wantsRelated(store) ? liveRelatedCatalog(store, query.preview === "1") : null });
+  return await PhysicalProductView({ store, linkedReview: query.review, cancelled: query.checkout === "cancelled", variant: typeof query.variant === "string" ? query.variant : undefined, studio: query.preview === "1" && query.studio === "1", related: wantsRelated(store) ? liveRelatedCatalog(store, query.preview === "1") : null });
 }
 
 /**

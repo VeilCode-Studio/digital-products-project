@@ -641,3 +641,18 @@
 .vc-reviews-by { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13.5px; color: var(--vc-muted); }
 .vc-reviews-by strong { color: var(--vc-ink); }
 .vc-reviews-by span { color: #067647; font-weight: 600; }
+
+/* The buyer's say over their own review (components/site/review-choices.tsx). */
+.vc-review-ask { display: grid; gap: 10px; margin: 0; padding: 20px; border: 1px solid var(--vc-line); border-radius: 18px; }
+.vc-review-ask legend { padding: 0 6px; font-size: 15px; font-weight: 600; }
+.vc-review-ask p { font-size: 14px; line-height: 1.55; color: var(--vc-muted); overflow-wrap: anywhere; }
+.vc-review-ask label { display: flex; gap: 10px; align-items: center; font-size: 15px; cursor: pointer; }
+.vc-review-ask input { width: 18px; height: 18px; margin: 0; }
+.vc-review-mine { display: grid; gap: 10px; margin: 32px 0 0; padding: 24px; border: 1px solid var(--vc-line); border-radius: 20px; background: #fff; color: #0d0f14; }
+.vc-review-mine blockquote { margin: 0; line-height: 1.6; white-space: pre-line; overflow-wrap: anywhere; }
+.vc-review-mine figcaption { font-size: 14px; color: #5b616e; }
+.vc-review-withdraw { margin-top: 36px; font-size: 15px; line-height: 1.6; }
+.vc-review-withdraw > div { display: grid; gap: 14px; justify-items: start; }
+.vc-review-link { padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.vc-reviews-list li:target { border-color: var(--vc-cobalt); }
+.vc-reviews-list li { scroll-margin-top: 110px; }

@@ -697,3 +697,7 @@ body > .environment-banner { position: relative; }
 }
 .st-pin-save:hover { background: #ad081b; }
 .st-pin-save:focus-visible { outline: 2px solid var(--st-text); outline-offset: 2px; }
+.st-review { scroll-margin-top: 110px; }
+/* A buyer's own line breaks stay as they typed them. */
+.st-review > p:not(.st-review-by) { white-space: pre-line; overflow-wrap: anywhere; }
+.st-review:target { border-color: var(--st-accent); }

@@ -1,0 +1,16 @@
+/* Buyers' reviews in storefront blocks and pop-ups (components/placed-review.tsx). Colours come from where they sit. */
+.placed-review-stars { display: inline-flex; gap: 2px; color: #d99a00; }
+.placed-review-title { display: block; margin-bottom: 0.35em; font-weight: 650; }
+.placed-review-text { white-space: pre-line; overflow-wrap: anywhere; }
+.placed-review-by { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; text-transform: none; letter-spacing: normal; }
+.placed-review-by.placed-review-by a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.catalog-quote .placed-review-by { justify-content: center; }
+.catalog-quote .placed-review-title { font-size: 0.8em; }
+.catalog-quote.is-review blockquote { font-size: clamp(20px, 2.2vw, 30px); line-height: 1.4; }
+.popup-review { display: grid; gap: 8px; width: 100%; margin: 0; padding: 14px 16px; border: 1px solid var(--popup-border); border-radius: 12px; text-align: left; font-size: 14.5px; line-height: 1.5; }
+.popup-review blockquote { margin: 0; max-height: 200px; overflow-y: auto; }
+.popup-review figcaption { font-size: 13px; }
+.mk-review { display: grid; gap: 8px; margin: 0 0 16px; padding: 14px 16px; border: 1px solid #e5e5e5; border-radius: 12px; }
+.mk-review blockquote { margin: 0; }
+.mk-preview .mk-review strong { margin-right: 0; }
+.mk-review figcaption { font-size: 13px; color: #5b6272; }

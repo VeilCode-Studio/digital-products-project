@@ -5,6 +5,7 @@
 import { FreeShippingError, parseFreeShipping, type FreeShipping } from "./free-shipping";
 import { parseGoogleVerification, parseSeo, SeoSettingsError, type SeoSettings } from "./seo-settings";
 import { parseCountdownEnd } from "./countdown-time";
+import { claimsVerified } from "./review-refs";
 import { GoogleListingError, parseGoogleListing, type GoogleListing } from "./google-product";
 import { RELATED_MAX, RELATED_MIN, RELATED_SOURCES, type RelatedSource } from "./related-picks";
 
@@ -33,7 +34,9 @@ export type Tone = "plain" | "soft" | "accent";
 export type TileSize = "small" | "wide" | "tall" | "large";
 export type BentoTile = { size: TileSize; media: Media | null; icon: IconName | null; title: string; text: string; tone: Tone };
 /** A review a real customer gave, entered by the owner. Ratings are whole stars from 1 to 5. */
-export type Review = { name: string; location: string; rating: number; title: string; text: string; media: Media | null };
+export type Review = { name: string; location: string; rating: number; title: string; text: string; media: Media | null;
+  /** Set only by the page itself for a review a buyer left (lib/reviews.ts); never read from a saved page. */
+  buyer?: { id: string; verified: boolean } };
 /** Quantity pricing on the hero: buying at least `quantity` takes `percentOff` off every unit. */
 export type QuantityOffer = { quantity: number; percentOff: number; label: string };
 export const MAX_OFFER_QUANTITY = 10;
@@ -94,6 +97,11 @@ function fail(path: string, message: string): never {
 function object(value: unknown, path: string) {
   if (!value || typeof value !== "object" || Array.isArray(value)) fail(path, "must be an object");
   return value as Record<string, unknown>;
+}
+/** A name or place the owner typed can't borrow the mark only real purchases get. */
+function typed(value: string, path: string) {
+  if (claimsVerified(value)) throw new StorePageError(`${path}: "Verified" is added by PodStore to reviews from real purchases. Remove it from what you type.`);
+  return value;
 }
 function text(value: unknown, path: string, max: number, required = false) {
   if (value === undefined || value === null) value = "";
@@ -248,7 +256,7 @@ function parseData(type: SectionType, raw: Record<string, unknown>, path: string
       items: list(raw.items, `${path}.items`, 30, (entry, p) => {
         const item = object(entry, p);
         return {
-          name: text(item.name, `${p}.name`, 60, true), location: text(item.location, `${p}.location`, 60),
+          name: typed(text(item.name, `${p}.name`, 60, true), p), location: typed(text(item.location, `${p}.location`, 60), p),
           rating: whole(item.rating ?? 5, `${p}.rating`, 1, 5), title: text(item.title, `${p}.title`, 90),
           text: text(item.text, `${p}.text`, 800, true), media: item.media ? media(item.media, `${p}.media`, prefix, ["image"]) : null,
         };

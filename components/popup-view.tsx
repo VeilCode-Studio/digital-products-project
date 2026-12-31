@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, Check, Copy, X } from "lucide-react";
 import { Countdown } from "@/components/countdown";
+import { ReviewBy, ReviewWords } from "@/components/placed-review";
 import { themeColors, type PublicPopup } from "@/lib/popups-shared";
 import "./popups.css";
 
@@ -9,7 +10,7 @@ import "./popups.css";
 // The same component draws the dashboard's live preview (preview: inline in its frame, nothing sent).
 
 export type PopupViewProps = {
-  popup: Pick<PublicPopup, "content" | "imageUrl" | "code" | "product" | "buttonHref" | "endsAt">;
+  popup: Pick<PublicPopup, "content" | "imageUrl" | "code" | "product" | "review" | "buttonHref" | "endsAt">;
   preview?: boolean;
   onClose?: () => void;
   onButton?: () => void;
@@ -152,6 +153,10 @@ export function PopupView({ popup, preview = false, onClose, onButton, onSignup 
                 <ArrowRight size={16} />
               </a>
             )}
+            {popup.review && <figure className="popup-review">
+              <ReviewWords review={popup.review} />
+              <figcaption><ReviewBy review={popup.review} href={preview ? undefined : popup.review.href} /></figcaption>
+            </figure>}
             {content.offer === "code" && popup.code && <CodeBox code={popup.code} />}
             {content.offer === "email" ? (
               <form className="popup-form" onSubmit={submit}>

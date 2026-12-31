@@ -14,6 +14,7 @@ import {
 } from "./domain-purchase-journal";
 import { getSupabase } from "./supabase";
 import { assertDomainName } from "./domains";
+import { targetColumns } from "./domain-purchase.types";
 
 export async function startDomainPurchase(
   input: Record<string, unknown>,
@@ -36,7 +37,7 @@ export async function startDomainPurchase(
     typeof input.productId !== "string" ||
     typeof input.requestId !== "string"
   )
-    throw new HttpError(400, "Choose a product and start a new domain review.");
+    throw new HttpError(400, "Choose a store or product and start a new domain review.");
   const existing = await ownedDomainPurchase(input.requestId, context);
   const simulationScenario = context.livemode
     ? null
@@ -140,11 +141,12 @@ export async function startDomainPurchase(
       "This domain extension requires additional registration details that are not supported yet. Choose another extension.",
     );
   if (!service.ready) throw new HttpError(503, service.message);
+  const target = targetColumns(input.productId);
   const { data: connected, error: connectionError } = await getSupabase()
     .from("store_domains")
     .select("id")
     .eq("store_id", context.storeId)
-    .eq("product_id", input.productId)
+    .eq(target.storefront_id ? "storefront_id" : "product_id", target.storefront_id ?? input.productId)
     .eq("role", "primary")
     .maybeSingle();
   if (connectionError)
@@ -152,7 +154,7 @@ export async function startDomainPurchase(
   if (connected)
     throw new HttpError(
       409,
-      "This product already has a domain. Remove its current connection before buying another.",
+      "This store already has a domain. Choose another store, or remove its current connection first.",
     );
   const purchase = await saveReviewedDomainPurchase(
     {

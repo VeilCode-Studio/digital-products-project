@@ -14,6 +14,10 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Real reviews across your store", area: "Grow", added: "2026-12-31", href: "/admin/reviews",
+    summary: "Show a buyer's published review in your homepage quotes, pop-ups and emails, word for word, with their stars and a verified purchase mark. You can keep only some of its sentences: the cut is marked and links to the full review. Only reviews from paid orders whose buyer said yes to marketing can be used; the review form now asks. Hide a review, or let the buyer withdraw it or change their answer, and it disappears everywhere, though emails already sent can't be recalled. Quotes you type yourself still work, without the verified mark." },
+  { name: "Buy a domain for any store", area: "Setup", added: "2026-12-31", href: "/admin/domains",
+    summary: "When you buy a domain you now choose which storefront, single-product store or product page it opens. Nothing is chosen for you when there is more than one, and stores that already have a domain aren't listed." },
   { name: "Email follow-up", area: "Grow", added: "2026-12-31", href: "/admin/automations",
     summary: "Automations is now a list of four series: welcome, unfinished checkout, after purchase and win back. Each has drafts in your shop's look, its own timing, a test send and an on/off switch, and all start switched off. Shoppers can tick a box in the bag to hear from you; buying stops the unfinished-checkout emails, and someone who only wants the bag reminder still gets just that. Nobody gets more than one marketing email a day from a shop, campaigns included. See what each series sent, its clicks, orders, revenue and unsubscribes. Pop-ups, sign-up forms and the free download now say which emails follow, or warn you when none do." },
   { name: "Visits to sales", area: "Grow", added: "2026-12-31", href: "/admin/analytics",

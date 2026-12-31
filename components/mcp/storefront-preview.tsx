@@ -3,6 +3,7 @@ import { useState } from "react";
 import { App } from "@modelcontextprotocol/ext-apps";
 import { SiteFrame, SiteHome, SiteShop } from "../catalog/site-view";
 import { SiteContentPage } from "../catalog/content-page";
+import type { PlacedReviews } from "../../lib/review-refs";
 import { setPreviewImages, default as PreviewImage } from "./preview-image";
 import type { StoreSite, SiteProduct } from "../../lib/store-site";
 import { Button } from "../ui/button";
@@ -13,6 +14,7 @@ type Preview = {
   site: StoreSite;
   products: SiteProduct[];
   imageUrls: Record<string, string>;
+  reviews?: PlacedReviews;
   revision: number;
   version: "draft" | "published";
   storeId: string;
@@ -89,8 +91,10 @@ function View({ data }: { data: Preview }) {
           const a = e.target.closest("a");
           if (a) {
             e.preventDefault();
-            const href = a.getAttribute("href") ?? "/";
-            if (href.startsWith("#") || href.includes("#")) {
+            const link = a.getAttribute("href") ?? "/";
+            // A review links to its product's page (/p/<slug>?review=…#review-…).
+            const href = link.includes("review=") ? link.split(/[?#]/)[0] : link;
+            if (href.includes("#")) {
               document
                 .getElementById(href.split("#")[1])
                 ?.scrollIntoView({ behavior: "smooth" });
@@ -116,7 +120,7 @@ function View({ data }: { data: Preview }) {
       >
         <SiteFrame key={path} site={site} base="" products={products} preview current={path}>
           {page ? (
-            <SiteContentPage site={site} page={page} products={products} base="" preview />
+            <SiteContentPage site={site} page={page} products={products} base="" preview reviews={data.reviews} />
           ) : product ? (
             <main className="mcp-preview-product">
               <Button variant="outline" onClick={() => setPath("/shop")}>
@@ -155,7 +159,7 @@ function View({ data }: { data: Preview }) {
               preview
             />
           ) : (
-            <SiteHome site={site} products={products} base="" preview />
+            <SiteHome site={site} products={products} base="" preview reviews={data.reviews} />
           )}
         </SiteFrame>
       </div>

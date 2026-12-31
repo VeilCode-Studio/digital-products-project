@@ -1,4 +1,5 @@
 import type { DnsRecord } from "./domain-types";
+import type { ReviewRef } from "./review-refs";
 
 // Email Automations: types, limits, starter emails and wording shared by the server and the admin pages.
 
@@ -42,6 +43,8 @@ export type EmailAutomation = {
 export type AutomationStep = {
   id: string; store_id: string; automation_id: string; position: number; delay_minutes: number; subject: string; preview_text: string | null; body: string;
   button_label: string | null; button_url: string | null; product_id: string | null; discount_code: string | null; file_product_id: string | null;
+  /** A buyer's published review shown in it (lib/review-refs.ts). */
+  review?: ReviewRef | null;
   created_at: string; updated_at: string;
 };
 export type EmailEnrolment = {
@@ -63,7 +66,7 @@ export type EmailSend = {
 /** One email as the editor holds it. */
 export type StepDraft = {
   id: string; delayMinutes: number; subject: string; previewText: string; body: string; buttonLabel: string; buttonUrl: string;
-  productId: string; discountCode: string; fileProductId: string;
+  productId: string; discountCode: string; fileProductId: string; review?: ReviewRef | null;
 };
 export type DelayUnit = "minutes" | "hours" | "days";
 const UNIT: Record<DelayUnit, number> = { minutes: 1, hours: 60, days: 1440 };

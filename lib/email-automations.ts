@@ -11,7 +11,9 @@ import { emailButton } from "./email-button";
 import { restoreLink } from "./bag-links";
 import { loadShelf, pickProducts, type Shelf } from "./email-picks";
 import { hashToken, issueToken, MAX_DOWNLOADS, TOKEN_LIFETIME_DAYS } from "./tokens";
-import { productCard, productLine, showcaseProducts, tagCampaignLinks, workspaceBrands, type ShowcaseProduct } from "./campaigns";
+import { emailReviews, type EmailReview } from "./review-marketing";
+import { parseReviewRef, refKey } from "./review-refs";
+import { productCard, productLine, reviewCard, reviewLine, showcaseProducts, tagCampaignLinks, workspaceBrands, type ShowcaseProduct } from "./campaigns";
 import { describeDiscount, listDiscountCodes } from "./discount-codes";
 import { unsubscribeUrl, type Subscriber } from "./subscribers";
 import { findSender, listSenders, ownShop, senderReady } from "./email-senders";
@@ -33,13 +35,15 @@ import type { Order } from "./database.types";
 // own address. Nothing is sent to anyone who hasn't agreed, has unsubscribed, bounced or complained, or has had
 // another marketing email from the same shop in the last 24 hours, and all of it starts switched off.
 
-type StepContent = Pick<AutomationStep, "subject" | "preview_text" | "body" | "button_label" | "button_url" | "product_id" | "discount_code" | "file_product_id">;
+type StepContent = Pick<AutomationStep, "subject" | "preview_text" | "body" | "button_label" | "button_url" | "product_id" | "discount_code" | "file_product_id" | "review">;
 /** What the emails of one workspace can use: live products, files to give away, codes that work. */
 export type Ingredients = {
   products: Map<string, ShowcaseProduct>; files: Map<string, string>;
   codes: Map<string, { usable: boolean; label: string; scope?: string; storefrontId?: string | null; percent?: number | null }>;
   /** What the shop sells, when an email chooses products for each person. */
   shelf?: Shelf;
+  /** Buyers' reviews of this shop's products that may be used right now, by refKey. */
+  reviews?: Map<string, EmailReview>;
 };
 /** What was in the bag, for the unfinished-checkout emails. No prices: they may have changed since. */
 export type BagView = { lines: { name: string; label: string; quantity: number }[]; link: string };
@@ -50,14 +54,17 @@ export function seriesOf(raw: unknown): SeriesKey {
 }
 
 /** Only what these emails mention is looked up, so a plain email costs nothing. */
-export async function ingredients(storeId: string, storefrontId: string | null, steps: Pick<StepContent, "product_id" | "discount_code" | "file_product_id">[]): Promise<Ingredients> {
+export async function ingredients(storeId: string, storefrontId: string | null, steps: Pick<StepContent, "product_id" | "discount_code" | "file_product_id" | "review">[]): Promise<Ingredients> {
   const chosen = (key: "product_id" | "file_product_id") => [...new Set(steps.flatMap((s) => s[key] ?? []))].filter((id) => id !== AUTO_PRODUCT);
   const products = chosen("product_id"), files = chosen("file_product_id");
-  const [live, digital, codes, shelf] = await Promise.all([
+  const refs = steps.flatMap((s) => s.review ?? []);
+  const [live, digital, codes, shelf, reviews] = await Promise.all([
     products.length ? showcaseProducts(products, storeId) : [],
     files.length ? getSupabase().from("products").select("*").eq("store_id", storeId).eq("kind", "digital").in("id", files).not("storage_path", "is", null).is("deleted_at", null) : { data: [], error: null },
     steps.some((s) => s.discount_code) ? listDiscountCodes(storeId) : [],
     steps.some((s) => s.product_id === AUTO_PRODUCT) ? loadShelf(storeId, storefrontId) : undefined,
+    // An email whose review can't be used (or read) goes out without it, never with other words in its place.
+    refs.length ? emailReviews(storeId, refs).catch(() => []) : [],
   ]);
   if (digital.error) throw new HttpError(503, "Your products could not be loaded.");
   return {
@@ -65,6 +72,7 @@ export async function ingredients(storeId: string, storefrontId: string | null, 
     files: new Map(((digital.data ?? []) as CatalogProduct[]).map((p) => [p.id, p.name])),
     codes: new Map(codes.map((c) => [c.code, { usable: c.usable, label: describeDiscount(c), scope: c.scope, storefrontId: c.storefront_id, percent: c.percent_off }])),
     ...(shelf ? { shelf } : {}),
+    reviews: new Map(reviews.flatMap((review, i) => (review && review.storefrontId === storefrontId ? [[refKey(refs[i]), review] as const] : []))),
   };
 }
 
@@ -107,7 +115,7 @@ export function buildAutomationEmail(step: StepContent, shop: ShopIdentity, has:
   const fill = (text: string) => fillText(text, shop.name, code), subject = fill(step.subject);
   const blocks = parseBody(step.body), paragraphs = bodyText(blocks, fill);
   const picked = step.product_id ? has.products.get(step.product_id) : undefined;
-  const linked = tagCampaignLinks({ subject, button_url: step.button_url }, picked ? [picked] : picks, bag ? [shop.url, bag.link] : [shop.url]);
+  const linked = tagCampaignLinks({ subject, button_url: step.button_url }, picked ? [picked] : picks, bag ? [shop.url, bag.link] : [shop.url], step.review ? has.reviews?.get(refKey(step.review)) : null);
   const products = linked.products, buttonUrl = linked.campaign.button_url;
   const bagLink = bag ? tagCampaignLinks({ subject, button_url: bag.link }, [], [bag.link]).campaign.button_url! : "";
   const limited = !!offer?.scope && offer.scope !== "all", onWhat = offer?.scope === "collection" || offer?.scope === "products" ? " selected products" : "";
@@ -124,6 +132,7 @@ export function buildAutomationEmail(step: StepContent, shop: ShopIdentity, has:
       file && fileUrl ? `${emailButton("Download it now", fileUrl, { color: shop.accent })}<p style="margin:0 0 16px;font-size:14px;line-height:22px">${escapeHtml(file)}. This link works for ${TOKEN_LIFETIME_DAYS} days and up to ${MAX_DOWNLOADS} downloads.</p>` : "",
       bag ? emailButton("Return to your bag", bagLink, { color: shop.accent }) : "",
       ...products.map((product) => productCard(product, shop.accent)),
+      linked.review ? reviewCard(linked.review) : "",
       step.button_label && buttonUrl ? emailButton(step.button_label, buttonUrl, { color: shop.accent }) : "",
     ].filter(Boolean).join("\n"),
     footer: `${escapeHtml(why)}<br><a style="color:#6b6b6b" href="${escapeHtml(unsubscribe)}">Unsubscribe</a><br><br>${escapeHtml(shop.name)}<br>${escapeHtml(address)}`,
@@ -131,7 +140,7 @@ export function buildAutomationEmail(step: StepContent, shop: ShopIdentity, has:
   const text = [
     ...paragraphs, bag ? `${bag.lines.map((l) => `- ${l.quantity} × ${l.name}${l.label ? ` (${l.label})` : ""}`).join("\n")}\n\nReturn to your bag: ${bagLink}` : "",
     code ? `${offer ? `${offer.label}${onWhat} with code ` : "Code: "}${code}${limited ? ". Enter it in your bag before you check out." : ""}` : "", file && fileUrl ? `Download ${file}: ${fileUrl}` : "",
-    ...products.map(productLine), step.button_label && buttonUrl ? `${step.button_label}: ${buttonUrl}` : "",
+    ...products.map(productLine), linked.review ? reviewLine(linked.review) : "", step.button_label && buttonUrl ? `${step.button_label}: ${buttonUrl}` : "",
     `${why} Unsubscribe: ${unsubscribe}\n${shop.name}, ${address}`,
   ].filter(Boolean).join("\n\n");
   return { subject, html, text };
@@ -191,7 +200,7 @@ export async function automationView(storeId: string, storefrontId: string | nul
       const row = mine.find((r) => r.step_id === s.id);
       return {
         id: s.id, delayMinutes: s.delay_minutes, subject: s.subject, previewText: s.preview_text ?? "", body: s.body, buttonLabel: s.button_label ?? "", buttonUrl: s.button_url ?? "",
-        productId: s.product_id ?? "", discountCode: s.discount_code ?? "", fileProductId: s.file_product_id ?? "",
+        productId: s.product_id ?? "", discountCode: s.discount_code ?? "", fileProductId: s.file_product_id ?? "", review: s.review ?? null,
         sent: Number(row?.sent ?? 0), clicked: Number(row?.clicked ?? 0), problem: stepProblem(s, has, storefrontId) ?? offerProblem(s, has),
       };
     }),
@@ -273,7 +282,7 @@ export function parseStep(raw: unknown, label: string, loose = false): ParsedSte
     id: String(step.id), delay_minutes: delay, subject: subject.slice(0, SUBJECT_LIMIT) || "Your subject line", preview_text: preview_text.slice(0, PREVIEW_LIMIT) || null, body: body.slice(0, BODY_LIMIT),
     // A half-written button can be saved; stepProblem keeps the email from going out until it is whole.
     button_label: button_label || null, button_url: button_url || null,
-    product_id: id(step.productId), discount_code: id(step.discountCode), file_product_id: id(step.fileProductId),
+    product_id: id(step.productId), discount_code: id(step.discountCode), file_product_id: id(step.fileProductId), review: parseReviewRef(step.review),
   };
 }
 

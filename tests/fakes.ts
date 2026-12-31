@@ -653,6 +653,9 @@ class Query implements PromiseLike<Result> {
                               title: null,
                               body: null,
                               approved_at: null,
+                              marketing_ok: null,
+                              marketing_answered_at: null,
+                              verified: false,
                               updated_at: new Date().toISOString(),
                             }
                           : this.table === "subscribers"
@@ -1423,6 +1426,7 @@ export const supabase = {
     signInWithPassword: signIn,
     signOut,
     refreshSession,
+    admin: { getUserById: vi.fn(async (id: string) => ({ data: { user: id === OWNER_ID ? { id, email: "owner@example.com" } : null }, error: null })) },
   },
 };
 export const sendEmail = vi.fn();

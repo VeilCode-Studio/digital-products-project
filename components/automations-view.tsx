@@ -15,10 +15,11 @@ import {
 } from "@/components/ui/alert-dialog";
 import { EmailBodyEditor, type BodyEditorHandle, type Variable } from "@/components/email-body-editor";
 import {
-  AUTO_PRODUCT, CREDIT_DAYS, describeDelay, describeWait, fillText, formatRevenue, joinDelay, MAX_STEPS, PREVIEW_LIMIT, QUIET_DAYS, SERIES, splitDelay, STEP_TEMPLATES, SUBJECT_LIMIT, templatesFor, templateStep,
+  AUTO_PRODUCT, OWN_SHOP, CREDIT_DAYS, describeDelay, describeWait, fillText, formatRevenue, joinDelay, MAX_STEPS, PREVIEW_LIMIT, QUIET_DAYS, SERIES, splitDelay, STEP_TEMPLATES, SUBJECT_LIMIT, templatesFor, templateStep,
   type DelayUnit, type SenderStatus, type SeriesKey, type StepDraft,
 } from "@/lib/email-automations-shared";
 import type { AutomationView, StepView } from "@/lib/email-automations";
+import { ReviewPicker, useUsableReviews } from "@/components/review-picker";
 
 type Option = { value: string; label: string };
 export type AutomationsData = {
@@ -42,7 +43,7 @@ async function call<T = { automation: AutomationView }>(body: Record<string, unk
   return data as T;
 }
 const drafts = (steps: StepView[] | undefined): StepDraft[] => (steps ?? []).map((s) => ({
-  id: s.id, delayMinutes: s.delayMinutes, subject: s.subject, previewText: s.previewText, body: s.body, buttonLabel: s.buttonLabel, buttonUrl: s.buttonUrl, productId: s.productId, discountCode: s.discountCode, fileProductId: s.fileProductId,
+  id: s.id, delayMinutes: s.delayMinutes, subject: s.subject, previewText: s.previewText, body: s.body, buttonLabel: s.buttonLabel, buttonUrl: s.buttonUrl, productId: s.productId, discountCode: s.discountCode, fileProductId: s.fileProductId, review: s.review ?? null,
 }));
 
 // Going back to this page can show it as it was first loaded; what was saved since then wins.
@@ -151,6 +152,7 @@ export function AutomationsView({ data }: { data: AutomationsData }) {
   const [openId, setOpenId] = useState<string | null>((first ? first.steps : data.starter)[0]?.id ?? null);
   const [tab, setTab] = useState<Tab>("content");
   const [folds, setFolds] = useState({ rules: false, button: true });
+  const usable = useUsableReviews();
   const [extras, setExtras] = useState<Record<string, boolean>>({});
   const [pending, setPending] = useState<"save" | "switch" | "test" | null>(null);
   const [failure, setFailure] = useState<{ key: string; message: string } | null>(null);
@@ -286,7 +288,7 @@ export function AutomationsView({ data }: { data: AutomationsData }) {
   const variables: Variable[] = [{ token: "{shop}", label: "Shop name", hint: shopName }, { token: "{code}", label: "Discount code", hint: open?.discountCode || "Choose a code for this email first" }];
 
   const delay = open ? splitDelay(open.delayMinutes) : null, shownUnit = delay?.value ? delay.unit : unit;
-  const hasExtras = !!(open && (open.productId || open.discountCode || open.fileProductId)), extrasOpen = !!open && (extras[open.id] ?? hasExtras);
+  const hasExtras = !!(open && (open.productId || open.discountCode || open.fileProductId || open.review)), extrasOpen = !!open && (extras[open.id] ?? hasExtras);
   const failed = dirty && failure?.key === key ? failure.message : null;
   const status = enabled ? (ready && data.service === "live" ? "Live" : "On hold") : "Draft";
   const banner = sender?.status === "paused" ? "Sending is paused for this shop. You can edit and save this series."
@@ -414,9 +416,10 @@ export function AutomationsView({ data }: { data: AutomationsData }) {
                     <div className="wa-field"><label htmlFor="wa-button-link">Link</label><input id="wa-button-link" type="url" value={open.buttonUrl} maxLength={500} placeholder="https://" onChange={(e) => edit({ buttonUrl: e.target.value })} /></div>
                   </div>
                 </Fold>
-                <Fold className="wa-extras" title="Add product, discount or download" icon={<Plus size={17} aria-hidden="true" />} open={extrasOpen} onToggle={() => setExtras((all) => ({ ...all, [open.id]: !extrasOpen }))}>
+                <Fold className="wa-extras" title="Add product, review, discount or download" icon={<Plus size={17} aria-hidden="true" />} open={extrasOpen} onToggle={() => setExtras((all) => ({ ...all, [open.id]: !extrasOpen }))}>
                   <Choice label="Product" value={open.productId} options={[{ value: AUTO_PRODUCT, label: "Chosen for each person" }, ...data.products]} empty="None" onChange={(productId) => edit({ productId })}
                     hint={open.productId === AUTO_PRODUCT ? "Up to three products they haven't bought: ones you linked to their last order first, then the same collection, then the rest of the shop." : "Shown with its photo and price."} />
+                  <ReviewPicker usable={usable} allowed={(review) => (review.storefrontId ?? OWN_SHOP) === data.shop} value={open.review ?? null} onChange={(review) => edit({ review })} />
                   <Choice label="Discount code" value={open.discountCode} options={data.codes} empty="None" onChange={(discountCode) => edit({ discountCode })} hint={data.codes.length ? undefined : "Only codes that work in this store show here. Create one under Sales and codes."} />
                   <Choice label="File to download" value={open.fileProductId} options={data.files} empty="None" onChange={(fileProductId) => edit({ fileProductId })} hint={data.files.length ? "Free for these subscribers, through a private link." : "Upload a digital product to give its file away."} />
                 </Fold>

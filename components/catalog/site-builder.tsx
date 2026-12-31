@@ -38,6 +38,8 @@ import { SiteFrame, SiteHome, SiteShop } from "./site-view";
 import { SiteContentPage } from "./content-page";
 import { PageCard } from "./page-card";
 import { SectionList } from "./section-list";
+import { useUsableReviews } from "../review-picker";
+import { blockRefs, placeReviews } from "@/lib/review-refs";
 import { StoreCartProvider } from "./store-cart";
 import { fromLocalInput, toLocalInput } from "@/lib/countdown-time";
 import { TemplateGallery } from "./template-gallery";
@@ -153,6 +155,9 @@ export function SiteBuilder({
     hasApp = (key: AppKey) => apps.includes(key),
     // The preview shows what shoppers will see: settings of apps that aren't installed are left out.
     shown = withApps(site, apps);
+  // The buyers' reviews its blocks use, as shoppers will see them.
+  const usedReviews = blockRefs([...site.sections, ...site.pages.flatMap((p) => p.sections ?? [])]), usable = useUsableReviews(usedReviews.length > 0);
+  const placedReviews = placeReviews(usedReviews, (usable.reviews ?? []).filter((r) => site.productIds.includes(r.productId)));
   const previewPage = shown.pages.find((p) => p.id === openPage) ?? shown.pages.at(-1);
   const template = findTemplate(site.template);
   const checks = siteQuality(site, products);
@@ -1921,7 +1926,7 @@ export function SiteBuilder({
               current={siteLink(step === "pages" && previewPage ? `page:${previewPage.id}` : step === "products" ? "shop" : step === "collections" && site.collections.length ? `collection:${site.collections.at(-1)!.id}` : "home", shown, base)}
             >
               {step === "pages" && previewPage ? (
-                <SiteContentPage site={shown} page={previewPage} products={products} base={base} preview />
+                <SiteContentPage site={shown} page={previewPage} products={products} base={base} preview reviews={placedReviews} />
               ) : step === "products" ||
                 (step === "collections" && site.collections.length > 0) ? (
                 <SiteShop
@@ -1936,7 +1941,7 @@ export function SiteBuilder({
                   preview
                 />
               ) : (
-                <SiteHome site={shown} products={products} base={base} preview />
+                <SiteHome site={shown} products={products} base={base} preview reviews={placedReviews} />
               )}
             </SiteFrame>
             </StoreCartProvider>

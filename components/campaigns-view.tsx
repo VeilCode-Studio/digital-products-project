@@ -1,4 +1,7 @@
 "use client";
+import { ReviewPicker, useUsableReviews } from "@/components/review-picker";
+import { ReviewBy, ReviewWords } from "@/components/placed-review";
+import { placeReview, type ReviewRef, type UsableReview } from "@/lib/review-refs";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -40,10 +43,12 @@ const blank = {
   brands: [] as string[],
   /** Until the owner picks lists themselves, they follow the products being showcased. */
   listsChosen: false,
+  /** A buyer's published review shown in the email. */
+  review: null as ReviewRef | null,
 };
 const draftOf = (c: EmailCampaign): typeof blank => ({
   id: c.id, subject: c.subject, body: c.body, buttonLabel: c.button_label ?? "", buttonUrl: c.button_url ?? "", productIds: c.product_ids ?? [],
-  lists: c.audience?.lists ?? ALL_LISTS, buyersOnly: c.audience?.buyersOnly ?? false, brands: c.audience?.brands ?? [], listsChosen: true,
+  lists: c.audience?.lists ?? ALL_LISTS, buyersOnly: c.audience?.buyersOnly ?? false, brands: c.audience?.brands ?? [], listsChosen: true, review: c.review ?? null,
 });
 export type PickableProduct = {
   id: string; name: string; price: number | null; currency: string; image: string | null; kind?: "digital" | "physical";
@@ -132,6 +137,11 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
     return lists.length ? { ...d, lists, listsChosen: true } : d;
   });
   const audience = audienceCount(summary, audienceOf(draft));
+  // The one store this email is from; a review only fits that store's own products.
+  const reviewShop = draft.brands.length === 1 ? draft.brands[0] : !draft.brands.length && !multiBrand ? summary.brands[0]?.id : undefined;
+  const usable = useUsableReviews();
+  const fits = (r: UsableReview) => (r.storefrontId ?? STANDALONE) === reviewShop;
+  const review = draft.review && placeReview(draft.review, usable.reviews?.find((r) => r.id === draft.review!.id && fits(r)));
   const [composing, setComposing] = useState(!!draft.id || !!draft.productIds.length);
   const [mobile, setMobile] = useState(false);
   const [report, setReport] = useState<EmailCampaign | null>(null);
@@ -160,7 +170,7 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
     setError("");
     const { campaign } = await call({
       action: "save", id: draft.id || undefined, subject: draft.subject, body: draft.body, buttonLabel: draft.buttonLabel, buttonUrl: draft.buttonUrl,
-      productIds: draft.productIds, audience: audienceOf(draft),
+      productIds: draft.productIds, audience: audienceOf(draft), review: draft.review,
     });
     set({ id: campaign.id });
     setSaved({...draft, id:campaign.id});
@@ -287,6 +297,10 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
             <small className="sl-hint">Each one appears in the email with its photo, price and a Shop now button, in the order you pick them.</small>
           </details>
         )}
+        <div className="sl-wide campaign-review">
+          {reviewShop || draft.review ? <ReviewPicker usable={usable} allowed={fits} value={draft.review} onChange={(review) => set({ review })} />
+            : <small className="sl-hint">To show a buyer&apos;s review, choose one store above. A review only goes out from the store that sells the product.</small>}
+        </div>
         <details className="sl-wide mk-products"><summary>Call to action</summary>
         <label className="sl-field">
           <span className="sl-label">Button text <span className="optional">optional</span></span>
@@ -316,6 +330,7 @@ export function CampaignsView({ campaigns, audience: summary, ownerEmail, produc
             {p.image && <img alt="" src={p.image}/>}<strong>{p.name}</strong>{p.price != null && formatMoney(p.price,p.currency)}
           </div> : <p key={id}>Product unavailable</p>;
         })}
+        {review && <figure className="mk-review"><ReviewWords review={review}/><figcaption><ReviewBy review={review}/></figcaption></figure>}
         {draft.buttonLabel && draft.buttonUrl && <span className="button primary">{draft.buttonLabel}</span>}
         <footer>Unsubscribe</footer>
       </article>

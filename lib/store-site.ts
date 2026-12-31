@@ -2,6 +2,7 @@ import { parseGoogleVerification, parseSeo, SeoSettingsError, type SeoSettings }
 import { parseCountdownEnd } from "./countdown-time";
 import { FreeShippingError, parseFreeShipping, type FreeShipping } from "./free-shipping";
 import { contrastRatio, onAccent } from "./color-contrast";
+import { claimsVerified, parseReviewRef, type ReviewRef } from "./review-refs";
 
 export type StoreMode = "spotlight" | "catalog";
 export const SITE_LAYOUTS = [
@@ -221,9 +222,11 @@ export type SiteSection = {
   productId?: string | null;
   /** Repeating content: gallery tiles, customer quotes, questions, numbers. */
   items?: SiteSectionItem[];
+  /** A quote block showing a buyer's published review; it then holds no typed words (lib/review-refs.ts). */
+  review?: ReviewRef | null;
 };
 /** One entry in a repeating block. What title and text mean depends on the block (see BLOCKS in the studio). */
-export type SiteSectionItem = { title: string; text: string; imagePath?: string | null; target?: string | null };
+export type SiteSectionItem = { title: string; text: string; imagePath?: string | null; target?: string | null; review?: ReviewRef | null };
 export type StoreSite = {
   id?: string;
   productIds: string[];
@@ -391,6 +394,10 @@ function parseItalicWords(value: unknown, title: string): number[] {
   }
   return [...found].sort((a, b) => a - b);
 }
+const review = (v: unknown) => parseReviewRef(v) ?? fail("Choose the review again: it wasn't saved correctly.");
+/** Who a typed quote is from. Only a buyer's own review carries the verified mark. */
+const typedName = (name: string) =>
+  claimsVerified(name) ? fail("“Verified” is added by PodStore to buyers' own reviews. Remove it from the name you typed, or choose a review.") : name;
 const pick = <T extends readonly string[]>(v: unknown, options: T, label: string): T[number] | undefined =>
   v == null ? undefined : options.includes(v as string) ? (v as T[number]) : fail(`Choose a valid ${label}.`);
 function parseSection(entry: unknown, { media, target, product, member }: SectionRules): SiteSection {
@@ -421,6 +428,8 @@ function parseSection(entry: unknown, { media, target, product, member }: Sectio
   const productId = s.productId == null || s.productId === "" ? null : product(s.productId);
   const items = s.items == null ? undefined : list(s.items, MAX_BLOCK_ITEMS, "Block items").map((entry) => {
     const item = object(entry);
+    if (type === "testimonials" && item.review != null) return { title: "", text: "", review: review(item.review) };
+    if (type === "testimonials" && typeof item.title === "string") typedName(item.title);
     return {
       title: text(item.title, 160, "Item title"),
       text: text(item.text, 1000, "Item text"),
@@ -428,12 +437,15 @@ function parseSection(entry: unknown, { media, target, product, member }: Sectio
       ...(item.target != null && item.target !== "" ? { target: target(item.target) } : {}),
     };
   });
+  const quoted = type === "quote" && s.review != null ? review(s.review) : null;
+  if (type === "quote" && !quoted && typeof s.text === "string") typedName(s.text);
   return {
     id: id(s.id),
     type,
     enabled: s.enabled as boolean,
-    title,
-    text: text(s.text, 1800, "Section text"),
+    title: quoted ? "" : title,
+    text: quoted ? "" : text(s.text, 1800, "Section text"),
+    ...(quoted ? { review: quoted } : {}),
     ...(label ? { label } : {}),
     ...(italicWords.length ? { italicWords, ...(s.italicColor === "text" || s.italicColor === "second" ? { italicColor: s.italicColor as "text" | "second" } : {}) } : {}),
     ...(noteMax && typeof s.note === "string" && s.note.trim() ? { note: text(s.note, noteMax, "Small print") } : {}),
@@ -468,6 +480,9 @@ export function parseSavedSection(value: unknown, storeId: string): SiteSection 
     member: () => true,
   });
   if (section.videoPath && !section.videoPath.startsWith(`${storeId}/`)) fail("Choose a video uploaded to this store.");
+  // Reviews belong to one storefront's products, so a block kept for any storefront goes without them.
+  delete section.review;
+  if (section.items) section.items = section.items.filter((item) => !item.review);
   return section;
 }
 /**

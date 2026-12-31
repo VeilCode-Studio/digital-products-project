@@ -77,10 +77,10 @@ it("lists and exports only subscribers in the owned workspace", async () => {
 });
 it("cannot moderate a foreign review through its ID or a supplied store ID", async () => {
   const foreign = { id: randomUUID(), store_id: STORE_ID, status: "pending" };
-  const own = { id: randomUUID(), store_id: otherStore, status: "pending" };
+  const seen = new Date().toISOString(), own = { id: randomUUID(), store_id: otherStore, status: "pending", updated_at: seen };
   state.reviews.push(foreign, own); ownerMoves();
   await expect(setReviewStatus({ id: foreign.id, status: "approved" }, otherStore)).rejects.toMatchObject({ status: 404 });
-  expect((await reviewAction(post({ action: "status", id: own.id, status: "approved", storeId: STORE_ID }))).status).toBe(200);
+  expect((await reviewAction(post({ action: "status", id: own.id, status: "approved", updatedAt: seen, storeId: STORE_ID }))).status).toBe(200);
   expect(foreign.status).toBe("pending"); expect(own.status).toBe("approved");
   expect((await listReviews(otherStore)).map(r => r.id)).toEqual([own.id]);
 });

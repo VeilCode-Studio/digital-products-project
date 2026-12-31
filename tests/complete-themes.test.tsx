@@ -241,7 +241,7 @@ describe("rich homepage blocks", () => {
     expect(html).toContain("catalog-block align-center");
     // No quotes yet: nothing on the live store, a prompt in the studio preview.
     expect(html).not.toContain("What customers say");
-    expect(renderToStaticMarkup(<SiteHome site={blocks} products={[product]} base="/shops/x" preview />)).toContain("This block stays hidden until you add a quote");
+    expect(renderToStaticMarkup(<SiteHome site={blocks} products={[product]} base="/shops/x" preview />)).toContain("This block stays hidden until you add one");
   });
 
   it("gives the story block an editorial style only when it's chosen", () => {

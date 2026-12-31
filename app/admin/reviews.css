@@ -20,3 +20,6 @@
 .admin-shell .rv-tabs button:hover { color: var(--ad-text); }
 .admin-shell .rv-tabs button.active { background: var(--ad-ink); border-color: var(--ad-ink); color: #fff; }
 .admin-shell .rv-tabs { margin: 0; }
+.admin-shell .rv-main small.rv-use { color: var(--ad-soft); }
+.admin-shell .rv-main small.rv-use.is-yes { color: #067647; font-weight: 600; }
+.admin-shell .rv-withdrawn { margin: 14px 4px; font-size: 13px; color: var(--ad-soft); }

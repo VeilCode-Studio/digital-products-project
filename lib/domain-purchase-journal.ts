@@ -5,11 +5,13 @@ import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
 import { normalizeDomain } from "./domain-rules";
 import { DOMAIN_REQUEST_ID } from "./domain-checkout";
-import type { DomainPurchase } from "./domain-purchase.types";
+import { targetColumns, type DomainPurchase } from "./domain-purchase.types";
+import { resolveStorefront } from "./storefronts";
 import { DOMAIN_TERMS_VERSION } from "./domain-registration-terms";
 
 export const DOMAIN_PURCHASE_APP = "veilcode-domain-purchase";
 export type DomainPurchaseContext = { storeId: string; ownerId: string; origin: string; livemode: boolean };
+/** productId is a product, or "storefront:<id>" for a whole storefront. */
 type ReviewedPurchase = { id: string; productId: string; hostname: string; amount: number; renewalAmount: number; years: number; autoRenew: boolean; contact: Record<string, unknown>; simulationScenario?: "success" | "failure" | "uncertain" | null };
 
 function journalError() { return new HttpError(503, "The domain purchase record could not be saved. Check its status before trying again."); }
@@ -39,9 +41,14 @@ export async function saveReviewedDomainPurchase(review: ReviewedPurchase, conte
   const { data: store, error: storeError } = await getSupabase().from("stores").select("id").eq("id", context.storeId).eq("owner_user_id", context.ownerId).maybeSingle();
   if (storeError) throw journalError();
   if (!store) throw new HttpError(403, "You cannot purchase a domain for this store.");
-  const { data: product, error: productError } = await getSupabase().from("products").select("id").eq("store_id", context.storeId).eq("id", review.productId).maybeSingle();
-  if (productError) throw journalError();
-  if (!product) throw new HttpError(404, "Choose a product belonging to this store.");
+  const target = targetColumns(review.productId);
+  if (target.storefront_id !== null) {
+    if (!/^[0-9a-f-]{36}$/i.test(target.storefront_id) || !(await resolveStorefront(context.storeId, target.storefront_id))) throw new HttpError(404, "Choose one of your storefronts.");
+  } else {
+    const { data: product, error: productError } = await getSupabase().from("products").select("id").eq("store_id", context.storeId).eq("id", review.productId).maybeSingle();
+    if (productError) throw journalError();
+    if (!product) throw new HttpError(404, "Choose a product belonging to this store.");
+  }
   const requestHash = createHash("sha256").update(JSON.stringify(canonical({ context, review, termsVersion: DOMAIN_TERMS_VERSION }))).digest("hex");
   const existing = await ownedDomainPurchase(review.id, context);
   if (existing) {
@@ -49,7 +56,7 @@ export async function saveReviewedDomainPurchase(review: ReviewedPurchase, conte
     return existing;
   }
   const { data, error } = await purchases().insert({
-    id: review.id, store_id: context.storeId, owner_user_id: context.ownerId, product_id: review.productId,
+    id: review.id, store_id: context.storeId, owner_user_id: context.ownerId, ...target,
     hostname: review.hostname, origin: context.origin, livemode: context.livemode,
     amount: review.amount, renewal_amount: review.renewalAmount, currency: "usd", years: review.years, auto_renew: review.autoRenew,
     request_hash: requestHash, contact: review.contact, status: "checkout_pending", simulation_scenario: context.livemode ? null : review.simulationScenario ?? "success", terms_version: DOMAIN_TERMS_VERSION,

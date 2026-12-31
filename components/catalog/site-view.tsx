@@ -63,7 +63,9 @@ import {
   SiteBlock,
   SiteVideo,
   ValueColumns,
+  ReviewQuote,
 } from "./site-blocks";
+import type { PlacedReviews } from "@/lib/review-refs";
 
 // Everything a shopper sees on a storefront. Styled only by catalog-site.css and the store's own look
 // (colours, fonts, corners), so it renders the same on the live site, in previews and in the builder.
@@ -420,6 +422,8 @@ type SectionsProps = {
   base: string;
   preview?: boolean;
   mediaUrls?: Record<string, string>;
+  /** The buyers' reviews the blocks use (lib/review-marketing.ts siteReviews); one that isn't here doesn't show. */
+  reviews?: PlacedReviews;
 };
 export function SiteHome(props: SectionsProps) {
   return (
@@ -441,6 +445,7 @@ export function SiteSections({
   base,
   preview = false,
   mediaUrls = {},
+  reviews = {},
 }: SectionsProps & { sections: SiteSection[]; page?: boolean }) {
   const products = productsForSite(site, suppliedProducts);
   const hero =
@@ -455,7 +460,7 @@ export function SiteSections({
       : site.featuredIds.length
         ? site.featuredIds.flatMap((id) => products.filter((p) => p.id === id))
         : products;
-  const ctx = { site, products, featured, base, preview, mediaUrls, sections };
+  const ctx = { site, products, featured, base, preview, mediaUrls, sections, reviews };
   const shown = sections.filter((s) => s.enabled);
   /** The products a block shows: the owner's picks that are still on sale here, or the featured ones. */
   const shelf = (section: SiteSection) => {
@@ -698,12 +703,14 @@ export function SiteSections({
               </div>
               <NewsletterForm shopName={site.name} preview={preview} note={section.note} iconField={section.align === "center"} />
             </section>
+          ) : section.type === "quote" && section.review ? (
+            <ReviewQuote key={section.id} section={section} ctx={ctx} />
           ) : section.type === "quote" ? (
             !section.title.trim() ? (
               preview ? (
                 <figure className="catalog-quote is-empty" key={section.id} data-edit={`section:${section.id}`}>
                   <Quote size={34} aria-hidden="true" />
-                  <blockquote>Click here to paste something a real customer said about you.</blockquote>
+                  <blockquote>Click here to choose a buyer&apos;s review, or paste something a real customer said about you.</blockquote>
                   <figcaption>This block stays hidden until you do.</figcaption>
                 </figure>
               ) : null

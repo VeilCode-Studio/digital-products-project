@@ -44,12 +44,12 @@ function money(amount: number, currency: string) {
 }
 
 /**
- * Approved buyer reviews (lib/reviews.ts) go first in the store's reviews section, labelled as verified.
+ * Approved buyer reviews (lib/reviews.ts) go first in the store's reviews section; real purchases carry the mark.
  * A store without a reviews section gets one, placed before the FAQ or closing call to action.
  */
 function withVerifiedReviews(sections: Section[], verified: PublicReview[]): Section[] {
   if (!verified.length) return sections;
-  const items = verified.map((review) => ({ name: review.display_name, location: "Verified buyer", rating: review.rating, title: review.title ?? "", text: review.body ?? "", media: null }));
+  const items = verified.map((review) => ({ buyer: { id: review.id, verified: review.verified }, name: review.display_name, location: "", rating: review.rating, title: review.title ?? "", text: review.body ?? "", media: null }));
   const index = sections.findIndex((section) => section.type === "reviews");
   if (index >= 0) {
     const existing = sections[index];
@@ -65,11 +65,13 @@ function withVerifiedReviews(sections: Section[], verified: PublicReview[]): Sec
  * A physical product's page: the live store page, the owner's preview, and a shared draft preview link
  * (sharedPreview: no ads measurement or search data, and the bag stays a demo) all render this.
  */
-export async function PhysicalProductView({ store, cancelled = false, sharedPreview = false, related = null, studio = false, variant }: {
+export async function PhysicalProductView({ store, cancelled = false, sharedPreview = false, related = null, studio = false, variant, linkedReview }: {
   store: Storefront & { variants: Storefront["variants"] };
   cancelled?: boolean;
   /** The variant a link asked for (?variant=<id>, as Google Shopping links do); the first one otherwise. */
   variant?: string;
+  /** The review a link asked for (?review=<id>). */
+  linkedReview?: unknown;
   sharedPreview?: boolean;
   related?: RelatedCatalog | null | Promise<RelatedCatalog | null>;
   /** Inside the store editor: clicking the page opens what edits it (components/storefront/studio-bridge.tsx). */
@@ -80,7 +82,7 @@ export async function PhysicalProductView({ store, cancelled = false, sharedPrev
   const liveBrand = storefrontId && !sharedPreview && !studio && !store.product.draft;
   const [apps, ratings] = await Promise.all([
     shopperApps(storeId),
-    store.product.draft ? null : approvedReviews(store.product.id, store.product.store_id).catch(() => null),
+    store.product.draft ? null : approvedReviews(store.product.id, store.product.store_id, linkedReview).catch(() => null),
   ]);
   // A single-product store's free-shipping goal, with the app (storefront products use their storefront's, in the bag).
   const stockAlertsStore = apps.includes("stock_alerts") && store.variants.some((variant) => variant.soldOut) ? storeId : null;

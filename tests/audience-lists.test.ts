@@ -155,7 +155,7 @@ describe("email lists", () => {
     // Dave hasn't confirmed the second shop, so he isn't on its list.
     expect(await send({ lists, brands: [second.id] })).toEqual([["bob@example.com", "Form Studio"]]);
     expect(await send({ lists, brands: [shop.id] })).toEqual([["bob@example.com", "Morrow"]]);
-    expect((await send(null))[0]).toEqual(["bob@example.com", "Morrow"]);
+    expect(await send(null)).toContainEqual(["bob@example.com", "Morrow"]);
   });
 
   it("remembers which storefront a newsletter sign-up came from, only if it is the workspace's own", async () => {

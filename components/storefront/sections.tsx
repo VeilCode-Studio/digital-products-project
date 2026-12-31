@@ -1,3 +1,4 @@
+import { VERIFIED } from "@/lib/review-refs";
 import Image from "next/image";
 import { Check, Minus, ShieldCheck } from "lucide-react";
 import { isAnimatedImage, type Media, type Section } from "@/lib/store-page";
@@ -35,8 +36,9 @@ function BuyLink({ label }: { label: string }) {
   return <a className="st-button" href="#buy">{label}</a>;
 }
 
-/** Average rating to one decimal place, and how many reviews it is based on. */
-export function reviewSummary(items: readonly { rating: number }[]) {
+/** Average rating to one decimal place, and how many reviews it is based on: buyers' own reviews alone once there are any. */
+export function reviewSummary(all: readonly { rating: number; buyer?: unknown }[]) {
+  const real = all.filter((item) => item.buyer), items = real.length ? real : all;
   const count = items.length;
   return { count, average: count ? Math.round(items.reduce((sum, item) => sum + item.rating, 0) / count * 10) / 10 : 0 };
 }
@@ -327,12 +329,12 @@ export function StoreSection({ section, ctx }: { section: Section; ctx: Context 
               <p className="st-reviews-summary"><Stars rating={summary.average} /><span><strong>{summary.average.toFixed(1)}</strong> out of 5 · {summary.count} review{summary.count === 1 ? "" : "s"}</span></p>
             </header>
             <ul className="st-review-list">
-              {data.items.map((review, index) => <li key={index} className="st-review">
+              {data.items.map((review, index) => <li key={index} className="st-review" id={review.buyer && `review-${review.buyer.id}`}>
                 <Stars rating={review.rating} />
                 {review.title && <h3>{review.title}</h3>}
                 <Paragraphs text={review.text} />
                 {review.media && <div className="st-review-photo"><Visual media={review.media} ctx={ctx} sizes="(max-width: 700px) 90vw, 320px" /></div>}
-                <p className="st-review-by"><strong>{review.name}</strong>{review.location && <span>{review.location}</span>}</p>
+                <p className="st-review-by"><strong>{review.name}</strong>{review.location && <span>{review.location}</span>}{review.buyer?.verified && <span>{VERIFIED}</span>}</p>
               </li>)}
             </ul>
           </div>

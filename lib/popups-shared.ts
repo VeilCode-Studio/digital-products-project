@@ -2,6 +2,7 @@
 // Pure and client-safe; lib/popups.ts stores and serves them.
 
 import { FREE_SHIPPING_TOKEN } from "./free-shipping";
+import { parseReviewRef, type PlacedReview, type ReviewRef } from "./review-refs";
 
 export const POPUP_LAYOUTS = ["modal", "slide", "fullscreen", "bar"] as const;
 export const POPUP_POSITIONS = ["center", "bottom-right", "bottom-left", "top", "bottom"] as const;
@@ -46,6 +47,8 @@ export type PopupContent = {
   countdown: boolean;
   /** A product shown as a small card, by id. */
   productId: string | null;
+  /** A buyer's published review shown as a card (lib/review-refs.ts). Not in the bar. */
+  review?: ReviewRef | null;
   decoration: (typeof POPUP_DECORATIONS)[number];
 };
 
@@ -97,6 +100,8 @@ export type PublicPopup = {
   bagCode?: boolean;
   imageUrl: string | null;
   product: { name: string; href: string; image: string | null; price: number | null; currency: string } | null;
+  /** The buyer's review it shows, while that may be used on this storefront. */
+  review?: (PlacedReview & { href: string }) | null;
   buttonHref: string | null;
   /** For pages = selected: each chosen product's page link. */
   pageHrefs: Record<string, string>;
@@ -107,7 +112,7 @@ export const DEFAULT_CONTENT: PopupContent = {
   imagePath: null, imagePlacement: "side", eyebrow: "", heading: "", body: "", buttonLabel: "Shop now", buttonTarget: "shop",
   dismissLabel: "No thanks", offer: "none", emailPlaceholder: "Your email", successHeading: "You're in!",
   successBody: "Use this code at checkout. We've also sent you an email to confirm your sign-up.", countdown: false,
-  productId: null, decoration: "none",
+  productId: null, review: null, decoration: "none",
 };
 
 export const DEFAULT_RULES: PopupRules = {
@@ -259,6 +264,7 @@ export function normalizeContent(raw: unknown): PopupContent {
     successBody: text(r.successBody, 300, DEFAULT_CONTENT.successBody),
     countdown: r.countdown === true,
     productId: typeof r.productId === "string" && ID.test(r.productId) ? r.productId.toLowerCase() : null,
+    review: parseReviewRef(r.review),
     decoration: pick(POPUP_DECORATIONS, r.decoration, DEFAULT_CONTENT.decoration),
   };
 }

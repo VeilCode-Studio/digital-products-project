@@ -4,6 +4,7 @@ import { requireApp } from "../workspace-apps";
 import { listPopups, savePopup, type PopupRow } from "../popups";
 import { listStorefronts } from "../storefronts";
 import { listDiscountCodes, describeDiscount } from "../discount-codes";
+import { assistantReviewRef } from "./reviews";
 import { campaignState, liveProblems, POPUP_TEMPLATES } from "../popups-shared";
 
 // Pop-up campaigns for assistants (scope "build" to draft). Assistants write and revise drafts; going live
@@ -40,8 +41,10 @@ export async function assistantSavePopup(input: Record<string, unknown>, storeId
     if (!current) throw new HttpError(404, "That pop-up no longer exists.");
     if (current.status === "live") throw new HttpError(409, "This pop-up is live. Ask the owner to pause it in the admin before changing it, or make a new draft.");
   }
+  const given = input.content as Record<string, unknown> | undefined;
+  const content = given && given.review !== undefined ? { ...given, review: await assistantReviewRef(given.review, storeId) } : given;
   const { popup } = await savePopup({
-    id: input.popup_id, template: input.template, name: input.name, content: input.content, rules: input.rules,
+    id: input.popup_id, template: input.template, name: input.name, content, rules: input.rules,
     startsAt: input.starts_at, endsAt: input.ends_at, storefrontIds: input.storefront_ids, discountCode: input.discount_code, priority: input.priority,
   }, storeId, "assistant");
   const problems = liveProblems(popup);

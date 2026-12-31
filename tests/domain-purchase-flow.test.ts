@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, expect, it, vi } from "vitest";
-import { resetFakes, seedProduct, state, OWNER_ID, sessionsCreate, refundsCreate, sendEmail, rpc } from "./fakes";
+import { resetFakes, seedProduct, seedStorefront, state, OWNER_ID, sessionsCreate, refundsCreate, sendEmail, rpc } from "./fakes";
 import { fakeSupabaseKey, stubDevelopment } from "./env";
 import { STORE_ID } from "../lib/store-config";
+import { purchaseTarget } from "../lib/domain-purchase.types";
 import { startDomainPurchase } from "../lib/domain-purchase-checkout";
 import { domainPurchaseContext, domainPurchaseMode } from "../lib/domain-purchase-mode";
 import { domainPurchaseStatus } from "../lib/domain-purchase-status";
@@ -42,6 +43,21 @@ async function checkout(scenario = "success") {
   const row = state.domain_purchases[0];
   return { request, result, row, session: state.sessions.get(row.stripe_session_id!)! };
 }
+it("buys a domain for a multi-product storefront and connects it there", async () => {
+  const front = seedStorefront();
+  const result = await startDomainPurchase({ ...input(), productId: `storefront:${front.id}` }, context());
+  const row = state.domain_purchases[0];
+  expect(result).toBeTruthy(); expect(row).toMatchObject({ storefront_id: front.id, product_id: null });
+  expect(purchaseTarget(row as never)).toBe(`storefront:${front.id}`);
+  Object.assign(state.sessions.get(row.stripe_session_id as string)!, { status: "complete", payment_status: "paid", payment_intent: "pi_domain" });
+  await webhook(state.sessions.get(row.stripe_session_id as string)!);
+  expect(state.domain_purchases[0].status).toBe("registered");
+});
+it("refuses another workspace's storefront", async () => {
+  const front = seedStorefront(undefined, randomUUID());
+  await expect(startDomainPurchase({ ...input(), productId: `storefront:${front.id}` }, context())).rejects.toMatchObject({ status: 404 });
+  expect(sessionsCreate).not.toHaveBeenCalled(); expect(state.domain_purchases).toHaveLength(0);
+});
 function paid(session: Record<string, unknown>) { return { ...session, status: "complete", payment_status: "paid", payment_intent: "pi_domain" }; }
 
 it("freezes contact/terms, creates an idempotent server-priced checkout, and reopens the same session", async () => {

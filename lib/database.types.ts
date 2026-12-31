@@ -88,6 +88,8 @@ export type EmailCampaign = {
   button_url: string | null;
   /** Products showcased in the email, in order (up to 3). */
   product_ids: string[];
+  /** A buyer's published review shown in it (lib/review-refs.ts). */
+  review?: import("./review-refs").ReviewRef | null;
   /** Which lists it goes to (lib/audience-lists.ts); null is everyone. */
   audience?: import("./audience-lists").Audience | null;
   /** The sale this email announces (lib/sales.ts). */

@@ -1,17 +1,19 @@
 "use client";
 import { useState } from "react";
 import { Check, Star } from "lucide-react";
+import { MarketingQuestion, sendReview, WithdrawReview } from "./review-choices";
 
-type Initial = { rating: number; title: string; body: string; name: string };
+type Initial = { rating: number; title: string; body: string; name: string; marketing: boolean | null };
 const WORDS = ["", "Poor", "Fair", "Good", "Very good", "Excellent"];
 
-/** The buyer's review: stars first (all that's required), then optional words, and the name to show. */
-export function ReviewForm({ token, productName, initial, editing }: { token: string; productName: string; initial: Initial; editing: boolean }) {
+/** The buyer's review: stars first (all that's required), then optional words, the name to show, and whether the shop may use it in marketing. */
+export function ReviewForm({ token, shop, productName, initial, editing }: { token: string; shop: string; productName: string; initial: Initial; editing: boolean }) {
   const [rating, setRating] = useState(initial.rating);
   const [hover, setHover] = useState(0);
   const [title, setTitle] = useState(initial.title);
   const [body, setBody] = useState(initial.body);
   const [name, setName] = useState(initial.name);
+  const [marketing, setMarketing] = useState(initial.marketing);
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState("");
   const shown = hover || rating;
@@ -19,11 +21,11 @@ export function ReviewForm({ token, productName, initial, editing }: { token: st
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!rating) { setError("Choose from 1 to 5 stars."); return; }
+    if (!name.trim()) { setError("Add the name to show with your review, like “Sam K.”."); return; }
+    if (marketing === null) { setError(`Choose yes or no: may ${shop} use your review in its marketing?`); return; }
     setState("sending"); setError("");
     try {
-      const response = await fetch("/api/reviews", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, rating, title, body, name }) });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+      await sendReview({ token, rating, title, body, name, marketing });
       setState("sent");
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Something went wrong."); setState("idle"); }
   };
@@ -31,7 +33,7 @@ export function ReviewForm({ token, productName, initial, editing }: { token: st
   if (state === "sent") return <div className="vc-review-done" role="status">
     <span aria-hidden="true"><Check size={22} /></span>
     <h1 className="vc-heading">Thank you.</h1>
-    <p className="vc-body">Your review of {productName} is in. It appears on the product page once we&apos;ve had a quick look, usually within a day.</p>
+    <p className="vc-body">Your review of {productName} is in. It appears on the product page once {shop} has read it. The link in your email lets you change your answers or withdraw it at any time.</p>
   </div>;
 
   return <>
@@ -61,9 +63,11 @@ export function ReviewForm({ token, productName, initial, editing }: { token: st
         <span>Name to show</span>
         <input value={name} onChange={(event) => setName(event.target.value)} maxLength={40} required placeholder="e.g. Sam K." autoComplete="name" />
       </label>
+      <MarketingQuestion shop={shop} name={name} value={marketing} onChange={setMarketing} />
       {error && <p className="vc-gift-error" role="alert">{error}</p>}
       <button type="submit" className="vc-button" disabled={state === "sending"}>{state === "sending" ? "Sending…" : editing ? "Update review" : "Send review"}</button>
-      <p className="vc-gift-fine">Shown with a “Verified buyer” label. We publish honest reviews, good or bad; we only remove ones that are abusive or share personal details.</p>
+      <p className="vc-gift-fine">Good or bad, honest reviews are welcome. Only ones that are abusive, off-topic or share personal details should be left out.</p>
     </form>
+    {editing && <WithdrawReview token={token} />}
   </>;
 }

@@ -3,8 +3,10 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ChevronDown, Pause, Play, Quote, ShoppingBag } from "lucide-react";
-import { headingWords, siteLink, siteMediaSrc, type SiteProduct, type SiteSection, type StoreSite } from "@/lib/store-site";
+import { headingWords, siteLink, siteMediaSrc, type SiteProduct, type SiteSection, type SiteSectionItem, type StoreSite } from "@/lib/store-site";
 import { money, useStoreCart } from "./store-cart";
+import { fullReviewHref, refKey, type PlacedReviews, type ReviewRef } from "@/lib/review-refs";
+import { ReviewBy, ReviewWords } from "../placed-review";
 
 // The pieces every section block shares (heading, links, frame), and the blocks added for richer storefronts: photo with text, gallery, product spotlight, customer
 // quotes, questions and numbers. Each one renders inside BlockFrame, which applies the block's own
@@ -22,6 +24,8 @@ type Context = {
   mediaUrls: Record<string, string>;
   /** The blocks on the same page, which links may scroll to. */
   sections: SiteSection[];
+  /** Buyers' reviews the blocks use, by refKey (lib/review-refs.ts). */
+  reviews: PlacedReviews;
 };
 
 /** The id a block is scrolled to by. */
@@ -403,14 +407,39 @@ function Spotlight({ section, ctx }: { section: SiteSection; ctx: Context }) {
   );
 }
 
+/** A buyer's review and the page it can be read in full on; null when it can't show here. */
+function placedIn(ref: ReviewRef | null | undefined, ctx: Context) {
+  const review = ref && ctx.reviews[refKey(ref)], product = review && ctx.products.find((p) => p.id === review.productId);
+  return review && product ? { review, href: fullReviewHref(product.href, review.id) } : null;
+}
+/** The customer quote block showing a buyer's review. Once the review can't be used the block is gone; no other words take its place. */
+export function ReviewQuote({ section, ctx }: { section: SiteSection; ctx: Context }) {
+  const placed = placedIn(section.review, ctx);
+  if (!placed) return <Empty section={section} preview={ctx.preview} message="This block's review can't be shown, so shoppers don't see the block. Choose another review." />;
+  return (
+    <figure className="catalog-quote is-review" data-edit={`section:${section.id}`}>
+      <ReviewWords review={placed.review} />
+      <figcaption><ReviewBy {...placed} /></figcaption>
+    </figure>
+  );
+}
 function Testimonials({ section, ctx }: { section: SiteSection; ctx: Context }) {
-  const quotes = (section.items ?? []).filter((item) => item.text.trim());
-  if (!quotes.length) return <Empty section={section} preview={ctx.preview} message="Paste what real customers said. This block stays hidden until you add a quote." />;
+  const quotes = (section.items ?? []).flatMap((item): { item: SiteSectionItem; placed: ReturnType<typeof placedIn> }[] => {
+    if (!item.review) return item.text.trim() ? [{ item, placed: null }] : [];
+    const placed = placedIn(item.review, ctx);
+    return placed ? [{ item, placed }] : [];
+  });
+  if (!quotes.length) return <Empty section={section} preview={ctx.preview} message="Choose buyers' reviews, or paste what real customers said. This block stays hidden until you add one." />;
   return (
     <section className="catalog-section catalog-testimonials" data-edit={`section:${section.id}`}>
       <Heading section={section} />
       <div className="catalog-testimonial-grid">
-        {quotes.map((item, i) => (
+        {quotes.map(({ item, placed }, i) => placed ? (
+          <figure key={i}>
+            <ReviewWords review={placed.review} />
+            <figcaption><ReviewBy {...placed} /></figcaption>
+          </figure>
+        ) : (
           <figure key={i}>
             <Quote size={26} aria-hidden="true" />
             <blockquote>{item.text}</blockquote>

@@ -9,6 +9,7 @@ import { SiteVideoPicker } from "./site-video-picker";
 import { HEADING_BLOCKS, headingWords, LINK_BLOCKS, MAX_BLOCK_ITEMS, POLICY_PAGES, VIDEO_BLOCKS, type SiteProduct, type SiteSection, type SiteSectionItem, type StoreSite } from "@/lib/store-site";
 import { SiteImagePicker } from "./site-image-picker";
 import { Choice, Segmented } from "./builder-controls";
+import { ReviewPicker, useUsableReviews } from "../review-picker";
 
 // The extra settings of a section block in the storefront studio: its finishing (background, spacing,
 // alignment) and the content that only some blocks have (a photo, a button, a product, repeating items).
@@ -102,6 +103,7 @@ export function BlockOptions({
   update: Update;
   imageBusy: (pending: boolean) => void;
 }) {
+  const usable = useUsableReviews(section.type === "testimonials");
   const targets = linkTargets(site, products, siblings);
   const items = section.items ?? [];
   const columns = section.type === "values" && section.layout === "columns";
@@ -251,7 +253,7 @@ export function BlockOptions({
             {items.length} {items.length === 1 ? spec.noun : `${spec.noun}s`}
           </h4>
           {section.type === "testimonials" && (
-            <p className="builder-hint">Only use words real customers gave you. This block stays hidden until it has a quote.</p>
+            <p className="builder-hint">Choose buyers&apos; published reviews, or paste words real customers gave you. Only reviews you choose carry the “Verified purchase” mark. This block stays hidden until it has a quote.</p>
           )}
           {items.map((item, index) => (
             <div className="block-item" key={index}>
@@ -271,6 +273,9 @@ export function BlockOptions({
                   </Button>
                 </span>
               </div>
+              {section.type === "testimonials" && <ReviewPicker usable={usable} allowed={(review) => site.productIds.includes(review.productId)} value={item.review ?? null}
+                onChange={(review) => setItem(index, review ? { review, title: "", text: "", imagePath: undefined } : { review: undefined })} />}
+              {item.review ? null : <>
               {spec.photo && (
                 <SiteImagePicker
                   label={spec.photo === "required" ? "Photo" : "Photo (optional)"}
@@ -295,6 +300,7 @@ export function BlockOptions({
                   onChange={(target) => setItem(index, { target: target || null })}
                 />
               )}
+              </>}
             </div>
           ))}
           {items.length < MAX_BLOCK_ITEMS && (

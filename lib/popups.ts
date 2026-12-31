@@ -7,6 +7,8 @@ import { normalizeCode, type DiscountCode } from "./discount-codes";
 import { siteLink, type SiteProduct, type StoreSite } from "./store-site";
 import { subscribeNewsletter } from "./subscribers";
 import { getStore } from "./catalog";
+import { siteReviews } from "./review-marketing";
+import { fullReviewHref, refKey } from "./review-refs";
 import { freeShippingWords } from "./free-shipping";
 import { parseShippingSettings, shipsTo } from "./shipping-countries";
 import { installedApps } from "./workspace-apps";
@@ -207,6 +209,9 @@ export async function livePopupsFor(storeId: string, site: StoreSite & { id?: st
       : campaignRunning(p, now) && (!p.storefront_ids.length || (site.id && p.storefront_ids.includes(site.id)))).slice(0, 20);
     const named = [...new Set(shown.flatMap((p) => (!p.sale_id && p.content.offer !== "none" && p.discount_code) || []))];
     const { data: codes } = named.length ? await getSupabase().from("discount_codes").select("*").eq("store_id", storeId).in("code", named) : { data: [] };
+    // Only this storefront's own products' reviews. Without its review a pop-up still shows, minus the card.
+    const reviewed = shown.flatMap((p) => (p.content.layout !== "bar" && p.content.review) || []);
+    const reviews = await siteReviews(storeId, site, [{ enabled: true, items: reviewed.map((review) => ({ review })) }]);
     const byCode = new Map(((codes ?? []) as DiscountCode[]).map((code) => [code.code, code]));
     return shown.flatMap((p): PublicPopup[] => {
         const code = !p.sale_id && p.content.offer !== "none" && p.discount_code ? byCode.get(p.discount_code) : null;
@@ -218,6 +223,8 @@ export async function livePopupsFor(storeId: string, site: StoreSite & { id?: st
         const endsAt = p.sale_id ? sale!.ends_at : code ? code.expires_at : p.ends_at;
         const inBag = !!p.sale_id || !!code;
         const product = p.content.productId ? products.find((x) => x.id === p.content.productId) : null;
+        const review = p.content.layout !== "bar" && p.content.review ? reviews[refKey(p.content.review)] : null;
+        const reviewPage = review && products.find((x) => x.id === review.productId)?.href;
         const link = p.content.buttonLabel ? buttonHref(p.content.buttonTarget, site, base, products) : null;
         return [{
           id: p.id, priority: p.priority, endsAt, content: { ...content, countdown: content.countdown && !!endsAt }, rules: p.rules,
@@ -225,6 +232,7 @@ export async function livePopupsFor(storeId: string, site: StoreSite & { id?: st
           ...(inBag ? { bagCode: true } : {}),
           imageUrl: p.content.imagePath ? storefrontMediaBase() + p.content.imagePath : null,
           product: product ? { name: product.name, href: product.href, image: product.image, price: product.price, currency: product.currency } : null,
+          review: review && reviewPage ? { ...review, href: fullReviewHref(reviewPage, review.id) } : null,
           // The code comes along, ready in the bag.
           buttonHref: link && inBag && p.content.offer === "code" && !link.startsWith("https://") ? withCode(link, p.sale_id ? sale!.code : p.discount_code!) : link,
           pageHrefs: Object.fromEntries(p.rules.productIds.flatMap((id) => { const href = products.find((x) => x.id === id)?.href; return href ? [[id, href]] : []; })),

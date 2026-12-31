@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { SignUpFollowUp } from "@/components/sign-up-follow-up";
 import { PopupView } from "@/components/popup-view";
+import { ReviewPicker, useUsableReviews } from "@/components/review-picker";
+import { placeReview, type UsableReview } from "@/lib/review-refs";
 import {
   campaignState, fromTemplate, liveProblems, POPUP_TEMPLATES, themeColors,
   type PopupContent, type PopupRules, type PopupStatus,
@@ -287,6 +289,11 @@ function PopupEditor({ draft, setDraft, brands, products, codes, setCodes, media
   const previewBrand = brands.find((b) => draft.storefrontIds.includes(b.id)) ?? brands[0];
   const problems = liveProblems({ content: c, discount_code: draft.discountCode, starts_at: draft.startsAt, ends_at: draft.endsAt });
   const product = c.productId ? products.find((p) => p.id === c.productId) : null;
+  const usable = useUsableReviews(c.layout !== "bar");
+  // A storefront only ever shows reviews of its own products.
+  const fits = (review: UsableReview) => !!review.storefrontId && (!draft.storefrontIds.length || draft.storefrontIds.includes(review.storefrontId));
+  const chosenReview = c.review ? usable.reviews?.find((review) => review.id === c.review!.id && fits(review)) : undefined;
+  const review = c.review && c.layout !== "bar" ? placeReview(c.review, chosenReview) : null;
   const isLink = c.buttonTarget.startsWith("https://") || c.buttonTarget.startsWith("/");
 
   const previewPopup = useMemo(() => ({
@@ -295,8 +302,9 @@ function PopupEditor({ draft, setDraft, brands, products, codes, setCodes, media
     imageUrl: c.imagePath ? mediaBase + c.imagePath : null,
     code: c.offer === "code" ? draft.discountCode ?? "YOURCODE" : c.offer === "email" ? draft.discountCode : null,
     product: product ? { name: product.name, href: "#", image: null, price: product.price, currency: product.currency } : null,
+    review: review ? { ...review, href: "#" } : null,
     buttonHref: c.buttonLabel ? "#" : null,
-  }), [c, draft.endsAt, draft.discountCode, mediaBase, product]);
+  }), [c, draft.endsAt, draft.discountCode, mediaBase, product, review]);
 
   async function upload(file: File) {
     setUploading(true);
@@ -408,6 +416,10 @@ function PopupEditor({ draft, setDraft, brands, products, codes, setCodes, media
               <Choice label="Feature a product" hint="Shows its photo and price as a small card." value={c.productId ?? ""} onChange={(v) => setC({ productId: v || null })}
                 options={[{ value: "", label: "None" }, ...products.map((p) => ({ value: p.id, label: p.name }))]} />
             )}
+            {c.layout !== "bar" && <div className="pu-review">
+              <ReviewPicker usable={usable} allowed={fits} value={c.review ?? null} onChange={(next) => setC({ review: next })} />
+              {chosenReview && draft.storefrontIds.length !== 1 && brands.length > 1 && <small>Shows only in {brands.find((b) => b.id === chosenReview.storefrontId)?.name ?? "the store that sells this product"}. Elsewhere the pop-up appears without it.</small>}
+            </div>}
             <label className={`pu-switch-row${c.layout !== "bar" ? "" : " is-wide"}`}>
               <Switch checked={c.countdown} onCheckedChange={(v) => setC({ countdown: v === true })} />
               <span><strong>Countdown</strong><small>{draft.endsAt ? `Counts down to ${when(draft.endsAt)}.` : "Counts down to the end date: set one below."}</small></span>

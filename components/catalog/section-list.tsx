@@ -1,4 +1,5 @@
 "use client";
+import { ReviewPicker, useUsableReviews } from "../review-picker";
 import { OWN_SHOP } from "@/lib/email-automations-shared";
 import { SignUpFollowUp } from "@/components/sign-up-follow-up";
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2 } from "lucide-react";
@@ -25,11 +26,11 @@ export const BLOCKS: Record<
   values: { name: "Promises", help: "Short reasons to buy from you, like “Free shipping” or “Handmade”. One per line, up to six.", title: "Heading (optional)", text: "Promises, one per line", rows: 4, removable: true, example: ["Why shop with us", "Free shipping\nEasy returns\nSecure checkout"] },
   banner: { name: "Colour banner", help: "A bold block in your accent colour with a Shop now button. Great for offers and launches.", title: "Headline", text: "Supporting words", removable: true, example: ["New arrivals are here", "Be the first to try our latest products."] },
   newsletter: { name: "Newsletter sign-up", help: "Lets visitors join your email list. They get an email to confirm first, and new subscribers show up under Subscribers.", title: "Heading", text: "Why join (optional)", removable: true, example: ["Join our newsletter", "Be the first to hear about new products and offers."] },
-  quote: { name: "Customer quote", help: "Real words from a real customer build trust. Only use quotes you have been given.", title: "The quote", text: "Who said it", rows: 3, removable: true, example: ["", "A happy customer"] },
+  quote: { name: "Customer quote", help: "Real words from a real customer build trust. Choose a buyer's published review, or paste a quote you were given.", title: "The quote", text: "Who said it", rows: 3, removable: true, example: ["", ""] },
   feature: { name: "Photo with text", help: "A big photo beside a heading, a few lines and a button. Great for a hero product, a material or a promise.", title: "Heading", text: "Words beside the photo", rows: 4, removable: true, example: ["Made to last", "Tell shoppers what makes this special, in two or three sentences."] },
   gallery: { name: "Photo gallery", help: "A grid or mosaic of photos, each with an optional caption and link. Use it as a lookbook or to show products in real life.", title: "Heading (optional)", text: "Supporting words (optional)", removable: true, example: ["Get the look", ""] },
   spotlight: { name: "Product spotlight", help: "One product, big: its photos, price and an Add to bag button right on the page.", title: "Heading (optional)", text: "Why it's special (optional)", rows: 3, removable: true, example: ["Our best seller", ""] },
-  testimonials: { name: "Customer quotes", help: "Several real quotes side by side, with names and optional photos. Hidden until you add one.", title: "Heading", text: "Supporting words (optional)", removable: true, example: ["What customers say", ""] },
+  testimonials: { name: "Customer quotes", help: "Buyers' reviews and other real quotes side by side. Hidden until you add one.", title: "Heading", text: "Supporting words (optional)", removable: true, example: ["What customers say", ""] },
   faq: { name: "Questions and answers", help: "Answer the questions people ask before buying: delivery, sizing, care. Answers open when tapped.", title: "Heading", text: "Supporting words (optional)", removable: true, example: ["Questions, answered", ""] },
   stats: { name: "Numbers", help: "Three or four short facts in big type, like “12 years” or “Made in Lisbon”. Only use true ones.", title: "Heading (optional)", text: "Supporting words (optional)", removable: true, example: ["", ""] },
 };
@@ -102,6 +103,7 @@ export function SectionList({
     onChange([...sections, section]);
     onAdded(section.id);
   };
+  const usable = useUsableReviews(sections.some((s) => s.type === "quote" || s.type === "testimonials"));
   const has = (type: SiteSection["type"]) => sections.some((s) => s.type === type);
   // The homepage has one story; a page has one opening block.
   const single = page ? "hero" : "story";
@@ -118,7 +120,7 @@ export function SectionList({
                 <strong>{block.name}</strong>
               </label>
               <button type="button" className="builder-block-toggle" aria-expanded={open} onClick={() => setOpenBlock(open ? null : s.id)}>
-                <span>{open ? "Close" : s.title || s.text.split(/\n/)[0] || "Edit"}</span>
+                <span>{open ? "Close" : s.review ? "A buyer's review" : s.title || s.text.split(/\n/)[0] || "Edit"}</span>
                 <ChevronDown size={15} aria-hidden="true" />
               </button>
               <span>
@@ -140,7 +142,9 @@ export function SectionList({
             {s.enabled && open && s.type === "newsletter" && <SignUpFollowUp shops={[storefrontId ?? OWN_SHOP]} />}
             {s.enabled && open && (
               <>
-                <label>
+                {s.type === "quote" && <ReviewPicker usable={usable} allowed={(review) => site.productIds.includes(review.productId)} value={s.review ?? null}
+                  onChange={(review) => update(s.id, review ? { review, title: "", text: "" } : { review: undefined })} />}
+                {!s.review && <label>
                   {block.title}
                   {s.type === "quote" ? (
                     <Textarea
@@ -157,12 +161,12 @@ export function SectionList({
                       onChange={(e) => update(s.id, { title: e.target.value, italicWords: keepItalicWords(s.title, e.target.value, s.italicWords) })}
                     />
                   )}
-                </label>
+                </label>}
                 {s.type === "hero" && s.title.length > 48 && (
                   <p className="builder-warn">Short headlines look best. Try to keep it under 48 characters.</p>
                 )}
                 <HeadingOptions section={s} site={site} page={page} update={(change) => update(s.id, change)} />
-                {!(s.type === "values" && s.layout === "columns") && (
+                {!s.review && !(s.type === "values" && s.layout === "columns") && (
                   <label>
                     {block.text}
                     <Textarea
@@ -183,7 +187,7 @@ export function SectionList({
                   update={(change) => update(s.id, change)}
                   imageBusy={imageBusy}
                 />
-                <SaveBlockButton section={s} defaultName={block.name} />
+                {!s.review && <SaveBlockButton section={s} defaultName={block.name} />}
               </>
             )}
           </div>

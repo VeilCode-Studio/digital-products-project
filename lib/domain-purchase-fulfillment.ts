@@ -7,7 +7,7 @@ import { HttpError } from "./http";
 import { recordDomainPayment, claimDomainRegistration, ownedDomainPurchase, bindDomainCheckout, DOMAIN_PURCHASE_APP } from "./domain-purchase-journal";
 import { submitDomainRegistration, domainRegistrationStatus, RegistrarFailure } from "./domain-registrar";
 import { connectDomain, checkDomain, searchDomain } from "./domain-provider";
-import type { DomainPurchase } from "./domain-purchase.types";
+import { purchaseTarget, type DomainPurchase } from "./domain-purchase.types";
 
 const table = () => getSupabase().from("domain_purchases");
 export async function updateDomainPurchase(row: DomainPurchase, patch: Partial<DomainPurchase>) {
@@ -37,10 +37,10 @@ async function refundFailedRegistration(row: DomainPurchase) {
 async function connectRegisteredDomain(row: DomainPurchase) {
   // Sandbox registration never writes real DNS/project assignments.
   if (!row.livemode) return;
-  const { data, error } = await getSupabase().from("store_domains").select("*").eq("store_id", row.store_id).eq("product_id", row.product_id).eq("role", "primary").maybeSingle();
+  const { data, error } = await getSupabase().from("store_domains").select("*").eq("store_id", row.store_id).eq(row.storefront_id ? "storefront_id" : "product_id", row.storefront_id ?? row.product_id ?? "").eq("role", "primary").maybeSingle();
   if (error) return;
   try {
-    if (!data) await connectDomain(row.product_id, row.hostname, row.store_id);
+    if (!data) await connectDomain(purchaseTarget(row), row.hostname, row.store_id);
     else if (data.hostname === row.hostname && data.status !== "active") await checkDomain(data.id, row.store_id);
   } catch { /* Registration remains completed. Connection is a separate retryable operation. */ }
 }

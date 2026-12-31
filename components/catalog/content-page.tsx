@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { productsForSite, siteMediaSrc, type SitePage, type SiteProduct, type StoreSite } from "@/lib/store-site";
+import type { PlacedReviews } from "@/lib/review-refs";
 import { pageBlocks, pageSections } from "@/lib/page-sections";
 import { ProductCard, SiteSections } from "./site-view";
 
@@ -15,6 +16,7 @@ export function SiteContentPage({
   base,
   preview = false,
   mediaUrls = {},
+  reviews,
 }: {
   site: StoreSite;
   page: SitePage;
@@ -22,6 +24,7 @@ export function SiteContentPage({
   base: string;
   preview?: boolean;
   mediaUrls?: Record<string, string>;
+  reviews?: PlacedReviews;
 }) {
   const sections = pageSections(page);
   if (sections)
@@ -29,7 +32,7 @@ export function SiteContentPage({
       <main className="catalog-page">
         {/* Every page needs one main heading; the page's title stands in when no opening block shows one. */}
         {!sections.some((s) => s.enabled && s.type === "hero") && <h1 className="catalog-sr-only">{page.title}</h1>}
-        <SiteSections site={site} sections={sections} page products={supplied} base={base} preview={preview} mediaUrls={mediaUrls} />
+        <SiteSections site={site} sections={sections} page products={supplied} base={base} preview={preview} mediaUrls={mediaUrls} reviews={reviews} />
       </main>
     );
   const products = productsForSite(site, supplied);

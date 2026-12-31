@@ -18,6 +18,7 @@ import { storefrontLd } from "@/lib/seo";
 import type { Metadata } from "next";
 import { homeTitle } from "@/lib/seo-settings";
 import { publicSiteMediaUrls } from "@/lib/site-media";
+import { siteReviews } from "@/lib/review-marketing";
 
 export const dynamic = "force-dynamic";
 
@@ -40,14 +41,15 @@ export default async function Shop({
   const site = await requestedPublishedSite(storeId);
   if (site) {
     const base = await siteBaseForRequest(storeId);
-    const url = await storefrontUrl(storeId);
+    const [url, products, reviews] = await Promise.all([storefrontUrl(storeId), siteProducts(storeId, true, base), siteReviews(storeId, site, site.sections)]);
     return (
       <>
         <JsonLd data={storefrontLd(site, url, siteImageUrl(site.logoPath, `${url}/`))} />
         <SiteHome
           site={site}
           mediaUrls={publicSiteMediaUrls(site)}
-          products={await siteProducts(storeId, true, base)}
+          products={products}
+          reviews={reviews}
           base={base}
         />
       </>

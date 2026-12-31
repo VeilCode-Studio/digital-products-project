@@ -1,6 +1,7 @@
 import { requireWorkspace } from "@/lib/workspace";
 import { apiError, HttpError, jsonObject, sameOrigin } from "@/lib/http";
 import { domainPurchaseContext } from "@/lib/domain-purchase-mode";
+import { purchaseTarget } from "@/lib/domain-purchase.types";
 import { startDomainPurchase } from "@/lib/domain-purchase-checkout";
 import { domainPurchaseStatus } from "@/lib/domain-purchase-status";
 import { ownedDomainPurchase } from "@/lib/domain-purchase-journal";
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
       const row = await ownedDomainPurchase(body.id, context);
       if (!row) throw new HttpError(404, "Domain purchase not found.");
       if (row.status !== "checkout_pending" || !row.contact) throw new HttpError(409, "This purchase is no longer awaiting checkout. Check its status.");
-      return json(await startDomainPurchase({ requestId: row.id, productId: row.product_id, hostname: row.hostname,
+      return json(await startDomainPurchase({ requestId: row.id, productId: purchaseTarget(row), hostname: row.hostname,
         expectedPrice: row.amount / 100, expectedRenewalPrice: row.renewal_amount / 100, expectedYears: row.years,
         renew: row.auto_renew, contact: row.contact, simulationScenario: row.simulation_scenario, acceptTerms: true }, context));
     }

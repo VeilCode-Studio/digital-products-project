@@ -26,8 +26,10 @@ const money = (minor: number) => (minor / 100).toFixed(2);
 export type Ratings = { reviews: PublicReview[]; count: number; average: number };
 
 /** aggregateRating plus a few reviews, from verified buyers only; nothing when there are none. */
-function ratingLd(ratings?: Ratings | null) {
-  if (!ratings?.count) return {};
+function ratingLd(all?: Ratings | null) {
+  const reviews = (all?.reviews ?? []).filter((review) => review.verified);
+  if (!reviews.length) return {};
+  const ratings = { reviews, count: reviews.length, average: reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length };
   return {
     aggregateRating: { "@type": "AggregateRating", ratingValue: ratings.average.toFixed(1), reviewCount: ratings.count, bestRating: 5, worstRating: 1 },
     review: ratings.reviews.slice(0, 5).map((review) => ({

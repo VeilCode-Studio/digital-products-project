@@ -13,16 +13,23 @@ import { hashToken, issueToken } from "./tokens";
 import type { Order } from "./database.types";
 import type { CatalogProduct } from "./catalog.types";
 import { ORDERS_EMAIL, SUPPORT_EMAIL } from "./platform-email";
+import { realPurchase, testOrder } from "./review-marketing";
 
 // Customer reviews. A few days after an order arrives, the buyer gets exactly one email asking for a
-// rating (sendReviewRequests, run daily by /api/cron/daily). The link is tied to that paid order, so
-// every review is a verified purchase. Reviews wait for the owner's approval before they show.
+// rating (sendReviewRequests, run daily by /api/cron/daily). The link is tied to that order; a review of a
+// real purchase is marked verified. Reviews wait for the owner's approval before they show, and the buyer says
+// whether the shop may also use theirs in marketing (lib/review-marketing.ts). The same link lets them change
+// that answer or withdraw the review at any time.
 
 export type Review = {
   id: string; store_id: string; order_id: string; product_id: string; rating: number; title: string | null; body: string | null;
-  display_name: string; status: "pending" | "approved" | "hidden"; created_at: string; updated_at: string; approved_at: string | null;
+  display_name: string; status: "pending" | "approved" | "hidden" | "withdrawn"; created_at: string; updated_at: string; approved_at: string | null;
+  /** The buyer's answer to "may the shop use this in its marketing?"; null when they were never asked. */
+  marketing_ok: boolean | null; marketing_answered_at: string | null;
+  /** A real payment by someone other than the owner (lib/review-marketing.ts realPurchase). */
+  verified: boolean;
 };
-export type PublicReview = Pick<Review, "id" | "rating" | "title" | "body" | "display_name" | "created_at">;
+export type PublicReview = Pick<Review, "id" | "rating" | "title" | "body" | "display_name" | "created_at" | "verified">;
 
 /** Digital buyers are asked this long after buying; physical buyers this long after delivery. */
 export const DIGITAL_DELAY_DAYS = 5;
@@ -94,7 +101,7 @@ export async function sendReviewRequests(now = Date.now()) {
   const { data, error } = await db.from("orders").select("*").is("review_requested_at", null)
     .gte("created_at", since).order("created_at").limit(500);
   if (error) throw new Error("Could not load orders for review requests");
-  const due = ((data ?? []) as Order[]).filter((order) => reviewDue(order, now)).slice(0, BATCH);
+  const due = ((data ?? []) as Order[]).filter((order) => !testOrder(order) && reviewDue(order, now)).slice(0, BATCH);
   if (!due.length) return { sent: 0, skipped: 0 };
   const { data: productRows } = await db.from("products").select("*").in("id", [...new Set(due.map((order) => order.product_id))]);
   const products = new Map(((productRows ?? []) as CatalogProduct[]).map((product) => [product.id, product]));
@@ -135,6 +142,7 @@ export async function reviewContext(token: unknown) {
   const { data: order } = await db.from("orders").select("*").eq("review_token_hash", hashToken(token)).maybeSingle();
   if (!order) return null;
   const found = order as Order;
+  if (testOrder(found)) return null;
   const [{ data: product }, { data: review }] = await Promise.all([
     db.from("products").select("*").eq("id", found.product_id).eq("store_id", found.store_id).maybeSingle(),
     db.from("reviews").select("*").eq("order_id", found.id).eq("store_id", found.store_id).maybeSingle(),
@@ -154,18 +162,54 @@ export async function submitReview(body: Record<string, unknown>) {
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) throw new HttpError(400, "Choose from 1 to 5 stars.");
   const name = clip(body.name, 40);
   if (!name) throw new HttpError(400, "Add the name to show with your review, like “Sam K.”.");
-  const values = { rating, title: clip(body.title, 80), body: clip(body.body, 2000), display_name: name, updated_at: new Date().toISOString() };
+  if (typeof body.marketing !== "boolean") throw new HttpError(400, "Choose yes or no: may the shop use your review in its marketing?");
+  const now = new Date().toISOString();
+  const values = {
+    rating, title: clip(body.title, 80), body: clip(body.body, 2000), display_name: name, updated_at: now, status: "pending" as const,
+    marketing_ok: body.marketing, marketing_answered_at: now, verified: await realPurchase(context.order),
+  };
   const db = getSupabase();
   if (context.review) {
-    if (context.review.status !== "pending") throw new HttpError(409, "Your review is already published. Thank you!");
+    // Someone who withdrew their review may write a new one; it waits for the owner like any other.
+    const { status } = context.review;
+    if (status !== "pending" && status !== "withdrawn") throw new HttpError(409, status === "approved" ? "Your review is already published. Thank you!" : "The shop isn't showing this review, so it can't be edited. You can still withdraw it.");
     const { data, error } = await db.from("reviews").update(values).eq("id", context.review.id)
-      .eq("store_id", context.order.store_id).eq("status", "pending").select("id").maybeSingle();
+      .eq("store_id", context.order.store_id).eq("status", status).select("id").maybeSingle();
     if (error) throw new HttpError(500, "Could not save your review. Please try again.");
     if (!data) throw new HttpError(409, "Your review changed. Reload before editing it again.");
   } else {
-    const { error } = await db.from("reviews").insert({ store_id: context.order.store_id, order_id: context.order.id, product_id: context.productId, status: "pending", ...values });
+    const { error } = await db.from("reviews").insert({ store_id: context.order.store_id, order_id: context.order.id, product_id: context.productId, ...values });
     if (error) throw new HttpError(500, "Could not save your review. Please try again.");
   }
+  return { ok: true };
+}
+
+async function buyersReview(token: unknown) {
+  const context = await reviewContext(token);
+  if (!context) throw new HttpError(404, "This review link isn't valid. Reply to your order email and we'll help.");
+  if (!context.review || context.review.status === "withdrawn") throw new HttpError(409, "There's no review to change. Reload the page.");
+  return { review: context.review, storeId: context.order.store_id };
+}
+/** The buyer changes their mind about marketing. Takes effect the next time each place is shown. */
+export async function answerMarketing(body: Record<string, unknown>) {
+  if (typeof body.marketing !== "boolean") throw new HttpError(400, "Choose yes or no.");
+  const { review, storeId } = await buyersReview(body.token);
+  // The name they agreed to is the one shown to them; if the review changed in another tab, they look again.
+  if (body.marketing && body.name !== review.display_name) throw new HttpError(409, "Your review changed. Reload the page and answer again.");
+  const { data, error } = await getSupabase().from("reviews").update({ marketing_ok: body.marketing, marketing_answered_at: new Date().toISOString() })
+    .eq("id", review.id).eq("store_id", storeId).neq("status", "withdrawn").eq("display_name", review.display_name).select("id").maybeSingle();
+  if (error) throw new HttpError(500, "Could not save your answer. Please try again.");
+  if (!data) throw new HttpError(409, "Your review changed. Reload the page and answer again.");
+  return { ok: true };
+}
+/** The buyer takes their review back: it leaves every place, and their words and name are erased. */
+export async function withdrawReview(body: Record<string, unknown>) {
+  const { review, storeId } = await buyersReview(body.token);
+  const now = new Date().toISOString();
+  const { error } = await getSupabase().from("reviews").update({
+    status: "withdrawn", title: null, body: null, display_name: "Withdrawn", marketing_ok: false, marketing_answered_at: now, approved_at: null, updated_at: now,
+  }).eq("id", review.id).eq("store_id", storeId);
+  if (error) throw new HttpError(500, "Could not withdraw your review. Please try again.");
   return { ok: true };
 }
 
@@ -179,18 +223,35 @@ export async function setReviewStatus(body: Record<string, unknown>, storeId = S
   if (typeof body.id !== "string" || !["approved", "hidden", "pending"].includes(String(body.status))) throw new HttpError(400, "Choose a review and what to do with it.");
   const status = body.status as Review["status"];
   const now = new Date().toISOString();
-  const { data, error } = await getSupabase().from("reviews").update({ status, updated_at: now, approved_at: status === "approved" ? now : null })
-    .eq("id", body.id).eq("store_id", storeId).select("*").maybeSingle();
+  const db = getSupabase();
+  // Publishing is a decision about the words on screen: a buyer can still edit while a review waits.
+  let change = db.from("reviews").update({ status, updated_at: now, approved_at: status === "approved" ? now : null })
+    .eq("id", body.id).eq("store_id", storeId).neq("status", "withdrawn");
+  if (status === "approved") change = change.eq("updated_at", typeof body.updatedAt === "string" && !Number.isNaN(Date.parse(body.updatedAt)) ? body.updatedAt : "1970-01-01T00:00:00Z");
+  const { data, error } = await change.select("*").maybeSingle();
   if (error) throw new HttpError(500, "Could not save the change.");
-  if (!data) throw new HttpError(404, "That review no longer exists.");
+  if (!data) {
+    const { data: row } = await db.from("reviews").select("status").eq("id", body.id).eq("store_id", storeId).maybeSingle();
+    if (!row) throw new HttpError(404, "That review no longer exists.");
+    throw new HttpError(409, row.status === "withdrawn" ? "The buyer withdrew this review." : "The buyer changed this review. Read it again before publishing.");
+  }
   return data as Review;
 }
 
-/** Approved reviews for a product page, newest first, with the average. */
-export async function approvedReviews(productId: string, storeId = STORE_ID) {
-  const { data } = await getSupabase().from("reviews").select("id, rating, title, body, display_name, created_at")
-    .eq("store_id", storeId).eq("product_id", productId).eq("status", "approved").order("created_at", { ascending: false }).limit(50);
+const PUBLIC = "id, rating, title, body, display_name, created_at, verified";
+const REVIEW_ID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
+/**
+ * Approved reviews for a product page, newest first, with the average. `linked` is the review a homepage,
+ * pop-up or email links to (?review=<id>): it is on the page however old it is.
+ */
+export async function approvedReviews(productId: string, storeId = STORE_ID, linked?: unknown) {
+  const approved = () => getSupabase().from("reviews").select(PUBLIC).eq("store_id", storeId).eq("product_id", productId).eq("status", "approved");
+  const { data } = await approved().order("created_at", { ascending: false }).limit(50);
   const reviews = (data ?? []) as PublicReview[];
+  if (typeof linked === "string" && REVIEW_ID.test(linked) && reviews.length === 50 && !reviews.some((review) => review.id === linked)) {
+    const { data: extra } = await approved().eq("id", linked).maybeSingle();
+    if (extra) reviews.push(extra as PublicReview);
+  }
   const average = reviews.length ? Math.round(reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length * 10) / 10 : 0;
   return { reviews, count: reviews.length, average };
 }

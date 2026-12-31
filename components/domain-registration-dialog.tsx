@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DOMAIN_COUNTRIES, DOMAIN_TERMS_URL } from "@/lib/domain-registration-terms";
 import type { RegistrationContact } from "@/lib/domain-registration-contact";
-import type { DomainQuote } from "@/lib/domain-types";
+import type { DomainQuote, DomainTarget } from "@/lib/domain-types";
 
 const countries = new Intl.DisplayNames(["en"], { type: "region" });
 const usd = (amount: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(amount);
@@ -23,13 +23,15 @@ const fields: { name: keyof RegistrationContact; label: string; autoComplete: st
   { name: "zip", label: "Postal code", autoComplete: "postal-code", max: 30 },
   { name: "companyName", label: "Company (optional)", autoComplete: "organization", optional: true, max: 100 },
 ];
+const kindOf = (target: DomainTarget) => `${target.kind === "site" ? "Storefront" : target.kind === "physical" ? "Single-product store" : "Product page"}${target.status === "draft" ? " · Draft" : ""}`;
 const emptyContact: RegistrationContact = { firstName: "", lastName: "", email: "", phone: "", address1: "", address2: "", city: "", state: "", zip: "", country: "", companyName: "" };
 
-export function DomainRegistrationDialog({ quote, products, productId, sandbox, open, onOpenChange, requestId }: {
-  quote: DomainQuote; products: { id: string; name: string }[]; productId: string; sandbox: boolean;
+export function DomainRegistrationDialog({ quote, targets, target: preset, sandbox, open, onOpenChange, requestId }: {
+  /** The stores and products without a domain yet; `target` is set only when it is plain which one this is for. */
+  quote: DomainQuote; targets: DomainTarget[]; target: string; sandbox: boolean;
   open: boolean; onOpenChange: (open: boolean) => void; requestId: string;
 }) {
-  const [target, setTarget] = useState(productId);
+  const [target, setTarget] = useState(preset);
   const [contact, setContact] = useState(emptyContact);
   const [renew, setRenew] = useState(false);
   const [consent, setConsent] = useState(false);
@@ -68,11 +70,12 @@ export function DomainRegistrationDialog({ quote, products, productId, sandbox, 
           <div><dt>{quote.years}-year registration</dt><dd>{usd(quote.price!)}</dd></div>
           <div><dt>Renewal estimate for the same term</dt><dd>{usd(quote.renewalPrice!)}</dd></div>
         </dl>
-        <div className="domain-registration-field"><label htmlFor="registration-product">Product or store</label>
+        <div className="domain-registration-field"><label htmlFor="registration-product">Store or product this domain opens</label>
           <Select value={target} onValueChange={(value) => setTarget(value ?? "")} disabled={locked}>
-            <SelectTrigger id="registration-product"><SelectValue>{products.find((p) => p.id === target)?.name ?? "Choose a product or store"}</SelectValue></SelectTrigger>
-            <SelectContent>{products.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
+            <SelectTrigger id="registration-product"><SelectValue>{targets.find((t) => t.id === target)?.name ?? "Choose a store or product"}</SelectValue></SelectTrigger>
+            <SelectContent className="domain-registration-options">{targets.map((t) => <SelectItem key={t.id} value={t.id}><span className="domain-registration-target">{t.name}<small>{kindOf(t)}</small></span></SelectItem>)}</SelectContent>
           </Select>
+          <p className="domain-registration-note">{targets.length ? "Stores that already have a domain aren’t listed." : "Every store you have already has a domain. Remove one first, or create another store."}</p>
         </div>
         <div className="domain-registration-title"><h3>Registrant details</h3>{sandbox && <Button type="button" variant="outline" disabled={locked} onClick={() => setContact({ firstName: "Domain", lastName: "Test", email: "domain-test@example.com", phone: "+14155550123", address1: "123 Test Street", address2: "", city: "San Francisco", state: "CA", zip: "94105", country: "US", companyName: "" })}>Use sample details</Button>}</div>
         <p className="domain-registration-help">{sandbox ? "Use sample contact details for this test." : "Use accurate details. The registrar uses these for ownership and verification; they are sent only when registration starts."} Phone example: +14155550123.</p>
@@ -87,14 +90,14 @@ export function DomainRegistrationDialog({ quote, products, productId, sandbox, 
           <div className="domain-registration-field"><label htmlFor="registrant-country">Country</label>
             <Select value={contact.country} onValueChange={(value) => setContact({ ...contact, country: value ?? "" })} disabled={locked}>
               <SelectTrigger id="registrant-country"><SelectValue>{contact.country ? countries.of(contact.country) : "Choose a country"}</SelectValue></SelectTrigger>
-              <SelectContent>{DOMAIN_COUNTRIES.map((code) => <SelectItem key={code} value={code}>{countries.of(code)}</SelectItem>)}</SelectContent>
+              <SelectContent className="domain-registration-options">{DOMAIN_COUNTRIES.map((code) => <SelectItem key={code} value={code}>{countries.of(code)}</SelectItem>)}</SelectContent>
             </Select>
           </div>
         </div>
         {sandbox && <div className="domain-registration-field"><label htmlFor="registration-scenario">After successful test payment</label>
           <Select value={scenario} onValueChange={(value) => setScenario(value ?? "success")} disabled={locked}>
             <SelectTrigger id="registration-scenario"><SelectValue>{scenario === "failure" ? "Registration fails → refund payment" : scenario === "uncertain" ? "Registrar times out → needs review" : "Registration succeeds"}</SelectValue></SelectTrigger>
-            <SelectContent><SelectItem value="success">Registration succeeds</SelectItem><SelectItem value="failure">Registration fails → refund payment</SelectItem><SelectItem value="uncertain">Registrar times out → needs review</SelectItem></SelectContent>
+            <SelectContent className="domain-registration-options"><SelectItem value="success">Registration succeeds</SelectItem><SelectItem value="failure">Registration fails → refund payment</SelectItem><SelectItem value="uncertain">Registrar times out → needs review</SelectItem></SelectContent>
           </Select>
         </div>}
         <label className="domain-purchase-renew"><Checkbox checked={renew} disabled={locked} onCheckedChange={(value) => setRenew(value === true)} /><span><strong>Automatic renewal</strong><span>{sandbox ? "Test preference only; no renewal is scheduled." : "Renew with the registrar before expiry. Future renewal prices may change."}</span></span></label>

@@ -285,7 +285,7 @@ export const SITE_TEMPLATES: SiteTemplate[] = [
       { type: "products", title: "best sellers", text: "" },
       { type: "values", title: "made kind", text: "Cruelty free\nVegan formulas\nDermatologist tested\nRecyclable packaging" },
       { type: "collections", title: "shop by need", text: "" },
-      { type: "quote", title: "My skin has never felt this soft. I've stopped looking for anything else.", text: "A happy customer" },
+      { type: "quote", title: "", text: "" },
       { type: "banner", title: "new: the glow edit", text: "Our newest formulas for brighter, happier skin." },
       { type: "newsletter", title: "join the glow list", text: "Be the first to hear about new launches and offers." },
       { type: "story", title: "behind {name}", text: "" },
@@ -406,7 +406,7 @@ export const SITE_TEMPLATES: SiteTemplate[] = [
       { type: "products", title: "New this season", text: "" },
       { type: "values", title: "Why {name}", text: "Solid materials\nMade to order\nFree delivery\n10-year guarantee" },
       { type: "banner", title: "See it in your space", text: "Every piece comes with exact dimensions and material samples on request." },
-      { type: "quote", title: "The quality is obvious the moment you sit down. It feels like it will last forever.", text: "A happy customer" },
+      { type: "quote", title: "", text: "" },
       { type: "story", title: "The workshop", text: "" },
     ],
     pages: [
@@ -522,7 +522,7 @@ export const SITE_TEMPLATES: SiteTemplate[] = [
       { type: "collections", title: "Collections", text: "" },
       { type: "products", title: "Most loved", text: "" },
       { type: "values", title: "Our promise", text: "Solid gold and sterling silver\nHandmade\nLifetime repairs\nGift wrapped" },
-      { type: "quote", title: "I've worn it every day since it arrived. It still looks brand new.", text: "A happy customer" },
+      { type: "quote", title: "", text: "" },
       { type: "story", title: "The {name} story", text: "" },
     ],
     pages: [
@@ -578,7 +578,7 @@ export const SITE_TEMPLATES: SiteTemplate[] = [
       { type: "values", title: "The good stuff", text: "Real ingredients\nSmall batches\nPlastic-free packaging\nLocal suppliers" },
       { type: "story", title: "From our kitchen", text: "" },
       { type: "collections", title: "Shop the pantry", text: "" },
-      { type: "quote", title: "The best I've ever had. I've already ordered for the whole family.", text: "A happy customer" },
+      { type: "quote", title: "", text: "" },
       { type: "banner", title: "Gift boxes", text: "A little of everything, beautifully packed." },
     ],
     pages: [
@@ -637,7 +637,7 @@ export const SITE_TEMPLATES: SiteTemplate[] = [
       { type: "products", title: "the ritual collection", text: "" },
       { type: "values", title: "rooted in nature", text: "Natural wax\nEssential oils\nReusable jars\nHand poured" },
       { type: "collections", title: "find your calm", text: "" },
-      { type: "quote", title: "My evening ritual. The scent fills the whole room.", text: "A happy customer" },
+      { type: "quote", title: "", text: "" },
       { type: "story", title: "our story", text: "" },
     ],
     pages: [
@@ -691,7 +691,7 @@ export const SITE_TEMPLATES: SiteTemplate[] = [
       { type: "hero", title: "Tools that save you hours.", text: "" },
       { type: "values", title: "What you get", text: "Instant download\nLifetime updates\nWorks on any device\nSimple licence" },
       { type: "products", title: "Most popular", text: "" },
-      { type: "quote", title: "It paid for itself in the first week.", text: "A happy customer" },
+      { type: "quote", title: "", text: "" },
       { type: "collections", title: "Browse by type", text: "" },
       { type: "story", title: "Why I made {name}", text: "" },
     ],
@@ -808,7 +808,7 @@ export function applyTemplate(site: StoreSite, template: SiteTemplate): StoreSit
       id: `${block.type}-${i + 1}`,
       type: block.type,
       enabled: block.enabled ?? (block.type !== "collections" || site.mode === "catalog"),
-      // A sample quote is never published as if a customer said it: the owner pastes a real one.
+      // Never a made-up quote: the owner chooses a buyer's review or pastes a real one.
       title: block.type === "quote" ? "" : fill(block.title, site.name),
       text: block.type === "hero" ? site.description : fill(block.text, site.name),
     })),
