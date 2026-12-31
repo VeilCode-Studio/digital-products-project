@@ -250,7 +250,8 @@ export function FulfilOrder({ order }: { order: FulfilOrderView }) {
               {shipped && <button type="button" className="button primary" disabled={!!pending} onClick={() => void send("delivered", {}, "Marked as delivered.")}><PackageCheck size={17} aria-hidden="true" />{pending === "delivered" ? "Saving…" : "Mark as delivered"}</button>}
               {order.tracking.number && <button type="button" className="button secondary" disabled={!!pending} onClick={resend}><Send size={17} aria-hidden="true" />{pending === "resend_tracking" ? "Sending…" : "Resend tracking email"}</button>}
             </div></>}
-          {status === "cancelled" && <><h2>Cancelled</h2><p>{order.cancelled} {payment?.refunded != null ? `Refunded ${cash(payment.refunded, currency)}.` : "Not refunded: refund the payment in your Stripe dashboard if you haven't already."}</p>
+          {status === "cancelled" && <><h2>Cancelled</h2><p>{order.cancelled} {payment?.total === 0 ? payment.giftCard ? "No card payment was taken. A gift card paid for it." : "They paid nothing, so there was nothing to refund."
+            : payment?.refunded != null ? `Refunded ${cash(payment.refunded, currency)}.` : "Not refunded: refund the payment in your Stripe dashboard if you haven't already."}</p>
             {order.supplierRef && <p>Supplier order <b>{order.supplierRef}</b></p>}</>}
         </section>}
         {payment && <details className="fo-card fo-paid" open={!cj}>
@@ -258,9 +259,10 @@ export function FulfilOrder({ order }: { order: FulfilOrderView }) {
           <dl>
             <div><dt>Items</dt><dd>{cash(payment.goods, currency)}</dd></div>
             {payment.discount > 0 && <div><dt>Discount{payment.code ? ` (${payment.code})` : ""}</dt><dd>−{cash(payment.discount, currency)}</dd></div>}
+            {payment.giftCard > 0 && <div><dt>Paid by gift card</dt><dd>−{cash(payment.giftCard, currency)}</dd></div>}
             <div><dt>Delivery</dt><dd>{payment.shipping ? cash(payment.shipping, currency) : "Free"}</dd></div>
             {payment.tax > 0 && <div><dt>Sales tax</dt><dd>{cash(payment.tax, currency)}</dd></div>}
-            {payment.refunded !== null && <div><dt>Refunded</dt><dd>−{cash(payment.refunded, currency)}</dd></div>}
+            {payment.refunded !== null && payment.refunded > 0 && <div><dt>Refunded</dt><dd>−{cash(payment.refunded, currency)}</dd></div>}
             {payment.supplier !== null && <div><dt>You paid the supplier</dt><dd>{cash(payment.supplier, "usd")}</dd></div>}
           </dl>
         </details>}
@@ -284,8 +286,10 @@ export function FulfilOrder({ order }: { order: FulfilOrderView }) {
       <DelayNoticeForm delay={order.delay} pending={pending === "delay_notice"} onSend={(fields) => void send("delay_notice", fields, "Delay notice sent. The customer has a new date and a link to cancel.")} /></section>}
 
     <CancelOrderDialog open={cancelling} onOpenChange={setCancelling} orderRef={order.ref} customer={order.customer} total={payment ? cash(payment.total, currency) : null}
+      giftCard={payment?.giftCard ? cash(payment.giftCard, currency) : null} free={payment?.total === 0}
       pending={pending === "cancelled"} returnFocus={moreButton}
-      onConfirm={async (refund) => { await send("cancelled", { refund }, refund ? "Cancelled and refunded. The customer has been emailed." : "Order cancelled. Remember to refund it in Stripe."); setCancelling(false); }} />
+      onConfirm={async (refund) => { await send("cancelled", { refund }, refund ? payment?.total === 0 && !payment.giftCard ? "Order cancelled. The customer has been emailed." : "Cancelled and refunded. The customer has been emailed."
+        : payment?.total === 0 ? "Order cancelled." : "Order cancelled. Remember to refund it in Stripe."); setCancelling(false); }} />
     <AlertDialog open={reviewing} onOpenChange={(next) => { if (!pending) setReviewing(next); }}>
       <AlertDialogContent className="confirm-dialog" initialFocus={backButton} finalFocus={reviewButton}>
         <div className="confirm-dialog-icon" aria-hidden="true"><ShoppingCart size={22} /></div>

@@ -52,6 +52,7 @@ vi.mock("stripe", async () => {
       promotionCodes = {
         create: fakes.promotionCodesCreate,
         update: fakes.promotionCodesUpdate,
+        retrieve: fakes.promotionCodesRetrieve,
       };
       oauth = {
         authorizeUrl: fakes.oauthAuthorizeUrl,

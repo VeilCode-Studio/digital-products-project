@@ -7,6 +7,9 @@ export type CodeScope = (typeof CODE_SCOPES)[number];
 export type Offer = { percent_off: number | null; amount_off: number | null; currency: string | null };
 export type Scoped = { scope: CodeScope; storefront_id: string | null; collection_id: string | null; product_ids: string[] };
 
+/** Saved as an order's code when a gift card paid for some of it: a payment, not a discount. Can't clash with a real code, which has no spaces. */
+export const GIFT_CARD_PAYMENT = "Gift card";
+
 type Collections = { collections: { id: string; name: string; productIds: string[] }[]; productIds: string[] };
 type Line = { productId: string; unitAmount: number; quantity: number };
 

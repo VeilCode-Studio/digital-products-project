@@ -9,6 +9,7 @@ import { productPath } from "./storefront-paths";
 import { getCatalogProduct } from "./catalog";
 import { stripeLivemode } from "./payment-connections";
 import { daysBetween, isoDate, originalShipBy, promisedShipBy } from "./order-dates";
+import { restoreGiftCard } from "./gift-cards";
 import { sendCancellationEmail, sendDelayNotice, sendOwnerCancellationAlert } from "./physical-email";
 import type { FulfillmentStatus, Order } from "./database.types";
 
@@ -24,7 +25,10 @@ export function hashCancelToken(token: string) {
   return createHash("sha256").update(`order-cancel-v1:${token}`).digest("hex");
 }
 
-/** Refunds the whole payment. Safe to repeat: Stripe returns the same refund for the same order. */
+/**
+ * Refunds the whole payment. Safe to repeat: Stripe returns the same refund for the same order.
+ * An order a code or gift card brought to zero took no payment, so there is nothing to send back.
+ */
 export async function refundOrder(order: Order) {
   if (order.store_id !== STORE_ID && !order.payment_connection_id) throw new Error("Payment account not found");
   let options: { stripeAccount?: string } = {};
@@ -37,6 +41,7 @@ export async function refundOrder(order: Order) {
   const stripe = getStripe();
   const session = await stripe.checkout.sessions.retrieve(order.stripe_session_id, {}, options);
   const intent = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+  if (!intent && session.status === "complete" && session.amount_total === 0) return { id: null, amount: 0 };
   if (!intent) throw new Error("Payment has no payment intent");
   try {
     const refund = await stripe.refunds.create(
@@ -55,16 +60,23 @@ export async function refundOrder(order: Order) {
  * Cancels an order still waiting to ship, optionally refunding it in full first. The refund comes
  * first so a failure leaves the order unchanged and the owner (or customer) can simply try again.
  */
-export async function cancelOrder(order: Order, by: "owner" | "customer", refund: boolean) {
+export async function cancelOrder(order: Order, by: "owner" | "customer", refund: boolean): Promise<Order & { gift_card_returned?: number }> {
   const status = order.fulfillment_status ?? "needs_ordering";
   if (!CANCELLABLE.includes(status)) throw new HttpError(409, "This order has already shipped or been cancelled.");
-  let refunded: { id: string | null; amount: number } | null = null;
+  let refunded: { id: string | null; amount: number } | null = null, giftCard = 0;
   if (refund) {
     try { refunded = await refundOrder(order); } catch (error) {
       console.error("Refund failed", { orderId: order.id, code: (error as { code?: string }).code });
       throw new HttpError(502, by === "customer"
         ? "We couldn't process your refund just now, so your order hasn't been cancelled. Please try again in a few minutes, or reply to your email and we'll sort it out."
         : "The refund didn't go through, so the order is unchanged. Try again, or refund it in Stripe and cancel without a refund.");
+    }
+    try { giftCard = await restoreGiftCard(order.stripe_session_id); } catch (error) {
+      console.error("Gift card not topped back up", { orderId: order.id, code: (error as { code?: string }).code });
+      const paid = refunded.amount > 0 ? "The card payment was refunded, but the" : "The";
+      throw new HttpError(502, by === "customer"
+        ? "We couldn't put the money back on your gift card just now, so your order hasn't been cancelled yet. Please try again in a few minutes, or reply to your email and we'll sort it out."
+        : `${paid} gift card couldn't be topped back up, so the order isn't cancelled yet. Try again: nothing is refunded twice.`);
     }
   }
   const { data, error } = await getSupabase().from("orders").update({
@@ -81,16 +93,16 @@ export async function cancelOrder(order: Order, by: "owner" | "customer", refund
   }
   const cancelled = data as Order;
   if (refunded) {
-    try { await sendCancellationEmail(cancelled, refunded.amount); } catch { console.warn("Cancellation email not sent", { orderId: order.id }); }
+    try { await sendCancellationEmail(cancelled, refunded.amount, giftCard); } catch { console.warn("Cancellation email not sent", { orderId: order.id }); }
   }
   if (by === "customer") {
     const { data: store } = await getSupabase().from("stores").select("support_email").eq("id", order.store_id).maybeSingle();
     const ownerEmail = (store as { support_email?: string } | null)?.support_email;
     if (ownerEmail) {
-      try { await sendOwnerCancellationAlert(cancelled, ownerEmail, refunded?.amount ?? 0); } catch { console.warn("Owner cancellation alert not sent", { orderId: order.id }); }
+      try { await sendOwnerCancellationAlert(cancelled, ownerEmail, refunded?.amount ?? 0, giftCard); } catch { console.warn("Owner cancellation alert not sent", { orderId: order.id }); }
     }
   }
-  return cancelled;
+  return { ...cancelled, gift_card_returned: giftCard };
 }
 
 /** Validates a new ship-by date: a real date, after the current promise, within four months. */

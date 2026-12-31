@@ -1370,6 +1370,8 @@ export const sessionsCreate = vi.fn();
 export const couponsCreate = vi.fn();
 export const promotionCodesCreate = vi.fn();
 export const promotionCodesUpdate = vi.fn();
+export const promotionCodesRetrieve = vi.fn();
+const stripePromotions = new Map<string, Row>();
 export const sessionsRetrieve = vi.fn();
 export const billingCustomersCreate=vi.fn();
 export const billingSubscriptionsRetrieve=vi.fn();
@@ -1516,14 +1518,18 @@ export function resetFakes() {
     id: `coupon_${randomUUID().slice(0, 8)}`,
     ...input,
   }));
-  promotionCodesCreate.mockReset().mockImplementation(async (input: Row) => ({
-    id: `promo_${randomUUID().slice(0, 8)}`,
-    active: true,
-    ...input,
-  }));
-  promotionCodesUpdate
-    .mockReset()
-    .mockImplementation(async (id: string, input: Row) => ({ id, ...input }));
+  stripePromotions.clear();
+  promotionCodesCreate.mockReset().mockImplementation(async (input: Row) => {
+    const row: Row = { id: `promo_${randomUUID().slice(0, 8)}`, active: true, ...input };
+    stripePromotions.set(String(row.id), row);
+    return row;
+  });
+  promotionCodesUpdate.mockReset().mockImplementation(async (id: string, input: Row) => {
+    const row = { ...stripePromotions.get(id), id, ...input };
+    stripePromotions.set(id, row);
+    return row;
+  });
+  promotionCodesRetrieve.mockReset().mockImplementation(async (id: string) => ({ ...stripePromotions.get(id) }));
   taxSettingsRetrieve.mockReset().mockResolvedValue({ status: "pending", status_details: { pending: { missing_fields: ["head_office"] } }, defaults: { tax_behavior: null } });
   taxSettingsUpdate.mockReset().mockImplementation(async () => ({ status: "active" }));
   stripeTaxRegistrations.length = 0;

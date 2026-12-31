@@ -6,6 +6,7 @@ import path from "node:path";
 import Stripe from "stripe";
 import { createClient } from "@supabase/supabase-js";
 import { checkDeployment } from "../lib/deployment-rules.ts";
+import { checkoutSettled } from "../lib/checkout-settled.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 process.loadEnvFile(path.join(root, ".env.local"));
@@ -37,7 +38,7 @@ try {
       connection = result.data;
     }
     const session = await stripe.checkout.sessions.retrieve(checkout.stripe_session_id, {}, connection ? { stripeAccount: connection.external_account_id } : {});
-    if (session.payment_status !== "paid") continue;
+    if (!checkoutSettled(session)) continue;
     const matches = !session.livemode && session.mode === "payment" && session.id === checkout.stripe_session_id &&
       session.client_reference_id === checkout.id && session.metadata?.app === "veilcode-store" &&
       session.metadata.checkout_id === checkout.id && session.metadata.store_id === STORE_ID &&

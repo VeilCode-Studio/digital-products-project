@@ -1,4 +1,5 @@
 import { arrivalDays, businessDays, type DayRange } from "./delivery-days";
+import { GIFT_CARD_PAYMENT } from "./code-scope";
 import { isOverdue, promisedShipBy } from "./order-dates";
 import type { FulfillmentStatus, Order } from "./database.types";
 
@@ -48,11 +49,12 @@ export function lateMethod(method: { name: string; maxDays: number | null } | nu
     : null;
 }
 
-/** What the customer paid, from the order's own figures. */
+/** What the customer paid, from the order's own figures. A gift card is part of the payment, not money off. */
 export function paymentBreakdown(order: Order) {
   if (order.amount_total === null) return null;
-  const shipping = order.physical_snapshot?.shipping?.amount ?? 0, tax = order.tax_amount ?? 0, discount = order.discount_amount ?? 0;
-  return { goods: order.amount_total - shipping - tax + discount, shipping, tax, discount, code: order.discount_code ?? null, total: order.amount_total, refunded: order.refunded_amount ?? null, supplier: order.supplier_cost ?? null };
+  const shipping = order.physical_snapshot?.shipping?.amount ?? 0, tax = order.tax_amount ?? 0, off = order.discount_amount ?? 0;
+  const giftCard = order.discount_code === GIFT_CARD_PAYMENT ? off : 0, discount = off - giftCard;
+  return { goods: order.amount_total - shipping - tax + off, shipping, tax, discount, giftCard, code: giftCard ? null : order.discount_code ?? null, total: order.amount_total, refunded: order.refunded_amount ?? null, supplier: order.supplier_cost ?? null };
 }
 
 export function addressView(order: Pick<Order, "shipping_address">) {

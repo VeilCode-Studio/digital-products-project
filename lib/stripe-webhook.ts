@@ -1,4 +1,5 @@
 import { fulfillCart } from "./cart-fulfillment";
+import { checkoutSettled } from "./checkout-settled";
 import { discountFromSession } from "./discount-codes";
 import type Stripe from "stripe";
 import { getEnv } from "@/lib/env";
@@ -82,7 +83,7 @@ export async function handleStripeWebhook(req: Request, connected = false) {
     return Response.json({ received: true });
   }
   let session = event.data.object;
-  if (session.payment_status !== "paid") return Response.json({ received: true });
+  if (!checkoutSettled(session)) return Response.json({ received: true });
   const email = session.customer_details?.email;
   if (!email) {
     console.error("Paid checkout has no customer email", { sessionId: session.id });

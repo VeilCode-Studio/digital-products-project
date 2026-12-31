@@ -5,7 +5,7 @@ import { getStripe } from "./stripe";
 import { HttpError } from "./http";
 import { STORE_ID } from "./store-config";
 import { paymentContext, stripeLivemode, stripeOptions } from "./payment-connections";
-import { offerLabel, type CodeScope } from "./code-scope";
+import { GIFT_CARD_PAYMENT, offerLabel, type CodeScope } from "./code-scope";
 import { saleState, type Sale } from "./sales-shared";
 import { parseScope } from "./code-targets";
 import { closeCheckouts } from "./bag-codes";
@@ -190,8 +190,19 @@ export async function setDiscountCodeActive(body: CreateInput, storeId = STORE_I
   return data as DiscountCode;
 }
 
+/** Spent by this order, or still waiting for the webhook to take it off the card (lib/gift-cards.ts). */
+async function paidByGiftCard(sessionId: string | undefined, promotionId: string) {
+  const db = getSupabase();
+  if (sessionId) {
+    const { data } = await db.from("gift_card_redemptions").select("id").eq("stripe_session_id", sessionId).maybeSingle();
+    if (data) return true;
+  }
+  const { data } = await db.from("gift_cards").select("id").eq("stripe_promotion_code_id", promotionId).maybeSingle();
+  return !!data;
+}
+
 /** What a completed Checkout Session saved, and the store's code for it, for the order record. */
-export async function discountFromSession(session: Pick<Stripe.Checkout.Session, "discounts" | "total_details"> & { metadata?: Stripe.Metadata | null }, storeId = STORE_ID, accountId: string | null = null) {
+export async function discountFromSession(session: Pick<Stripe.Checkout.Session, "discounts" | "total_details"> & { id?: string; metadata?: Stripe.Metadata | null }, storeId = STORE_ID, accountId: string | null = null) {
   const amount = session.total_details?.amount_discount ?? 0;
   const promotion = session.discounts?.find((entry) => entry.promotion_code)?.promotion_code;
   const promotionId = typeof promotion === "string" ? promotion : promotion?.id ?? null;
@@ -203,7 +214,10 @@ export async function discountFromSession(session: Pick<Stripe.Checkout.Session,
     let query = getSupabase().from("discount_codes").select("code").eq("store_id", storeId).eq("stripe_promotion_code_id", promotionId);
     query = accountId ? query.eq("stripe_account_id", accountId) : query.is("stripe_account_id", null);
     const { data } = await query.maybeSingle();
-    code = (data as { code: string } | null)?.code ?? (typeof promotion === "object" && promotion ? promotion.code : typed);
+    code = (data as { code: string } | null)?.code ?? null;
+    // A gift card pays for the order; it isn't a discount. Its own code is worth money, so it is never saved here.
+    if (!code && await paidByGiftCard(session.id, promotionId)) code = GIFT_CARD_PAYMENT;
+    code ??= typeof promotion === "object" && promotion ? promotion.code : typed;
   }
   return { discountCode: code, discountAmount: amount || null };
 }

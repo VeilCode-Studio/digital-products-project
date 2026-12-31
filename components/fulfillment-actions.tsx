@@ -49,12 +49,21 @@ export function DelayNoticeForm({ delay, pending, onSend }: { delay: Delay; pend
 }
 
 /** Confirms a cancellation; stays open while it saves so the owner sees it finish. */
-export function CancelOrderDialog({ open, onOpenChange, orderRef, customer, total, pending, onConfirm, returnFocus }: {
+export function CancelOrderDialog({ open, onOpenChange, orderRef, customer, total, giftCard = null, free = false, pending, onConfirm, returnFocus }: {
   open: boolean; onOpenChange: (open: boolean) => void; orderRef: string; customer: string; total: string | null;
+  /** What a gift card paid, to go back on it. */
+  giftCard?: string | null;
+  /** No card payment was taken, so Stripe has nothing to refund. */
+  free?: boolean;
   pending: boolean; onConfirm: (refund: boolean) => void; returnFocus: React.RefObject<HTMLButtonElement | null>;
 }) {
   const keepRef = useRef<HTMLButtonElement>(null);
   const [refund, setRefund] = useState(true);
+  const nothing = free && !giftCard;
+  const choice = nothing ? "Email the customer. They paid nothing, so there's nothing to refund."
+    : free ? `Put ${giftCard} back on the gift card and email the customer`
+      : `Refund ${total ?? "the full payment"} now${giftCard ? `, put ${giftCard} back on the gift card` : ""} and email the customer`;
+  const action = refund && !nothing ? "Cancel and refund" : "Cancel order";
   return <AlertDialog open={open} onOpenChange={(next) => { if (!pending) onOpenChange(next); }}>
     <AlertDialogContent className="confirm-dialog" initialFocus={keepRef} finalFocus={returnFocus}>
       <div className="confirm-dialog-icon danger" aria-hidden="true"><Ban size={22} /></div>
@@ -64,10 +73,10 @@ export function CancelOrderDialog({ open, onOpenChange, orderRef, customer, tota
           {customer ? `${customer}'s order` : "This order"} moves to Cancelled and can&apos;t be shipped from here. If you&apos;ve ordered it from your supplier, cancel that order too.
         </AlertDialogDescription>
       </AlertDialogHeader>
-      <label className="fulfil-check confirm-dialog-option"><input type="checkbox" checked={refund} disabled={pending} onChange={(event) => setRefund(event.target.checked)} /> Refund {total ?? "the full payment"} now and email the customer</label>
+      <label className="fulfil-check confirm-dialog-option"><input type="checkbox" checked={refund} disabled={pending} onChange={(event) => setRefund(event.target.checked)} /> {choice}</label>
       <AlertDialogFooter>
         <AlertDialogCancel ref={keepRef} className="button secondary" disabled={pending}>Keep order</AlertDialogCancel>
-        <AlertDialogAction type="button" className="button danger" disabled={pending} onClick={() => onConfirm(refund)} aria-label={pending ? "Cancelling order" : refund ? "Cancel and refund" : "Cancel order"}><Ban size={15} />{pending ? "Cancelling…" : refund ? "Cancel and refund" : "Cancel order"}</AlertDialogAction>
+        <AlertDialogAction type="button" className="button danger" disabled={pending} onClick={() => onConfirm(refund)} aria-label={pending ? "Cancelling order" : action}><Ban size={15} />{pending ? "Cancelling…" : action}</AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>;

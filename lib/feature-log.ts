@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Cancel free and gift card orders", area: "Sell", added: "2026-12-31", href: "/admin/fulfillment",
+    summary: "An order a code or gift card made free can now be cancelled, by you or from the customer's delay email. Money spent from a gift card goes back on the same card, and the emails say what is refunded to the card they paid with and what is back on the gift card. Orders show a gift card as a payment, not a discount." },
   { name: "Thank-you pages that fit the purchase", area: "Sell", added: "2026-12-29", href: "/admin/site",
     summary: "After paying from a storefront's bag, shoppers see what they bought and what happens next for that kind of product: the delivery estimate and tracking for something shipped, a made-for-you note for Printful items, and how long the download link lasts for a digital file. An order with both kinds explains each." },
   { name: "A page for each order in Fulfilment", area: "Sell", added: "2026-12-29", href: "/admin/fulfillment",

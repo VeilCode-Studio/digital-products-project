@@ -16,6 +16,7 @@ import {
   releaseDelivery,
   type Order,
 } from "./orders";
+import { checkoutSettled } from "./checkout-settled";
 import { discountFromSession } from "./discount-codes";
 import { issueToken } from "./tokens";
 import { buyerLocation, taxColumns } from "./tax";
@@ -149,7 +150,7 @@ export async function fulfillCart(
   connection: PaymentConnection | null,
 ) {
   if (
-    session.payment_status !== "paid" ||
+    !checkoutSettled(session) ||
     session.metadata?.app !== "veilcode-cart" ||
     !session.metadata.checkout_id ||
     !session.metadata.store_id ||
@@ -189,7 +190,7 @@ export async function fulfillCart(
     options,
   );
   if (
-    session.payment_status !== "paid" ||
+    !checkoutSettled(session) ||
     !session.customer_details?.email ||
     !validCheckoutSession(session, checkout) ||
     session.metadata?.app !== "veilcode-cart" ||

@@ -54,9 +54,9 @@ function escape(value: string) {
 const clean = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
 
 /** Creates the Stripe coupon and promotion code that make a card spendable. Safe to retry with the same key. */
-async function stripeCode(card: Pick<GiftCard, "id" | "currency">, code: string, amount: number, options: Stripe.RequestOptions, key: string) {
+async function stripeCode(card: Pick<GiftCard, "id" | "currency">, code: string, amount: number, options: Stripe.RequestOptions, key: string, extra: Record<string, string> = {}) {
   const stripe = getStripe();
-  const metadata = { app: GIFT_CARD_APP, gift_card_id: card.id };
+  const metadata = { app: GIFT_CARD_APP, gift_card_id: card.id, ...extra };
   const coupon = await stripe.coupons.create({ duration: "once", name: "Gift card", amount_off: amount, currency: card.currency, metadata }, { ...options, idempotencyKey: `${key}-coupon` });
   const promotion = await stripe.promotionCodes.create({ promotion: { type: "coupon", coupon: coupon.id }, code, max_redemptions: 1, metadata }, { ...options, idempotencyKey: `${key}-promo` });
   return { coupon, promotion };
@@ -278,4 +278,41 @@ export async function recordGiftCardRedemption(session: Stripe.Checkout.Session,
   }).eq("id", card.id);
   if (error) throw new Error("Could not update the gift card balance");
   return true;
+}
+
+/**
+ * A refunded order had spent a gift card: put that amount back, on the same code. Safe to repeat: the card's
+ * Stripe code names the order it was topped up for, and the record of the spending is removed last.
+ */
+export async function restoreGiftCard(sessionId: string) {
+  const db = getSupabase();
+  const { data: redemption, error: readError } = await db.from("gift_card_redemptions").select("id, gift_card_id, amount").eq("stripe_session_id", sessionId).maybeSingle();
+  if (readError) throw new Error("Could not check the gift card");
+  const spent = redemption as { id: string; gift_card_id: string; amount: number } | null;
+  if (!spent) return 0;
+  const { data, error: cardError } = await db.from("gift_cards").select("*").eq("id", spent.gift_card_id).maybeSingle();
+  const card = data as GiftCard | null;
+  if (cardError || !card?.code || !card.stripe_promotion_code_id) throw new Error("Could not load the gift card");
+  const stripe = getStripe();
+  const options = card.stripe_account_id ? { stripeAccount: card.stripe_account_id } : {};
+  const current = await stripe.promotionCodes.retrieve(card.stripe_promotion_code_id, {}, options);
+  if (current.metadata?.restored_session !== sessionId) {
+    const balance = card.balance + spent.amount;
+    // Two codes can't share a name while both work, so the old one is switched off first.
+    if (current.active) await stripe.promotionCodes.update(current.id, { active: false }, options);
+    const next = await stripeCode(card, card.code, balance, options, `gift-${card.id}-restore-${sessionId}-${current.id}`, { restored_session: sessionId });
+    if (card.status === "disabled") await stripe.promotionCodes.update(next.promotion.id, { active: false }, options);
+    // Only over the balance just read: an order spending the card at this moment makes this try again.
+    const { data: saved, error } = await db.from("gift_cards").update({
+      balance, status: card.status === "disabled" ? "disabled" : "active",
+      stripe_coupon_id: next.coupon.id, stripe_promotion_code_id: next.promotion.id, updated_at: new Date().toISOString(),
+    }).eq("id", card.id).eq("stripe_promotion_code_id", card.stripe_promotion_code_id).select("id").maybeSingle();
+    if (error || !saved) {
+      await stripe.promotionCodes.update(next.promotion.id, { active: false }, options).catch(() => {});
+      throw new Error("Could not update the gift card balance");
+    }
+  }
+  const { error } = await db.from("gift_card_redemptions").delete().eq("id", spent.id);
+  if (error) throw new Error("Could not finish the gift card refund");
+  return spent.amount;
 }
