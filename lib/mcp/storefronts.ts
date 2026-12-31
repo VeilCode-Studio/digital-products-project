@@ -10,6 +10,8 @@ import {
   type StoreMode,
 } from "../store-site";
 import { HttpError } from "../http";
+import { confirmProfit, pageGoalCheck, publishedGoalCheck } from "../profit-check";
+import { assistantConfirm, siteGoalProfit } from "./profit";
 import { getEnv } from "../env";
 import { getSupabase } from "../supabase";
 import { saveSiteImage } from "../site-media";
@@ -78,12 +80,13 @@ export async function assistantSaveSite(
   site: Record<string, unknown>,
   storefrontId?: string,
 ) {
-  return saveStoreSite(storeId, await ownerId(storeId), {
+  const saved = await saveStoreSite(storeId, await ownerId(storeId), {
     action: "save",
     revision,
     site,
     storefrontId,
   });
+  return { ...saved, ...(await siteGoalProfit(storeId, site)) };
 }
 export async function assistantCreateSite(
   storeId: string,
@@ -117,12 +120,15 @@ export async function assistantManageSite(
   revision: number,
   confirm_name: string,
   storefrontId?: string,
+  profitAccepted?: boolean,
 ) {
   const row = await resolveStorefront(storeId, storefrontId, true),
     config = row?.site_draft ?? row?.site_published;
   if (!config) throw new HttpError(404, "Save a storefront draft first.");
   if (config.name !== confirm_name)
     throw new HttpError(400, "Confirm the exact storefront name.");
+  if (action === "publish")
+    await assistantConfirm(() => confirmProfit(profitAccepted, () => publishedGoalCheck(storeId, row?.id, config)));
   return action === "publish"
     ? saveStoreSite(storeId, await ownerId(storeId), {
         action,
@@ -142,6 +148,7 @@ export async function assistantPublishProduct(
   id: string,
   revision: number,
   confirm_name: string,
+  profitAccepted?: boolean,
 ) {
   const p = await getCatalogProduct(id, storeId);
   if (!p) throw new HttpError(404, "This product was not found.");
@@ -153,6 +160,7 @@ export async function assistantPublishProduct(
   if (p.name !== confirm_name)
     throw new HttpError(400, "Confirm the exact product name.");
   if (p.kind === "digital") return publishDigitalProduct(p, storeId);
+  await assistantConfirm(() => confirmProfit(profitAccepted, () => pageGoalCheck(storeId, { id, page: p.page })));
   return publishPhysicalProduct(id, storeId);
 }
 export async function assistantSiteImage(storeId: string, bytes: Uint8Array) {

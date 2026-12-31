@@ -14,7 +14,7 @@ import { GET as viaRedirect } from "../app/via/[code]/route";
 import { POST as viaApi } from "../app/api/via/route";
 import { GET as restoreRoute } from "../app/api/cart/restore/route";
 import { buildCampaignEmail, parseCampaign } from "../lib/campaigns";
-import { affiliateFromCookie, commissionOn, listAffiliates, tagCheckoutAffiliate } from "../lib/affiliates";
+import { affiliateFromCookie, commissionOn, goodsSold, listAffiliates, tagCheckoutAffiliate } from "../lib/affiliates";
 import { buildReminderEmail, handleExpiredCart, reminderEmail } from "../lib/bag-reminders";
 import { parseStoreSite, starterSite } from "../lib/store-site";
 import { siteDomainPath } from "../lib/site-domain-rules";
@@ -113,8 +113,8 @@ describe("email campaigns", () => {
 
 describe("affiliates", () => {
   it("works out commission after refunds and reads the cookie strictly", () => {
-    expect(commissionOn(5000, 1000, 15)).toBe(600);
-    expect(commissionOn(1000, 2000, 15)).toBe(0);
+    expect(commissionOn(4000, 15)).toBe(600);
+    expect(goodsSold({ amount_total: 1000, tax_amount: null, refunded_amount: 2000 })).toBe(0);
     expect(affiliateFromCookie("a=1; pod_via=maya-lopez; b=2")).toBe("maya-lopez");
     expect(affiliateFromCookie("pod_via=../../etc")).toBeNull();
   });

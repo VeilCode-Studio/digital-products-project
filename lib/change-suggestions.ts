@@ -4,6 +4,7 @@ import { getSupabase } from "./supabase";
 import { getCatalogProduct } from "./catalog";
 import { cjQuotes, cjDetailsFromLink, recordSupplierCosts } from "./supplier-costs";
 import { deliveryTerms } from "./delivery-terms";
+import { confirmProfit, pageGoalCheck } from "./profit-check";
 import { HttpError } from "./http";
 import { importCjPhotos } from "./cj-media";
 import { loadStoreEditor, saveStore } from "./manage-stores";
@@ -129,7 +130,7 @@ export async function countSuggestions(storeId: string) {
  * The merchant's decision. `approve` saves the change to the live product; `used` only closes a suggestion
  * they saved from the editor themselves. The save checks the revision, so approving twice changes nothing twice.
  */
-export async function decideSuggestion(storeId: string, id: unknown, decision: unknown, by: string | null = null) {
+export async function decideSuggestion(storeId: string, id: unknown, decision: unknown, by: string | null = null, acknowledged?: unknown) {
   if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) throw new HttpError(404, "This suggestion no longer exists.");
   if (decision !== "approve" && decision !== "decline" && decision !== "used") throw new HttpError(400, "Choose approve or decline.");
   const db = getSupabase();
@@ -143,6 +144,7 @@ export async function decideSuggestion(storeId: string, id: unknown, decision: u
     if (!product) throw new HttpError(404, "This product no longer exists.");
     if (product.status !== "published") throw new HttpError(409, "This product isn't live any more. Review the change in the editor instead.");
     if (product.revision !== row.revision) throw new HttpError(409, "The product was changed after this was suggested. Decline it and ask your assistant for a new one.");
+    await confirmProfit(acknowledged, () => pageGoalCheck(storeId, { ...record(row.document), id: row.product_id }));
     revision = (await saveStore({ ...record(row.document), id: row.product_id, revision: row.revision, profiles: [], status: "published" }, storeId)).revision;
   }
   const { error: saveError } = await db.from("product_change_suggestions").update({ status: decision === "decline" ? "declined" : "approved", decided_at: new Date().toISOString(), decided_by: by?.trim().slice(0, 120) || null }).eq("id", row.id).eq("store_id", storeId).eq("status", "pending");
@@ -178,12 +180,12 @@ export async function waitingForAssistant(storeId: string, productId?: string) {
 }
 
 /** One suggestion decided by an assistant the merchant gave the manage permission. Same checks as the button. */
-export async function assistantDecideSuggestion(storeId: string, assistant: string, input: { suggestion_id: string; confirm_name: string; decision: "approve" | "decline" }) {
+export async function assistantDecideSuggestion(storeId: string, assistant: string, input: { suggestion_id: string; confirm_name: string; decision: "approve" | "decline"; profit_warning_accepted?: boolean }) {
   if (input.decision !== "approve" && input.decision !== "decline") throw new HttpError(400, "Choose approve or decline.");
   const review = (await listSuggestions(storeId)).find((entry) => entry.id === input.suggestion_id);
   if (!review) throw new HttpError(409, "This suggestion isn't waiting any more. Read list_product_suggestions again.");
   if (review.productName !== input.confirm_name) throw new HttpError(400, "Confirm the exact product name from list_product_suggestions.");
-  const { revision } = await decideSuggestion(storeId, review.id, input.decision, assistant);
+  const { revision } = await decideSuggestion(storeId, review.id, input.decision, assistant, input.profit_warning_accepted);
   if (input.decision === "approve") {
     // Fill in the supplier's costs for Margins, as the button does. The change is already live, so this never fails it.
     const changed = review.lines.filter((line) => line.changes.includes("supplier match")).map((line) => line.id);

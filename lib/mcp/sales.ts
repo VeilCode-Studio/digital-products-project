@@ -1,5 +1,6 @@
 import "server-only";
 import { HttpError } from "../http";
+import { describeProfit } from "./profit";
 import { getSale, listSales, saleProfit, saveSale, type SaleDetail, type SaleRow } from "../sales";
 import { saleShops } from "../sale-shops";
 import { installedApps } from "../workspace-apps";
@@ -40,11 +41,10 @@ export async function assistantSaveSale(input: Record<string, unknown>, storeId:
     parts: input.appears_in ?? existing?.parts ?? ["announcement", "email", "link"], emailFirst: input.ask_for_email,
     texts: { announcement: texts.announcement, countdownLabel: texts.countdown_label, popupHeading: texts.popup_heading, popupBody: texts.popup_body, emailSubject: texts.email_subject, emailBody: texts.email_body },
   }, storeId, "assistant");
-  const profit = await saleProfit(sale, storeId);
+  const profit = describeProfit(await saleProfit(sale, storeId));
   return {
     sale: describe(sale), texts: sale.texts,
-    profitPerSale: profit.rows.map((row) => ({ product: row.name, option: row.option, priceCents: row.price, salePriceCents: row.salePrice, profitNowCents: row.before, profitInSaleCents: row.after, problem: row.problem })),
-    ...(profit.losses || profit.unknown ? { warning: `${profit.losses} products lose money at this price and ${profit.unknown} have a cost PodStore doesn't know. Tell the merchant.` } : {}),
+    ...profit,
     next: "Saved as a draft; nothing shows to shoppers and its code doesn't work yet. The merchant checks it and presses Start sale in the dashboard, and sends the email themselves.",
   };
 }

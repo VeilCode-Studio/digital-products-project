@@ -18,6 +18,7 @@ import "server-only";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { HttpError } from "../http";
+import { assistantConfirm, PROFIT_ACCEPTED } from "./profit";
 import { createStore } from "../manage-stores";
 import {
   createResearch,
@@ -737,7 +738,7 @@ export function buildMcpServer(
       title: "Save a store, or suggest changes to a live one",
       annotations: write,
       description:
-        "Saves a store document (from get_store, edited). Send the whole document with the revision you received. A draft store is saved. A LIVE store is not changed: the edit becomes a suggestion the merchant approves or declines in the admin, replacing any earlier one waiting for that product.",
+        "Saves a store document (from get_store, edited). Send the whole document with the revision you received. A draft store is saved. A LIVE store is not changed: the edit becomes a suggestion the merchant approves or declines in the admin, replacing any earlier one waiting for that product. With page.freeShipping set on a single-product store, it also returns the profit left at that amount.",
       input: {
         document: z
           .record(z.string(), z.unknown())
@@ -935,7 +936,7 @@ export function buildMcpServer(
       title: "Save a sale draft",
       annotations: write,
       description:
-        "Drafts a sale in one storefront, or revises a draft by sale_id (only fields you pass change). PodStore writes each part's words from the offer and dates unless you pass texts. The code works only on what the sale covers, only in that storefront. Returns the profit left per product. Never starts a sale or sends its email: the merchant does both in the dashboard.",
+        "Drafts a sale in one storefront, or revises a draft by sale_id (only fields you pass change). PodStore writes each part's words from the offer and dates unless you pass texts. The code works only on what the sale covers, only in that storefront. Returns the profit left per product in the worst order that could happen (bundle price, a creator's commission and free delivery counted too), and what that leaves out. Tell the merchant about any warning. Never starts a sale or sends its email: the merchant does both in the dashboard.",
       input: {
         sale_id: z.string().optional().describe("A draft sale to revise"),
         storefront_id: z.string().optional().describe("Required for a new sale"),
@@ -1266,7 +1267,7 @@ export function buildMcpServer(
       title: "Save storefront design",
       annotations: write,
       description:
-        "Save the complete site from get_storefront, including own colors/fonts/layout, homepage, categories, product selections, pages and navigation. Provide its exact revision. A separate draft is saved even when the store is live; this never publishes.",
+        "Save the complete site from get_storefront, including own colors/fonts/layout, homepage, categories, product selections, pages and navigation. Provide its exact revision. A separate draft is saved even when the store is live; this never publishes. With site.freeShipping set, it also returns the profit left per product when that amount is reached; tell the merchant about any warning.",
       input: {
         ...siteIdInput,
         revision: z.number().int().min(0),
@@ -1376,6 +1377,7 @@ export function buildMcpServer(
       return assistantSiteImage(storeId, bytes);
     },
   );
+  const profitAccepted = z.boolean().optional().describe(PROFIT_ACCEPTED);
   const confirmed = {
     ...siteIdInput,
     revision: z.number().int().min(0),
@@ -1389,10 +1391,10 @@ export function buildMcpServer(
       annotations: write,
       description:
         "Publish an owned physical or digital product after the user requests publication. Requires the exact name and revision. Runs the admin file, shipping, policies and merchant Stripe checks; does not charge a customer.",
-      input: { ...confirmed, product_id: z.string() },
+      input: { ...confirmed, product_id: z.string(), profit_warning_accepted: profitAccepted },
     },
-    ({ product_id, revision, confirm_name }) =>
-      assistantPublishProduct(storeId, product_id, revision, confirm_name),
+    ({ product_id, revision, confirm_name, profit_warning_accepted }) =>
+      assistantPublishProduct(storeId, product_id, revision, confirm_name, profit_warning_accepted),
   );
   tool(
     "manage",
@@ -1418,9 +1420,10 @@ export function buildMcpServer(
         suggestion_id: z.string().uuid(),
         confirm_name: z.string().min(1).max(120).describe("The exact product_name"),
         decision: z.enum(["approve", "decline"]),
+        profit_warning_accepted: profitAccepted,
       },
     },
-    (input) => assistantDecideSuggestion(storeId, caller.connection.name, input),
+    (input) => assistantConfirm(() => assistantDecideSuggestion(storeId, caller.connection.name, input)),
   );
   tool(
     "manage",
@@ -1429,16 +1432,17 @@ export function buildMcpServer(
       title: "Publish storefront design",
       annotations: write,
       description:
-        "Publish the saved storefront draft after the user requests going live. Requires its exact revision/name and a ready merchant Stripe account. Also publishes every draft product in its catalog through the product readiness checks; products that fail them stay hidden and are returned in held with the reason. Changes the public site.",
-      input: confirmed,
+        "Publish the saved storefront draft after the user requests going live. Requires its exact revision/name and a ready merchant Stripe account. Also publishes every draft product in its catalog through the product readiness checks; products that fail them stay hidden and are returned in held with the reason. Refused with PROFIT_CHECK when a new free-shipping amount could lose money, until the merchant accepts that. Changes the public site.",
+      input: { ...confirmed, profit_warning_accepted: profitAccepted },
     },
-    ({ revision, confirm_name, storefront_id }) =>
+    ({ revision, confirm_name, storefront_id, profit_warning_accepted }) =>
       assistantManageSite(
         storeId,
         "publish",
         revision,
         confirm_name,
         storefront_id,
+        profit_warning_accepted,
       ),
   );
   tool(

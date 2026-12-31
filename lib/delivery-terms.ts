@@ -43,11 +43,11 @@ export async function freeShippingGoals(storeId: string, products: Product[]): P
   return goals;
 }
 
-/** Gives the terms for one unit of any of these products at a price. */
-export async function deliveryTerms(storeId: string, products: Product[], country: ShipCountry = "US"): Promise<(productId: string, price: number) => DeliveryTerms> {
+/** Gives the terms for goods worth `price`, for any of these products. `known`: free-shipping goals to use instead of the live ones. */
+export async function deliveryTerms(storeId: string, products: Product[], country: ShipCountry = "US", known?: Map<string, number>): Promise<(productId: string, price: number) => DeliveryTerms> {
   const [store, rates] = await Promise.all([getStore(storeId), ownUsRates(storeId)]);
   const settings = parseShippingSettings(store?.shipping_settings);
-  const goals = country === "US" ? await freeShippingGoals(storeId, products) : new Map<string, number>();
+  const goals = country !== "US" ? new Map<string, number>() : known ?? await freeShippingGoals(storeId, products);
   const byId = new Map(products.map((product) => [product.id, product]));
   return (productId, price) => {
     const goal = goals.get(productId), profile = byId.get(productId)?.shipping_profile_id;

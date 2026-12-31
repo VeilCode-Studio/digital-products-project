@@ -2,6 +2,7 @@ import { STORE_ID } from "../store-config";
 import { productPath } from "../storefront-paths";
 import "server-only";
 import { HttpError } from "../http";
+import { pageGoalProfit } from "./profit";
 import { getCatalogProduct } from "../catalog";
 import { listSuggestions, suggestChange } from "../change-suggestions";
 import { requireGoogleCategory, saveGoogleListing } from "../google-listings";
@@ -63,9 +64,9 @@ export async function saveStoreDraft(document: Record<string, unknown>, storeId 
   // Google's details alone don't need the whole page sent back.
   if (document.google !== undefined && Object.keys(document).every((key) => ["id", "revision", "google"].includes(key))) return saveGoogleDetails(document.id, document.google, storeId, connectionId, note);
   const product = await draftStore(document.id, storeId);
-  if (product.status !== "draft") return suggestChange(storeId, connectionId, document, note);
+  if (product.status !== "draft") return { ...(await suggestChange(storeId, connectionId, document, note)), ...(await pageGoalProfit(storeId, { ...document, id: product.id })) };
   const result = await saveStore({ ...document, status: "draft" }, storeId);
-  return { revision: result.revision, slug: result.slug, status: result.status, previewUrl: `${productPath({ ...product, slug: result.slug })}?preview=1`, editorUrl: `/admin/products/${product.id}#product` };
+  return { revision: result.revision, slug: result.slug, status: result.status, previewUrl: `${productPath({ ...product, slug: result.slug })}?preview=1`, editorUrl: `/admin/products/${product.id}#product`, ...(await pageGoalProfit(storeId, { ...document, id: product.id })) };
 }
 
 /** Adds Google details to one product, keeping those already there unless given again. A draft is saved; a live one waits for approval. */

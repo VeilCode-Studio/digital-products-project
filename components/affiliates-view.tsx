@@ -17,14 +17,18 @@ import {
 } from "@/components/ui/alert-dialog";
 import { formatMoney } from "@/lib/store-config";
 import type { AffiliateRow } from "@/lib/affiliates";
+import { profitAsk, ProfitPanel, useProfitConfirm, type ProfitAsk } from "@/components/profit-check";
 
 // Mirrors lib/short-link-rules.ts normalizeSlug, so the preview matches what gets saved.
 const clean = (value: string) =>
   value.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32).replace(/-+$/, "");
 
+class HeldBack extends Error { constructor(readonly ask: ProfitAsk) { super(ask.message); } }
 async function call(body: Record<string, unknown>) {
   const response = await fetch("/api/admin/affiliates", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await response.json().catch(() => ({}));
+  const ask = profitAsk(response.status, data);
+  if (ask) throw new HeldBack(ask);
   if (!response.ok) throw new Error(data.error || "Something went wrong. Please try again.");
   return data;
 }
@@ -54,10 +58,19 @@ export function AffiliatesView({ affiliates, choices, links }: {
   const pctProblem = !Number.isInteger(pct) || pct < 1 || pct > 90 ? "From 1 to 90." : null;
   const money = (amount: number, currency: string | null) => formatMoney(amount, currency ?? "usd");
 
+  const confirm = useProfitConfirm("commission");
+  /** Sends it, and when the server holds it back over the profit left, asks before sending it again. */
+  const send = async (body: Record<string, unknown>, title: string, go: string) => {
+    try { await call(body); return true; } catch (failure) {
+      if (!(failure instanceof HeldBack)) throw failure;
+      if (!(await confirm.ask(failure.ask, title, go))) return false;
+      await call({ ...body, acknowledged: true }); return true;
+    }
+  };
   const create = async () => {
     setPending("create"); setError("");
     try {
-      await call({ action: "create", name, email, code: finalCode, commissionPercent: pct, destination });
+      if (!(await send({ action: "create", name, email, code: finalCode, commissionPercent: pct, destination }, `Add ${name.trim()} at ${pct}%?`, "Add them anyway"))) { setPending(null); return; }
       toast.success(`${name.trim()} is set up`, { description: `Their link: ${readable(linkBase)}${finalCode}` });
       setName(""); setEmail(""); setCode(""); router.refresh();
     } catch (failure) { setError((failure as Error).message); }
@@ -65,7 +78,7 @@ export function AffiliatesView({ affiliates, choices, links }: {
   };
   const toggle = async (a: AffiliateRow) => {
     setPending(a.id);
-    try { await call({ action: "active", id: a.id, active: !a.active }); toast.success(a.active ? `${a.name}'s link is paused` : `${a.name}'s link is live again`); router.refresh(); }
+    try { if (!(await send({ action: "active", id: a.id, active: !a.active }, `Turn on ${a.name}'s ${a.commission_percent}%?`, "Turn it on anyway"))) { setPending(null); return; } toast.success(a.active ? `${a.name}'s link is paused` : `${a.name}'s link is live again`); router.refresh(); }
     catch (failure) { toast.error((failure as Error).message); }
     setPending(null);
   };
@@ -82,7 +95,7 @@ export function AffiliatesView({ affiliates, choices, links }: {
 
   return <>
     <section className="workspace-panel form-panel sl-create" aria-labelledby="af-create-title">
-      <div className="sl-create-head"><h2 id="af-create-title">New affiliate</h2><p>A creator, reviewer or friend of the brand. They share their link; you pay them a share of each sale it brings.</p></div>
+      <div className="sl-create-head"><h2 id="af-create-title">New affiliate</h2><p>A creator, reviewer or friend of the brand. They share their link; you pay them a share of the goods it sells.</p></div>
       <div className="sl-grid">
         <label className="sl-field">
           <span className="sl-label">Name</span>
@@ -100,7 +113,7 @@ export function AffiliatesView({ affiliates, choices, links }: {
         <label className="sl-field">
           <span className="sl-label">Commission</span>
           <input type="number" inputMode="numeric" min={1} max={90} step={1} value={percent} onChange={(e) => setPercent(e.target.value)} aria-invalid={!!pctProblem} aria-describedby="af-pct-help" />
-          <small id="af-pct-help" className={`sl-hint${pctProblem ? " is-error" : ""}`}>{pctProblem ?? "Percent of each order, after refunds. 10 to 20% is common."}</small>
+          <small id="af-pct-help" className={`sl-hint${pctProblem ? " is-error" : ""}`}>{pctProblem ?? "Percent of the goods in each order, after discounts and refunds. Delivery and tax don't count. 10 to 20% is common."}</small>
         </label>
         <div className="sl-field sl-wide">
           <span className="sl-label" id="af-dest-label">Link goes to</span>
@@ -109,6 +122,7 @@ export function AffiliatesView({ affiliates, choices, links }: {
           <small className="sl-hint">Sales count for 30 days after someone visits through the link, on any product.</small>
         </div>
       </div>
+      <ProfitPanel kind="commission" question={pctProblem ? null : { kind: "commission", commissionPercent: pct }} waiting="Enter a commission to see it." />
       {error && <p className="form-error" role="alert">{error}</p>}
       <button type="button" className="button primary" onClick={create} disabled={!name.trim() || !finalCode || !!codeProblem || !!pctProblem || pending === "create"}>
         <Plus size={16} />{pending === "create" ? "Adding…" : "Add affiliate"}
@@ -116,7 +130,7 @@ export function AffiliatesView({ affiliates, choices, links }: {
     </section>
 
     <section className="workspace-panel">
-      <div className="panel-heading"><h2>Your affiliates <span className="count">{affiliates.length}</span></h2><span className="muted">Paid orders after refunds</span></div>
+      <div className="panel-heading"><h2>Your affiliates <span className="count">{affiliates.length}</span></h2><span className="muted">Goods sold, after discounts and refunds</span></div>
       {affiliates.length ? <div className="table-scroll"><table className="sl-table">
         <thead><tr><th>Affiliate</th><th>Visits</th><th>Orders</th><th>Sales</th><th>Commission</th><th><span className="sl-sr">Actions</span></th></tr></thead>
         <tbody>{affiliates.map((a) => <tr key={a.id} className={a.active ? "" : "is-off"}>
@@ -138,6 +152,7 @@ export function AffiliatesView({ affiliates, choices, links }: {
         : <div className="empty-state"><UsersRound size={28} /><h3>Your first creator starts here.</h3><p>Add someone who talks about your products and give them a reason to keep doing it.</p></div>}
     </section>
 
+    {confirm.dialog}
     <AlertDialog open={!!payout} onOpenChange={(open) => !open && setPayout(null)}>
       <AlertDialogContent className="confirm-dialog">
         <AlertDialogHeader>
@@ -153,6 +168,6 @@ export function AffiliatesView({ affiliates, choices, links }: {
       </AlertDialogContent>
     </AlertDialog>
 
-    <div className="workspace-note"><Copy size={16} /><span>Creators can also add <b>?via={affiliates[0]?.code ?? "their-code"}</b> to any page of your store. A sale counts when the shopper starts checkout within 30 days of visiting through the link; if they used two creators&apos; links, the latest one gets it.</span></div>
+    <div className="workspace-note"><Copy size={16} /><span>Creators can also add <b>?via={affiliates[0]?.code ?? "their-code"}</b> to any page of your store. A sale counts when the shopper starts checkout within 30 days of visiting through the link; if they used two creators&apos; links, the latest one gets it. Commission is worked out on the goods: discounts and refunds come off first, delivery and sales tax are left out, and a gift card counts as payment.</span></div>
   </>;
 }

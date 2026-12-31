@@ -1,0 +1,45 @@
+/* The profit check (components/profit-check.tsx): under a sale, a code, a commission and a free-shipping amount. */
+.pc-panel { display: grid; gap: 12px; min-width: 0; margin-top: 18px; padding: 16px 18px; border: 1px solid var(--ad-edge, #e3e7ee); border-radius: 14px; background: #fff; }
+.pc-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; }
+.pc-panel .pc-head h3 { margin: 0; color: var(--ad-text, #20232b); font-size: 14.5px; font-weight: 640; letter-spacing: -.01em; }
+.pc-head > span { color: var(--ad-soft, #667085); font-size: 12.5px; }
+.pc-check { container: pc / inline-size; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 12px; min-width: 0; font-size: 13.5px; }
+.pc-quiet { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ad-soft, #667085); font-size: 13px; line-height: 1.5; }
+.pc-warn { display: flex; align-items: flex-start; gap: 10px; margin: 0; padding: 12px 14px; border-radius: 12px; background: #fff6e5; color: #7a4a00; font-size: 13px; line-height: 1.5; }
+.pc-warn svg { flex: none; margin-top: 2px; }
+.pc-warn > span { display: grid; gap: 4px; min-width: 0; }
+.pc-warn a { color: inherit; font-weight: 600; text-decoration: underline; }
+.pc-scroll { min-width: 0; overflow-x: auto; }
+.pc-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.pc-table th { padding: 0 12px 8px 0; border-bottom: 1px solid var(--ad-edge, #e3e7ee); color: var(--ad-soft, #667085); font-size: 11.5px; font-weight: 600; text-align: right; white-space: nowrap; }
+.pc-table td { padding: 11px 12px 11px 0; border-bottom: 1px solid var(--ad-edge, #e3e7ee); color: var(--ad-text, #20232b); text-align: right; vertical-align: top; }
+.pc-table th:first-child, .pc-table td:first-child { text-align: left; }
+.pc-table th:last-child, .pc-table td:last-child { padding-right: 0; }
+.pc-table tbody tr:last-child td { border-bottom: 0; }
+.pc-table td strong { font-weight: 600; }
+.pc-table td small { display: block; margin-top: 2px; color: var(--ad-soft, #667085); font-size: 12px; line-height: 1.4; }
+.pc-table td b { color: #14653a; font-weight: 640; }
+.pc-table .is-loss td b, .pc-table .is-loss td:first-child small { color: #b42318; }
+.pc-table .is-cost td b, .pc-table .is-delivery td b, .pc-table .is-cost td:first-child small, .pc-table .is-delivery td:first-child small { color: #9a5a00; }
+.pc-more { justify-self: start; padding: 0; border: 0; background: none; color: var(--ad-cobalt, #2f5bea); font-size: 13px; font-weight: 600; cursor: pointer; }
+.pc-more:hover { text-decoration: underline; }
+.pc-notes { display: grid; gap: 4px; margin: 0; color: var(--ad-soft, #667085); font-size: 12px; line-height: 1.5; }
+.pc-notes p { margin: 0; color: inherit; font-size: inherit; line-height: inherit; }
+.pc-notes b { color: var(--ad-text, #20232b); font-weight: 600; }
+[data-slot="alert-dialog-content"].pc-dialog { max-width: 620px; font-family: var(--font-mona), system-ui, sans-serif; }
+.pc-dialog .pc-check { max-height: min(48vh, 420px); overflow-y: auto; text-align: left; }
+/* In a narrow panel or on a phone, the product's name takes a line of its own above its figures. */
+@container pc (max-width: 460px) {
+  .pc-table thead tr, .pc-table tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 10px; }
+  .pc-table thead tr, .pc-table tbody tr:not(:last-child) { border-bottom: 1px solid var(--ad-edge, #e3e7ee); }
+  .pc-table th { padding: 0 0 8px; border: 0; white-space: normal; }
+  .pc-table td { padding: 2px 0 11px; border: 0; }
+  .pc-table th:first-child { display: none; }
+  .pc-table td:first-child { grid-column: 1 / -1; padding: 11px 0 0; }
+  .pc-table th:nth-child(2), .pc-table td:nth-child(2) { text-align: left; }
+  .pc-table:not(.is-goal) th:nth-child(2), .pc-table:not(.is-goal) td:nth-child(2) { display: none; }
+  .pc-table:not(.is-goal) th:nth-child(3), .pc-table:not(.is-goal) td:nth-child(3) { text-align: left; }
+}
+@media (max-width: 480px) {
+  .pc-panel { padding: 14px; }
+}

@@ -45,6 +45,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { SuggestionCard, sendDecision } from "@/components/change-suggestions";
 import type { SuggestionReview } from "@/lib/change-suggestions-shared";
+import { profitAsk, useProfitConfirm } from "@/components/profit-check";
 import { MediaProvider } from "./media";
 import { MediaGallery } from "./media-gallery";
 import { EditorApps, EditorProducts, PageBuilder } from "./page-builder";
@@ -174,6 +175,11 @@ function ConfirmDialog({
 function settleSuggested(draft: Draft, baseline: Draft): Draft {
   const seen = new Map(baseline.variants.map((variant) => [variant.id, variant.stockSeen]));
   return { ...draft, status: baseline.status, profiles: baseline.profiles, variants: draft.variants.map((variant) => ({ ...variant, stockSeen: seen.get(variant.id) ?? null })) };
+}
+
+async function postSave(body: Record<string, unknown>) {
+  const response = await fetch("/api/admin/stores", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return { response, result: await response.json().catch(() => ({})) };
 }
 
 export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
@@ -395,6 +401,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
       setReveal({ section: problem.section, at: Date.now() });
   }, []);
 
+  const { ask: askProfit, dialog: profitDialog } = useProfitConfirm("free-shipping");
   const save = useCallback(
     async (status: Draft["status"] = draft.status) => {
       if (saving) return false;
@@ -412,14 +419,14 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
       );
       setError(null);
       try {
-        const response = await fetch("/api/admin/stores", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(
-            saveRequest(sent, productId, revision, changedProfiles, status),
-          ),
-        });
-        const result = await response.json().catch(() => ({}));
+        const request = saveRequest(sent, productId, revision, changedProfiles, status);
+        let { response, result } = await postSave(request);
+        const ask = profitAsk(response.status, result);
+        if (ask) {
+          const goAhead = await askProfit(ask, "Make this free-shipping amount live?", "Go ahead");
+          if (!goAhead) return false;
+          ({ response, result } = await postSave({ ...request, acknowledged: true }));
+        }
         if (!response.ok) {
           setError(
             response.status === 401
@@ -503,6 +510,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
       showProblem,
       shop,
       data.product.storefrontId,
+      askProfit,
     ],
   );
 
@@ -549,6 +557,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
       cjUrl={cjUrl}
     >
       <div className="se se-studio site-builder">
+        {profitDialog}
         <Link
           href={
             data.product.storefrontId
@@ -810,7 +819,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
               />
             )}
             {tab === "shipping" && (
-              <ShippingTab draft={draft} update={update} apps={apps} standalone={!data.product.storefrontId} storefront={storefront} accountRule={data.accountRule} />
+              <ShippingTab productId={productId} draft={draft} update={update} apps={apps} standalone={!data.product.storefrontId} storefront={storefront} accountRule={data.accountRule} />
             )}
             {tab === "policies" && (
               <PoliciesTab

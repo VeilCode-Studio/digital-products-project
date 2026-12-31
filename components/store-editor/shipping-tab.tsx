@@ -13,7 +13,8 @@ import type { StoreDetails } from "@/lib/store-details";
 import type { UsRule } from "@/lib/shipping-countries";
 import { Inherited } from "./inherited";
 import { RuleChoice, ruleOf } from "./policy-fields";
-import { blankRate, type Draft, type ProfileDraft, type RateDraft } from "./draft";
+import { ProfitPanel } from "@/components/profit-check";
+import { blankRate, variantInputs, type Draft, type ProfileDraft, type RateDraft } from "./draft";
 
 type Props = {
   draft: Draft;
@@ -24,6 +25,8 @@ type Props = {
   standalone?: boolean;
   /** The storefront and its details; its delivery rule applies unless this product sets its own. */
   storefront?: { id: string; details: StoreDetails } | null;
+  /** The product being edited, for the profit left with free delivery. */
+  productId?: string;
   /** The account's delivery rule, from Settings. */
   accountRule?: UsRule;
 };
@@ -34,7 +37,7 @@ function rateLine(rate: RateDraft) {
   return `${rate.name || "Unnamed rate"} · ${days} · ${amount === 0 ? "Free" : Number.isNaN(amount) ? "—" : formatMoney(amount, "usd")}`;
 }
 
-export function ShippingTab({ draft, update, apps = null, standalone = false, storefront = null, accountRule = "rates" }: Props) {
+export function ShippingTab({ productId, draft, update, apps = null, standalone = false, storefront = null, accountRule = "rates" }: Props) {
   const own = !storefront || (draft.own ?? []).includes("shipping");
   const rule = effectiveRuleOf(own ? draft.usShipping : storefront?.details.shipping, accountRule);
   const setRule = (usShipping: UsRule | null) => update((current) => ({ ...current, usShipping }));
@@ -114,12 +117,12 @@ export function ShippingTab({ draft, update, apps = null, standalone = false, st
       </div>
       <p className="field-help">Delivery times are counted from when an order ships. Your processing time (Policies tab) is added on top in the shipping policy and on the order confirmation. Be honest: buyers can see these before they pay.</p>
     </>}
-    {standalone && <FreeShippingGoal draft={draft} update={update} locked={!!apps && !apps.includes("free_shipping")} />}
+    {standalone && <FreeShippingGoal draft={draft} update={update} locked={!!apps && !apps.includes("free_shipping")} productId={productId} />}
   </section>;
 }
 
 /** The Free-shipping goal app for a single-product store: free shipping once an order reaches an amount. */
-function FreeShippingGoal({ draft, update, locked }: { draft: Draft; update: Props["update"]; locked: boolean }) {
+function FreeShippingGoal({ draft, update, locked, productId }: { draft: Draft; update: Props["update"]; locked: boolean; productId?: string }) {
   const [text, setText] = useState(moneyInput(draft.page.freeShipping?.threshold));
   const cents = parseMoney(text);
   const invalid = !!text.trim() && (Number.isNaN(cents) || cents < FREE_SHIPPING_MIN || cents > FREE_SHIPPING_MAX);
@@ -142,6 +145,7 @@ function FreeShippingGoal({ draft, update, locked }: { draft: Draft; update: Pro
             return { ...current, page };
           });
         }} />
+      {productId && draft.page.freeShipping && !invalid && <ProfitPanel kind="free-shipping" question={{ kind: "free-shipping", threshold: draft.page.freeShipping.threshold, productId, variants: variantInputs(draft).flatMap(({ id, price_amount }) => Number.isInteger(price_amount) ? [{ id, price_amount }] : []) }} />}
     </>}
   </div>;
 }

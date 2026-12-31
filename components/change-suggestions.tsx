@@ -7,6 +7,7 @@ import { AlertTriangle, Bot, Check, Loader2, PencilLine, X } from "lucide-react"
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { profitAsk, useProfitConfirm, type ProfitAsk } from "@/components/profit-check";
 import { monaSans } from "@/app/studio-fonts";
 import type { SuggestionDecision, SuggestionReview } from "@/lib/change-suggestions-shared";
 
@@ -14,10 +15,14 @@ const money = (cents: number) => new Intl.NumberFormat("en-US", { style: "curren
 const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-export async function sendDecision(id: string, decision: "approve" | "decline" | "used") {
-  const response = await fetch("/api/admin/suggestions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, decision }) });
+/** Sends the decision. When approving could lose money, returns what the server wants looked at first; nothing has changed yet. */
+export async function sendDecision(id: string, decision: "approve" | "decline" | "used", acknowledged = false): Promise<ProfitAsk | null> {
+  const response = await fetch("/api/admin/suggestions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, decision, ...(acknowledged ? { acknowledged } : {}) }) });
   const data = await response.json().catch(() => ({}));
+  const ask = profitAsk(response.status, data);
+  if (ask) return ask;
   if (!response.ok) throw new Error(data.error || "That didn't go through. Nothing was changed; please try again.");
+  return null;
 }
 
 /** One change an assistant suggested to a live product. Nothing reaches shoppers until it's approved here. */
@@ -36,10 +41,16 @@ export function SuggestionCard({ review, onEdit, blocked, onDone }: {
   const costed = review.lines.some((line) => line.cost !== null), shown = all ? review.lines : review.lines.slice(0, first);
   const stop = review.outOfDate ? "You changed this product after this was suggested. Decline it and ask your assistant for a new one." : blocked;
 
+  const confirm = useProfitConfirm("free-shipping");
   const decide = async (decision: "approve" | "decline") => {
     setBusy(true);
     try {
-      await sendDecision(review.id, decision);
+      const ask = await sendDecision(review.id, decision);
+      if (ask) {
+        setAsking(null);
+        if (!(await confirm.ask(ask, `Update ${review.productName}?`, "Approve anyway"))) { setBusy(false); return; }
+        await sendDecision(review.id, decision, true);
+      }
       if (decision === "approve") {
         toast.success(`${review.productName} updated`, { description: review.googleOnly ? "Google gets the details the next time it reads your products." : "Shoppers see the change now." });
         // Fill in the supplier's costs for Margins. Never holds up the approval.
@@ -51,6 +62,7 @@ export function SuggestionCard({ review, onEdit, blocked, onDone }: {
   };
 
   return <article className="cs-card">
+    {confirm.dialog}
     <header>
       <div><strong>{onEdit ? "A change waiting for your approval" : review.productName}</strong><small>Suggested by {review.assistant ?? "an assistant"} · {day.format(new Date(review.createdAt))}</small></div>
       <ul>{added > 0 && <li>{plural(added, "option")} added</li>}{review.removed.length > 0 && <li className="is-warn">{review.removed.length} removed</li>}{repriced > 0 && <li>{plural(repriced, "price")} changed</li>}{review.other.map((label) => <li key={label}>{label}</li>)}</ul>

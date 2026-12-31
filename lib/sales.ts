@@ -5,25 +5,22 @@ import { HttpError } from "./http";
 import { listProducts } from "./catalog";
 import { listStorefronts, publishedSite } from "./storefronts";
 import { saleTarget, saleUrl } from "./link-destinations";
-import { storefrontMediaBase, variantLabel } from "./storefront";
-import { parseStorePage, discountedUnit } from "./store-page";
-import { deliveryTerms } from "./delivery-terms";
-import { deliveryCharged, unitMargin } from "./unit-margin";
+import { profitCheck } from "./profit-check";
+import { isRisky, profitWarnings, type ProfitCheck } from "./profit-shared";
 import { paymentContext, stripeLivemode } from "./payment-connections";
 import { installedApps } from "./workspace-apps";
 import { codeProblem, normalizeCode, parseOffer } from "./discount-codes";
-import { bundleOffers, closeCheckouts } from "./bag-codes";
-import { coveredProducts, type Offer } from "./code-scope";
+import { closeCheckouts } from "./bag-codes";
+import type { Offer } from "./code-scope";
 import { parseScope } from "./code-targets";
 import { DEFAULT_CONTENT, DEFAULT_RULES, normalizeContent, normalizeRules, type PopupCampaign, type PopupContent } from "./popups-shared";
 import { createShortLink, linkAddresses, updateShortLink } from "./short-links";
 import { normalizeSlug } from "./short-link-rules";
-import type { CatalogProduct, ProductVariant } from "./catalog.types";
 import type { EmailCampaign, ShortLink } from "./database.types";
 import type { StoreSite } from "./store-site";
 import {
   draftTexts, followTexts, SALE_EYEBROW, SALE_PARTS, saleOver, saleRunning, saleState, saleOffer, suggestCode, whatIsOnSale,
-  type LiveSale, type Sale, type SaleFacts, type SalePart, type SaleProfit, type SaleProfitRow, type SaleResults, type SaleState, type SaleTexts,
+  type LiveSale, type Sale, type SaleFacts, type SalePart, type SaleResults, type SaleState, type SaleTexts,
 } from "./sales-shared";
 
 // Run a sale once (/admin/discounts). The sale is the only truth: storefronts, the bag, checkout, the short link
@@ -198,77 +195,9 @@ export const saleSaid = (sale: Sale) => ({ offer: saleOffer(sale), endsAt: sale.
 
 // ---------- Profit ----------
 
-function heroImage(product: CatalogProduct) {
-  if (product.kind === "digital") return product.cover_path ? `/api/products/${encodeURIComponent(product.id)}/cover/${product.revision}${product.status === "draft" ? "?preview=1" : ""}` : null;
-  try {
-    const hero = parseStorePage(product.page, product.store_id, product.id).sections.find((section) => section.type === "hero");
-    const image = hero?.type === "hero" ? hero.data.media.find((item) => item.kind === "image") : undefined;
-    return image ? storefrontMediaBase() + image.path : null;
-  } catch { return null; }
-}
-
 type Target = Offer & Pick<Sale, "scope" | "storefront_id" | "collection_id" | "product_ids">;
-/**
- * What one sale of each product leaves with the offer applied: after the supplier's cost and delivery, and card
- * fees (lib/unit-margin.ts). An amount off comes off the whole order, so one unit on its own is the worst case.
- */
-export async function saleProfit(target: Target, storeId: string): Promise<SaleProfit> {
-  const front = (await listStorefronts(storeId)).find((row) => row.id === target.storefront_id);
-  const site = front?.site_published ?? front?.site_draft;
-  if (!site) return { rows: [], losses: 0, unknown: 0, lowest: null };
-  const covered = coveredProducts(target, site);
-  const products = (await listProducts(false, undefined, storeId)).filter((product) => covered.has(product.id) && product.storefront_id === front!.id && product.status === "published");
-  if (!products.length) return { rows: [], losses: 0, unknown: 0, lowest: null };
-  const [{ data, error }, terms] = await Promise.all([
-    getSupabase().from("product_variants").select("*").eq("store_id", storeId).eq("active", true).in("product_id", products.map((product) => product.id)).order("position"),
-    deliveryTerms(storeId, products),
-  ]);
-  if (error) throw new HttpError(503, "Your costs couldn't be read. Please try again.");
-  const variants = (data ?? []) as ProductVariant[];
-  const off = (amount: number, currency: string) => target.percent_off ? amount - Math.round((amount * target.percent_off) / 100) : target.currency === currency ? Math.max(0, amount - (target.amount_off ?? 0)) : amount;
-  const rows = products.flatMap((product): SaleProfitRow[] => {
-    const base = { productId: product.id, name: product.name, image: heroImage(product), currency: product.currency };
-    if (product.kind === "digital") {
-      if (!product.price_amount) return [];
-      const salePrice = off(product.price_amount, product.currency), after = unitMargin(salePrice, 0, 0), before = unitMargin(product.price_amount, 0, 0).profit;
-      const profit = salePrice > 0 ? after.profit : 0;
-      return [{ ...base, option: null, options: 1, price: product.price_amount, salePrice, before, after: profit, margin: after.margin, problem: (profit ?? 0) <= 0 ? "loss" : null, bundle: null }];
-    }
-    const deals = bundleOffers(product);
-    const options = variants.filter((variant) => variant.product_id === product.id).map((variant) => {
-      const at = (price: number, quantity: number) => {
-        const delivery = terms(product.id, price * quantity);
-        const goods = off(price * quantity, product.currency);
-        if (variant.unit_cost === null || variant.unit_cost === undefined) return null;
-        const shipping = variant.supplier_shipping === null || variant.supplier_shipping === undefined ? null : variant.supplier_shipping;
-        const charged = deliveryCharged(delivery, shipping);
-        // A free or fully discounted item still costs what it costs.
-        return goods > 0 ? unitMargin(goods, variant.unit_cost * quantity, shipping, charged).profit : -(variant.unit_cost * quantity) - (shipping ?? 0);
-      };
-      const price = variant.price_amount, salePrice = off(price, product.currency), after = at(price, 1);
-      const paidBy = terms(product.id, price).paidBy;
-      const undelivered = (variant.supplier_shipping === null || variant.supplier_shipping === undefined) && paidBy !== "buyer";
-      const known = unitMargin(price, variant.unit_cost, variant.supplier_shipping, deliveryCharged(terms(product.id, price), variant.supplier_shipping));
-      const bundle = deals.flatMap((deal) => {
-        const profit = at(discountedUnit(price, deal), deal.quantity);
-        return deal.quantity > 1 && profit !== null ? [{ quantity: deal.quantity, after: profit }] : [];
-      }).sort((a, b) => a.after - b.after)[0] ?? null;
-      const problem: SaleProfitRow["problem"] = after === null ? "cost" : after <= 0 || (bundle && bundle.after <= 0) ? "loss" : undelivered ? "delivery" : null;
-      return { option: variantLabel(variant.options ?? {}) || null, price, salePrice, before: known.profit, after, margin: after !== null && salePrice > 0 ? after / salePrice : null, problem, bundle: bundle && after !== null && bundle.after < after ? bundle : null };
-    });
-    if (!options.length) return [];
-    // One line per product: an option with a problem first, then the one that leaves the least.
-    const rank = { loss: 0, cost: 1, delivery: 2 };
-    const worst = [...options].sort((a, b) => (a.problem ? rank[a.problem] : 3) - (b.problem ? rank[b.problem] : 3) || (a.after ?? 0) - (b.after ?? 0))[0];
-    return [{ ...base, ...worst, option: options.length > 1 ? worst.option : null, options: options.length }];
-  });
-  const known = rows.flatMap((row) => (row.after === null ? [] : [row.after]));
-  return {
-    rows: rows.sort((a, b) => Number(!a.problem) - Number(!b.problem) || (a.after ?? -Infinity) - (b.after ?? -Infinity)),
-    losses: rows.filter((row) => row.problem === "loss").length, unknown: rows.filter((row) => row.problem === "cost" || row.problem === "delivery").length,
-    lowest: known.length ? Math.min(...known) : null,
-  };
-}
+/** What each product leaves with the offer applied, in the worst order that could happen (lib/profit-check.ts). */
+export const saleProfit = (target: Target, storeId: string): Promise<ProfitCheck> => profitCheck({ kind: "code", code: target }, storeId);
 
 /** The same check for an offer that isn't saved yet, while the owner is choosing it. */
 export async function checkProfit(body: Record<string, unknown>, storeId: string) {
@@ -471,8 +400,8 @@ export async function startSale(body: Record<string, unknown>, storeId: string):
   await paymentContext(storeId);
   const profit = await saleProfit(sale, storeId);
   if (!profit.rows.length) throw new HttpError(409, "None of the products in this sale can be bought yet. Publish them first.");
-  if ((profit.losses || profit.unknown) && body.acknowledged !== true)
-    throw new HttpError(409, profit.losses ? "Some products would lose money in this sale. Check them, then start it anyway or change the offer." : "The cost of some products isn't known, so this sale could lose money. Check them first.", { error_code: "SALE_PROFIT_CHECK", losses: profit.losses, unknown: profit.unknown });
+  if (isRisky(profit) && body.acknowledged !== true)
+    throw new HttpError(409, `${profitWarnings(profit).join(" ")} Check them, then start it anyway or change the offer.`, { error_code: "SALE_PROFIT_CHECK", losses: profit.losses, unknown: profit.unknown });
   const now = new Date().toISOString();
   const { data, error } = await table().update({
     // "Now" in the form is a few minutes old by the time Start is pressed.

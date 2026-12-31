@@ -103,20 +103,6 @@ export const saleOffer = (sale: Offer) => offerLabel(sale);
 /** A code to start from: "SAVE20", or "TAKE5" for an amount. */
 export const suggestCode = (offer: Offer) => (offer.percent_off ? `SAVE${offer.percent_off}` : `TAKE${Math.round((offer.amount_off ?? 0) / 100) || 5}`);
 
-/** What one product leaves during the sale, as the lowest of its options. */
-export type SaleProfitRow = {
-  productId: string; name: string; image: string | null; currency: string;
-  /** The option that leaves the least, when there are several. */
-  option: string | null; options: number;
-  price: number; salePrice: number;
-  /** Profit on one at the full price, and during the sale. Null when a cost isn't known. */
-  before: number | null; after: number | null; margin: number | null;
-  problem: "loss" | "cost" | "delivery" | null;
-  /** Bought at its cheapest bundle price with the code on top, when that leaves less than one on its own. */
-  bundle: { quantity: number; after: number } | null;
-};
-export type SaleProfit = { rows: SaleProfitRow[]; losses: number; unknown: number; lowest: number | null };
-
 export type SaleResults = {
   /** Pop-up views and link clicks. */
   views: number; popupViews: number; linkClicks: number;

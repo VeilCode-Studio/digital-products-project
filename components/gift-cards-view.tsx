@@ -57,7 +57,7 @@ export function GiftCardsView({ cards }: { cards: GiftCard[] }) {
   return <>
     <div className="gift-summary">
       <div><span>Cards sold on your storefronts</span><strong>{sold}</strong></div>
-      <div><span>Unspent balance</span><strong>{Object.keys(outstanding).length ? Object.entries(outstanding).map(([c, v]) => formatMoney(v, c)).join(" · ") : formatMoney(0, "usd")}</strong></div>
+      <div><span>Unspent balance, owed to shoppers</span><strong>{Object.keys(outstanding).length ? Object.entries(outstanding).map(([c, v]) => formatMoney(v, c)).join(" · ") : formatMoney(0, "usd")}</strong></div>
       <div><span>Turn on gift card sales</span><p>In the storefront studio, Products step: &ldquo;Sell gift cards&rdquo;.</p></div>
     </div>
 
@@ -119,6 +119,6 @@ export function GiftCardsView({ cards }: { cards: GiftCard[] }) {
         : <div className="empty-state"><Gift size={28} /><h3>No gift cards yet.</h3><p>Turn on gift card sales in your storefront, or issue one above.</p></div>}
     </section>
 
-    <div className="workspace-note"><Gift size={16} /><span>A gift card is a one-time code at Stripe Checkout. When part of it is spent, the same code is reissued for what&apos;s left, so the shopper never has to keep track of a new one.</span></div>
+    <div className="workspace-note"><Gift size={16} /><span>A gift card is a one-time code at Stripe Checkout. When part of it is spent, the same code is reissued for what&apos;s left, so the shopper never has to keep track of a new one. Money from a card you sold is owed until it&apos;s spent, so don&apos;t count it as profit yet. If you cancel and refund an order, what a card paid goes back on that card.</span></div>
   </>;
 }

@@ -31,6 +31,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
+import { profitAsk, ProfitPanel, useProfitConfirm } from "@/components/profit-check";
 import { SiteImagePicker } from "./site-image-picker";
 import { StoreModeChoice } from "./store-mode-choice";
 import { SiteFrame, SiteHome, SiteShop } from "./site-view";
@@ -278,7 +279,8 @@ export function SiteBuilder({
   }
   const imageBusy = (busy: boolean) =>
     setUploads((n) => Math.max(0, n + (busy ? 1 : -1)));
-  async function save(publish = false) {
+  const profitConfirm = useProfitConfirm("free-shipping");
+  async function save(publish = false, acknowledged = false): Promise<boolean> {
     if (uploads) {
       setError("Wait for your images to finish uploading, then save.");
       return false;
@@ -296,11 +298,14 @@ export function SiteBuilder({
           revision,
           site,
           storefrontId: initial.storefrontId,
+          ...(acknowledged ? { acknowledged } : {}),
         }),
       }).catch(() => {
         throw Error("We couldn’t reach PodStore. Check your connection and try again.");
       });
       const result = await response.json().catch(() => ({}));
+      const ask = profitAsk(response.status, result);
+      if (ask) return (await profitConfirm.ask(ask, "Publish this free-shipping amount?", "Publish anyway")) ? await save(publish, true) : false;
       if (Array.isArray(result.held)) setFixes(result.held);
       if (!response.ok || result.revision == null)
         throw Error(result.error || "Your store could not be saved. Please try again.");
@@ -384,6 +389,7 @@ export function SiteBuilder({
   );
   return (
     <div className="site-builder">
+      {profitConfirm.dialog}
       <header className="builder-top">
         <div>
           <span className="eyebrow">YOUR STOREFRONT STUDIO</span>
@@ -855,6 +861,7 @@ export function SiteBuilder({
                       checkout drops the delivery charge once the goods reach it (before discount codes). Set it a
                       little above your typical order.
                     </p>
+                    {site.freeShipping && <ProfitPanel kind="free-shipping" question={{ kind: "free-shipping", threshold: site.freeShipping.threshold, productIds: site.productIds }} />}
                   </>
                 ) : (
                   <AppOffer app="free_shipping" />

@@ -7,6 +7,7 @@ import { AppWindow, ArrowRight, Check, Copy, EyeOff, Link2, LoaderCircle, Mail, 
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { callApps } from "@/components/apps-view";
+import { profitAsk, useProfitConfirm } from "@/components/profit-check";
 import { APPS } from "@/lib/apps";
 import { LAUNCH_TITLES } from "@/lib/checklist-shared";
 import { callChecklist } from "@/components/checklist/call-checklist";
@@ -73,13 +74,16 @@ export function LaunchPanel({ productId, refresh = 0, products, onState, onChang
     catch (failure) { toast.error((failure as Error).message); }
     finally { setBusy(""); }
   }
-  async function publish() {
+  const profitConfirm = useProfitConfirm("free-shipping");
+  async function publish(acknowledged = false): Promise<void> {
     if (!data?.storefront) return;
     setBusy("publish");
     try {
-      const response = await fetch("/api/admin/launch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "publish-storefront", storefrontId: data.storefront.id }) })
+      const response = await fetch("/api/admin/launch", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "publish-storefront", storefrontId: data.storefront.id, ...(acknowledged ? { acknowledged } : {}) }) })
         .catch(() => { throw new Error("You seem to be offline. Check your connection and try again."); });
       const result = await response.json().catch(() => ({})) as { error?: string; held?: { name: string }[] };
+      const ask = profitAsk(response.status, result);
+      if (ask) { setConfirm(false); if (await profitConfirm.ask(ask, "Publish this free-shipping amount?", "Publish anyway")) await publish(true); return; }
       if (!response.ok) {
         // What's missing, with the way to fix it.
         const fix = response.status === 402 ? { label: "See plans", href: "/admin/billing" } : /stripe/i.test(result.error ?? "") ? { label: "Open payments", href: "/admin/settings" } : null;
@@ -102,6 +106,7 @@ export function LaunchPanel({ productId, refresh = 0, products, onState, onChang
   const canPublish = shown?.state === "storefront_off" || shown?.state === "storefront_update";
   const steps = shown?.steps ?? [], done = steps.filter((step) => step.status === "done" || step.skipped).length;
   return <section className="fsale" aria-labelledby={`launch-${productId}`}>
+    {profitConfirm.dialog}
     <header>
       <div><h3 id={`launch-${productId}`}>Get your first sale</h3><p>{shown ? done ? `${done} of ${steps.filter((step) => step.status !== "none").length} done. Each one opens with ${shown.product.name} chosen.` : `Pick one to start. Each opens with ${shown.product.name} chosen.` : "Ways to bring shoppers to this product."}</p></div>
       {products && products.length > 1 && <Select items={products.map((entry) => ({ value: entry.id, label: entry.name }))} value={id} onValueChange={(value) => { if (value) setChosen(value); }}>
@@ -131,7 +136,7 @@ export function LaunchPanel({ productId, refresh = 0, products, onState, onChang
         <AlertDialogHeader><AlertDialogTitle>Publish {shown?.storefront?.name}?</AlertDialogTitle>
           <AlertDialogDescription>Everything saved in its draft goes live, including design changes and any other products that are ready to sell.</AlertDialogDescription></AlertDialogHeader>
         <AlertDialogFooter><AlertDialogCancel disabled={!!busy}>Not now</AlertDialogCancel>
-          <button type="button" className="button primary" disabled={!!busy} onClick={publish}>{busy === "publish" ? "Checking and publishing…" : "Publish storefront"}</button></AlertDialogFooter>
+          <button type="button" className="button primary" disabled={!!busy} onClick={() => void publish()}>{busy === "publish" ? "Checking and publishing…" : "Publish storefront"}</button></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
   </section>;

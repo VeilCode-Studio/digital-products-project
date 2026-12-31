@@ -4,12 +4,12 @@ import { HttpError } from "./http";
 import { appInstalled } from "./workspace-apps";
 import { parseTarget } from "./link-destinations";
 import { normalizeSlug, SLUG_PATTERN } from "./short-link-rules";
-import type { Affiliate } from "./database.types";
+import type { Affiliate, Order } from "./database.types";
 
 // Affiliates (/admin/affiliates): a creator gets their own link, /via/<code>. Visiting it sets a
 // first-party cookie for 30 days and lands them on the product, collection or storefront the owner chose.
-// Any checkout started while the cookie is set is tagged with the code, so paid orders (after refunds)
-// and the commission they earn can be credited to that creator. The owner pays creators themselves and
+// Any checkout started while the cookie is set is tagged with the code, so paid orders
+// and the commission they earn (on goods, after discounts and refunds) can be credited to that creator. The owner pays creators themselves and
 // records each payout here, so the page shows what is still owed.
 
 export type { Affiliate };
@@ -29,9 +29,18 @@ export function codeProblem(code: string) {
   if (!SLUG_PATTERN.test(code)) return "Use lowercase letters and numbers, with single hyphens between words.";
   return null;
 }
-/** Commission on one order, in the order's smallest currency unit. */
-export const commissionOn = (amount: number, refunded: number, percent: number) =>
-  Math.round((Math.max(0, amount - refunded) * percent) / 100);
+type Earned = Pick<Order, "amount_total" | "tax_amount" | "refunded_amount"> & { physical_snapshot?: Order["physical_snapshot"] };
+/**
+ * What a creator's commission is worked out on: the goods in an order, after discounts and refunds. Delivery and
+ * sales tax aren't theirs or the store's to share. A gift card is a way of paying, so what it paid counts.
+ */
+export function goodsSold(order: Earned, giftCard = 0) {
+  const goods = (order.amount_total ?? 0) + giftCard - (order.physical_snapshot?.shipping?.amount ?? 0) - (order.tax_amount ?? 0);
+  // Refunds come off the goods first: PodStore isn't told which part of an order a refund was for.
+  return Math.max(0, goods - (order.refunded_amount ?? 0));
+}
+/** Commission on goods worth this much, in the order's smallest currency unit. */
+export const commissionOn = (goods: number, percent: number) => Math.round((goods * percent) / 100);
 
 /** The affiliate a visitor arrived through, from the cookie set by /via/<code>. */
 export function affiliateFromCookie(header: string | null) {
@@ -96,17 +105,23 @@ export async function listAffiliates(storeId: string): Promise<AffiliateRow[]> {
     const percent = new Map(affiliates.map((a) => [a.code, a.commission_percent]));
     const sessions = [...sessionToCode.keys()];
     for (let start = 0; start < sessions.length; start += 200) {
-      const { data: orders, error: orderError } = await db.from("orders").select("stripe_session_id, amount_total, refunded_amount, currency")
-        .eq("store_id", storeId).in("stripe_session_id", sessions.slice(start, start + 200));
-      if (orderError) throw new HttpError(503, "Affiliate sales are temporarily unavailable.");
-      for (const order of (orders ?? []) as { stripe_session_id: string; amount_total: number | null; refunded_amount: number | null; currency: string | null }[]) {
+      const part = sessions.slice(start, start + 200);
+      const [{ data: orders, error: orderError }, { data: spent, error: spentError }] = await Promise.all([
+        db.from("orders").select("stripe_session_id, amount_total, tax_amount, refunded_amount, currency, physical_snapshot").eq("store_id", storeId).in("stripe_session_id", part),
+        // Money put back on a gift card is no longer listed here (lib/gift-cards.ts), so a refunded order earns nothing.
+        db.from("gift_card_redemptions").select("stripe_session_id, amount").in("stripe_session_id", part),
+      ]);
+      const giftCards = new Map(((spent ?? []) as { stripe_session_id: string; amount: number }[]).map((row) => [row.stripe_session_id, row.amount]));
+      if (orderError || spentError) throw new HttpError(503, "Affiliate sales are temporarily unavailable.");
+      for (const order of (orders ?? []) as (Earned & { stripe_session_id: string; currency: string | null })[]) {
         const code = sessionToCode.get(order.stripe_session_id) ?? "";
         const entry = stats.get(code);
         if (!entry || (entry.currency && entry.currency !== order.currency)) continue;
         entry.currency = order.currency;
         entry.orders += 1;
-        entry.revenue += Math.max(0, (order.amount_total ?? 0) - (order.refunded_amount ?? 0));
-        entry.commission += commissionOn(order.amount_total ?? 0, order.refunded_amount ?? 0, percent.get(code) ?? 0);
+        const goods = goodsSold(order, giftCards.get(order.stripe_session_id));
+        entry.revenue += goods;
+        entry.commission += commissionOn(goods, percent.get(code) ?? 0);
       }
     }
   }

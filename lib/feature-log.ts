@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Profit left before you save", area: "Sell", added: "2026-12-31", href: "/admin/discounts?tab=codes",
+    summary: "A discount code, a creator's commission and a free-shipping amount now show the profit left on each product as you set them, the way Run a sale does. The figures count what can meet on one order: a bundle price, the worst single code, free delivery and commission. You're told which products could lose money or have no known cost, and it's still your call. New codes start on one store instead of every store. Creators now earn on the goods sold, after discounts and refunds, without delivery or tax, and a gift card counts as payment." },
   { name: "Cancel free and gift card orders", area: "Sell", added: "2026-12-31", href: "/admin/fulfillment",
     summary: "An order a code or gift card made free can now be cancelled, by you or from the customer's delay email. Money spent from a gift card goes back on the same card, and the emails say what is refunded to the card they paid with and what is back on the gift card. Orders show a gift card as a payment, not a discount." },
   { name: "Thank-you pages that fit the purchase", area: "Sell", added: "2026-12-29", href: "/admin/site",

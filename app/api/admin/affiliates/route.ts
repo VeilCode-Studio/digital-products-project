@@ -2,6 +2,8 @@ import { requireWorkspace } from "@/lib/workspace";
 import { apiError, HttpError, jsonObject, sameOrigin } from "@/lib/http";
 import { requireApp } from "@/lib/workspace-apps";
 import { createAffiliate, recordAffiliatePayout, setAffiliateActive } from "@/lib/affiliates";
+import { confirmProfit } from "@/lib/profit-check";
+import { commissionCheck, savedCommissionCheck } from "@/lib/profit-questions";
 
 export const runtime = "nodejs";
 
@@ -14,8 +16,12 @@ export async function POST(req: Request) {
     const body = await jsonObject(req, 4_000);
     let result: unknown = {};
     switch (body.action) {
-      case "create": result = { affiliate: await createAffiliate(body, storeId) }; break;
-      case "active": await setAffiliateActive(body.id, body.active, storeId); break;
+      case "create":
+        await confirmProfit(body.acknowledged, () => commissionCheck(body, storeId));
+        result = { affiliate: await createAffiliate(body, storeId) }; break;
+      case "active":
+        if (body.active === true) await confirmProfit(body.acknowledged, () => savedCommissionCheck(body.id, storeId));
+        await setAffiliateActive(body.id, body.active, storeId); break;
       case "payout": result = await recordAffiliatePayout(body.id, storeId); break;
       default: throw new HttpError(400, "Unknown action.");
     }

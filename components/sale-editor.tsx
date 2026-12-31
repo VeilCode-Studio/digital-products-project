@@ -16,7 +16,9 @@ import { SaleStateChip, saleDates } from "@/components/sales-list";
 import { DEFAULT_CONTENT } from "@/lib/popups-shared";
 import { formatMoney } from "@/lib/store-config";
 import { offerLabel, type Offer } from "@/lib/code-scope";
-import { draftTexts, followTexts, SALE_EYEBROW, SALE_PARTS, saleMoment, suggestCode, whatIsOnSale, type SaleFacts, type SalePart, type SaleProfit, type SaleScope, type SaleTexts } from "@/lib/sales-shared";
+import { isRisky, type ProfitCheck } from "@/lib/profit-shared";
+import { ProfitTable } from "@/components/profit-check";
+import { draftTexts, followTexts, SALE_EYEBROW, SALE_PARTS, saleMoment, suggestCode, whatIsOnSale, type SaleFacts, type SalePart, type SaleScope, type SaleTexts } from "@/lib/sales-shared";
 import type { SaleDetail } from "@/lib/sales";
 import type { SaleShop } from "@/lib/sale-shops";
 
@@ -116,7 +118,7 @@ function Editor({ initial, shops, apps, fontClass }: Props) {
 
   const target = useMemo(() => JSON.stringify({ storefrontId: draft.storefrontId, kind: draft.kind, value: Number(draft.value), currency: "usd", scope: draft.scope, collectionId: draft.collectionId, productIds: draft.productIds }), [draft.storefrontId, draft.kind, draft.value, draft.scope, draft.collectionId, draft.productIds]);
   const checkable = !over && !(problem && /percentage|amount|collection|product/.test(problem));
-  const [checked, setChecked] = useState<{ for: string; profit: SaleProfit | null; error: string } | null>(null);
+  const [checked, setChecked] = useState<{ for: string; profit: ProfitCheck | null; error: string } | null>(null);
   useEffect(() => {
     if (!checkable) return;
     const control = new AbortController();
@@ -127,7 +129,7 @@ function Editor({ initial, shops, apps, fontClass }: Props) {
     return () => { clearTimeout(timer); control.abort(); };
   }, [target, checkable]);
   const profit = checked?.for === target ? checked.profit : null;
-  const risky = !!profit && (profit.losses > 0 || profit.unknown > 0);
+  const risky = !!profit && isRisky(profit);
 
   const save = async () => {
     const { sale: saved } = await call({
@@ -237,7 +239,7 @@ function Editor({ initial, shops, apps, fontClass }: Props) {
           {over ? <p className="sale-quiet">This sale is over.</p> : !checkable ? <p className="sale-quiet">{problem}</p>
             : checked?.for !== target ? <p className="sale-quiet"><LoaderCircle className="spin" size={15} />Working it out…</p>
             : checked.error ? <p className="form-error" role="alert">{checked.error}</p>
-            : <ProfitTable profit={profit!} amountOff={draft.kind === "amount"} />}
+            : <ProfitTable profit={profit!} kind="sale" />}
         </section>
 
         <fieldset className="workspace-panel sale-panel" disabled={over || !!pending}>
@@ -303,7 +305,7 @@ function Editor({ initial, shops, apps, fontClass }: Props) {
           </AlertDialogDescription>
         </AlertDialogHeader>
         {confirm === "start" && risky && <label className="sale-risk"><Checkbox checked={accepted} onCheckedChange={(next) => setAccepted(next === true)} /><span>
-          {profit!.losses > 0 && <b>{profit!.losses === 1 ? "1 product loses money at this price. " : `${profit!.losses} products lose money at this price. `}</b>}
+          {profit!.losses > 0 && <b>{profit!.losses === 1 ? "1 product could lose money in this sale. " : `${profit!.losses} products could lose money in this sale. `}</b>}
           {profit!.unknown > 0 && <b>{profit!.unknown === 1 ? "1 product has a cost PodStore doesn't know. " : `${profit!.unknown} products have costs PodStore doesn't know. `}</b>}
           Start it anyway.</span></label>}
         <AlertDialogFooter>
@@ -344,24 +346,4 @@ function ProductPicker({ products, chosen, onChange }: { products: SaleShop["pro
       </button>;
     })}</div>
   </div>;
-}
-
-const PROBLEMS = { loss: "Loses money", cost: "Cost not known", delivery: "Delivery cost not known" };
-function ProfitTable({ profit, amountOff }: { profit: SaleProfit; amountOff: boolean }) {
-  const [all, setAll] = useState(false);
-  if (!profit.rows.length) return <p className="sale-quiet">No published products here yet, so there&apos;s nothing to sell.</p>;
-  const rows = all ? profit.rows : profit.rows.slice(0, 5), money = (amount: number | null, currency: string) => amount === null ? "—" : formatMoney(amount, currency);
-  return <>
-    {(profit.losses > 0 || profit.unknown > 0) && <p className="sale-notice"><AlertTriangle size={16} aria-hidden="true" /><span>
-      {profit.losses > 0 && `${profit.losses === 1 ? "1 product loses" : `${profit.losses} products lose`} money at this price. `}
-      {profit.unknown > 0 && <>{profit.unknown === 1 ? "1 product has" : `${profit.unknown} products have`} a cost PodStore doesn&apos;t know. <Link href="/admin/margins">Add costs in Margins</Link></>}</span></p>}
-    <div className="table-scroll"><table className="sale-profit"><thead><tr><th>Product</th><th>Price</th><th>In the sale</th><th>Profit now</th><th>Profit in the sale</th></tr></thead>
-      <tbody>{rows.map((row) => <tr key={row.productId} className={row.problem ? `is-${row.problem}` : undefined}>
-        <td><strong>{row.name}</strong>{(row.option || row.problem) && <small>{[row.option && `Lowest of ${row.options}: ${row.option}`, row.problem && PROBLEMS[row.problem]].filter(Boolean).join(" · ")}</small>}</td>
-        <td>{money(row.price, row.currency)}</td><td>{money(row.salePrice, row.currency)}</td><td>{money(row.before, row.currency)}</td>
-        <td><b>{money(row.after, row.currency)}</b>{row.bundle && <small>{money(row.bundle.after, row.currency)} on a bundle of {row.bundle.quantity}</small>}</td>
-      </tr>)}</tbody></table></div>
-    {profit.rows.length > 5 && <button type="button" className="sale-more" onClick={() => setAll(!all)}>{all ? "Show fewer" : `Show all ${profit.rows.length} products`}</button>}
-    {amountOff && <small className="sale-quiet">The amount comes off the whole order, so this shows the least you&apos;d make: an order with one item.</small>}
-  </>;
 }

@@ -11,6 +11,6 @@ export async function POST(req: Request) {
     sameOrigin(req);
     const { storeId } = await requireWorkspace();
     const body = await jsonObject(req, 2_000);
-    return Response.json({ ok: true, ...(await decideSuggestion(storeId, body.id, body.decision)) }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ ok: true, ...(await decideSuggestion(storeId, body.id, body.decision, null, body.acknowledged)) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return apiError(error); }
 }

@@ -20,6 +20,6 @@ export async function POST(req: Request) {
     const { storeId, ownerId } = await requireWorkspace();
     const body = await jsonObject(req, 2_000);
     if (body.action !== "publish-storefront") throw new HttpError(400, "Unknown action.");
-    return Response.json(await publishSavedStorefront(storeId, ownerId, body.storefrontId), { headers });
+    return Response.json(await publishSavedStorefront(storeId, ownerId, body.storefrontId, body.acknowledged), { headers });
   } catch (error) { return apiError(error); }
 }

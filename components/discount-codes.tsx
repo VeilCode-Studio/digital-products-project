@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { formatMoney } from "@/lib/store-config";
 import type { DiscountCodeRow } from "@/lib/discount-codes";
 import type { SaleShop } from "@/lib/sale-shops";
+import { profitAsk, ProfitPanel, useProfitConfirm, type ProfitAsk } from "@/components/profit-check";
 import { whatIsOnSale, type SaleScope } from "@/lib/sales-shared";
 import Link from "next/link";
 
@@ -35,9 +36,12 @@ const facts = (code: DiscountCodeRow): RecordFacts => ({
 /** A code that's finished can't be switched back on, so it has no button. */
 const finished = (code: DiscountCodeRow) => code.state === "Expired" || code.state === "Used up";
 
+class HeldBack extends Error { constructor(readonly ask: ProfitAsk) { super(ask.message); } }
 async function call(body: Record<string, unknown>) {
   const response = await fetch("/api/admin/discounts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await response.json().catch(() => ({}));
+  const ask = profitAsk(response.status, data);
+  if (ask) throw new HeldBack(ask);
   if (!response.ok) throw new Error(data.error || "Something went wrong. Please try again.");
   return data;
 }
@@ -57,12 +61,13 @@ export function DiscountCodes({ codes, shops, thankYouCodeId, view }: { codes: D
   const [expiresAt, setExpiresAt] = useState("");
   const [label, setLabel] = useState("");
   // "all", "storefront:<id>", "collection:<storefront>:<id>" or "product:<storefront>:<id>": one choice, so nothing can disagree.
-  const [worksOn, setWorksOn] = useState("all");
-  const places = [{ value: "all", label: "Everything in every store" }, ...shops.flatMap((shop) => [
+  // Starts on one store: a code that works everywhere is a choice to make, not one to miss.
+  const [worksOn, setWorksOn] = useState(() => { const first = shops.find((shop) => shop.id === view.store) ?? shops.find((shop) => shop.published) ?? shops[0]; return first ? `storefront:${first.id}` : "all"; });
+  const places = [...shops.flatMap((shop) => [
     { value: `storefront:${shop.id}`, label: `Everything in ${shop.name}` },
     ...shop.collections.map((entry) => ({ value: `collection:${shop.id}:${entry.id}`, label: `${entry.name} collection · ${shop.name}` })),
     ...shop.products.map((entry) => ({ value: `product:${shop.id}:${entry.id}`, label: `${entry.name} · ${shop.name}` })),
-  ])];
+  ]), { value: "all", label: "Everything in every store" }];
   const [scope, storefrontId, targetId] = worksOn.split(":");
   const where = (entry: DiscountCodeRow) => {
     if (!entry.scope || entry.scope === "all") return "Every product in every store";
@@ -91,12 +96,22 @@ export function DiscountCodes({ codes, shops, thankYouCodeId, view }: { codes: D
   const valueProblem = kind === "percent" ? (!Number.isInteger(amount) || amount < 1 || amount > 90 ? "From 1 to 90." : null) : (!(amount > 0) || amount > 1000 ? "Between 0.01 and 1,000." : null);
   const today = new Date().toISOString().slice(0, 10);
 
+  const offer = { kind, value: amount, currency, scope: scope === "product" ? "products" : scope, ...(scope === "all" ? {} : { storefrontId }), ...(scope === "collection" ? { collectionId: targetId } : scope === "product" ? { productIds: [targetId] } : {}) };
+  const confirm = useProfitConfirm("code");
+  /** Sends it, and when the server holds it back over the profit left, asks before sending it again. */
+  const send = async (body: Record<string, unknown>, title: string, go: string) => {
+    try { await call(body); return true; } catch (failure) {
+      if (!(failure instanceof HeldBack)) throw failure;
+      if (!(await confirm.ask(failure.ask, title, go))) return false;
+      await call({ ...body, acknowledged: true }); return true;
+    }
+  };
+
   const create = async () => {
     if (!normalized || problem || valueProblem) return;
     setPending("create"); setError("");
     try {
-      await call({ action: "create", code: normalized, kind, value: amount, currency, maxRedemptions: maxRedemptions || null, expiresAt: expiresAt || null, label,
-        scope: scope === "product" ? "products" : scope, ...(scope === "all" ? {} : { storefrontId }), ...(scope === "collection" ? { collectionId: targetId } : scope === "product" ? { productIds: [targetId] } : {}) });
+      if (!(await send({ action: "create", code: normalized, ...offer, maxRedemptions: maxRedemptions || null, expiresAt: expiresAt || null, label }, `Create ${normalized}?`, "Create it anyway"))) { setPending(null); return; }
       toast.success(`${normalized} is live`, { description: scope === "all" ? "Shoppers can type it at checkout now." : "Shoppers type it in the bag, and only there." });
       setCode(""); setLabel(""); setMaxRedemptions(""); setExpiresAt(""); setAdding(false); router.refresh();
     } catch (failure) { setError((failure as Error).message); }
@@ -105,7 +120,7 @@ export function DiscountCodes({ codes, shops, thankYouCodeId, view }: { codes: D
   const toggle = async (entry: DiscountCodeRow) => {
     setPending(entry.id);
     try {
-      await call({ action: "active", id: entry.id, active: !entry.active });
+      if (!(await send({ action: "active", id: entry.id, active: !entry.active }, `Resume ${entry.code}?`, "Resume it anyway"))) { setPending(null); return; }
       toast.success(entry.active ? `${entry.code} paused` : `${entry.code} is live again`);
       router.refresh();
     } catch (failure) { toast.error((failure as Error).message); }
@@ -167,6 +182,7 @@ export function DiscountCodes({ codes, shops, thankYouCodeId, view }: { codes: D
           <input value={label} onChange={(event) => setLabel(event.target.value)} placeholder="e.g. Launch video, 20 Nov" maxLength={80} />
         </label>
       </div>
+      <ProfitPanel kind="code" question={valueProblem ? null : { kind: "code", offer }} waiting="Enter the discount to see it." />
       {error && <p className="form-error" role="alert">{error}</p>}
       <button type="button" className="button primary" onClick={create} disabled={!normalized || !!problem || !!valueProblem || pending === "create"}><Plus size={16} />{pending === "create" ? "Creating…" : normalized ? `Create ${normalized}` : "Create code"}</button>
     </section>}
@@ -194,6 +210,7 @@ export function DiscountCodes({ codes, shops, thankYouCodeId, view }: { codes: D
       </RecordList>
         : <div className="empty-state"><TicketPercent size={28} /><h3>Create your first discount code</h3></div>}
     </section>
+    {confirm.dialog}
     {detail && <Details title={detail.code} close={() => setDetail(null)}>
       <p>{describe(detail)} · {where(detail)}</p><p>{detail.label}</p>
       <p>{detail.stats.orders} paid orders</p>
