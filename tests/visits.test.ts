@@ -70,6 +70,13 @@ describe("counting a visit", () => {
     await send({ cookie: `${visitorCookies(siteKey({ storeId: OTHER, storefrontId: null })).arrival}=${value}; pod_arrival=${value}` });
     expect(state.visitCalls[0].args.p_source).toBe("direct");
   });
+  it("credits a remembered short link only in the store it opens", async () => {
+    const mira = seedProduct({ slug: "mira" });
+    state.short_links.push({ id: "l1", store_id: STORE_ID, slug: "mira", product_id: mira.id, storefront_id: null, collection_id: null, on_platform: true, source: "tiktok", active: true, clicks: 0 } as never);
+    await send({ cookie: "pod_link=mira.c9fdc8a4" });
+    await send({ cookie: "pod_link=mira.c9fdc8a4" }, { storefrontId: null });
+    expect(state.visitCalls.map((call) => call.args.p_source)).toEqual(["direct", "short_link"]);
+  });
   it("records no id for a UK or EU visitor until they agree, only one plain arrival", async () => {
     const choice = visitorCookies(siteKey(place)).choice;
     await send({ "x-vercel-ip-country": "GB" });

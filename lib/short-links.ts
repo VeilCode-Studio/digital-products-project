@@ -6,8 +6,8 @@ import { getSupabase } from "./supabase";
 import { STORE_ID } from "./store-config";
 import { HttpError } from "./http";
 import { getEnv } from "./env";
-import { isBot } from "./visitor";
-import { linkChoices, parseTarget } from "./link-destinations";
+import { isBot, type SitePlace } from "./visitor";
+import { landingStorefront, linkChoices, parseTarget } from "./link-destinations";
 import { targetValue, type LinkChoice } from "./link-choices";
 import type { ShortLink } from "./database.types";
 import { LINK_SOURCES, SLUG_PATTERN, normalizeSlug, slugProblem, type LinkSource } from "./short-link-rules";
@@ -143,15 +143,26 @@ export function linkFromCookie(header: string | null) {
   const match = header?.match(new RegExp(`(?:^|;\\s*)${LINK_COOKIE}=([a-z0-9-]{2,32})(\\.[0-9a-f]{8})?(?:;|$)`));
   return match && SLUG_PATTERN.test(match[1]) ? match[1] + (match[2] ?? "") : null;
 }
-/** The link to credit for a sale in this store, or null when the visit came through another merchant's. */
-export function creditedLink(tag: string | null | undefined, storeId: string) {
+/**
+ * The link to credit for a visit or a sale in this store. Null when it opens another store, the merchant's own or
+ * somebody else's: a shopper who followed it there and came here later didn't come here because of it.
+ */
+export async function creditedLink(tag: string | null | undefined, { storeId, storefrontId }: SitePlace) {
   const [slug, owner] = (tag ?? "").split(".");
-  return slug && (!owner || storeId.startsWith(owner)) ? slug : null;
+  if (!slug || (owner && !storeId.startsWith(owner))) return null;
+  try {
+    const link = await findLink(slug, storeId);
+    return link && (await landingStorefront(storeId, link)) === storefrontId ? slug : null;
+  } catch (error) {
+    // Attribution never blocks a sale.
+    console.error("Short link attribution skipped", error instanceof Error ? error.message.slice(0, 200) : "");
+    return null;
+  }
 }
 /** Credits a bag's checkout to the link the shopper arrived through. The first link it was tagged with stays. */
-export async function tagCheckoutLink(checkoutId: unknown, storeId: unknown, cookieHeader: string | null) {
+export async function tagCheckoutLink(checkoutId: unknown, storeId: unknown, storefrontId: unknown, cookieHeader: string | null) {
   if (typeof checkoutId !== "string" || typeof storeId !== "string") return;
-  const slug = creditedLink(linkFromCookie(cookieHeader), storeId);
+  const slug = await creditedLink(linkFromCookie(cookieHeader), { storeId, storefrontId: typeof storefrontId === "string" ? storefrontId : null });
   if (!slug) return;
   // Attribution never blocks a sale.
   const { error } = await getSupabase().from("checkouts").update({ link_slug: slug }).eq("id", checkoutId).eq("store_id", storeId).is("link_slug", null);

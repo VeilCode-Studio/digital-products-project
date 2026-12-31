@@ -43,7 +43,7 @@ export async function POST(req: Request) {
     await Promise.all([
       setBagReminder(body.checkoutId, body.storeId, reminder),
       tagCheckoutAffiliate(body.checkoutId, req.headers.get("cookie")),
-      tagCheckoutLink(body.checkoutId, body.storeId, req.headers.get("cookie")),
+      tagCheckoutLink(body.checkoutId, body.storeId, body.storefrontId, req.headers.get("cookie")),
       rememberCheckout(req, body.checkoutId, { storeId: body.storeId, storefrontId: body.storefrontId }),
       // Pinterest conversions: only when the storefront sends them and the shopper hasn't opted out.
       typeof body.storeId === "string" ? rememberPinterestAttribution(req, body.storeId, body.storefrontId, body.checkoutId).catch(() => {}) : null,

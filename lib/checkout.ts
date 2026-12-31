@@ -56,12 +56,13 @@ export async function startCheckout(productId: string, checkoutId: string, linkS
         (!context.accountId && (typeof price.product === "string" ? price.product : price.product.id) !== product.stripe_product_id) || price.livemode !== context.livemode) {
       throw new HttpError(503, "Checkout is temporarily unavailable. Please contact the store.");
     }
+    const credited = await creditedLink(linkSlug, { storeId, storefrontId: product.storefront_id ?? null });
     const input = {
       id: checkoutId, store_id: storeId, product_id: product.id, stripe_session_id: null,
       stripe_price_id: price.id, amount: price.unit_amount!, currency: price.currency, product_snapshot: snapshotProduct(product),
       product_slug: product.slug,
       payment_connection_id: context.connectionId, checkout_origin: new URL(getEnv().APP_URL).origin,
-      ...(creditedLink(linkSlug, storeId) ? { link_slug: creditedLink(linkSlug, storeId) } : {}),
+      ...(credited ? { link_slug: credited } : {}),
     };
     const { data, error } = await getSupabase().from("checkouts").insert(input).select("*").single();
     if (error && error.code !== "23505") throw new Error("Could not reserve checkout");

@@ -54,11 +54,12 @@ describe("slug rules", () => {
     expect(pages.length).toBeGreaterThan(15);
     for (const page of [...pages, "sites", "gift-card", "order", "collections", "pages"]) expect(slugProblem(page) ?? `${page} is free`).toMatch(/already used|at least 2/);
   });
-  it("reads the link cookie safely", () => {
+  it("reads the link cookie safely", async () => {
     expect(linkFromCookie("pod_link=lamp.c9fdc8a4")).toBe("lamp.c9fdc8a4");
-    expect(creditedLink("lamp", STORE_ID)).toBe("lamp");
-    expect(creditedLink("lamp.c9fdc8a4", STORE_ID)).toBe("lamp");
-    expect(creditedLink("lamp.00000000", STORE_ID)).toBeNull();
+    const product = seedProduct(), place = { storeId: STORE_ID, storefrontId: null }; seedLink({ product_id: product.id });
+    expect(await creditedLink("lamp", place)).toBe("lamp");
+    expect(await creditedLink("lamp.c9fdc8a4", place)).toBe("lamp");
+    expect(await creditedLink("lamp.00000000", place)).toBeNull();
     expect(linkFromCookie("a=1; pod_link=lamp; b=2")).toBe("lamp");
     expect(linkFromCookie("pod_link=<script>")).toBeNull();
     expect(linkFromCookie(null)).toBeNull();
@@ -281,12 +282,35 @@ describe("on a store's own domain", () => {
     expect(linksProblem(new TypeError("boom")).detail).toContain("doesn't recognise");
   });
   it("credits a bag's checkout to the link it came through, once", async () => {
-    const id = randomUUID();
+    const id = randomUUID(), product = seedProduct();
+    seedLink({ slug: "sale", product_id: product.id }); seedLink({ product_id: product.id });
     state.checkouts.push({ id, store_id: STORE_ID } as never);
-    await tagCheckoutLink(id, STORE_ID, "pod_link=sale.11111111");
+    await tagCheckoutLink(id, STORE_ID, null, "pod_link=sale.11111111");
     expect(state.checkouts[0].link_slug ?? null).toBeNull();
-    await tagCheckoutLink(id, STORE_ID, "pod_link=sale.c9fdc8a4");
-    await tagCheckoutLink(id, STORE_ID, "pod_link=lamp");
+    await tagCheckoutLink(id, STORE_ID, null, "pod_link=sale.c9fdc8a4");
+    await tagCheckoutLink(id, STORE_ID, null, "pod_link=lamp");
     expect(state.checkouts[0].link_slug).toBe("sale");
+  });
+  it("credits a link only in the store it opens, not in the merchant's other ones", async () => {
+    const OTHER = randomUUID(), here = { storeId: STORE_ID, storefrontId: STORE_ID }, there = { storeId: STORE_ID, storefrontId: OTHER }, outside = { storeId: STORE_ID, storefrontId: null };
+    const { product } = shop(null), second = shop(null, STORE_ID, OTHER), alone = seedProduct({ slug: "alone" });
+    seedLink({ slug: "front", storefront_id: STORE_ID }); seedLink({ slug: "desk", storefront_id: STORE_ID, collection_id: "col-1" }); seedLink({ slug: "mira", product_id: product.id });
+    seedLink({ slug: "other", product_id: second.product.id }); seedLink({ slug: "alone", product_id: alone.id });
+    const credit = async (slug: string) => Promise.all([here, there, outside].map((place) => creditedLink(`${slug}.c9fdc8a4`, place)));
+    for (const slug of ["front", "desk", "mira"]) expect(await credit(slug)).toEqual([slug, null, null]);
+    expect(await credit("other")).toEqual([null, "other", null]);
+    expect(await credit("alone")).toEqual([null, null, "alone"]);
+    expect(await credit("deleted")).toEqual([null, null, null]);
+    // The bag follows the same rule.
+    const id = randomUUID(); state.checkouts.push({ id, store_id: STORE_ID } as never);
+    await tagCheckoutLink(id, STORE_ID, OTHER, "pod_link=mira.c9fdc8a4"); expect(state.checkouts[0].link_slug ?? null).toBeNull();
+    await tagCheckoutLink(id, STORE_ID, STORE_ID, "pod_link=mira.c9fdc8a4"); expect(state.checkouts[0].link_slug).toBe("mira");
+  });
+  it("credits the main store with a link that opens it because its product isn't on sale", async () => {
+    shop(null); const draft = seedProduct({ slug: "draft", status: "draft" }); seedLink({ slug: "draft", product_id: draft.id }); seedLink({ slug: "home" });
+    for (const slug of ["draft", "home"]) {
+      expect(await creditedLink(slug, { storeId: STORE_ID, storefrontId: STORE_ID })).toBe(slug);
+      expect(await creditedLink(slug, { storeId: STORE_ID, storefrontId: null })).toBeNull();
+    }
   });
 });

@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Short links credited in their own store", area: "Grow", added: "2027-01-01", href: "/admin/links",
+    summary: "A short link now gets credit only for visits and sales in the store it opens. A shopper who clicked a link to one of your stores and later visits another is counted under how they really found it. Figures from before stay as they were, and affiliate links still count across your workspace." },
   { name: "Delivery text that matches the price", area: "Sell", added: "2027-01-01", href: "/admin/products",
     summary: "The delivery price on a product page now always comes from its delivery setting. If you typed another price somewhere, shoppers don't see it, and saving a delivery change or publishing shows you each text with a corrected version to accept, change or refuse. Nothing you wrote changes without your say." },
   { name: "Page not found, in your store's design", area: "Build", added: "2027-01-01", href: "/admin/site",

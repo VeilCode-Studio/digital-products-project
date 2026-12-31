@@ -25,7 +25,7 @@ export default async function LinksPage({ searchParams }: { searchParams: Promis
   }
   return <><NavSection href="/admin/links" />
     <div className="admin-page-heading">
-      <div><span className="eyebrow">LINKS PEOPLE CAN TYPE</span><h1>Short links</h1><p>Readable links for videos and captions. They use your store&apos;s own web address when it&apos;s connected, and count the clicks and sales each one brings in.</p></div>
+      <div><span className="eyebrow">LINKS PEOPLE CAN TYPE</span><h1>Short links</h1><p>Readable links for videos and captions. They use your store&apos;s own web address when it&apos;s connected, and count the clicks and sales each one brings to the store it opens.</p></div>
     </div>
     {rows ? <ShortLinks key={String(chosen ?? "")} initial={typeof chosen === "string" ? `product:${chosen}` : undefined} links={rows} choices={choices} />
       : <section className="workspace-panel workspace-error" role="alert"><span className="eyebrow">SHORT LINKS</span><h1>{problem.title}</h1><p>{problem.detail}</p></section>}

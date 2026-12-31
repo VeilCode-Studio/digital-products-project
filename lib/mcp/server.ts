@@ -381,7 +381,7 @@ export function buildMcpServer(
       title: "Short links",
       annotations: read,
       description:
-        "The merchant's short links: the full address to share, what each opens, its clicks and the sales credited to it. Addresses use the store's own domain when one is connected. Read only: the merchant makes and pauses links in the admin.",
+        "The merchant's short links: the full address to share, what each opens, its clicks and the sales credited to it. A link is only credited with visits and sales in the store it opens. Addresses use the store's own domain when one is connected. Read only: the merchant makes and pauses links in the admin.",
       input: {},
     },
     async () => {

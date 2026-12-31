@@ -37,7 +37,7 @@ export async function visitSource(req: Request, place: SitePlace): Promise<SaleS
   const affiliate = code ? await findActiveAffiliate(code).catch(() => null) : null;
   return saleSource({
     affiliate: affiliate?.store_id === place.storeId ? affiliate.code : null,
-    linkSlug: creditedLink(linkFromCookie(cookies), place.storeId),
+    linkSlug: await creditedLink(linkFromCookie(cookies), place),
     discountCode: null, popupCodes: new Set(), arrival, createdAt: new Date().toISOString(),
   }).source;
 }

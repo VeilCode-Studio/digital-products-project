@@ -445,7 +445,7 @@ export function SkReviews() {
 
 export function SkLinks() {
   return <Busy label="Loading short links">
-    <SkHeading eyebrow="LINKS PEOPLE CAN TYPE" title="Short links" text="Readable links for videos and captions. They use your store’s own web address when it’s connected, and count the clicks and sales each one brings in." />
+    <SkHeading eyebrow="LINKS PEOPLE CAN TYPE" title="Short links" text="Readable links for videos and captions. They use your store’s own web address when it’s connected, and count the clicks and sales each one brings to the store it opens." />
     <CreateForm title="New short link" labels={["Where it goes", "Short name", "Traffic source", "Label"]} button={190} />
     <Panel title="Your links"><Table columns={[["Link", "name"], ["Opens", "text"], ["Clicks", "short"], ["Sales", "short"], ["", "buttons"]]} /></Panel>
   </Busy>;

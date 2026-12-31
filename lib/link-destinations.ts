@@ -30,10 +30,13 @@ async function storefrontUrl(storeId: string, storefrontId: string | null | unde
   return publicSiteUrl(storeId, storefrontId);
 }
 
+async function mainFront(storeId: string) {
+  const live = ((await quietly(listStorefronts(storeId))) ?? []).filter((row) => row.site_published);
+  return live.find((row) => row.is_primary) ?? live[0] ?? null;
+}
 /** The workspace's main store: its first published storefront, or the page listing everything it sells. */
 export async function workspaceHome(storeId: string) {
-  const live = ((await quietly(listStorefronts(storeId))) ?? []).filter((row) => row.site_published);
-  const front = live.find((row) => row.is_primary) ?? live[0];
+  const front = await mainFront(storeId);
   return (front && (await storefrontUrl(storeId, front.id))) || new URL(`/shops/${storeId}`, appUrl()).href;
 }
 
@@ -78,6 +81,15 @@ export async function landingUrl(storeId: string, target: LinkTarget) {
   if (!front) return workspaceHome(storeId);
   const collection = target.collection_id ? (await publishedSite(storeId, frontId!))?.collections.find((entry) => entry.id === target.collection_id) : null;
   return collection ? `${front.replace(/\/$/, "")}/collections/${collection.slug}` : front;
+}
+
+/** The storefront a link opens right now, by the same steps as landingUrl. Null for a product sold outside them all. */
+export async function landingStorefront(storeId: string, target: LinkTarget): Promise<string | null> {
+  const { product, url } = await liveProduct(storeId, target.product_id);
+  if (url) return product!.storefront_id ?? null;
+  const frontId = target.storefront_id ?? product?.storefront_id;
+  if (frontId && (await quietly(publishedSite(storeId, frontId)))) return frontId;
+  return (await mainFront(storeId))?.id ?? null;
 }
 
 /** The store a link belongs to, which is where it goes while it's paused. A single-product store is its own page. */

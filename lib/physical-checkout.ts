@@ -157,6 +157,7 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
       // The ship-by promise for this order; the readiness check above has validated the policies.
       processingDays: parseStorePolicies(product.policies).processingDays,
     };
+    const credited = await creditedLink(input.linkSlug, { storeId, storefrontId: product.storefront_id ?? null });
     const reservation = {
       id: input.checkoutId, store_id: storeId, product_id: product.id, product_slug: product.slug, kind: "physical" as const,
       variant_id: variant.id, quantity: input.quantity, physical_snapshot: snapshot,
@@ -165,7 +166,7 @@ export async function startPhysicalCheckout(input: PhysicalCheckoutRequest) {
       payment_connection_id: context.connectionId, checkout_origin: new URL(getEnv().APP_URL).origin,
       // Only kept when the store measures ads with a pixel, and only until the purchase is sent.
       attribution: brand.tiktokPixelId || brand.metaPixelId ? input.attribution?.({ storeId, storefrontId: product.storefront_id ?? null }) ?? null : null,
-      ...(creditedLink(input.linkSlug, storeId) ? { link_slug: creditedLink(input.linkSlug, storeId) } : {}),
+      ...(credited ? { link_slug: credited } : {}),
     };
     const { data, error } = await getSupabase().from("checkouts").insert(reservation).select("*").single();
     if (error && error.code !== "23505") throw new Error("Could not reserve checkout");
