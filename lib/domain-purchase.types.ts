@@ -11,6 +11,10 @@ export type DomainPurchase = {
   registered_at: string | null; created_at: string; updated_at: string;
   /** What the registrar charges us, in cents. Null on purchases from before we added a margin: the same as amount. */
   registrar_amount?: number | null;
+  /** A renewal is another purchase of a domain that was registered here. Older rows in tests may leave it out. */
+  kind?: "registration" | "renewal"; renews_from?: string | null;
+  /** On a registration: when the domain expires, and the last reminder sent about it. */
+  expires_at?: string | null; expiry_notice?: string | null;
   simulation_scenario: "success" | "failure" | "uncertain" | null;
   terms_version: string;
   /** The storefront it is for; purchases for one product's own page have product_id instead. */

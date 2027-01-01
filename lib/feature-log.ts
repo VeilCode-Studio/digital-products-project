@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Renew your domains", area: "Setup", added: "2027-01-01", href: "/admin/domains",
+    summary: "Domains you bought through PodStore now show until when they are paid. We email you 30, 14, 7 and 1 day before one ends, and once if it has expired, with a link to renew it. You see the price first, and your card is charged only once the domain is renewed." },
   { name: "Domains charged only once registered", area: "Setup", added: "2027-01-01", href: "/admin/domains",
     summary: "When you buy a domain your card is held first and charged only once the domain is yours. If it can't be registered, the Domains page and an email tell you why and what happened to your money. When buying isn't possible, you're told before you pay." },
   { name: "Short links credited in their own store", area: "Grow", added: "2027-01-01", href: "/admin/links",

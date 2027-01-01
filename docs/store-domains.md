@@ -44,7 +44,9 @@ Purchases from before 1 January 2027 were charged at checkout (`capture_method: 
 
 **Prices** (`lib/domain-price.ts`, approved 1 January 2027): Vercel's price plus the card fee plus about $2, rounded up to end in .99. `amount` is what the merchant pays and `registrar_amount` is what Vercel charges us; orders and price checks use the second. Never change the rule without the owner's approval.
 
-**Renewals** can't be charged to merchants yet, so automatic renewal isn't offered and every order is sent with `autoRenew: false`. A domain ends after its term unless it is renewed by hand in Vercel.
+**Renewals** (`lib/domain-renewal.ts`) are a second row in `domain_purchases` with `kind = 'renewal'`, and go through the same hold, order, charge, release and alerts. The merchant starts each one; every order is sent with automatic renewal off. Renewing is open from 90 days before the end until 30 days after it. `renews_from` is the expiry before the renewal: an unanswered order counts as done only when Vercel's date has moved by a term.
+
+**Expiry and reminders** (`lib/domain-expiry.ts`). The registration row keeps `expires_at`. The daily job asks Vercel for the date again and emails the owner 30, 14, 7 and 1 day before the end and once after it. `expiry_notice` keeps the last one sent. Vercel also emails the platform's own account about 60 and 35 days before.
 
 ## Sandbox payment flow
 

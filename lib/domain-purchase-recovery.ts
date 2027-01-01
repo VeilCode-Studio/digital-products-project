@@ -53,7 +53,7 @@ export async function recoverDomainPurchases(limit = 2) {
 
 const STUCK: [test: (row: DomainPurchase) => boolean, text: string][] = [
   [(row) => row.status === "refund_failed", "the refund failed. Refund it in Stripe"],
-  [(row) => row.status === "registered", "it is registered but the card couldn't be charged. Ask the merchant to pay"],
+  [(row) => row.status === "registered", "the order went through but the card couldn't be charged. Ask the merchant to pay"],
   [(row) => row.status === "refund_pending", "the money still hasn't been returned"],
   [(row) => row.status === "registration_unknown", "Vercel hasn't confirmed the order. Look for it in Vercel → Domains"],
 ];

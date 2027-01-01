@@ -69,7 +69,7 @@ export function DomainRegistrationDialog({ quote, targets, target: preset, sandb
           <div><dt>{quote.years}-year registration</dt><dd>{usd(quote.price!)}</dd></div>
           <div><dt>Renewal price for the same term</dt><dd>{usd(quote.renewalPrice!)}</dd></div>
         </dl>
-        <p className="domain-registration-note">{`This covers ${quote.years === 1 ? "1 year" : `${quote.years} years`}. The domain doesn't renew automatically.`}</p>
+        <p className="domain-registration-note">{`This covers ${quote.years === 1 ? "1 year" : `${quote.years} years`}. It doesn't renew automatically. We'll email you before it ends so you can renew it.`}</p>
         <div className="domain-registration-field"><label htmlFor="registration-product">Store or product this domain opens</label>
           <Select value={target} onValueChange={(value) => setTarget(value ?? "")} disabled={locked}>
             <SelectTrigger id="registration-product"><SelectValue>{targets.find((t) => t.id === target)?.name ?? "Choose a store or product"}</SelectValue></SelectTrigger>

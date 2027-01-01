@@ -4,6 +4,7 @@ import { getSupabase } from "./supabase";
 import { HttpError } from "./http";
 import { ownedDomainPurchase, recordDomainPayment, securedPayment, type DomainPurchaseContext } from "./domain-purchase-journal";
 import { advanceDomainPurchase, updateDomainPurchase } from "./domain-purchase-fulfillment";
+import { knownExpiry, ownedRegistration } from "./domain-expiry";
 import { domainSales } from "./domain-sales";
 import { failureReason, moneyBack, purchaseRecord, type DomainPurchaseRecord } from "./domain-purchase-text";
 import type { DomainPurchase } from "./domain-purchase.types";
@@ -19,10 +20,13 @@ export async function domainPurchaseHistory(context: DomainPurchaseContext): Pro
     .order("created_at", { ascending: false }).limit(20);
   if (error) throw new HttpError(503, "Your domain purchases could not be loaded.");
   if (!data.length) return [];
-  const [{ open }, done] = await Promise.all([domainSales(), getSupabase().from("domain_purchases").select("hostname").eq("store_id", context.storeId).eq("livemode", context.livemode).eq("status", "registered").in("hostname", data.map((row) => row.hostname))]);
+  const [{ open }, done] = await Promise.all([domainSales(), getSupabase().from("domain_purchases").select("hostname,kind,created_at").eq("store_id", context.storeId).eq("livemode", context.livemode).eq("status", "registered").in("hostname", data.map((row) => row.hostname))]);
   // One that has been bought since, or is being bought again right now, has nothing left to try.
-  const settled = new Set([...(done.data ?? []), ...data.filter((row) => row.status !== "refunded")].map((row) => row.hostname));
-  return data.map((row, i) => purchaseRecord(row, open && !settled.has(row.hostname) && data.findIndex((r) => r.hostname === row.hostname) === i));
+  const same = (a: Pick<DomainPurchase, "hostname" | "kind">, b: Pick<DomainPurchase, "hostname" | "kind">) => a.hostname === b.hostname && (a.kind === "renewal") === (b.kind === "renewal");
+  const settled = (row: DomainPurchase) => data.some((r) => r.status !== "refunded" && same(r, row))
+    // A renewal is only settled by a later one: last year's doesn't count.
+    || (done.data ?? []).some((r) => same(r, row) && (row.kind !== "renewal" || r.created_at > row.created_at));
+  return data.map((row, i) => purchaseRecord(row, open && !settled(row) && data.findIndex((r) => same(r, row)) === i));
 }
 
 export async function domainPurchaseStatus(id: string, context: DomainPurchaseContext, reconcile = false) {
@@ -45,7 +49,8 @@ export async function domainPurchaseStatus(id: string, context: DomainPurchaseCo
   }
   if (reconcile && row.status !== "checkout_pending" && row.status !== "expired") { row = await advanceDomainPurchase(row); paymentStatus = paidState(row); }
   const { data: connection } = await getSupabase().from("store_domains").select("status,hostname").eq("store_id", context.storeId).eq(row.storefront_id ? "storefront_id" : "product_id", row.storefront_id ?? row.product_id ?? "").eq("hostname", row.hostname).maybeSingle();
-  return { id: row.id, domain: row.hostname, amount: row.amount, years: row.years, autoRenew: row.auto_renew,
+  const renewal = row.kind === "renewal", owned = renewal && row.status === "registered" ? await ownedRegistration(row.hostname, context) : null;
+  return { id: row.id, renewal, until: owned ? knownExpiry(owned) : null, domain: row.hostname, amount: row.amount, years: row.years, autoRenew: row.auto_renew,
     sandbox: !row.livemode, status: row.status, paymentStatus, checkoutUrl,
     connectionStatus: !row.livemode ? "simulation" : connection?.hostname === row.hostname ? connection.status : "not_connected",
     failure: row.status === "registered" ? null : failureReason(row), money: moneyBack(row),

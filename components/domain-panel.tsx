@@ -7,6 +7,7 @@ import { ArrowLeftRight, Check, ChevronDown, ChevronRight, CircleCheck, Clock, C
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CopyValue } from "@/components/email-sender-panel";
+import { DomainTerm } from "@/components/domain-renewals";
 import { DomainEffects, type EffectsState } from "@/components/domain-effects";
 import { OWN_SHOP } from "@/lib/email-automations-shared";
 import type { ChannelAlert } from "@/lib/ads-tracking";
@@ -59,7 +60,8 @@ function Health({ label, good, value }: { label: string; good: boolean; value: s
   return <li className={good ? "is-good" : undefined}><span aria-hidden="true">{good ? <Check size={13} strokeWidth={3} /> : <Clock size={13} />}</span>{label}<em>{value}</em></li>;
 }
 
-function Details({ domain, target, family, alert, now, busy, ready, onCheck, onChange, onSwitch, onOpen }: {
+function Details({ domain, target, family, alert, now, busy, ready, term, onCheck, onChange, onSwitch, onOpen }: {
+  /** Its registration, when it was bought here. */ term?: Omit<Parameters<typeof DomainTerm>[0], "now">;
   alert?: ChannelAlert; domain: DomainRow; target?: DomainTarget; family: DomainFamily; now: number; busy: boolean; ready: boolean;
   onCheck: () => void; onChange: () => void; onSwitch: (to: "domain" | "podstore") => void; onOpen: (domain: DomainRow) => void;
 }) {
@@ -86,6 +88,7 @@ function Details({ domain, target, family, alert, now, busy, ready, onCheck, onC
         <h4>Assigned to</h4>
         <div><span aria-hidden="true"><Store size={24} strokeWidth={1.7} /></span><p><strong>{target?.name ?? "Removed store"}</strong><small>{targetPart(target)}</small></p></div>
       </section>
+      {term && <DomainTerm {...term} now={now} />}
       <section className="dm-health">
         <h4>Connection health</h4>
         <ul><Health label="DNS" good={works || domain.dns} value={works || domain.dns ? "Connected" : stage === "broken" ? "Not pointing here" : "Waiting for records"} /><Health label="HTTPS" good={works} value={works ? "Active" : "Waiting"} /></ul>
@@ -195,7 +198,8 @@ function Help() {
 const TITLES: Record<DomainPanelMode, string> = { details: "Domain details", connect: "Connect domain", change: "Change domain", buy: "Buy a domain", help: "Connecting a domain" };
 
 /** Beside the list on a wide screen, over it on a small one. Dialogs opened from it are passed as children, so they stack on top. */
-export function DomainPanel({ mode, open, docked, container, onClose, domain, target, family, alert, now, busy, ready, onCheck, onRemove, onChange, onSwitch, onOpen, connect, change, buy, error, onConnectInstead, children }: {
+export function DomainPanel({ mode, open, docked, container, onClose, domain, target, family, alert, now, busy, ready, term, onCheck, onRemove, onChange, onSwitch, onOpen, connect, change, buy, error, onConnectInstead, children }: {
+  term?: Parameters<typeof Details>[0]["term"];
   mode: DomainPanelMode; open: boolean; docked: boolean; container: HTMLDivElement | null; onClose: () => void;
   domain: DomainRow | null; target?: DomainTarget; family: DomainFamily; alert?: ChannelAlert; now: number; busy: string | null; ready: boolean; onCheck: () => void; onRemove: () => void;
   onChange: () => void; onSwitch: (to: "domain" | "podstore") => void; onOpen: (domain: DomainRow) => void;
@@ -217,7 +221,7 @@ export function DomainPanel({ mode, open, docked, container, onClose, domain, ta
             <DialogPrimitive.Close className="es-icon-button" aria-label="Close"><X size={20} aria-hidden="true" /></DialogPrimitive.Close>
           </header>
           <div className="es-panel-body">
-            {mode === "details" && domain && <Details key={`${domain.id}-${domain.status}-${role}`} domain={domain} target={target} family={family} alert={alert} now={now} busy={busy === domain.id} ready={ready} onCheck={onCheck} onChange={onChange} onSwitch={onSwitch} onOpen={onOpen} />}
+            {mode === "details" && domain && <Details key={`${domain.id}-${domain.status}-${role}`} domain={domain} target={target} family={family} alert={alert} now={now} busy={busy === domain.id} ready={ready} term={term} onCheck={onCheck} onChange={onChange} onSwitch={onSwitch} onOpen={onOpen} />}
             {mode === "change" && domain && <Change id={`${id}-change`} current={domain} {...change} />}
             {mode === "connect" && <Connect id={`${id}-connect`} {...connect} />}
             {mode === "help" && <Help />}

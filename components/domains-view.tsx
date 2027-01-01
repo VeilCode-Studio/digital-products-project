@@ -9,6 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { canPreview, DomainPanel, DomainSearchResult, DomainStatus, domainStage, STAGE_LABELS, targetPart, type DomainPanelMode } from "@/components/domain-panel";
 import { DomainEffects, type EffectsState } from "@/components/domain-effects";
 import { settled } from "@/lib/domain-stage";
+import { DomainRenewalDialog } from "@/components/domain-renewal-dialog";
+import { ExpiringDomains } from "@/components/domain-renewals";
+import type { OwnedDomain } from "@/lib/domain-renewal-rules";
 import { DomainPurchaseDialog } from "@/components/domain-purchase-dialog";
 import { DomainPurchases } from "@/components/domain-purchases";
 import { DOMAIN_SALES_CLOSED, type DomainPurchaseRecord } from "@/lib/domain-purchase-text";
@@ -48,10 +51,11 @@ function Filter({ label, value, items, onChange }: { label: string; value: strin
 }
 
 /** /admin/domains: every storefront address in the workspace, with a panel to connect, check and remove them. */
-export function DomainsView({ domains: saved, products: targets, ready, purchasePreview, selectedProduct, paymentTest = false, connectionNotice, purchaseMode = null, now: loadedAt, notice, alerts = [], salesClosed = false, purchases = [] }: {
+export function DomainsView({ domains: saved, products: targets, ready, purchasePreview, selectedProduct, paymentTest = false, connectionNotice, purchaseMode = null, now: loadedAt, notice, alerts = [], salesClosed = false, purchases = [], owned = [], renewalsClosed = false, renew = null }: {
   domains: DomainRow[]; products: DomainTarget[]; ready: boolean; purchasePreview: boolean; selectedProduct?: string; paymentTest?: boolean;
   connectionNotice?: string; purchaseMode?: "sandbox" | "live" | null; now: number; notice?: ReactNode; alerts?: ChannelAlert[];
   /** Domains can't be bought right now, for any merchant. */ salesClosed?: boolean; purchases?: DomainPurchaseRecord[];
+  /** Domains registered through PodStore, and the one to renew on arrival from a reminder email. */ owned?: OwnedDomain[]; renewalsClosed?: boolean; renew?: string | null;
 }) {
   const router = useRouter(), [dock, setDock] = useState<HTMLDivElement | null>(null);
   const docked = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches, () => true);
@@ -76,7 +80,7 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
   const [size, setSize] = useState(25), [wantedPage, setWantedPage] = useState(1);
   const [search, setSearch] = useState(""), [quote, setQuote] = useState<DomainQuote | null>(null);
   const [review, setReview] = useState(false), [requestId, setRequestId] = useState("");
-  const [removing, setRemoving] = useState(false);
+  const [removing, setRemoving] = useState(false), [renewing, setRenewing] = useState(renewalsClosed ? null : renew);
   const [newHost, setNewHost] = useState(""), [effects, setEffects] = useState<EffectsState>(null);
   const [switching, setSwitching] = useState<{ id: string; to: "domain" | "podstore"; open: boolean } | null>(null);
 
@@ -151,6 +155,7 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Could not start checkout."); setBusy(null); }
   };
 
+  const term = active ? owned.find((d) => d.hostname === active.hostname || active.hostname.endsWith(`.${d.hostname}`)) : undefined;
   const switchingFrom = familyOf(moving).primary?.hostname;
   const quoted = canPreview(quote);
   const intro = purchaseMode === "sandbox" ? "Try the full purchase flow: test payments, simulated registration and refunds. No real money moves and no real domain is registered."
@@ -170,6 +175,7 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
         </header>
         {!ready && connectionNotice && <p className="es-banner" role="status"><Info size={18} aria-hidden="true" />{connectionNotice}</p>}
         {notice && <div className="dm-notice">{notice}</div>}
+        <ExpiringDomains domains={owned} now={now} closed={renewalsClosed} onRenew={setRenewing} />
         {alerts.length > 0 && <p className="es-banner" role="status"><Info size={18} aria-hidden="true" /><span>{alerts.length === 1 ? <><strong>{alerts[0].name}</strong>: {alerts[0].channels.map((c) => c.name).join(", ")} {alerts[0].channels.length === 1 ? "needs" : "need"} attention. </> : <>{alerts.length} stores have connections that need attention. </>}<Link href={alerts.length === 1 ? `/admin/channels?store=${encodeURIComponent(alerts[0].id)}` : "/admin/channels?setup=attention"}>Open Channels</Link></span></p>}
 
         <div className="es-tabs" role="group" aria-label="Show domains">
@@ -209,14 +215,15 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
           </footer>}
         </div>
 
-        <DomainPurchases purchases={purchases} onRetry={tryAgain} />
+        <DomainPurchases purchases={purchases} onRetry={(purchase) => purchase.renewal ? setRenewing(purchase.domain) : tryAgain(purchase.domain)} />
 
         {bare.length > 0 && <p className="dm-bare"><Store size={21} strokeWidth={1.7} aria-hidden="true" /><button type="button" onClick={() => { setChosen(bare[0].id); show("connect"); }}>{bare.length} {bare.length === 1 ? "store" : "stores"} without a custom domain</button><Link href={kind === "site" ? "/admin/site" : "/admin/stores"}>View stores<ExternalLink size={17} aria-hidden="true" /></Link></p>}
         <p className="dm-need"><button type="button" onClick={() => show("help")}><CircleHelp size={20} strokeWidth={1.8} aria-hidden="true" />Need help connecting a domain?</button></p>
       </div>
 
+      {renewing && <DomainRenewalDialog key={renewing} hostname={renewing} sandbox={purchaseMode === "sandbox"} onClose={() => setRenewing(null)} />}
       <div className="es-dock" ref={setDock}>
-        <DomainPanel mode={panel.mode} open={panel.open} docked={docked} container={dock} onClose={close} domain={active} target={active ? find(active) : undefined} family={family} alert={active ? alerts.find((a) => a.id === (active.product_id ?? active.storefront_id)) : undefined} now={now} busy={busy} ready={ready}
+        <DomainPanel mode={panel.mode} open={panel.open} docked={docked} container={dock} onClose={close} domain={active} target={active ? find(active) : undefined} family={family} alert={active ? alerts.find((a) => a.id === (active.product_id ?? active.storefront_id)) : undefined} now={now} busy={busy} ready={ready} term={term && { domain: term, closed: renewalsClosed, onRenew: setRenewing }}
           onCheck={() => { if (active) check(active); }} onRemove={() => { setError(""); setRemoving(true); }} error={review || removing || switching?.open ? "" : error} onChange={startChange} onSwitch={askSwitch} onOpen={(domain) => show("details", domain.id)}
           change={{ hostname: newHost, onHostname: setNewHost, notice: ready ? null : connectionNotice ?? "Domain connections need service configuration before a domain can be added.", effects, onRetry: () => { if (active) void loadEffects(active.id); }, onSubmit: change }} onConnectInstead={() => show("connect")}
           connect={{ free, targetId, onTarget: setChosen, hostname, onHostname: setHostname, notice: ready ? null : connectionNotice ?? "Domain connections need service configuration before a domain can be added.", onSubmit: connect }}

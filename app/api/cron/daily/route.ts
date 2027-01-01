@@ -4,6 +4,7 @@ import { checkCjPrices } from "@/lib/margins";
 import { syncCjOrders, syncMerchantCjOrders } from "@/lib/cj-orders";
 import { renewCjSubscriptions } from "@/lib/cj-webhooks";
 import { recoverDomainPurchases } from "@/lib/domain-purchase-recovery";
+import { sendDomainReminders } from "@/lib/domain-expiry";
 import { cleanupStaleRecords, forgetVisits } from "@/lib/cleanup";
 import { sendExpiryNotices } from "@/lib/subscription-expiry";
 import { checkCjHealth } from "@/lib/integration-checks";
@@ -38,7 +39,7 @@ export async function GET(req: Request) {
   const tasks: [string, () => Promise<unknown>][] = [
     // First, so nothing slower can use up its time: the privacy pages promise it.
     ["visitIds", () => forgetVisits()],
-    ["reviewRequests", () => sendReviewRequests()], ["cjHealth", () => checkCjHealth()], ["cjWallet", () => checkCjWallet()], ["cjOrders", () => syncCjOrders(30, 15_000)], ["merchantCjOrders", () => syncMerchantCjOrders()], ["cjPrices", () => checkCjPrices(25, 25_000)], ["cjSubscriptions", () => renewCjSubscriptions()], ["cleanup", () => cleanupStaleRecords()], ["expiryNotices", () => sendExpiryNotices()], ["printfulOrders", () => syncPrintfulOrders(40, 20_000)], ["pinterestPins", () => publishDuePins(40)], ["pinterestEvents", () => retryPinterestEvents(50)], ["pinterestTokens", () => refreshPinterestTokens(25)],
+    ["reviewRequests", () => sendReviewRequests()], ["cjHealth", () => checkCjHealth()], ["cjWallet", () => checkCjWallet()], ["cjOrders", () => syncCjOrders(30, 15_000)], ["merchantCjOrders", () => syncMerchantCjOrders()], ["cjPrices", () => checkCjPrices(25, 25_000)], ["cjSubscriptions", () => renewCjSubscriptions()], ["cleanup", () => cleanupStaleRecords()], ["expiryNotices", () => sendExpiryNotices()], ["domainReminders", () => sendDomainReminders()], ["printfulOrders", () => syncPrintfulOrders(40, 20_000)], ["pinterestPins", () => publishDuePins(40)], ["pinterestEvents", () => retryPinterestEvents(50)], ["pinterestTokens", () => refreshPinterestTokens(25)],
   ];
   for (const [name, task] of tasks) {
     try { results[name] = await task(); }

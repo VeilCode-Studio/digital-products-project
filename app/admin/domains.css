@@ -325,3 +325,18 @@
 .domain-payment-registration { border-top: 1px solid var(--line); padding-top: 16px; }
 @media (max-width: 400px) { .domain-purchase-dialog { padding: 22px; border-radius: 18px; gap: 20px; } .domain-purchase-summary { padding: 16px; } .domain-purchase-name strong { font-size: 17px; } .domain-purchase-prices dt span { display: block; } }
 @media (prefers-reduced-motion: reduce) { .domain-purchase-dialog { animation: none !important; } }
+
+/* A domain bought here that is about to expire, and its term in the panel (components/domain-renewals.tsx). */
+.admin-shell .dm-expiring { display: flex; align-items: center; gap: 14px; margin: 0 0 18px; padding: 15px 18px; border-radius: 12px; background: #fff4e0; color: #6b4300; }
+.admin-shell .es-banner + .dm-expiring { margin-top: 12px; }
+.admin-shell .dm-expiring svg { flex: none; }
+.admin-shell .dm-expiring p { flex: 1; min-width: 0; margin: 0; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.admin-shell .dm-expiring strong { display: block; color: #4a2e00; font-size: 15px; font-weight: 600; }
+.admin-shell .dm-expiring .button { flex: none; }
+.admin-shell .dm-term { padding: 17px 0 18px; }
+.admin-shell .dm-details .dm-term h4 { color: #4b5160; font-size: 14px; font-weight: 450; }
+.admin-shell .dm-term p { margin: 7px 0 0; }
+.admin-shell .dm-term strong { display: block; color: var(--ad-text); font-size: 16px; font-weight: 600; }
+.admin-shell .dm-term small { display: block; margin-top: 3px; color: #4b5160; font-size: 14px; line-height: 1.5; }
+.admin-shell .dm-term .button { margin-top: 12px; }
+@media (max-width: 600px) { .admin-shell .dm-expiring { flex-wrap: wrap; } .admin-shell .dm-expiring p { flex-basis: calc(100% - 40px); } .admin-shell .dm-expiring .button { width: 100%; } }

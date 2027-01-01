@@ -555,6 +555,12 @@ export async function searchDomain(
   ];
 }
 
+/** What the registrar charges us to renew a domain, and for how many years. null when it can't say. */
+export async function renewalCost(hostname: string): Promise<{ price: number; years: number } | null> {
+  const price = await registrar(`${encodeURIComponent(assertDomainName(hostname))}/price`, undefined, AbortSignal.timeout(12_000));
+  return price && validTerm(price.years) && numericPrice(price.renewalPrice) ? { price: price.renewalPrice, years: price.years } : null;
+}
+
 export async function rehearsePurchase(input: unknown, expectedPrice: unknown) {
   await requireFeature("domain_shopping");
 

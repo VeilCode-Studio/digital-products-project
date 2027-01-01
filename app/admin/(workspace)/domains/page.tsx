@@ -29,6 +29,7 @@ import {
   domainPurchaseStatus,
   type DomainPurchaseSummary,
 } from "@/lib/domain-purchase-status";
+import { ownedDomains } from "@/lib/domain-expiry";
 import { domainSales } from "@/lib/domain-sales";
 import { NavSection } from "@/components/admin-nav";
 import type { DomainRow } from "@/lib/domain-types";
@@ -43,6 +44,7 @@ export default async function DomainsPage({
   searchParams: Promise<{
     product?: string;
     purchase?: string;
+    renew?: string;
     domain_payment?: string;
     domain_payment_return?: string;
     domain_request?: string;
@@ -98,7 +100,7 @@ export default async function DomainsPage({
     }
   }
   const context = purchaseMode ? domainPurchaseContext(owner.id, storeId) : null;
-  const [products, service, alerts, sales, purchases] = await Promise.all([
+  const [products, service, alerts, selling, purchases, owned] = await Promise.all([
     listProducts(false, undefined, storeId),
     domainServiceState(),
     // What a new address leaves to do elsewhere: Google, Pinterest or Search Console claimed at the old one.
@@ -107,8 +109,9 @@ export default async function DomainsPage({
       return [];
     }),
     // Until we know domains can be bought, they aren't offered.
-    context && shopping ? domainSales().then((s) => s.open, () => false) : false,
+    context ? domainSales().then((s) => s.open, () => false) : false,
     context ? domainPurchaseHistory(context).catch(() => null) : [],
+    context ? ownedDomains(context).catch(() => []) : [],
   ]);
   let domains: DomainRow[] = [];
   let unavailable = false;
@@ -200,7 +203,10 @@ export default async function DomainsPage({
         selectedProduct={query.product}
         paymentTest={paymentTest}
         purchaseMode={purchaseMode}
-        salesClosed={!!context && !sales}
+        salesClosed={!!context && !(selling && shopping)}
+        owned={owned}
+        renewalsClosed={!selling}
+        renew={owned.find((d) => d.hostname === query.renew)?.hostname ?? null}
         purchases={purchases ?? []}
         now={new Date().getTime()}
         notice={returning || purchaseId || unavailable || purchases === null ? notice : null}

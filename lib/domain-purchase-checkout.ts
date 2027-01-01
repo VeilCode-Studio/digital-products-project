@@ -16,7 +16,7 @@ import { getSupabase } from "./supabase";
 import { assertDomainName } from "./domains";
 import { requireDomainSales } from "./domain-sales";
 import { sellingPrice } from "./domain-price";
-import { targetColumns } from "./domain-purchase.types";
+import { targetColumns, type DomainPurchase } from "./domain-purchase.types";
 
 export async function startDomainPurchase(
   input: Record<string, unknown>,
@@ -178,6 +178,13 @@ export async function startDomainPurchase(
     },
     context,
   );
+  return openDomainCheckout(purchase, parsed.data.email);
+}
+
+/** Stripe's page for a reviewed purchase or renewal. The card is held, not charged. */
+export async function openDomainCheckout(purchase: DomainPurchase, email: string | undefined) {
+  const live = purchase.livemode, renewal = purchase.kind === "renewal";
+  const what = renewal ? "renewal" : "registration", done = renewal ? "renewed" : "registered";
   const metadata = {
     app: DOMAIN_PURCHASE_APP,
     purchase_id: purchase.id,
@@ -203,7 +210,7 @@ export async function startDomainPurchase(
         // can't be held, or take a first instalment straight away.
         payment_intent_data: { metadata, capture_method: "manual" },
         allowed_payment_method_types: ["card"],
-        customer_email: parsed.data.email,
+        customer_email: email,
         line_items: [
           {
             quantity: 1,
@@ -211,8 +218,8 @@ export async function startDomainPurchase(
               currency: "usd",
               unit_amount: purchase.amount,
               product_data: {
-                name: `${purchase.hostname} — ${context.livemode ? "domain registration" : "sandbox registration"}`,
-                description: `${purchase.years} year registration${context.livemode ? "" : ". Test payment and simulated registration; no real domain is bought"}.`,
+                name: `${purchase.hostname}: ${live ? "" : "sandbox "}domain ${what}`,
+                description: `${purchase.years} year ${what}${live ? "" : `. Test payment and simulated ${what}; no real domain is bought`}.`,
               },
             },
           },
@@ -222,8 +229,8 @@ export async function startDomainPurchase(
         integration_identifier: `domain-purchase-${suffix}`,
         custom_text: {
           submit: {
-            message: context.livemode
-              ? "Your card is held now and charged only once the domain is registered. If registration fails, you aren't charged. Registered domains are non-refundable."
+            message: live
+              ? `Your card is held now and charged only once the domain is ${done}. If that fails, you aren't charged. ${renewal ? "Renewals" : "Registered domains"} are non-refundable.`
               : "Sandbox only: no real money moves and no real domain is registered.",
           },
         },

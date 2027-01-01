@@ -6,9 +6,11 @@ import { getEnv } from "./env";
 import { HttpError } from "./http";
 import { recordDomainPayment, securedPayment, claimDomainRegistration, ownedDomainPurchase, bindDomainCheckout, DOMAIN_PURCHASE_APP } from "./domain-purchase-journal";
 import { submitDomainRegistration, domainRegistrationStatus, ownsRegisteredDomain, RegistrarFailure } from "./domain-registrar";
-import { connectDomain, checkDomain, searchDomain } from "./domain-provider";
+import { connectDomain, checkDomain, renewalCost, searchDomain } from "./domain-provider";
 import { purchaseTarget, registrarCost, type DomainPurchase, type RefundKind } from "./domain-purchase.types";
 import { cleanProviderMessage, logDomainFailure } from "./domain-failure-log";
+import { noteExpiry, registrarExpiry } from "./domain-expiry";
+import { addYears, wasRenewed } from "./domain-renewal-rules";
 import { closeDomainSales, domainSales } from "./domain-sales";
 import { sendDomainFailureEmail } from "./domain-purchase-email";
 
@@ -105,7 +107,7 @@ export async function refreshRefund(row: DomainPurchase) {
 }
 async function connectRegisteredDomain(row: DomainPurchase) {
   // Sandbox registration never writes real DNS/project assignments.
-  if (!row.livemode) return;
+  if (!row.livemode || row.kind === "renewal") return;
   const { data, error } = await getSupabase().from("store_domains").select("*").eq("store_id", row.store_id).eq(row.storefront_id ? "storefront_id" : "product_id", row.storefront_id ?? row.product_id ?? "").eq("role", "primary").maybeSingle();
   if (error) return;
   try {
@@ -120,7 +122,7 @@ async function registrationFailed(row: DomainPurchase, code: string, message: st
   logDomainFailure("registration", row, code, message);
   return updateDomainPurchase(row, { status: "registration_failed", failure_code: code, failure_message: message });
 }
-const registered = (row: DomainPurchase) => updateDomainPurchase(row, { status: "registered", registered_at: new Date().toISOString(), contact: null, failure_code: null, failure_message: null });
+const registered = (row: DomainPurchase, now = new Date().toISOString()) => updateDomainPurchase(row, { status: "registered", registered_at: now, ...(row.kind === "renewal" ? {} : { expires_at: addYears(now, row.years) }), contact: null, failure_code: null, failure_message: null });
 
 const HOUR = 3600_000;
 const since = (row: DomainPurchase) => Date.now() - Date.parse(row.submitted_at ?? row.updated_at);
@@ -131,12 +133,25 @@ async function settleUnanswered(row: DomainPurchase) {
   const ours = await ownsRegisteredDomain(row).catch(() => null);
   if (ours) return registered(row);
   if (ours === null || age < HOUR) return row;
+  // Whether a renewal went through only shows in the expiry date, so it gets the full day to appear.
+  if (row.kind === "renewal") return age > 24 * HOUR ? registrationFailed(row, row.failure_code ?? "registrar_no_answer", row.failure_message) : row;
   const [quote] = await searchDomain(row.hostname).catch(() => []);
   return quote?.available === true || age > 24 * HOUR ? registrationFailed(row, row.failure_code ?? "registrar_no_answer", row.failure_message) : row;
 }
 
+/** The same for a renewal: still needed, and still at the price that was agreed. */
+async function readyToRenew(row: DomainPurchase) {
+  const [sales, cost, now] = await Promise.all([domainSales({ fresh: true }), row.livemode ? renewalCost(row.hostname) : null, row.livemode ? registrarExpiry(row.hostname) : null]);
+  if (!sales.open) throw new RegistrarFailure(true, sales.code ?? "buying_paused", sales.message);
+  if (!row.livemode) return;
+  if (now?.gone) throw new RegistrarFailure(true, "domain_not_registered");
+  if (!now?.expires || !cost) throw new RegistrarFailure(true, "registration_preflight_failed");
+  if (wasRenewed(row.renews_from!, now.expires)) throw new RegistrarFailure(true, "already_renewed");
+  if (cost.years !== row.years || Math.round(cost.price * 100) !== registrarCost(row)) throw new RegistrarFailure(true, "registration_quote_changed");
+}
 /** What must still be true at the moment of buying, asked again because time has passed since checkout. */
 async function readyToRegister(row: DomainPurchase) {
+  if (row.kind === "renewal") return readyToRenew(row);
   const [sales, [quote]] = await Promise.all([domainSales({ fresh: true }), row.livemode ? searchDomain(row.hostname) : [null]]);
   if (!sales.open) throw new RegistrarFailure(true, sales.code ?? "buying_paused", sales.message);
   if (!row.livemode) return;
@@ -188,7 +203,7 @@ export async function advanceDomainPurchase(row: DomainPurchase): Promise<Domain
     }
   } else if (row.status === "registration_unknown") row = await settleUnanswered(row);
   if (row.status === "registration_failed" || row.status === "refund_pending") row = await returnPayment(row);
-  if (row.status === "registered") { row = await chargeHold(row); await connectRegisteredDomain(row); }
+  if (row.status === "registered") { row = await chargeHold(row); await Promise.all([connectRegisteredDomain(row), noteExpiry(row)]); }
   return tellMerchant(row);
 }
 /** One email, once the money's way back is known. An unsent one is tried again by the 5-minute job. */

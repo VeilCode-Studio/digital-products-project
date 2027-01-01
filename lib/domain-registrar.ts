@@ -3,6 +3,7 @@ import { getDeployment, getEnv } from "./env";
 import { registrationContactSchema } from "./domain-registration-contact";
 import { registrarCost, type DomainPurchase } from "./domain-purchase.types";
 import { cleanProviderMessage } from "./domain-failure-log";
+import { wasRenewed } from "./domain-renewal-rules";
 import { providerError, vercelAccount } from "./domain-sales";
 import { isAccountRefusal } from "./domain-purchase-text";
 
@@ -23,19 +24,21 @@ export async function submitDomainRegistration(purchase: DomainPurchase): Promis
     if (purchase.simulation_scenario === "uncertain") throw new RegistrarFailure(false, "sandbox_registration_uncertain");
     return `sandbox_${purchase.id}`;
   }
+  const renewal = purchase.kind === "renewal";
   const contact = registrationContactSchema.safeParse(purchase.contact);
-  if (!contact.success) throw new RegistrarFailure(true, "contact_invalid");
+  // A renewal keeps the contact details the registrar already has.
+  if (!renewal && !contact.success) throw new RegistrarFailure(true, "contact_invalid");
   if (!process.env.DOMAIN_VERCEL_TOKEN || !process.env.DOMAIN_VERCEL_TEAM_ID) throw new RegistrarFailure(true, "registrar_not_configured");
   let response: Response;
   try {
-    response = await fetch(`https://api.vercel.com/v1/registrar/domains/${encodeURIComponent(purchase.hostname)}/buy?teamId=${encodeURIComponent(process.env.DOMAIN_VERCEL_TEAM_ID)}`, {
+    response = await fetch(`https://api.vercel.com/v1/registrar/domains/${encodeURIComponent(purchase.hostname)}/${renewal ? "renew" : "buy"}?teamId=${encodeURIComponent(process.env.DOMAIN_VERCEL_TEAM_ID)}`, {
       method: "POST", headers: { Authorization: `Bearer ${process.env.DOMAIN_VERCEL_TOKEN}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ autoRenew: purchase.auto_renew, years: purchase.years, expectedPrice: registrarCost(purchase) / 100, contactInformation: contact.data }),
+      body: JSON.stringify({ years: purchase.years, expectedPrice: registrarCost(purchase) / 100, ...(renewal ? {} : { autoRenew: purchase.auto_renew, contactInformation: contact.data }) }),
       cache: "no-store", signal: AbortSignal.timeout(12000),
     });
   } catch { throw new RegistrarFailure(false, "registrar_timeout"); }
   if (!response.ok) {
-    const { code, message } = providerError(await response.json().catch(() => null), contact.data);
+    const { code, message } = providerError(await response.json().catch(() => null), contact.data ?? null);
     const kind = code ?? `registrar_${response.status}`;
     throw new RegistrarFailure([400,401,402,403,404,409,422].includes(response.status), kind, message, [401,402,403].includes(response.status) || isAccountRefusal(kind));
   }
@@ -52,7 +55,7 @@ export async function domainRegistrationStatus(purchase: DomainPurchase): Promis
   }).catch(() => null);
   if (!response?.ok) throw new RegistrarFailure(false, "registrar_status_unavailable");
   const order = await response.json().catch(() => null);
-  const domain = Array.isArray(order?.domains) ? order.domains.find((entry: Record<string, unknown>) => entry.domainName === purchase.hostname && entry.purchaseType === "purchase") : null;
+  const domain = Array.isArray(order?.domains) ? order.domains.find((entry: Record<string, unknown>) => entry.domainName === purchase.hostname && entry.purchaseType === (purchase.kind === "renewal" ? "renewal" : "purchase")) : null;
   if (!domain || order.orderId !== purchase.registrar_order_id || domain.years !== purchase.years || Math.round(domain.price * 100) !== registrarCost(purchase)) throw new RegistrarFailure(false, "registrar_order_mismatch");
   if (domain.status === "completed") return { status: "completed" };
   if (["failed","refunded","refund-failed"].includes(domain.status)) {
@@ -62,14 +65,16 @@ export async function domainRegistrationStatus(purchase: DomainPurchase): Promis
   }
   return { status: "pending" };
 }
-/** After an unanswered order: whether our account now owns the domain. null when Vercel can't say. */
+/** After an unanswered order: whether our account now owns the domain, or it was renewed. null when Vercel can't say. */
 export async function ownsRegisteredDomain(purchase: DomainPurchase): Promise<boolean | null> {
   assertEnvironment(purchase);
   if (!purchase.livemode) return false;
   const { status, body } = await vercelAccount(`/v5/domains/${encodeURIComponent(purchase.hostname)}`);
   if (status === 404) return false;
   if (status !== 200) return null;
+  const domain = body?.domain as { boughtAt?: number | null; expiresAt?: number | null } | undefined;
+  if (purchase.kind === "renewal") return domain?.expiresAt ? wasRenewed(purchase.renews_from!, new Date(domain.expiresAt).toISOString()) : null;
   // Connecting a domain also lists it here; only one bought since this order is this order's.
-  const bought = Number((body?.domain as { boughtAt?: number | null } | undefined)?.boughtAt ?? 0);
+  const bought = Number(domain?.boughtAt ?? 0);
   return bought >= Date.parse(purchase.submitted_at ?? purchase.created_at) - 60_000;
 }
