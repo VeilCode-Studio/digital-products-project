@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type Stripe from "stripe";
 import { resetFakes, state, seedProduct, OWNER_ID } from "./fakes";
 import { STORE_ID } from "../lib/store-config";
-import { domainPurchaseMatchesSession, saveReviewedDomainPurchase, ownedDomainPurchase, recordDomainPayment, bindDomainCheckout, DOMAIN_PURCHASE_APP } from "../lib/domain-purchase-journal";
+import { saveReviewedDomainPurchase, ownedDomainPurchase, recordDomainPayment, bindDomainCheckout, DOMAIN_PURCHASE_APP } from "../lib/domain-purchase-journal";
 import type { DomainPurchase } from "../lib/domain-purchase.types";
 
 const context = { storeId: STORE_ID, ownerId: OWNER_ID, origin: "https://staging.example.com", livemode: false };
@@ -30,22 +30,33 @@ it("does not return another owner, store, deployment, or payment mode's purchase
   }
 });
 function paidSession(row: DomainPurchase): Stripe.Checkout.Session {
-  return { id: "cs_test_journal", livemode: false, mode: "payment", payment_status: "paid", status: "complete", amount_total: row.amount, amount_subtotal: row.amount, currency: "usd",
+  return { id: "cs_test_journal", livemode: false, mode: "payment", payment_status: "unpaid", status: "complete", amount_total: row.amount, amount_subtotal: row.amount, currency: "usd",
     client_reference_id: row.id, payment_intent: "pi_journal", metadata: { app: DOMAIN_PURCHASE_APP, purchase_id: row.id, store_id: row.store_id, owner_id: row.owner_user_id, origin: row.origin, domain: row.hostname } } as unknown as Stripe.Checkout.Session;
 }
 it("accepts only a completed payment matching the frozen purchase and bound Stripe session", async () => {
   const row = await saveReviewedDomainPurchase(review(), context);
-  row.stripe_session_id = "cs_test_journal";
+  row.stripe_session_id = state.domain_purchases[0].stripe_session_id = "cs_test_journal";
   const session = paidSession(row);
-  expect(domainPurchaseMatchesSession(row, session)).toBe(true);
-  for (const changed of [{ payment_status: "unpaid" }, { amount_total: 1 }, { livemode: true }, { id: "cs_test_other" }, { currency: "gbp" }, { status: "open" }, { metadata: { ...session.metadata, owner_id: "someone-else" } }]) {
-    expect(domainPurchaseMatchesSession(row, { ...session, ...changed } as Stripe.Checkout.Session)).toBe(false);
+  const held = (change: object = {}) => state.paymentIntents.set("pi_journal", { id: "pi_journal", status: "requires_capture", amount: row.amount, currency: "usd", metadata: { purchase_id: row.id }, ...change });
+  held();
+  for (const changed of [{ amount_total: 1 }, { livemode: true }, { id: "cs_test_other" }, { currency: "gbp" }, { status: "open" }, { metadata: { ...session.metadata, owner_id: "someone-else" } }]) {
+    await expect(recordDomainPayment(row, { ...session, ...changed } as Stripe.Checkout.Session)).rejects.toMatchObject({ status: 409 });
   }
+  // The card must really be held, for this amount and this purchase.
+  for (const change of [{ status: "requires_payment_method" }, { status: "canceled" }, { amount: 1 }, { metadata: { purchase_id: "another" } }]) {
+    held(change);
+    await expect(recordDomainPayment(row, session)).rejects.toMatchObject({ status: 409 });
+  }
+  expect(state.domain_purchases[0].status).toBe("checkout_pending");
+  held();
+  await recordDomainPayment(row, session);
+  expect(state.domain_purchases[0]).toMatchObject({ status: "paid", payment_captured_at: null });
 });
 it("records matching payment once and rejects a different payment reference on replay", async () => {
   const saved = await saveReviewedDomainPurchase(review(), context);
   state.domain_purchases[0].stripe_session_id = "cs_test_journal";
   const row = { ...saved, stripe_session_id: "cs_test_journal" };
+  for (const id of ["pi_journal", "pi_other"]) state.paymentIntents.set(id, { id, status: "requires_capture", amount: row.amount, currency: "usd", metadata: { purchase_id: row.id } });
   await recordDomainPayment(row, paidSession(row));
   expect(state.domain_purchases[0]).toMatchObject({ status: "paid", stripe_payment_intent_id: "pi_journal" });
   await recordDomainPayment(state.domain_purchases[0], paidSession(row));
@@ -62,6 +73,7 @@ it("refuses to silently discard payment when its purchase changed concurrently",
   const saved = await saveReviewedDomainPurchase(review(), context);
   state.domain_purchases[0].stripe_session_id = "cs_test_journal";
   const stale = { ...state.domain_purchases[0] };
+  state.paymentIntents.set("pi_journal", { id: "pi_journal", status: "requires_capture", amount: stale.amount, currency: "usd", metadata: { purchase_id: stale.id } });
   state.domain_purchases[0].status = "expired";
   await expect(recordDomainPayment(stale, paidSession(stale))).rejects.toMatchObject({ status: 409 });
   expect(state.domain_purchases[0].status).toBe("expired");

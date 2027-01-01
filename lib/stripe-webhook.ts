@@ -1,3 +1,4 @@
+import { cleanProviderMessage, logDomainFailure } from "./domain-failure-log";
 import { fulfillCart } from "./cart-fulfillment";
 import { checkoutSettled } from "./checkout-settled";
 import { discountFromSession } from "./discount-codes";
@@ -46,7 +47,10 @@ export async function handleStripeWebhook(req: Request, connected = false) {
   }
   if (!connected && event.data.object.object === "checkout.session" && event.data.object.metadata?.app === DOMAIN_PURCHASE_APP) {
     try { await handleDomainPurchaseEvent(event); }
-    catch { return Response.json({ error: "Domain purchase processing needs another attempt." }, { status: 500 }); }
+    catch (error) {
+      logDomainFailure("webhook", null, event.type, cleanProviderMessage(error instanceof Error ? error.message : null));
+      return Response.json({ error: "Domain purchase processing needs another attempt." }, { status: 500 });
+    }
     return Response.json({ received: true, domainPurchase: true });
   }
   let connection = null;

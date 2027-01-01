@@ -10,6 +10,8 @@ import { canPreview, DomainPanel, DomainSearchResult, DomainStatus, domainStage,
 import { DomainEffects, type EffectsState } from "@/components/domain-effects";
 import { settled } from "@/lib/domain-stage";
 import { DomainPurchaseDialog } from "@/components/domain-purchase-dialog";
+import { DomainPurchases } from "@/components/domain-purchases";
+import { DOMAIN_SALES_CLOSED, type DomainPurchaseRecord } from "@/lib/domain-purchase-text";
 import { DomainRegistrationDialog } from "@/components/domain-registration-dialog";
 import type { ChannelAlert } from "@/lib/ads-tracking";
 import type { DomainQuote, DomainRow, DomainStage, DomainTarget } from "@/lib/domain-types";
@@ -46,9 +48,10 @@ function Filter({ label, value, items, onChange }: { label: string; value: strin
 }
 
 /** /admin/domains: every storefront address in the workspace, with a panel to connect, check and remove them. */
-export function DomainsView({ domains: saved, products: targets, ready, purchasePreview, selectedProduct, paymentTest = false, connectionNotice, purchaseMode = null, now: loadedAt, notice, alerts = [] }: {
+export function DomainsView({ domains: saved, products: targets, ready, purchasePreview, selectedProduct, paymentTest = false, connectionNotice, purchaseMode = null, now: loadedAt, notice, alerts = [], salesClosed = false, purchases = [] }: {
   domains: DomainRow[]; products: DomainTarget[]; ready: boolean; purchasePreview: boolean; selectedProduct?: string; paymentTest?: boolean;
   connectionNotice?: string; purchaseMode?: "sandbox" | "live" | null; now: number; notice?: ReactNode; alerts?: ChannelAlert[];
+  /** Domains can't be bought right now, for any merchant. */ salesClosed?: boolean; purchases?: DomainPurchaseRecord[];
 }) {
   const router = useRouter(), [dock, setDock] = useState<HTMLDivElement | null>(null);
   const docked = useSyncExternalStore(watchWide, () => window.matchMedia(WIDE).matches, () => true);
@@ -129,6 +132,9 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
       toast.success(`Your store is now at ${name}`, { description: "Old links open the same pages there." });
     });
   };
+  const searchFor = (name: string) => { setQuote(null); void run("search", { action: "search", hostname: name }, (data) => setQuote(data.quotes[0] ?? null)); };
+  // A new purchase, reviewed from the start: the price and availability may have changed.
+  const tryAgain = (name: string) => { setSearch(name); show("buy"); searchFor(name); };
   const connect = () => void run("connect", { action: "connect", productId: targetId, hostname }, (data) => {
     keep(data.domain); setHostname(""); setPanel({ mode: "details", id: data.domain.id, open: true });
     if (data.domain.status === "active") toast.success("Domain connected"); else toast.success("Domain added", { description: "Now add the DNS records shown in the panel." });
@@ -203,6 +209,8 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
           </footer>}
         </div>
 
+        <DomainPurchases purchases={purchases} onRetry={tryAgain} />
+
         {bare.length > 0 && <p className="dm-bare"><Store size={21} strokeWidth={1.7} aria-hidden="true" /><button type="button" onClick={() => { setChosen(bare[0].id); show("connect"); }}>{bare.length} {bare.length === 1 ? "store" : "stores"} without a custom domain</button><Link href={kind === "site" ? "/admin/site" : "/admin/stores"}>View stores<ExternalLink size={17} aria-hidden="true" /></Link></p>}
         <p className="dm-need"><button type="button" onClick={() => show("help")}><CircleHelp size={20} strokeWidth={1.8} aria-hidden="true" />Need help connecting a domain?</button></p>
       </div>
@@ -213,7 +221,7 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
           change={{ hostname: newHost, onHostname: setNewHost, notice: ready ? null : connectionNotice ?? "Domain connections need service configuration before a domain can be added.", effects, onRetry: () => { if (active) void loadEffects(active.id); }, onSubmit: change }} onConnectInstead={() => show("connect")}
           connect={{ free, targetId, onTarget: setChosen, hostname, onHostname: setHostname, notice: ready ? null : connectionNotice ?? "Domain connections need service configuration before a domain can be added.", onSubmit: connect }}
           buy={{ text: search, onText: (value) => { setSearch(value); setQuote(null); }, intro,
-            onSearch: () => { setQuote(null); void run("search", { action: "search", hostname: search }, (data) => setQuote(data.quotes[0] ?? null)); },
+            onSearch: () => searchFor(search), closed: salesClosed ? DOMAIN_SALES_CLOSED : null,
             result: <>
               {quote && <DomainSearchResult quote={quote} pending={!!busy} purchaseLabel={purchaseMode === "live" ? "Review domain purchase" : "Review and test payment"}
                 onPreview={purchaseMode || paymentTest ? () => { setError(""); setRenew(false); setRequestId(crypto.randomUUID()); setReview(true); } : undefined} />}
@@ -222,7 +230,7 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
                 <dl><div><dt>Successful payment</dt><dd><code>4242 4242 4242 4242</code></dd></div><div><dt>Card declined</dt><dd><code>4000 0000 0000 0002</code></dd></div></dl>
                 <p>Do not enter a real card. A declined payment can be retried in the same Checkout session.</p></details>}
             </> }}>
-          {purchaseMode && quoted && quote && review && <DomainRegistrationDialog key={requestId} requestId={requestId} quote={quote} targets={free}
+          {purchaseMode && !salesClosed && quoted && quote && review && <DomainRegistrationDialog key={requestId} requestId={requestId} quote={quote} targets={free}
             target={free.find((t) => t.id === chosen)?.id ?? (free.length === 1 ? free[0].id : "")} sandbox={purchaseMode === "sandbox"} open={review} onOpenChange={setReview} />}
           {!purchaseMode && paymentTest && quoted && quote && <DomainPurchaseDialog quote={quote} open={review} onOpenChange={setReview} pending={!!busy} renew={renew} onRenewChange={setRenew} error={error} paymentTest={paymentTest} onConfirm={() => void testPayment()} />}
           <AlertDialog open={removing && !!active} onOpenChange={(open) => { if (!open && !busy) setRemoving(false); }}>

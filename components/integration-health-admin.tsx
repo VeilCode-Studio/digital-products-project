@@ -4,7 +4,7 @@ import { Activity, CircleAlert, CircleCheck, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { IntegrationAlert } from "@/lib/integration-health";
 
-const NAMES: Record<string, string> = { cj: "CJ Dropshipping", cj_wallet: "CJ wallet (can it pay for waiting orders?)" };
+const NAMES: Record<string, string> = { cj: "CJ Dropshipping", cj_wallet: "CJ wallet (can it pay for waiting orders?)", domains: "Buying domains (Vercel and Stripe keys)", domain_orders: "Domain orders that need you" };
 const when = (iso: string | null) => iso ? new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)) : "—";
 
 /** Platform-wide integrations: whether each still works, since when it's failing, and a "Check now" button. */
@@ -17,7 +17,7 @@ export function IntegrationHealthAdmin({ initial }: { initial: IntegrationAlert[
       const r = await fetch("/api/platform/integrations", { method: "POST" }), data = await r.json();
       if (!r.ok) throw Error(data.error || "Couldn't run the check.");
       setAlerts(data.alerts);
-      setNote(data.result.ok ? "CJ answered normally." : data.result.message);
+      setNote([data.result.ok ? "CJ answered normally." : data.result.message, data.domains && (data.domains.open ? "Domains can be bought." : `Domains are off sale. ${data.domains.message ?? ""}`)].filter(Boolean).join(" "));
     } catch (e) { setNote(e instanceof Error ? e.message : "Please try again."); }
     finally { setPending(false); }
   }
@@ -26,7 +26,7 @@ export function IntegrationHealthAdmin({ initial }: { initial: IntegrationAlert[
       <header>
         <div>
           <span className="eyebrow">INTEGRATION HEALTH</span>
-          <h2 id="integrations-heading"><Activity size={20} />Supplier connections</h2>
+          <h2 id="integrations-heading"><Activity size={20} />Platform connections</h2>
         </div>
         <Button type="button" variant="outline" className="action-btn is-accent" disabled={pending} onClick={() => void check()}><RefreshCw size={15} className={pending ? "spin" : undefined} />{pending ? "Checking…" : "Check now"}</Button>
       </header>

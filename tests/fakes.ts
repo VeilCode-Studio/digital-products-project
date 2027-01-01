@@ -131,6 +131,10 @@ export const state = {
   saved_sections: [] as Row[],
   stock_alerts: [] as Row[],
   store_visits: [] as Row[],
+  platform_settings: [] as Row[],
+  integration_alerts: [] as Row[],
+  /** Payments a domain checkout holds; tests put them here. */
+  paymentIntents: new Map<string, Row>(),
   /** Calls to the visit-counting functions, which only the database can run. */
   visitCalls: [] as { name: string; args: Row }[],
   /** Request counts by key for hit_rate_limit (lib/rate-limit.ts). */
@@ -330,11 +334,31 @@ function rows(table: string): Row[] {
       "stock_alerts",
       "product_change_suggestions",
       "store_visits",
+      "platform_settings",
+      "integration_alerts",
     ].includes(table)
   )
     throw new Error(`Unexpected table: ${table}`);
   return state[table as "orders"] as unknown as Row[];
 }
+/** The database's own rules for a domain purchase (supabase/migrations/20270108090000_domain_purchase_holds.sql). */
+const PURCHASE_STEPS: Record<string, string[]> = {
+  checkout_pending: ["paid", "expired"], paid: ["registering"],
+  registering: ["registration_pending", "registered", "registration_failed", "registration_unknown"],
+  registration_pending: ["registered", "registration_failed", "registration_unknown"],
+  registration_unknown: ["registration_pending", "registered", "registration_failed"],
+  registration_failed: ["refund_pending"], refund_pending: ["refunded", "refund_failed"], refund_failed: ["refund_pending"],
+};
+function purchaseAllowed(old: Row, next: Row) {
+  const status = String(next.status), kept = ["stripe_session_id", "stripe_payment_intent_id", "registrar_order_id", "stripe_refund_id", "payment_captured_at"];
+  if (kept.some((key) => old[key] && next[key] !== old[key])) return false;
+  if (old.status !== status && !PURCHASE_STEPS[String(old.status)]?.includes(status)) return false;
+  if (status === "refunded" && !next.stripe_refund_id && next.refund_kind !== "released") return false;
+  if (status === "registration_pending" && !next.registrar_order_id) return false;
+  if (status === "registered" && !next.registrar_order_id && !next.submitted_at) return false;
+  return ["checkout_pending", "expired"].includes(status) || !!(next.stripe_session_id && next.stripe_payment_intent_id);
+}
+
 class Query implements PromiseLike<Result> {
   operation = "select";
   values: Row = {};
@@ -465,6 +489,12 @@ class Query implements PromiseLike<Result> {
     if (this.operation === "upsert" && (this.table === "search_console_sites" || this.table === "pinterest_storefronts")) {
       const key = this.table === "pinterest_storefronts" ? "storefront_id" : "place";
       const existing = tableRows.find((row) => row.store_id === this.values.store_id && row[key] === this.values[key]);
+      if (existing) Object.assign(existing, this.values); else tableRows.push({ ...this.values });
+      return { data: null, error: null };
+    }
+    if (this.operation === "upsert" && (this.table === "platform_settings" || this.table === "integration_alerts")) {
+      const keys = this.table === "platform_settings" ? ["environment", "key"] : ["provider"];
+      const existing = tableRows.find((row) => keys.every((key) => row[key] === this.values[key]));
       if (existing) Object.assign(existing, this.values); else tableRows.push({ ...this.values });
       return { data: null, error: null };
     }
@@ -639,6 +669,14 @@ class Query implements PromiseLike<Result> {
                       registrar_order_id: null,
                       failure_code: null,
                       registered_at: null,
+                      payment_captured_at: null,
+                      submitted_at: null,
+                      failure_message: null,
+                      payment_error: null,
+                      refund_kind: null,
+                      refund_reference: null,
+                      returned_at: null,
+                      failure_emailed_at: null,
                     }
                   : this.table === "mcp_uploads"
                     ? { id: randomUUID() }
@@ -776,7 +814,14 @@ class Query implements PromiseLike<Result> {
           data: null,
           error: { code: "08000", message: "Write failed" },
         };
+      if (this.table === "domain_purchases" && matches.some((row) => !purchaseAllowed(row, { ...row, ...this.values })))
+        return { data: null, error: { code: "23514", message: "Domain purchase rule" } };
       matches.forEach((row) => Object.assign(row, this.values));
+      // What the database's own trigger does to a purchase that is over.
+      if (this.table === "domain_purchases") for (const row of matches) {
+        if (["registered", "refunded", "expired"].includes(String(row.status))) row.contact = null;
+        if (row.status === "refunded") row.returned_at ??= new Date().toISOString();
+      }
       if (this.table === "storefronts")
         matches.forEach((row) =>
           mirrorStorefront(row as unknown as StorefrontRecord),
@@ -1044,7 +1089,7 @@ export const rpc = vi.fn(async (name: string, args: Row) => {
     );
     if (!row) return { data: [], error: null };
     row.status = "registering";
-    row.updated_at = new Date().toISOString();
+    row.updated_at = row.submitted_at = new Date().toISOString();
     return { data: [{ ...row }], error: null };
   }
   if (
@@ -1467,6 +1512,10 @@ function listResult(rows: Row[]) {
 }
 export const refundsCreate = vi.fn();
 export const refundsRetrieve = vi.fn();
+export const refundsList = vi.fn();
+export const intentsRetrieve = vi.fn();
+export const intentsCapture = vi.fn();
+export const intentsCancel = vi.fn();
 export const accountsV2Create = vi.fn();
 export const accountsV2Retrieve = vi.fn();
 export const accountLinksCreate = vi.fn();
@@ -1533,6 +1582,9 @@ export function resetFakes() {
   state.stripe_onboarding_accounts = [];
   state.v2Accounts.clear();
   state.domain_purchases = [];
+  state.platform_settings = [];
+  state.integration_alerts = [];
+  state.paymentIntents.clear();
   state.store_domains = [];
   state.orders = [];
   state.products = [];
@@ -1630,6 +1682,15 @@ export function resetFakes() {
     status: "succeeded",
   }));
   refundsRetrieve.mockReset();
+  refundsList.mockReset().mockResolvedValue({ data: [] });
+  const intent = (id: string) => {
+    const row = state.paymentIntents.get(id);
+    if (!row) throw Object.assign(new Error("No such payment_intent"), { type: "StripeInvalidRequestError", code: "resource_missing", statusCode: 404 });
+    return row;
+  };
+  intentsRetrieve.mockReset().mockImplementation(async (id: string) => ({ ...intent(id) }));
+  intentsCapture.mockReset().mockImplementation(async (id: string) => ({ ...Object.assign(intent(id), { status: "succeeded", amount_received: intent(id).amount }) }));
+  intentsCancel.mockReset().mockImplementation(async (id: string) => ({ ...Object.assign(intent(id), { status: "canceled" }) }));
   state.stores = [
     {
       id: STORE_ID,

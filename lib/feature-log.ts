@@ -14,6 +14,8 @@ export type FeatureLogEntry = {
 };
 
 export const FEATURE_LOG: FeatureLogEntry[] = [
+  { name: "Domains charged only once registered", area: "Setup", added: "2027-01-01", href: "/admin/domains",
+    summary: "When you buy a domain your card is held first and charged only once the domain is yours. If it can't be registered, the Domains page and an email tell you why and what happened to your money. When buying isn't possible, you're told before you pay." },
   { name: "Short links credited in their own store", area: "Grow", added: "2027-01-01", href: "/admin/links",
     summary: "A short link now gets credit only for visits and sales in the store it opens. A shopper who clicked a link to one of your stores and later visits another is counted under how they really found it. Figures from before stay as they were, and affiliate links still count across your workspace." },
   { name: "Delivery text that matches the price", area: "Sell", added: "2027-01-01", href: "/admin/products",

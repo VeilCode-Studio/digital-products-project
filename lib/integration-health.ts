@@ -12,7 +12,7 @@ import { ORDERS_EMAIL } from "./platform-email";
 // and the platform owner gets an email (at most once a day while it lasts), a banner in the admin and a
 // status card in Platform controls. Reporting never throws: an alert must not break the call it watches.
 
-export type IntegrationProvider = "cj" | "cj_wallet";
+export type IntegrationProvider = "cj" | "cj_wallet" | "domains" | "domain_orders";
 export type IntegrationAlert = {
   provider: IntegrationProvider;
   status: "ok" | "failing";
@@ -24,7 +24,7 @@ export type IntegrationAlert = {
 };
 
 const DAY = 86_400_000;
-export const INTEGRATION_NAMES: Record<IntegrationProvider, string> = { cj: "CJ Dropshipping", cj_wallet: "CJ wallet" };
+export const INTEGRATION_NAMES: Record<IntegrationProvider, string> = { cj: "CJ Dropshipping", cj_wallet: "CJ wallet", domains: "Buying domains", domain_orders: "Domain orders" };
 
 /**
  * True for errors that mean the account or key itself no longer works (and will keep failing until
@@ -45,6 +45,7 @@ const escape = (text: string) => text.replace(/[&<>"']/g, (c) => `&#${c.charCode
 export function buildIntegrationEmail(input: { provider: IntegrationProvider; kind: "failing" | "recovered"; message: string; since: string | null; link: string }) {
   const name = INTEGRATION_NAMES[input.provider];
   if (input.provider === "cj_wallet") return walletEmail(input);
+  if (input.provider === "domains" || input.provider === "domain_orders") return domainEmail(input.provider, input);
   if (input.kind === "recovered") {
     const text = `${name} is working again on PodStore. Order syncing, tracking and price checks have resumed.\n\nPlatform controls: ${input.link}`;
     return {
@@ -69,6 +70,32 @@ export function buildIntegrationEmail(input: { provider: IntegrationProvider; ki
 <p><a href="${input.link}">Open Platform controls</a></p>
 <p style="color:#6b7280;font-size:12px">You'll get this at most once a day while the problem lasts, and one more email when it's working again.</p>`;
   return { subject: `Action needed: ${name} stopped working`, text, html };
+}
+
+const DOMAIN_ALERTS = {
+  domains: {
+    failing: "PodStore stopped selling domains", working: "Domains are on sale again",
+    impact: "Buying domains is switched off for every merchant. They can still connect a domain they own.",
+    steps: ["In Vercel, open Account Settings → Tokens and create a token. Scope: your team, All Projects. A token for one project can't buy domains.", "In the PodStore project, open Settings → Environment Variables and replace DOMAIN_VERCEL_TOKEN for Production.", "Redeploy production.", "Press “Check now” in Platform controls."],
+  },
+  domain_orders: {
+    failing: "A domain order needs you", working: "Every domain order is settled",
+    impact: "A merchant's money or domain is waiting on this.",
+    steps: ["Open the payment in Stripe, or the domain in Vercel, and finish it there.", "PodStore notices within an hour or so. This alert then closes by itself."],
+  },
+};
+function domainEmail(provider: keyof typeof DOMAIN_ALERTS, input: { kind: "failing" | "recovered"; message: string; link: string }) {
+  const copy = DOMAIN_ALERTS[provider];
+  if (input.kind === "recovered") return { subject: copy.working, text: `${copy.working}.\n\nPlatform controls: ${input.link}`, html: `<p><strong>${copy.working}.</strong></p><p><a href="${input.link}">Open Platform controls</a></p>` };
+  return {
+    subject: `Action needed: ${copy.failing}`,
+    text: [`${copy.failing}.`, "", input.message, "", copy.impact, "", ...copy.steps.map((s, i) => `${i + 1}. ${s}`), "", `Platform controls: ${input.link}`].join("\n"),
+    html: `<p><strong>${copy.failing}.</strong></p>
+<p style="padding:12px 14px;border-radius:10px;background:#fff1f0;color:#8a1f17">${escape(input.message)}</p>
+<p>${copy.impact}</p><ol>${copy.steps.map((s) => `<li>${escape(s)}</li>`).join("")}</ol>
+<p><a href="${input.link}">Open Platform controls</a></p>
+<p style="color:#6b7280;font-size:12px">You'll get this at most once a day while it lasts, and one more email when it's settled.</p>`,
+  };
 }
 
 function walletEmail(input: { kind: "failing" | "recovered"; message: string; link: string }) {

@@ -2,6 +2,7 @@ import "server-only";
 import { createHash } from "node:crypto";
 import type Stripe from "stripe";
 import { getSupabase } from "./supabase";
+import { getStripe } from "./stripe";
 import { HttpError } from "./http";
 import { normalizeDomain } from "./domain-rules";
 import { DOMAIN_REQUEST_ID } from "./domain-checkout";
@@ -59,7 +60,7 @@ export async function saveReviewedDomainPurchase(review: ReviewedPurchase, conte
     id: review.id, store_id: context.storeId, owner_user_id: context.ownerId, ...target,
     hostname: review.hostname, origin: context.origin, livemode: context.livemode,
     amount: review.amount, renewal_amount: review.renewalAmount, currency: "usd", years: review.years, auto_renew: review.autoRenew,
-    request_hash: requestHash, contact: review.contact, status: "checkout_pending", simulation_scenario: context.livemode ? null : review.simulationScenario ?? "success", terms_version: DOMAIN_TERMS_VERSION,
+    request_hash: requestHash, contact: review.contact, status: "checkout_pending", capture_method: "manual", simulation_scenario: context.livemode ? null : review.simulationScenario ?? "success", terms_version: DOMAIN_TERMS_VERSION,
   }).select("*").single();
   if (error?.code === "23505") {
     const concurrent = await ownedDomainPurchase(review.id, context);
@@ -81,8 +82,19 @@ function sessionIdentity(purchase: DomainPurchase, session: Stripe.Checkout.Sess
     session.metadata.domain === purchase.hostname;
 }
 
-export function domainPurchaseMatchesSession(purchase: DomainPurchase, session: Stripe.Checkout.Session) {
-  return sessionIdentity(purchase, session) && session.payment_status === "paid" && session.status === "complete" && session.id === purchase.stripe_session_id;
+/**
+ * The payment behind a finished checkout, or null when there isn't one yet. Stripe calls a held card "unpaid" until it's
+ * charged, so the payment itself is asked: the full amount must be on hold (or already charged) for this purchase.
+ */
+export async function securedPayment(purchase: DomainPurchase, session: Stripe.Checkout.Session): Promise<string | null> {
+  const id = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+  if (session.status !== "complete" || !id?.startsWith("pi_")) return null;
+  if (purchase.capture_method !== "manual") return session.payment_status === "paid" ? id : null;
+  const intent = typeof session.payment_intent === "object" && session.payment_intent ? session.payment_intent
+    : await getStripe().paymentIntents.retrieve(id, {}, { timeout: 12000, maxNetworkRetries: 1 });
+  if (!["requires_capture", "succeeded"].includes(intent.status)) return null;
+  if (intent.amount !== purchase.amount || intent.currency !== purchase.currency || intent.metadata?.purchase_id !== purchase.id) throw new HttpError(409, "The payment does not match this domain purchase.");
+  return id;
 }
 
 /** Bind Stripe's idempotent session response exactly once; recovery never attaches a new charge to an old review. */
@@ -98,8 +110,8 @@ export async function bindDomainCheckout(purchase: DomainPurchase, session: Stri
 }
 
 export async function recordDomainPayment(purchase: DomainPurchase, session: Stripe.Checkout.Session) {
-  const intentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
-  if (!domainPurchaseMatchesSession(purchase, session) || !intentId?.startsWith("pi_")) throw new HttpError(409, "The payment does not match this domain purchase.");
+  const intentId = sessionIdentity(purchase, session) && session.id === purchase.stripe_session_id ? await securedPayment(purchase, session) : null;
+  if (!intentId) throw new HttpError(409, "The payment does not match this domain purchase.");
   if (purchase.status !== "checkout_pending") {
     if (purchase.stripe_payment_intent_id !== intentId) throw new HttpError(409, "The payment reference does not match this purchase.");
     return;

@@ -201,7 +201,7 @@ export function DomainPanel({ mode, open, docked, container, onClose, domain, ta
   onChange: () => void; onSwitch: (to: "domain" | "podstore") => void; onOpen: (domain: DomainRow) => void;
   change: Omit<Parameters<typeof Change>[0], "id" | "current">;
   connect: Omit<Parameters<typeof Connect>[0], "id">; error: string; onConnectInstead: () => void; children?: ReactNode;
-  buy: { text: string; onText: (value: string) => void; onSearch: () => void; intro: string; result: ReactNode };
+  buy: { text: string; onText: (value: string) => void; onSearch: () => void; intro: string; /** Why domains can't be bought right now. */ closed?: string | null; result: ReactNode };
 }) {
   const id = useId(), popup = useRef<HTMLDivElement>(null);
   const shown = open && ((mode !== "details" && mode !== "change") || !!domain);
@@ -221,7 +221,11 @@ export function DomainPanel({ mode, open, docked, container, onClose, domain, ta
             {mode === "change" && domain && <Change id={`${id}-change`} current={domain} {...change} />}
             {mode === "connect" && <Connect id={`${id}-connect`} {...connect} />}
             {mode === "help" && <Help />}
-            {mode === "buy" && <div className="es-form">
+            {mode === "buy" && buy.closed && <div className="es-form">
+              <p className="es-callout is-info" role="status"><span>{buy.closed}.</span></p>
+              <button type="button" className="button primary" onClick={onConnectInstead}>Connect a domain</button>
+            </div>}
+            {mode === "buy" && !buy.closed && <div className="es-form">
               <p className="dm-intro">{buy.intro}</p>
               <form className="es-field" onSubmit={(e) => { e.preventDefault(); buy.onSearch(); }}>
                 <label htmlFor={`${id}-search`}>Domain to search</label>

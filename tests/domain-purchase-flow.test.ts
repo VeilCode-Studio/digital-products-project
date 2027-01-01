@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { beforeEach, expect, it, vi } from "vitest";
-import { resetFakes, seedProduct, seedStorefront, state, OWNER_ID, sessionsCreate, refundsCreate, sendEmail, rpc } from "./fakes";
+import { resetFakes, seedProduct, seedStorefront, state, OWNER_ID, sessionsCreate, refundsCreate, intentsCapture, intentsCancel, sendEmail, rpc } from "./fakes";
 import { fakeSupabaseKey, stubDevelopment } from "./env";
 import { STORE_ID } from "../lib/store-config";
 import { purchaseTarget } from "../lib/domain-purchase.types";
@@ -49,8 +49,7 @@ it("buys a domain for a multi-product storefront and connects it there", async (
   const row = state.domain_purchases[0];
   expect(result).toBeTruthy(); expect(row).toMatchObject({ storefront_id: front.id, product_id: null });
   expect(purchaseTarget(row as never)).toBe(`storefront:${front.id}`);
-  Object.assign(state.sessions.get(row.stripe_session_id as string)!, { status: "complete", payment_status: "paid", payment_intent: "pi_domain" });
-  await webhook(state.sessions.get(row.stripe_session_id as string)!);
+  await webhook(paid(state.sessions.get(row.stripe_session_id as string)!));
   expect(state.domain_purchases[0].status).toBe("registered");
 });
 it("refuses another workspace's storefront", async () => {
@@ -58,14 +57,19 @@ it("refuses another workspace's storefront", async () => {
   await expect(startDomainPurchase({ ...input(), productId: `storefront:${front.id}` }, context())).rejects.toMatchObject({ status: 404 });
   expect(sessionsCreate).not.toHaveBeenCalled(); expect(state.domain_purchases).toHaveLength(0);
 });
-function paid(session: Record<string, unknown>) { return { ...session, status: "complete", payment_status: "paid", payment_intent: "pi_domain" }; }
+/** Checkout finished: the card is held, which Stripe still calls unpaid. */
+function paid(session: Record<string, unknown>, intent: object = {}) {
+  if (!state.paymentIntents.has("pi_domain")) state.paymentIntents.set("pi_domain", { id: "pi_domain", status: "requires_capture", amount: 699, currency: "usd", metadata: { purchase_id: session.client_reference_id }, ...intent });
+  return { ...session, status: "complete", payment_status: "unpaid", payment_intent: "pi_domain" };
+}
 
 it("freezes contact/terms, creates an idempotent server-priced checkout, and reopens the same session", async () => {
   const { request, result, row } = await checkout();
-  expect(row).toMatchObject({ amount: 699, renewal_amount: 1203, terms_version: "2026-11-27-v1", contact, status: "checkout_pending" });
+  expect(row).toMatchObject({ amount: 699, renewal_amount: 1203, terms_version: "2027-01-01-v2", contact, status: "checkout_pending", capture_method: "manual" });
   const [body, options] = sessionsCreate.mock.calls[0];
   expect(body).toMatchObject({ client_reference_id: row.id, line_items: [{ quantity: 1, price_data: { unit_amount: 699, currency: "usd" } }] });
-  expect(body).not.toHaveProperty("payment_method_types");
+  // Held, not charged, and only by methods that can be held.
+  expect(body).toMatchObject({ payment_intent_data: { capture_method: "manual" }, allowed_payment_method_types: ["card"] });
   expect(body.success_url).toContain(`purchase=${row.id}`);
   expect(options.idempotencyKey).toBe(`domain-purchase-${row.id}`);
   expect(await startDomainPurchase(request, context())).toEqual(result);
@@ -81,7 +85,7 @@ it("rejects missing consent, invalid contact, changed quotes and foreign product
 it("does not fulfil from a status read; verified payment and reconciliation complete a simulated registration", async () => {
   const { row, session } = await checkout();
   state.sessions.set(String(session.id), paid(session));
-  expect(await domainPurchaseStatus(row.id, context())).toMatchObject({ status: "checkout_pending", paymentStatus: "paid" });
+  expect(await domainPurchaseStatus(row.id, context())).toMatchObject({ status: "checkout_pending", paymentStatus: "held" });
   expect(rpc).not.toHaveBeenCalled();
   const result = await domainPurchaseStatus(row.id, context(), true);
   expect(result).toMatchObject({ status: "registered", paymentStatus: "paid", connectionStatus: "simulation", sandbox: true });
@@ -96,6 +100,7 @@ it("processes repeated signed webhooks once without merchandise fulfillment", as
   expect((await webhook(event)).status).toBe(200);
   expect(state.domain_purchases[0].status).toBe("registered");
   expect(rpc.mock.calls.filter(([name]) => name === "claim_domain_registration")).toHaveLength(1);
+  expect(intentsCapture).toHaveBeenCalledTimes(1); expect(state.domain_purchases[0].payment_captured_at).toBeTruthy();
   expect(state.orders).toHaveLength(0); expect(sendEmail).not.toHaveBeenCalled();
 });
 it("recovers a lost checkout binding from the signed matching paid session", async () => {
@@ -116,12 +121,11 @@ it("closes a failed asynchronous payment without attempting domain registration 
   expect(await domainPurchaseStatus(row.id, context())).toMatchObject({ status: "expired", paymentStatus: "failed", failure: "Payment failed. No domain registration was attempted." });
   expect(rpc).not.toHaveBeenCalled(); expect(refundsCreate).not.toHaveBeenCalled();
 });
-it("fully refunds a failed simulated registration and does not refund again on replay", async () => {
+it("releases the hold once when a simulated registration fails, and never charges or refunds", async () => {
   const { session } = await checkout("failure");
   await webhook(paid(session)); await webhook(paid(session));
-  expect(state.domain_purchases[0]).toMatchObject({ status: "refunded", stripe_refund_id: "re_test_1" });
-  expect(refundsCreate).toHaveBeenCalledTimes(1);
-  expect(refundsCreate.mock.calls[0][0]).toMatchObject({ payment_intent: "pi_domain", amount: 699 });
+  expect(state.domain_purchases[0]).toMatchObject({ status: "refunded", refund_kind: "released", stripe_refund_id: null });
+  expect(intentsCancel).toHaveBeenCalledTimes(1); expect(intentsCapture).not.toHaveBeenCalled(); expect(refundsCreate).not.toHaveBeenCalled();
 });
 it("retains an uncertain registrar outcome without retrying the purchase or refunding blindly", async () => {
   const { row, session } = await checkout("uncertain");
@@ -131,10 +135,11 @@ it("retains an uncertain registrar outcome without retrying the purchase or refu
   expect(rpc.mock.calls.filter(([name]) => name === "claim_domain_registration")).toHaveLength(1);
   expect(refundsCreate).not.toHaveBeenCalled();
 });
-it("keeps a refund timeout pending and retries with the same Stripe idempotency key", async () => {
+it("keeps an old charged purchase's refund timeout pending and retries with the same Stripe idempotency key", async () => {
   const { session } = await checkout("failure");
+  state.domain_purchases[0].capture_method = "automatic";
   refundsCreate.mockRejectedValueOnce(new Error("timeout"));
-  await webhook(paid(session));
+  await webhook({ ...paid(session), payment_status: "paid" });
   expect(state.domain_purchases[0].status).toBe("refund_pending");
   await advanceDomainPurchase(state.domain_purchases[0]);
   expect(state.domain_purchases[0].status).toBe("refunded");
@@ -154,6 +159,8 @@ it("bounds an unanswered live registration and preserves uncertainty without ano
   });
   vi.mocked(fetch).mockImplementation(async (url, options) => {
     if (String(url).endsWith("/search")) return Response.json({ results: [quote] });
+    if (String(url).includes("/registrar/orders/")) return Response.json({}, { status: 404 });
+    if (String(url).includes("/v5/")) return Response.json({});
     if (String(url).includes("/buy?")) return new Promise((_resolve, reject) => options?.signal?.addEventListener("abort", () => reject(options.signal?.reason), { once: true }));
     throw new Error("Unexpected provider request");
   });

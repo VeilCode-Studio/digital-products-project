@@ -46,7 +46,9 @@ vi.mock("stripe", async () => {
       refunds = {
         create: fakes.refundsCreate,
         retrieve: fakes.refundsRetrieve,
+        list: fakes.refundsList,
       };
+      paymentIntents = { retrieve: fakes.intentsRetrieve, capture: fakes.intentsCapture, cancel: fakes.intentsCancel };
       accounts = { retrieve: fakes.accountsRetrieve };
       coupons = { create: fakes.couponsCreate };
       promotionCodes = {

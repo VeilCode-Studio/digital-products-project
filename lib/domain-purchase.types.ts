@@ -13,7 +13,18 @@ export type DomainPurchase = {
   terms_version: string;
   /** The storefront it is for; purchases for one product's own page have product_id instead. */
   storefront_id?: string | null;
+  /** manual: the card is held at checkout and charged once the domain is registered. */
+  capture_method: "automatic" | "manual";
+  payment_captured_at: string | null; submitted_at: string | null;
+  /** The registrar's own words, already cleaned of contact details and keys. */
+  failure_message: string | null;
+  /** A charge or refund that didn't go through. Why the registration failed stays in failure_code. */
+  payment_error: string | null;
+  refund_kind: RefundKind | null; refund_reference: string | null; returned_at: string | null;
+  failure_emailed_at: string | null;
 };
+/** released: the hold ended and nothing was charged. reversed: the charge disappears. refunded: a credit arrives. */
+export type RefundKind = "released" | "reversed" | "refunded";
 
 const SITE = "storefront:";
 /** What a bought domain will open, written the way the Domains page and connectDomain name it. */

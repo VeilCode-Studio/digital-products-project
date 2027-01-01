@@ -25,9 +25,11 @@ import {
   domainPurchaseMode,
 } from "@/lib/domain-purchase-mode";
 import {
+  domainPurchaseHistory,
   domainPurchaseStatus,
   type DomainPurchaseSummary,
 } from "@/lib/domain-purchase-status";
+import { domainSales } from "@/lib/domain-sales";
 import { NavSection } from "@/components/admin-nav";
 import type { DomainRow } from "@/lib/domain-types";
 import "../email-tools.css";
@@ -95,7 +97,8 @@ export default async function DomainsPage({
           : "Payment status is unavailable. Check again shortly.";
     }
   }
-  const [products, service, alerts] = await Promise.all([
+  const context = purchaseMode ? domainPurchaseContext(owner.id, storeId) : null;
+  const [products, service, alerts, sales, purchases] = await Promise.all([
     listProducts(false, undefined, storeId),
     domainServiceState(),
     // What a new address leaves to do elsewhere: Google, Pinterest or Search Console claimed at the old one.
@@ -103,6 +106,9 @@ export default async function DomainsPage({
       console.error("Channels unavailable", error instanceof Error ? error.message.slice(0, 200) : "");
       return [];
     }),
+    // Until we know domains can be bought, they aren't offered.
+    context && shopping ? domainSales().then((s) => s.open, () => false) : false,
+    context ? domainPurchaseHistory(context).catch(() => null) : [],
   ]);
   let domains: DomainRow[] = [];
   let unavailable = false;
@@ -150,6 +156,12 @@ export default async function DomainsPage({
           initialError={purchaseError}
         />
       )}
+      {purchases === null && (
+        <p className="domains-error" role="alert">
+          Your domain purchases could not be loaded. Reload the page to try
+          again.
+        </p>
+      )}
       {unavailable && (
         <p className="domains-error" role="alert">
           Domain records could not be loaded. Check the database update before
@@ -188,8 +200,10 @@ export default async function DomainsPage({
         selectedProduct={query.product}
         paymentTest={paymentTest}
         purchaseMode={purchaseMode}
+        salesClosed={!!context && !sales}
+        purchases={purchases ?? []}
         now={new Date().getTime()}
-        notice={returning || purchaseId || unavailable ? notice : null}
+        notice={returning || purchaseId || unavailable || purchases === null ? notice : null}
       />
     </>
   );

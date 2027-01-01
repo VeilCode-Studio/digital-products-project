@@ -14,6 +14,7 @@ import {
 } from "./domain-purchase-journal";
 import { getSupabase } from "./supabase";
 import { assertDomainName } from "./domains";
+import { requireDomainSales } from "./domain-sales";
 import { targetColumns } from "./domain-purchase.types";
 
 export async function startDomainPurchase(
@@ -21,6 +22,8 @@ export async function startDomainPurchase(
   context: DomainPurchaseContext,
 ) {
   await requireFeature("domain_shopping");
+  // Nobody is sent to pay, or back to an open checkout, for a domain we couldn't buy.
+  await requireDomainSales();
 
   if (input.acceptTerms !== true)
     throw new HttpError(
@@ -191,7 +194,10 @@ export async function startDomainPurchase(
         adaptive_pricing: { enabled: false },
         client_reference_id: purchase.id,
         metadata,
-        payment_intent_data: { metadata },
+        // Held now, charged once the domain is registered (lib/domain-purchase-fulfillment.ts). Cards only: other methods
+        // can't be held, or take a first instalment straight away.
+        payment_intent_data: { metadata, capture_method: "manual" },
+        allowed_payment_method_types: ["card"],
         customer_email: parsed.data.email,
         line_items: [
           {
@@ -212,7 +218,7 @@ export async function startDomainPurchase(
         custom_text: {
           submit: {
             message: context.livemode
-              ? "Payment is followed by domain registration. Failed registration is refunded; successful registrations are non-refundable."
+              ? "Your card is held now and charged only once the domain is registered. If registration fails, you aren't charged. Registered domains are non-refundable."
               : "Sandbox only: no real money moves and no real domain is registered.",
           },
         },

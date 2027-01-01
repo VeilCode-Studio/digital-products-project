@@ -1,4 +1,4 @@
-import { correctPrice, wrongPrice, type UsDelivery } from "./shipping-copy";
+import { correctPrice, type UsDelivery } from "./shipping-copy";
 import { SECTION_LABELS, type SectionType } from "./store-page";
 
 // Delivery prices a merchant typed on a product page that its delivery setting no longer charges. Shoppers aren't

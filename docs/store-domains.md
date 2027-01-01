@@ -20,9 +20,29 @@ DOMAIN_VERCEL_TOKEN=<server-only scoped credential>
 
 `DOMAIN_PURCHASE_PREVIEW=true` enables domain search in production. Production does not set `DOMAIN_PREVIEW_BRANCH`. Search uses Vercel's public Registrar search API and works without the provisioning credential. Connections remain disabled until all three provider variables exist. Never reuse a token in client code or log it.
 
-Production displays availability and prices with an explicit notice that purchasing is not available. It has no purchase or rehearsal button and never directs customers to staging. Staging supports review and real Stripe sandbox Checkout with `DOMAIN_TEST_PAYMENTS=true`, a test Stripe key, and a non-production deployment. Production always rejects the sandbox payment endpoint, even if this flag is accidentally enabled. No registrar purchase or renewal API is implemented; a test payment cannot register or connect a domain.
+Staging supports review and real Stripe sandbox Checkout. Production always rejects the sandbox payment endpoint.
 
-Live purchasing is unfinished, not simply feature-flagged off. The app needs registrar credentials, registrant contact collection and validation, durable purchase records, verified payment webhooks, registrar order submission and reconciliation, refund handling for failed registration, product assignment and renewal management. Do not enable live charges by weakening the sandbox guard. Deployment of the sandbox code is not acceptance of this live workflow.
+## Buying domains (live)
+
+`DOMAIN_PURCHASE_MODE=live` in production sells real domains; `sandbox` simulates the registrar with Stripe test cards.
+
+**The access key.** `DOMAIN_VERCEL_TOKEN` must be a Vercel token for the whole team (scope: the team, All Projects). A token limited to one project can connect domains but Vercel refuses it with a 403 when it buys one. The Stripe key needs write access to PaymentIntents and Refunds.
+
+**The order of things** (`lib/domain-purchase-fulfillment.ts`):
+
+1. Before checkout, `requireDomainSales()` checks that our accounts can buy and charge, and the domain, price and term are quoted again.
+2. Stripe holds the card (`capture_method: manual`). Nothing is charged.
+3. Availability, price and access are checked once more, then the registrar order is sent. It is never sent twice.
+4. Registered: the hold is charged. Failed: the hold is released. Neither known yet: the 5-minute job asks again. If the registrar never answered, the domain is looked up in the Vercel account.
+5. A hold lasts about 7 days, so an order still pending on day 5 is charged then, and refunded once if it later fails.
+
+Purchases from before 1 January 2027 were charged at checkout (`capture_method: automatic`) and are refunded instead.
+
+**When buying stops** (`lib/domain-sales.ts`). A permission or account refusal closes domain sales for every merchant and alerts the platform owner. Vercel has no "may this key buy?" question, so the check reads the key's details, looks up an order that can't exist, and lists the team's domains. It can't see everything, such as a missing payment method on the Vercel account. Sales reopen by themselves when the check that failed passes. If an order was refused although the check passed, only "Check now" in Platform controls reopens them.
+
+**Records.** `failure_code` and `failure_message` keep the registrar's own words, without contact details or keys. `refund_kind` says how the money went back: `released` (never charged), `reversed` (the charge disappears) or `refunded` (a credit in 5 to 10 business days). Merchants see the same on the Domains page and in one email. Orders only a person can finish raise the `domain_orders` alert.
+
+**Renewals** are not charged to the merchant. With automatic renewal on, Vercel bills the platform's account.
 
 ## Sandbox payment flow
 
@@ -31,8 +51,6 @@ Live purchasing is unfinished, not simply feature-flagged off. The app needs reg
 3. Stripe collects test card details on its hosted page. Use `4242 4242 4242 4242` for success or `4000 0000 0000 0002` for a decline, with any future expiry and any three-digit CVC. A declined card can be retried in the same session.
 4. After returning, the server retrieves Stripe's session and expanded PaymentIntent. Success requires a paid, completed session belonging to the authenticated owner, deployment and store, with matching USD amount. Declines, processing, pending and expired sessions have separate states. Return query parameters never prove payment. A request-scoped HTTP-only cookie locates the session after cancellation; cancellation alone never means payment failed.
 5. The result screen briefly polls Stripe and offers an explicit status check or return to an open Checkout session. Domain registration remains explicitly off. Signed webhook events for these sandbox sessions are acknowledged without creating merchandise orders, sending fulfillment emails or calling a registrar.
-
-Stripe remains the durable payment status source; no new database schema is required for this sandbox review. Real buying requires a later reviewed implementation with registrant contacts, durable payment/registration reconciliation, refunds when registration fails, renewal handling and support. Never use the return screen as domain fulfillment.
 
 Search first uses the combined Registrar search endpoint. Its negative result can also mean a lookup or pricing failure, so the server falls back to the exact-domain availability endpoint before reporting unavailability. Confirmed available names get domain-specific pricing when needed. Failed availability checks return an unknown state; failed pricing never changes an available domain into an unavailable one. Only complete numeric registration/renewal quotes can enter the purchase rehearsal.
 
@@ -55,7 +73,6 @@ Routing blocks management APIs and other product pages on custom domains. Shoppe
 - Missing provider configuration, pending DNS, missing/expired certificate, and cross-environment rejection.
 - Custom root/policy/checkout paths, blocked management APIs, and cross-product checkout rejection.
 - Both environments require owner authentication and the platform Origin for mutations. Search/quote review require the preview feature flag. Sandbox payment creation additionally requires the staging-only flag and a test key; neither path can register domains or take real money.
-- Full purchase acceptance requires a later release covering registrant contacts, provider commercial terms, payment/registration reconciliation, renewals, transfers, and customer support. Never treat a successful rehearsal as domain registration.
 
 References: [Vercel custom domains](https://vercel.com/docs/platforms/multi-tenant-platforms/configuring-domains), [Registrar API](https://vercel.com/docs/domains/registrar-api).
 

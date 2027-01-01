@@ -3,6 +3,8 @@ import { cjBalance, cjConfigured } from "./cj";
 import { forgetIntegrationHealth, integrationAlerts, isAccessFailure, type IntegrationAlert } from "./integration-health";
 import { HttpError } from "./http";
 import { checkCjWallet } from "./cj-wallet";
+import { domainSales } from "./domain-sales";
+import { domainPurchaseMode } from "./domain-purchase-mode";
 
 /**
  * A cheap call that only works while the account and key do: run by the daily job, so a disabled key is
@@ -21,9 +23,10 @@ export async function checkCjHealth() {
 }
 
 export async function checkIntegrations() {
-  const cj = await checkCjHealth();
+  // Pressing "Check now" is also how the platform owner puts domains back on sale after a refusal the check can't see.
+  const [cj, domains] = await Promise.all([checkCjHealth(), domainPurchaseMode() === "live" ? domainSales({ owner: true }).catch(() => null) : null]);
   const wallet = cj.ok ? await checkCjWallet().catch(() => null) : null;
-  return { result: cj, wallet, alerts: await integrationAlerts() };
+  return { result: cj, wallet, domains: domains && { open: domains.open, message: domains.message }, alerts: await integrationAlerts() };
 }
 
 // While an alert is open, the platform owner's admin pages re-test it every few minutes, so a fix made
@@ -40,6 +43,7 @@ export async function recheckOpenAlerts(alerts: IntegrationAlert[]): Promise<Int
   const run = async () => {
     if (due.some((a) => a.provider === "cj")) await checkCjHealth();
     if (due.some((a) => a.provider === "cj_wallet")) await checkCjWallet();
+    if (due.some((a) => a.provider === "domains")) await domainSales();
     return true;
   };
   const settled = await Promise.race([run(), new Promise<false>((r) => setTimeout(() => r(false), 6000))]).catch(() => false);

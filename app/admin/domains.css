@@ -180,6 +180,21 @@
   .admin-shell .is-open .dm-head-actions { grid-row: 1; }
   .admin-shell .is-open .dm-head p { grid-column: 1 / -1; }
 }
+/* Purchases that failed or are under way: what, why and where the money is, then the button. */
+.admin-shell .dm-purchases { margin-top: 34px; }
+.admin-shell .dm-purchases h2 { margin: 0; color: var(--ad-text); font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
+.admin-shell .dm-page .dm-purchases .es-card { margin: 14px 0 0; padding: 0; list-style: none; }
+.admin-shell .dm-purchases li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) auto; gap: 8px 24px; align-items: start; padding: 18px 20px; }
+.admin-shell .dm-purchases li + li { border-top: 1px solid var(--ad-edge); }
+.admin-shell .dm-purchase-what strong { display: block; color: var(--ad-text); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.admin-shell .dm-purchase-what span { color: var(--ad-soft); font-size: 13.5px; }
+.admin-shell .dm-purchase-why p { margin: 6px 0 0; color: var(--ad-soft); font-size: 14px; line-height: 1.55; }
+.admin-shell .dm-purchase-state { display: inline-block; padding: 3px 10px; border-radius: 99px; background: #fdeceb; color: #96231a; font-size: 12.5px; font-weight: 600; }
+.admin-shell .dm-purchase-state.is-waiting { background: #e6edff; color: #2b3a63; }
+.admin-shell .dm-purchases li .button { display: inline-flex; align-items: center; gap: 8px; min-height: 0; height: 38px; padding: 0 14px; border-radius: 9px; font-size: 13.5px; white-space: nowrap; }
+@media (max-width: 900px) { .admin-shell .dm-purchases li { grid-template-columns: minmax(0, 1fr); } .admin-shell .dm-purchases li .button { justify-self: start; } }
+.admin-shell .is-open .dm-purchases li { grid-template-columns: minmax(0, 1fr); }
+.admin-shell .is-open .dm-purchases li .button { justify-self: start; }
 /* Short screens scroll inside the panel, so its buttons need an edge. */
 @media (max-height: 920px) { .admin-shell .dm-panel-foot { padding-block: 13px; border-top: 1px solid var(--ad-edge); } }
 @media (max-width: 760px) {

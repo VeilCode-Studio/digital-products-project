@@ -563,6 +563,7 @@ export function StoreEditor({ data, suggestion = null, apps = null, liveUrl }: {
     [
       saving,
       problems,
+      askDelivery,
       draft,
       baseline.variants,
       suggested,
