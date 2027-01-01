@@ -1,7 +1,7 @@
 import "server-only";
 import { getDeployment, getEnv } from "./env";
 import { registrationContactSchema } from "./domain-registration-contact";
-import type { DomainPurchase } from "./domain-purchase.types";
+import { registrarCost, type DomainPurchase } from "./domain-purchase.types";
 import { cleanProviderMessage } from "./domain-failure-log";
 import { providerError, vercelAccount } from "./domain-sales";
 import { isAccountRefusal } from "./domain-purchase-text";
@@ -30,7 +30,7 @@ export async function submitDomainRegistration(purchase: DomainPurchase): Promis
   try {
     response = await fetch(`https://api.vercel.com/v1/registrar/domains/${encodeURIComponent(purchase.hostname)}/buy?teamId=${encodeURIComponent(process.env.DOMAIN_VERCEL_TEAM_ID)}`, {
       method: "POST", headers: { Authorization: `Bearer ${process.env.DOMAIN_VERCEL_TOKEN}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ autoRenew: purchase.auto_renew, years: purchase.years, expectedPrice: purchase.amount / 100, contactInformation: contact.data }),
+      body: JSON.stringify({ autoRenew: purchase.auto_renew, years: purchase.years, expectedPrice: registrarCost(purchase) / 100, contactInformation: contact.data }),
       cache: "no-store", signal: AbortSignal.timeout(12000),
     });
   } catch { throw new RegistrarFailure(false, "registrar_timeout"); }
@@ -53,7 +53,7 @@ export async function domainRegistrationStatus(purchase: DomainPurchase): Promis
   if (!response?.ok) throw new RegistrarFailure(false, "registrar_status_unavailable");
   const order = await response.json().catch(() => null);
   const domain = Array.isArray(order?.domains) ? order.domains.find((entry: Record<string, unknown>) => entry.domainName === purchase.hostname && entry.purchaseType === "purchase") : null;
-  if (!domain || order.orderId !== purchase.registrar_order_id || domain.years !== purchase.years || Math.round(domain.price * 100) !== purchase.amount) throw new RegistrarFailure(false, "registrar_order_mismatch");
+  if (!domain || order.orderId !== purchase.registrar_order_id || domain.years !== purchase.years || Math.round(domain.price * 100) !== registrarCost(purchase)) throw new RegistrarFailure(false, "registrar_order_mismatch");
   if (domain.status === "completed") return { status: "completed" };
   if (["failed","refunded","refund-failed"].includes(domain.status)) {
     const said = domain.error ?? order.error;

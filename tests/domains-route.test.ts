@@ -7,7 +7,7 @@ const session = vi.hoisted(() => ({ token: "owner-token" as string | null }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => session.token ? { value: session.token } : undefined }) }));
 beforeEach(() => { resetFakes(); session.token = "owner-token"; vi.stubGlobal("fetch", vi.fn()); });
 const request = (action: string, origin = "https://delivery.example.com") => new Request(`${origin}/api/admin/domains`, {
-  method: "POST", headers: { origin, "Content-Type": "application/json" }, body: JSON.stringify({ action, hostname: "mybrand.com", expectedPrice: 12 }),
+  method: "POST", headers: { origin, "Content-Type": "application/json" }, body: JSON.stringify({ action, hostname: "mybrand.com", expectedPrice: 15.99 }),
 });
 it("requires owner authentication for domain actions", async () => {
   session.token = null;
@@ -42,7 +42,7 @@ it("supports the reviewed discovery flow in production without a registration ac
   vi.mocked(fetch).mockResolvedValueOnce(Response.json({ results: [quote] }));
   const search = await POST(request("search"));
   expect(search.status).toBe(200);
-  expect(await search.json()).toMatchObject({ quotes: [quote] });
+  expect(await search.json()).toEqual({ ok: true, quotes: [{ ...quote, price: 15.99, renewalPrice: 18.99 }] });
   vi.mocked(fetch).mockResolvedValueOnce(Response.json({ results: [quote] }));
   const rehearsal = await POST(request("rehearse"));
   expect(await rehearsal.json()).toMatchObject({ simulated: true, registered: false, charged: false });

@@ -16,7 +16,7 @@ vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => login.token 
 
 const quote = { domain: "leadtokickoff.com", available: true, years: 1, price: 6.99, renewalPrice: 12.03 };
 const contact = { firstName: "Domain", lastName: "Test", email: "domain-test@example.com", phone: "+14155550123", address1: "123 Test Street", address2: "", city: "San Francisco", state: "CA", zip: "94105", country: "US", companyName: "" };
-const input = () => ({ requestId: randomUUID(), productId: "domain-product", hostname: quote.domain, expectedPrice: quote.price, expectedRenewalPrice: quote.renewalPrice, expectedYears: quote.years, renew: false, contact, acceptTerms: true });
+const input = () => ({ requestId: randomUUID(), productId: "domain-product", hostname: quote.domain, expectedPrice: 9.99, expectedRenewalPrice: 15.99, expectedYears: quote.years, renew: false, contact, acceptTerms: true });
 const context = () => domainPurchaseContext(OWNER_ID, STORE_ID);
 const webhook = (session: object, type = "checkout.session.completed") => handleStripeWebhook(new Request("http://localhost:3000/api/webhooks/stripe", { method: "POST", headers: { "stripe-signature": "verified-by-test-adapter" }, body: JSON.stringify({ type, livemode: false, data: { object: session } }) }));
 beforeEach(() => {
@@ -32,7 +32,7 @@ beforeEach(() => {
     const previous = [...state.sessions.values()].find((s) => s._key === options?.idempotencyKey);
     if (previous) return previous;
     const session = { id: `cs_test_${state.sessions.size}`, object: "checkout.session", status: "open", payment_status: "unpaid", livemode: false,
-      mode: body.mode, currency: "usd", amount_total: 699, amount_subtotal: 699, client_reference_id: body.client_reference_id,
+      mode: body.mode, currency: "usd", amount_total: 999, amount_subtotal: 999, client_reference_id: body.client_reference_id,
       metadata: body.metadata, payment_intent: null, url: "https://checkout.stripe.com/c/pay/test", _key: options?.idempotencyKey };
     state.sessions.set(session.id, session); return session;
   });
@@ -59,15 +59,15 @@ it("refuses another workspace's storefront", async () => {
 });
 /** Checkout finished: the card is held, which Stripe still calls unpaid. */
 function paid(session: Record<string, unknown>, intent: object = {}) {
-  if (!state.paymentIntents.has("pi_domain")) state.paymentIntents.set("pi_domain", { id: "pi_domain", status: "requires_capture", amount: 699, currency: "usd", metadata: { purchase_id: session.client_reference_id }, ...intent });
+  if (!state.paymentIntents.has("pi_domain")) state.paymentIntents.set("pi_domain", { id: "pi_domain", status: "requires_capture", amount: 999, currency: "usd", metadata: { purchase_id: session.client_reference_id }, ...intent });
   return { ...session, status: "complete", payment_status: "unpaid", payment_intent: "pi_domain" };
 }
 
 it("freezes contact/terms, creates an idempotent server-priced checkout, and reopens the same session", async () => {
   const { request, result, row } = await checkout();
-  expect(row).toMatchObject({ amount: 699, renewal_amount: 1203, terms_version: "2027-01-01-v2", contact, status: "checkout_pending", capture_method: "manual" });
+  expect(row).toMatchObject({ amount: 999, registrar_amount: 699, renewal_amount: 1599, auto_renew: false, terms_version: "2027-01-01-v3", contact, status: "checkout_pending", capture_method: "manual" });
   const [body, options] = sessionsCreate.mock.calls[0];
-  expect(body).toMatchObject({ client_reference_id: row.id, line_items: [{ quantity: 1, price_data: { unit_amount: 699, currency: "usd" } }] });
+  expect(body).toMatchObject({ client_reference_id: row.id, line_items: [{ quantity: 1, price_data: { unit_amount: 999, currency: "usd" } }] });
   // Held, not charged, and only by methods that can be held.
   expect(body).toMatchObject({ payment_intent_data: { capture_method: "manual" }, allowed_payment_method_types: ["card"] });
   expect(body.success_url).toContain(`purchase=${row.id}`);

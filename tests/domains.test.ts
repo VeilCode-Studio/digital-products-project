@@ -43,7 +43,7 @@ describe("domain validation and purchase preview controls", () => {
     vi.stubEnv("DOMAIN_PURCHASE_PREVIEW", "true");
     expect(domainPurchasePreview()).toBe(true);
     respond({ results: [{ domain: "mybrand.com", available: true, years: 1, price: 12, renewalPrice: 15, premium: false }] });
-    expect(await rehearsePurchase("mybrand.com", 12)).toMatchObject({ simulated: true, charged: false, registered: false });
+    expect(await rehearsePurchase("mybrand.com", 15.99)).toMatchObject({ simulated: true, charged: false, registered: false });
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(vi.mocked(fetch).mock.calls[0][0]).toBe("https://api.vercel.com/v1/registrar/domains/search");
     expect(vi.mocked(fetch).mock.calls[0][1]?.headers).not.toHaveProperty("Authorization");
@@ -53,7 +53,7 @@ describe("domain validation and purchase preview controls", () => {
     respond({ results: [{ domain: "mybrand.com", available: true, price: 15, renewalPrice: 20, years: 1, premium: false }] });
     await expect(rehearsePurchase("mybrand.com", 10)).rejects.toMatchObject({ status: 409 });
     respond({ results: [{ domain: "mybrand.com", available: true, price: 15, renewalPrice: 20, years: 1, premium: false }] });
-    expect(await rehearsePurchase("mybrand.com", 15)).toMatchObject({ simulated: true, charged: false, registered: false });
+    expect(await rehearsePurchase("mybrand.com", 18.99)).toMatchObject({ simulated: true, charged: false, registered: false });
     for (const [url, options] of vi.mocked(fetch).mock.calls) {
       expect(url).toBe("https://api.vercel.com/v1/registrar/domains/search");
       expect(options?.headers).not.toHaveProperty("Authorization");

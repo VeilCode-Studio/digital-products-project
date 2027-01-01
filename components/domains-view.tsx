@@ -75,7 +75,7 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
   const [tab, setTab] = useState<Tab>("all"), [text, setText] = useState(""), [store, setStore] = useState("all"), [status, setStatus] = useState("all");
   const [size, setSize] = useState(25), [wantedPage, setWantedPage] = useState(1);
   const [search, setSearch] = useState(""), [quote, setQuote] = useState<DomainQuote | null>(null);
-  const [review, setReview] = useState(false), [renew, setRenew] = useState(false), [requestId, setRequestId] = useState("");
+  const [review, setReview] = useState(false), [requestId, setRequestId] = useState("");
   const [removing, setRemoving] = useState(false);
   const [newHost, setNewHost] = useState(""), [effects, setEffects] = useState<EffectsState>(null);
   const [switching, setSwitching] = useState<{ id: string; to: "domain" | "podstore"; open: boolean } | null>(null);
@@ -144,7 +144,7 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
     setBusy("payment"); setError("");
     try {
       const response = await fetch("/api/admin/domain-checkout", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requestId, hostname: quote.domain, expectedPrice: quote.price, expectedRenewalPrice: quote.renewalPrice, expectedYears: quote.years, renew }) });
+        body: JSON.stringify({ requestId, hostname: quote.domain, expectedPrice: quote.price, expectedRenewalPrice: quote.renewalPrice, expectedYears: quote.years }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Could not start the test checkout. Try again.");
       window.location.assign(result.url);
@@ -224,7 +224,7 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
             onSearch: () => searchFor(search), closed: salesClosed ? DOMAIN_SALES_CLOSED : null,
             result: <>
               {quote && <DomainSearchResult quote={quote} pending={!!busy} purchaseLabel={purchaseMode === "live" ? "Review domain purchase" : "Review and test payment"}
-                onPreview={purchaseMode || paymentTest ? () => { setError(""); setRenew(false); setRequestId(crypto.randomUUID()); setReview(true); } : undefined} />}
+                onPreview={purchaseMode || paymentTest ? () => { setError(""); setRequestId(crypto.randomUUID()); setReview(true); } : undefined} />}
               {paymentTest && <details className="domain-test-cards"><summary>Test a successful or declined payment</summary>
                 <p>Use these cards in Stripe Checkout with any future expiry and any three-digit CVC.</p>
                 <dl><div><dt>Successful payment</dt><dd><code>4242 4242 4242 4242</code></dd></div><div><dt>Card declined</dt><dd><code>4000 0000 0000 0002</code></dd></div></dl>
@@ -232,7 +232,7 @@ export function DomainsView({ domains: saved, products: targets, ready, purchase
             </> }}>
           {purchaseMode && !salesClosed && quoted && quote && review && <DomainRegistrationDialog key={requestId} requestId={requestId} quote={quote} targets={free}
             target={free.find((t) => t.id === chosen)?.id ?? (free.length === 1 ? free[0].id : "")} sandbox={purchaseMode === "sandbox"} open={review} onOpenChange={setReview} />}
-          {!purchaseMode && paymentTest && quoted && quote && <DomainPurchaseDialog quote={quote} open={review} onOpenChange={setReview} pending={!!busy} renew={renew} onRenewChange={setRenew} error={error} paymentTest={paymentTest} onConfirm={() => void testPayment()} />}
+          {!purchaseMode && paymentTest && quoted && quote && <DomainPurchaseDialog quote={quote} open={review} onOpenChange={setReview} pending={!!busy} error={error} paymentTest={paymentTest} onConfirm={() => void testPayment()} />}
           <AlertDialog open={removing && !!active} onOpenChange={(open) => { if (!open && !busy) setRemoving(false); }}>
             <AlertDialogContent className="dm-remove">
               <AlertDialogHeader>

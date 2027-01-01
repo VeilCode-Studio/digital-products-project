@@ -7,7 +7,7 @@ import { HttpError } from "./http";
 import { recordDomainPayment, securedPayment, claimDomainRegistration, ownedDomainPurchase, bindDomainCheckout, DOMAIN_PURCHASE_APP } from "./domain-purchase-journal";
 import { submitDomainRegistration, domainRegistrationStatus, ownsRegisteredDomain, RegistrarFailure } from "./domain-registrar";
 import { connectDomain, checkDomain, searchDomain } from "./domain-provider";
-import { purchaseTarget, type DomainPurchase, type RefundKind } from "./domain-purchase.types";
+import { purchaseTarget, registrarCost, type DomainPurchase, type RefundKind } from "./domain-purchase.types";
 import { cleanProviderMessage, logDomainFailure } from "./domain-failure-log";
 import { closeDomainSales, domainSales } from "./domain-sales";
 import { sendDomainFailureEmail } from "./domain-purchase-email";
@@ -142,7 +142,7 @@ async function readyToRegister(row: DomainPurchase) {
   if (!row.livemode) return;
   if (quote?.available === false) throw new RegistrarFailure(true, "domain_not_available");
   if (!quote?.available || quote.price === undefined) throw new RegistrarFailure(true, "registration_preflight_failed");
-  if (quote.years !== row.years || Math.round(quote.price * 100) !== row.amount) throw new RegistrarFailure(true, "registration_quote_changed");
+  if (quote.years !== row.years || Math.round(quote.price * 100) !== registrarCost(row)) throw new RegistrarFailure(true, "registration_quote_changed");
 }
 
 export async function advanceDomainPurchase(row: DomainPurchase): Promise<DomainPurchase> {

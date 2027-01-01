@@ -1,5 +1,6 @@
 import { requireFeature } from "./platform-features";
 import "server-only";
+import { customerQuote } from "./domain-price";
 import { resolveStorefront } from "./storefronts";
 import { randomUUID } from "node:crypto";
 import { getSupabase } from "./supabase";
@@ -478,7 +479,7 @@ function validTerm(value: unknown): value is number {
   );
 }
 
-/** Read-only Registrar API; no purchase endpoint or billing credential is used by this flow. */
+/** At the registrar's own prices: what a merchant sees goes through customerQuote. Read-only Registrar API; no purchase endpoint or billing credential is used by this flow. */
 export async function searchDomain(
   input: unknown,
   signal = AbortSignal.timeout(24_000),
@@ -557,7 +558,7 @@ export async function searchDomain(
 export async function rehearsePurchase(input: unknown, expectedPrice: unknown) {
   await requireFeature("domain_shopping");
 
-  const [quote] = await searchDomain(input);
+  const quote = (await searchDomain(input)).map(customerQuote)[0];
   if (
     !quote?.available ||
     !validTerm(quote.years) ||

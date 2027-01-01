@@ -9,6 +9,8 @@ export type DomainPurchase = {
   status: DomainPurchaseStatus; stripe_session_id: string | null; stripe_payment_intent_id: string | null;
   registrar_order_id: string | null; stripe_refund_id: string | null; failure_code: string | null;
   registered_at: string | null; created_at: string; updated_at: string;
+  /** What the registrar charges us, in cents. Null on purchases from before we added a margin: the same as amount. */
+  registrar_amount?: number | null;
   simulation_scenario: "success" | "failure" | "uncertain" | null;
   terms_version: string;
   /** The storefront it is for; purchases for one product's own page have product_id instead. */
@@ -25,6 +27,9 @@ export type DomainPurchase = {
 };
 /** released: the hold ended and nothing was charged. reversed: the charge disappears. refunded: a credit arrives. */
 export type RefundKind = "released" | "reversed" | "refunded";
+
+/** The registrar's price for this purchase, which an order must name exactly. */
+export const registrarCost = (row: Pick<DomainPurchase, "amount" | "registrar_amount">) => row.registrar_amount ?? row.amount;
 
 const SITE = "storefront:";
 /** What a bought domain will open, written the way the Domains page and connectDomain name it. */

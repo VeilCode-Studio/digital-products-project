@@ -42,7 +42,9 @@ Purchases from before 1 January 2027 were charged at checkout (`capture_method: 
 
 **Records.** `failure_code` and `failure_message` keep the registrar's own words, without contact details or keys. `refund_kind` says how the money went back: `released` (never charged), `reversed` (the charge disappears) or `refunded` (a credit in 5 to 10 business days). Merchants see the same on the Domains page and in one email. Orders only a person can finish raise the `domain_orders` alert.
 
-**Renewals** are not charged to the merchant. With automatic renewal on, Vercel bills the platform's account.
+**Prices** (`lib/domain-price.ts`, approved 1 January 2027): Vercel's price plus the card fee plus about $2, rounded up to end in .99. `amount` is what the merchant pays and `registrar_amount` is what Vercel charges us; orders and price checks use the second. Never change the rule without the owner's approval.
+
+**Renewals** can't be charged to merchants yet, so automatic renewal isn't offered and every order is sent with `autoRenew: false`. A domain ends after its term unless it is renewed by hand in Vercel.
 
 ## Sandbox payment flow
 

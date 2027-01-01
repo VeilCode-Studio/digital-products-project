@@ -33,7 +33,6 @@ export function DomainRegistrationDialog({ quote, targets, target: preset, sandb
 }) {
   const [target, setTarget] = useState(preset);
   const [contact, setContact] = useState(emptyContact);
-  const [renew, setRenew] = useState(false);
   const [consent, setConsent] = useState(false);
   const [scenario, setScenario] = useState("success");
   const [pending, setPending] = useState(false);
@@ -46,7 +45,7 @@ export function DomainRegistrationDialog({ quote, targets, target: preset, sandb
     try {
       const response = await fetch("/api/admin/domain-purchases", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ requestId, hostname: quote.domain, productId: target, expectedPrice: quote.price,
-          expectedRenewalPrice: quote.renewalPrice, expectedYears: quote.years, renew, acceptTerms: consent, contact, simulationScenario: scenario }) });
+          expectedRenewalPrice: quote.renewalPrice, expectedYears: quote.years, acceptTerms: consent, contact, simulationScenario: scenario }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Checkout could not be started. Please try again.");
       window.location.assign(result.url || `/admin/domains?purchase=${encodeURIComponent(result.purchaseId)}`);
@@ -68,8 +67,9 @@ export function DomainRegistrationDialog({ quote, targets, target: preset, sandb
       <form className="domain-purchase-form" aria-busy={pending} onSubmit={(event) => { event.preventDefault(); void checkout(); }}>
         <dl className="domain-purchase-prices domain-registration-quote">
           <div><dt>{quote.years}-year registration</dt><dd>{usd(quote.price!)}</dd></div>
-          <div><dt>Renewal estimate for the same term</dt><dd>{usd(quote.renewalPrice!)}</dd></div>
+          <div><dt>Renewal price for the same term</dt><dd>{usd(quote.renewalPrice!)}</dd></div>
         </dl>
+        <p className="domain-registration-note">{`This covers ${quote.years === 1 ? "1 year" : `${quote.years} years`}. The domain doesn't renew automatically.`}</p>
         <div className="domain-registration-field"><label htmlFor="registration-product">Store or product this domain opens</label>
           <Select value={target} onValueChange={(value) => setTarget(value ?? "")} disabled={locked}>
             <SelectTrigger id="registration-product"><SelectValue>{targets.find((t) => t.id === target)?.name ?? "Choose a store or product"}</SelectValue></SelectTrigger>
@@ -100,7 +100,6 @@ export function DomainRegistrationDialog({ quote, targets, target: preset, sandb
             <SelectContent className="domain-registration-options"><SelectItem value="success">Registration succeeds</SelectItem><SelectItem value="failure">Registration fails → card not charged</SelectItem><SelectItem value="uncertain">Registrar times out → needs review</SelectItem></SelectContent>
           </Select>
         </div>}
-        <label className="domain-purchase-renew"><Checkbox checked={renew} disabled={locked} onCheckedChange={(value) => setRenew(value === true)} /><span><strong>Automatic renewal</strong><span>{sandbox ? "Test preference only; no renewal is scheduled." : "Renew with the registrar before expiry. Future renewal prices may change."}</span></span></label>
         <label className="domain-purchase-renew"><Checkbox checked={consent} disabled={locked} onCheckedChange={(value) => setConsent(value === true)} /><span><strong>{sandbox ? "I understand this is a sandbox test." : "I authorize this purchase and accept the registration terms."}</strong><span>{sandbox ? "Stripe test cards only. The registration outcome is simulated." : <>Successful registrations are non-refundable. Your card is charged only once the domain is registered. If registration fails, you aren’t charged. Read the <a href={DOMAIN_TERMS_URL} target="_blank" rel="noopener noreferrer">registration terms</a>.</>}</span></span></label>
         {error && <p className="domain-purchase-error" role="alert">{error}{saved && <> <a href={`/admin/domains?purchase=${requestId}`}>Check purchase status</a>.</>}</p>}
         <DialogFooter className="domain-purchase-footer"><Button type="button" className="button secondary" disabled={pending} onClick={() => onOpenChange(false)}>Back</Button><Button type="submit" className="button" disabled={pending || !consent || !target || !contact.country}>{pending ? "Preparing checkout…" : `${sandbox ? "Test payment" : "Continue to payment"} · ${usd(quote.price!)}`}</Button></DialogFooter>

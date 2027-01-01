@@ -13,7 +13,7 @@ import { DOMAIN_TERMS_VERSION } from "./domain-registration-terms";
 export const DOMAIN_PURCHASE_APP = "veilcode-domain-purchase";
 export type DomainPurchaseContext = { storeId: string; ownerId: string; origin: string; livemode: boolean };
 /** productId is a product, or "storefront:<id>" for a whole storefront. */
-type ReviewedPurchase = { id: string; productId: string; hostname: string; amount: number; renewalAmount: number; years: number; autoRenew: boolean; contact: Record<string, unknown>; simulationScenario?: "success" | "failure" | "uncertain" | null };
+type ReviewedPurchase = { id: string; productId: string; hostname: string; amount: number; /** What the registrar charges us. */ registrarAmount?: number; renewalAmount: number; years: number; autoRenew: boolean; contact: Record<string, unknown>; simulationScenario?: "success" | "failure" | "uncertain" | null };
 
 function journalError() { return new HttpError(503, "The domain purchase record could not be saved. Check its status before trying again."); }
 const purchases = () => getSupabase().from("domain_purchases");
@@ -59,7 +59,7 @@ export async function saveReviewedDomainPurchase(review: ReviewedPurchase, conte
   const { data, error } = await purchases().insert({
     id: review.id, store_id: context.storeId, owner_user_id: context.ownerId, ...target,
     hostname: review.hostname, origin: context.origin, livemode: context.livemode,
-    amount: review.amount, renewal_amount: review.renewalAmount, currency: "usd", years: review.years, auto_renew: review.autoRenew,
+    amount: review.amount, registrar_amount: review.registrarAmount ?? null, renewal_amount: review.renewalAmount, currency: "usd", years: review.years, auto_renew: review.autoRenew,
     request_hash: requestHash, contact: review.contact, status: "checkout_pending", capture_method: "manual", simulation_scenario: context.livemode ? null : review.simulationScenario ?? "success", terms_version: DOMAIN_TERMS_VERSION,
   }).select("*").single();
   if (error?.code === "23505") {

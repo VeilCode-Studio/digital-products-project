@@ -10,12 +10,12 @@ import { STORE_ID } from "../lib/store-config";
 
 const login = vi.hoisted(() => ({ token: "owner-token" as string | null }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => login.token ? { value: login.token } : undefined }) }));
-const input = () => ({ hostname: "leadtokickoff.com", requestId: randomUUID(), expectedPrice: 6.99, expectedRenewalPrice: 12.03, expectedYears: 1, renew: true });
+const input = () => ({ hostname: "leadtokickoff.com", requestId: randomUUID(), expectedPrice: 9.99, expectedRenewalPrice: 15.99, expectedYears: 1, renew: true });
 const quote = { domain: "leadtokickoff.com", available: true, years: 1, price: 6.99, renewalPrice: 12.03, premium: false };
 const session = (overrides: Record<string, unknown> = {}) => ({
   id: "cs_test_domain123", object: "checkout.session", livemode: false, mode: "payment", status: "open", payment_status: "unpaid",
-  amount_subtotal: 699, amount_total: 699, currency: "usd", client_reference_id: "request-1", url: "https://checkout.stripe.com/c/pay/test",
-  metadata: { app: DOMAIN_TEST_APP, store_id: STORE_ID, owner_id: OWNER_ID, origin: "http://localhost:3000", domain: quote.domain, amount: "699", request_id: "request-1" },
+  amount_subtotal: 999, amount_total: 999, currency: "usd", client_reference_id: "request-1", url: "https://checkout.stripe.com/c/pay/test",
+  metadata: { app: DOMAIN_TEST_APP, store_id: STORE_ID, owner_id: OWNER_ID, origin: "http://localhost:3000", domain: quote.domain, amount: "999", request_id: "request-1" },
   payment_intent: null, ...overrides,
 });
 beforeEach(() => {
@@ -30,7 +30,7 @@ describe("domain sandbox checkout", () => {
     const request = input();
     expect(await startDomainTestCheckout(request, OWNER_ID)).toMatchObject({ sessionId: "cs_test_domain123" });
     const [body, options] = sessionsCreate.mock.calls[0];
-    expect(body).toMatchObject({ mode: "payment", metadata: { app: DOMAIN_TEST_APP, domain: quote.domain, owner_id: OWNER_ID, amount: "699", renewal_requested: "true" }, line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: 699 } }] });
+    expect(body).toMatchObject({ mode: "payment", metadata: { app: DOMAIN_TEST_APP, domain: quote.domain, owner_id: OWNER_ID, amount: "999", renewal_requested: "true" }, line_items: [{ quantity: 1, price_data: { currency: "usd", unit_amount: 999 } }] });
     expect(body.success_url).toBe("http://localhost:3000/admin/domains?domain_payment={CHECKOUT_SESSION_ID}");
     expect(body.cancel_url).toContain(request.requestId);
     expect(body.payment_intent_data.metadata).toEqual(body.metadata);
@@ -79,7 +79,7 @@ describe("verified payment outcomes", () => {
     [{}, "pending"],
   ])("reads %j from Stripe as %s", async (change, status) => {
     sessionsRetrieve.mockResolvedValueOnce(session(change));
-    expect(await domainTestPayment("cs_test_domain123", OWNER_ID)).toMatchObject({ status, amount: 699, domain: quote.domain });
+    expect(await domainTestPayment("cs_test_domain123", OWNER_ID)).toMatchObject({ status, amount: 999, domain: quote.domain });
   });
   it("allows a declined session to be retried and then become paid", async () => {
     sessionsRetrieve.mockResolvedValueOnce(session({ payment_intent: { status: "requires_payment_method", last_payment_error: { code: "card_declined" } } }));

@@ -8,6 +8,7 @@ import { getStripe } from "./stripe";
 import { STORE_ID } from "./store-config";
 import { domainTestPaymentsEnabled, normalizeDomain } from "./domain-rules";
 import { searchDomain } from "./domain-provider";
+import { customerQuote } from "./domain-price";
 import type { DomainTestPayment } from "./domain-types";
 
 export const DOMAIN_TEST_APP = "veilcode-domain-test";
@@ -38,7 +39,7 @@ export async function startDomainTestCheckout(
     !DOMAIN_REQUEST_ID.test(input.requestId)
   )
     throw new HttpError(400, "Start a new payment test.");
-  const [quote] = await searchDomain(input.hostname);
+  const quote = (await searchDomain(input.hostname)).map(customerQuote)[0];
   if (
     !quote?.available ||
     typeof quote.price !== "number" ||

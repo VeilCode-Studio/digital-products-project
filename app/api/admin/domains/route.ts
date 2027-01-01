@@ -1,6 +1,7 @@
 import { requireWorkspace } from "@/lib/workspace";
 import { apiError, HttpError, jsonObject, sameOrigin } from "@/lib/http";
 import { domainEffects } from "@/lib/domain-move";
+import { customerQuote } from "@/lib/domain-price";
 import { connectDomain, checkDomain, removeDomain, switchDomain, searchDomain, rehearsePurchase, domainServiceState } from "@/lib/domain-provider";
 
 export const runtime = "nodejs";
@@ -27,7 +28,7 @@ export async function POST(req: Request) {
       case "switch": result = { domains: await switchDomain(body.id, body.to, storeId) }; break;
       case "check": result = { domain: await checkDomain(body.id, storeId) }; break;
       case "remove": await removeDomain(body.id, storeId); result = {}; break;
-      case "search": result = { quotes: await searchDomain(body.hostname) }; break;
+      case "search": result = { quotes: (await searchDomain(body.hostname)).map(customerQuote) }; break;
       case "rehearse": result = await rehearsePurchase(body.hostname, body.expectedPrice); break;
       default: throw new HttpError(400, "Unknown domain action.");
     }

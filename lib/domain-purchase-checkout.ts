@@ -15,6 +15,7 @@ import {
 import { getSupabase } from "./supabase";
 import { assertDomainName } from "./domains";
 import { requireDomainSales } from "./domain-sales";
+import { sellingPrice } from "./domain-price";
 import { targetColumns } from "./domain-purchase.types";
 
 export async function startDomainPurchase(
@@ -64,9 +65,10 @@ export async function startDomainPurchase(
         productId: input.productId,
         hostname: assertDomainName(input.hostname),
         amount: existing.amount,
+        registrarAmount: existing.registrar_amount ?? undefined,
         renewalAmount: existing.renewal_amount,
         years: existing.years,
-        autoRenew: input.renew === true,
+        autoRenew: existing.auto_renew,
         contact: parsed.data,
         simulationScenario,
       },
@@ -112,9 +114,10 @@ export async function startDomainPurchase(
       409,
       "This domain cannot be purchased right now. Search again.",
     );
+  const price = sellingPrice(quote.price), renewalPrice = sellingPrice(quote.renewalPrice);
   if (
-    quote.price !== input.expectedPrice ||
-    quote.renewalPrice !== input.expectedRenewalPrice ||
+    price !== input.expectedPrice ||
+    renewalPrice !== input.expectedRenewalPrice ||
     quote.years !== input.expectedYears
   )
     throw new HttpError(
@@ -164,10 +167,12 @@ export async function startDomainPurchase(
       id: input.requestId,
       productId: input.productId,
       hostname: quote.domain,
-      amount: Math.round(quote.price * 100),
-      renewalAmount: Math.round(quote.renewalPrice * 100),
+      amount: Math.round(price * 100),
+      registrarAmount: Math.round(quote.price * 100),
+      renewalAmount: Math.round(renewalPrice * 100),
       years: quote.years,
-      autoRenew: input.renew === true,
+      // Not offered until merchants can be charged for renewals: Vercel would bill us for every one.
+      autoRenew: existing?.auto_renew ?? false,
       contact: parsed.data,
       simulationScenario,
     },

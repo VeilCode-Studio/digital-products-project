@@ -47,19 +47,19 @@ beforeEach(() => {
     return Response.json({}, { status: 500 });
   }));
   sessionsCreate.mockImplementation(async (body) => {
-    const session = { id: "cs_live_domain", object: "checkout.session", status: "open", payment_status: "unpaid", livemode: true, mode: "payment", currency: "usd", amount_total: 699, amount_subtotal: 699,
+    const session = { id: "cs_live_domain", object: "checkout.session", status: "open", payment_status: "unpaid", livemode: true, mode: "payment", currency: "usd", amount_total: 999, amount_subtotal: 999,
       client_reference_id: body.client_reference_id, metadata: body.metadata, payment_intent: null, url: "https://checkout.stripe.com/c/pay/live" };
     state.sessions.set(session.id, session); return session;
   });
 });
 const context = () => domainPurchaseContext(OWNER_ID, STORE_ID);
-const start = () => startDomainPurchase({ requestId: randomUUID(), productId: "domain-product", hostname: HOST, expectedPrice: 6.99, expectedRenewalPrice: 12.03, expectedYears: 1, renew: false, contact, acceptTerms: true }, context());
+const start = () => startDomainPurchase({ requestId: randomUUID(), productId: "domain-product", hostname: HOST, expectedPrice: 9.99, expectedRenewalPrice: 15.99, expectedYears: 1, renew: true, contact, acceptTerms: true }, context());
 const row = () => state.domain_purchases[0];
 /** The merchant finishes Stripe Checkout: their card is held, and Stripe tells us. */
 async function pay() {
   const session = state.sessions.get("cs_live_domain")!;
   Object.assign(session, { status: "complete", payment_intent: "pi_live" });
-  state.paymentIntents.set("pi_live", { id: "pi_live", status: "requires_capture", amount: 699, currency: "usd", metadata: { purchase_id: row().id } });
+  state.paymentIntents.set("pi_live", { id: "pi_live", status: "requires_capture", amount: 999, currency: "usd", metadata: { purchase_id: row().id } });
   sessionsRetrieve.mockResolvedValue(session);
   return notice();
 }
@@ -74,7 +74,7 @@ function neverCharged() {
   const told = emails().filter((m) => m.subject.includes(HOST));
   expect(told).toHaveLength(1);
   expect(told[0].subject).toBe(`${HOST} wasn't registered, and you weren't charged`);
-  expect(told[0].text).toContain("Your card was never charged. The $6.99 hold was released.");
+  expect(told[0].text).toContain("Your card was never charged. The $9.99 hold was released.");
 }
 
 it("charges the held card once, only after the registrar has registered the domain", async () => {
@@ -90,6 +90,13 @@ it("charges the held card once, only after the registrar has registered the doma
 });
 
 describe("permission refused", () => {
+  it("charges the merchant our price and orders at Vercel's, never with automatic renewal", async () => {
+    await start(); await pay();
+    expect(row()).toMatchObject({ amount: 999, registrar_amount: 699, renewal_amount: 1599, auto_renew: false });
+    expect(sessionsCreate.mock.calls[0][0].line_items[0].price_data.unit_amount).toBe(999);
+    const [, order] = calls("/buy?")[0];
+    expect(JSON.parse(String(order?.body))).toMatchObject({ expectedPrice: 6.99, autoRenew: false });
+  });
   it("never reaches payment with a key limited to one project, and closes sales for everyone", async () => {
     vercel.key = { scope: "project-only", projectId: "prj_fixture", scopes: [{ type: "team", teamId: "team_fixture" }] };
     await expect(start()).rejects.toMatchObject({ status: 503, message: DOMAIN_SALES_CLOSED });
@@ -124,7 +131,7 @@ describe("permission refused", () => {
     const written = JSON.stringify([row().failure_message, errors.mock.calls, state.integration_alerts, state.platform_settings, emails()]);
     expect(written).toContain("forbidden");
     for (const secret of ["amina", "Okello", "4155550123", "vcp_secretkey"]) expect(written).not.toContain(secret);
-    expect(await history()).toMatchObject({ domain: HOST, amount: 699, label: "Not charged", reason: expect.stringContaining("PodStore's account"), retry: false });
+    expect(await history()).toMatchObject({ domain: HOST, amount: 999, label: "Not charged", reason: expect.stringContaining("PodStore's account"), retry: false });
     // The key looks fine to every check, so only the platform owner can reopen sales.
     await expect(start()).rejects.toMatchObject({ message: DOMAIN_SALES_CLOSED });
     await domainSales({ fresh: true }); expect((await domainSales()).open).toBe(false);
@@ -144,7 +151,7 @@ it("releases the card when the domain is taken between search and payment", asyn
   expect((await domainSales()).open).toBe(true);
 });
 it("releases the card when the price changes, before or during the order", async () => {
-  await start(); vercel.search = { available: true, price: 9.99 };
+  await start(); vercel.search = { available: true, price: 7.49 };
   await pay(); neverCharged(); expect(calls("/buy?")).toHaveLength(0);
   expect(await history()).toMatchObject({ reason: "The price changed before the domain could be registered.", retry: true });
 });
@@ -184,11 +191,11 @@ it("charges on day 5 of a slow order so the hold isn't lost, and refunds once if
   order("pending"); later(4 * 24 * HOUR); await recoverDomainPurchases(); expect(row().payment_captured_at).toBeNull();
   later(5 * 24 * HOUR + 60_000); await recoverDomainPurchases(); expect(row().payment_captured_at).toBeTruthy();
   order("failed"); later(5 * 24 * HOUR + 60_000);
-  refundsCreate.mockResolvedValue({ id: "re_live", amount: 699, payment_intent: "pi_live", status: "succeeded", destination_details: { type: "card", card: { type: "refund", reference_status: "pending" } } });
+  refundsCreate.mockResolvedValue({ id: "re_live", amount: 999, payment_intent: "pi_live", status: "succeeded", destination_details: { type: "card", card: { type: "refund", reference_status: "pending" } } });
   await recoverDomainPurchases(); await notice();
   expect(refundsCreate).toHaveBeenCalledTimes(1); expect(intentsCancel).not.toHaveBeenCalled();
   expect(row()).toMatchObject({ status: "refunded", refund_kind: "refunded" });
-  expect(await history()).toMatchObject({ label: "Refunded", detail: "A $6.99 credit arrives in 5 to 10 business days.", reference: null });
+  expect(await history()).toMatchObject({ label: "Refunded", detail: "A $9.99 credit arrives in 5 to 10 business days.", reference: null });
   // The bank's reference comes days later.
   refundsRetrieve.mockResolvedValue({ id: "re_live", destination_details: { type: "card", card: { type: "refund", reference: "74627888888888888888888", reference_status: "available" } } });
   later(7 * HOUR); await recoverDomainPurchases();
@@ -207,7 +214,7 @@ it("explains a purchase from before holds: a reversal, emailed once", async () =
   Object.assign(row(), { status: "refunded", capture_method: "automatic", failure_code: "registrar_403", stripe_payment_intent_id: "pi_old", stripe_refund_id: "re_old", contact: null, returned_at: new Date(Date.now() - 2 * HOUR).toISOString() });
   refundsRetrieve.mockResolvedValue({ id: "re_old", destination_details: { type: "card", card: { type: "reversal", reference_status: "pending" } } });
   for (let i = 0; i < 3; i++) { later(HOUR); await recoverDomainPurchases(); }
-  expect(await history()).toMatchObject({ label: "Reversed", detail: "The $6.99 charge disappears from your statement. There is no separate credit to look for.", reason: expect.stringContaining("PodStore's account"), retry: true });
+  expect(await history()).toMatchObject({ label: "Reversed", detail: "The $9.99 charge disappears from your statement. There is no separate credit to look for.", reason: expect.stringContaining("PodStore's account"), retry: true });
   expect(emails()).toHaveLength(1); expect(emails()[0].text).toContain("disappears from your statement");
   expect(refundsCreate).not.toHaveBeenCalled(); expect(refundsList).not.toHaveBeenCalled();
 });
